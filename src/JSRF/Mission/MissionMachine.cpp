@@ -1,35 +1,35 @@
-/* The flock state machines CFlockState_MAYBE and CFlockChain_MAYBE, and their base CMissionMachine_MAYBE */
+/* The flock state machines CSquadAttack and CChainAttack, and their base CAttackMachine */
 
 #include "MissionMachine.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x000C3D90
-void CFlockState_MAYBE::Exec0() {
+void CSquadAttack::Exec0() {
 	// the states count frames, so run them once a frame
 	if (!g_frame) {
 		return;
 	}
-	(this->*g_flockStateFuncs[this->state])();
+	(this->*g_squadAttackStates[this->state])();
 }
 
 // Address: 0x000C3DA0
 // State 0: takes the state's time from the parameters and the first node of the owner's path
-void CFlockState_MAYBE::State0() {
+void CSquadAttack::Start() {
 	this->state = 1;
-	this->counter = this->params->limit_MAYBE;
-	this->current = this->owner->first;
+	this->counter = this->params->startFrames;
+	this->current = this->owner->firstMember;
 }
 
 // Address: 0x000C3DC0
 // State 1: when the owner has flag 2, clears it if another object of its kind has it, else goes to state 2.
-void CFlockState_MAYBE::State1() {
-	CFlock * owner = this->owner;
+void CSquadAttack::WaitForChase() {
+	CMissionObject * owner = this->owner;
 	UINT flags = owner->flags;
 	if (flags & 2) {
 		MissionObjectNode * node = g_missionPlayer->lists[owner->kind];
-		CPathNode * element = owner->first;
+		CMissionMember * element = owner->firstMember;
 		while (node != NULL) {
-			CFlock * other = node->object;
+			CMissionObject * other = node->object;
 			if (other != owner && (other->flags & 2)) {
 				owner->flags = flags & ~2;
 				return;
@@ -53,9 +53,9 @@ void CFlockState_MAYBE::State1() {
 
 // Address: 0x000C3E60
 // State 3: counts frames up to the time in the parameters, then marks the active nodes (0x80000000) and goes to state 4.
-void CFlockState_MAYBE::State3() {
-	CFlock * owner = this->owner;
-	CPathNode * element = owner->first;
+void CSquadAttack::RecallMembers() {
+	CMissionObject * owner = this->owner;
+	CMissionMember * element = owner->firstMember;
 	if (owner->flags & 0x10) {
 		if (element != NULL) {
 			do {
@@ -79,8 +79,8 @@ void CFlockState_MAYBE::State3() {
 		}
 	}
 	this->counter++;
-	if (this->counter > this->params->interval_MAYBE) {
-		element = this->owner->first;
+	if (this->counter > this->params->turnFrames) {
+		element = this->owner->firstMember;
 		if (element != NULL) {
 			do {
 				if (element->flags & 2) {
@@ -97,11 +97,11 @@ void CFlockState_MAYBE::State3() {
 
 // Address: 0x000C3F30
 // State 4: waits until no node is marked (0x80000000) or 600 frames have passed, then returns to state 0.
-void CFlockState_MAYBE::State4() {
+void CSquadAttack::WaitForReturn() {
 	int count = this->counter;
 	this->counter = count + 1;
 	if (count < 600) {
-		for (CPathNode * element = this->owner->first; element != NULL; element = element->next) {
+		for (CMissionMember * element = this->owner->firstMember; element != NULL; element = element->next) {
 			if (element->flags & 0x80000000) {
 				return;
 			}
@@ -116,7 +116,7 @@ void CFlockState_MAYBE::State4() {
 // Address: 0x000C3F90
 // The point on the quadratic curve through the player's last three positions, at the first parameter of the node's
 // path
-void CFlockState_MAYBE::PointOnCurve(D3DVECTOR * out) {
+void CSquadAttack::PredictPlayerPosition(D3DVECTOR * out) {
 	UINT t = *this->params->hopFrames;
 	D3DVECTOR a;
 	D3DVECTOR b;
@@ -130,10 +130,10 @@ void CFlockState_MAYBE::PointOnCurve(D3DVECTOR * out) {
 }
 
 // Address: 0x00216148
-FlockStateFunc g_flockStateFuncs[5] = {
-	&CFlockState_MAYBE::State0,
-	&CFlockState_MAYBE::State1,
-	&CFlockState_MAYBE::PlaceNextNode,
-	&CFlockState_MAYBE::State3,
-	&CFlockState_MAYBE::State4
+SquadAttackState g_squadAttackStates[5] = {
+	&CSquadAttack::Start,
+	&CSquadAttack::WaitForChase,
+	&CSquadAttack::SendNextMember,
+	&CSquadAttack::RecallMembers,
+	&CSquadAttack::WaitForReturn
 };

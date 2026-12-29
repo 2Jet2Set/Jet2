@@ -59,9 +59,9 @@ void CPauseScreen::SelectItem() {
 		break;
 	case 1:
 		// Online, the first press buys a character the player doesn't own, the next one takes it (Hud/GangWar.cpp)
-		if (!NetCharacterTake(someCharIdArray[this->items[1][this->pages[1].selection].id])) break;
+		if (!NetCharacterTake(g_portraitCharIds[this->items[1][this->pages[1].selection].id])) break;
 		g_lpActMan->SetGlobal((eGLOBAL)0x1AE, 1);
-		g_lpActMan->SetGlobal(eGLOBAL_SOMECHARID, someCharIdArray[this->items[1][this->pages[1].selection].id]);
+		g_lpActMan->SetGlobal(eGLOBAL_SELECTEDCHARID, g_portraitCharIds[this->items[1][this->pages[1].selection].id]);
 		this->flags |= 0x40000000;
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
@@ -88,12 +88,12 @@ void CPauseScreen::SelectItem() {
 			this->SetPageChildren(this->page, TRUE);
 			break;
 		case 2:
-			if (g_XboxSaveManager.CheckHeadersSigned(headers)) {
+			if (g_XboxSaveManager.CanSave(headers)) {
 				this->SetPageChildren(0, FALSE);
 				CreateSaveMenu(0, headers);
 			} else {
 				this->state = 5;
-				showInsufficientMemory(g_activeController_MAYBE);
+				showInsufficientMemory(g_activeController);
 			}
 			break;
 		case 3: {
@@ -116,7 +116,7 @@ void CPauseScreen::SelectItem() {
 					}
 				}
 			}
-			this->SetStageChild(this->items[this->page][this->pages[3].selection].id, this->items[this->page][this->pages[3].selection].value, TRUE);
+			this->ShowStageGoals(this->items[this->page][this->pages[3].selection].id, this->items[this->page][this->pages[3].selection].value, TRUE);
 			playSound(eSFXFILE_SYS, 0, NULL);
 			break;
 		}
@@ -155,7 +155,7 @@ void CPauseScreen::GoBack() {
 		playSound(eSFXFILE_SYS, 2, NULL);
 		return;
 	case 3:
-		this->SetStageChild(0, 0, FALSE);
+		this->ShowStageGoals(0, 0, FALSE);
 		this->page = 0;
 		this->SetPageChildren(0, TRUE);
 		playSound(eSFXFILE_SYS, 2, NULL);
@@ -165,26 +165,26 @@ void CPauseScreen::GoBack() {
 }
 
 // Address: 0x000790D0
-void CPauseScreen::PreviousToggle() {
-	if (this->page == 0 && this->hasToggle && (this->mode == 0 || this->mode == 1)) {
-		this->SetToggleChild(this->toggle, FALSE);
-		if (--this->toggle < 0) {
-			this->toggle = 1;
+void CPauseScreen::PreviousMap() {
+	if (this->page == 0 && this->hasCityMap && (this->mode == 0 || this->mode == 1)) {
+		this->ShowMap(this->shownMap, FALSE);
+		if (--this->shownMap < 0) {
+			this->shownMap = 1;
 		}
 		playSound(eSFXFILE_SYS, 8, NULL);
-		this->SetToggleChild(this->toggle, TRUE);
+		this->ShowMap(this->shownMap, TRUE);
 	}
 }
 
 // Address: 0x00079140
-void CPauseScreen::NextToggle() {
-	if (this->page == 0 && this->hasToggle && (this->mode == 0 || this->mode == 1)) {
-		this->SetToggleChild(this->toggle, FALSE);
-		if (++this->toggle > 1) {
-			this->toggle = 0;
+void CPauseScreen::NextMap() {
+	if (this->page == 0 && this->hasCityMap && (this->mode == 0 || this->mode == 1)) {
+		this->ShowMap(this->shownMap, FALSE);
+		if (++this->shownMap > 1) {
+			this->shownMap = 0;
 		}
 		playSound(eSFXFILE_SYS, 8, NULL);
-		this->SetToggleChild(this->toggle, TRUE);
+		this->ShowMap(this->shownMap, TRUE);
 	}
 }
 
@@ -359,7 +359,7 @@ void CPauseScreen::MoveCursorLeft() {
 	case 3: {
 		RoboyMenuPage * pg;
 		int sel;
-		this->SetStageChild(0, 0, FALSE);
+		this->ShowStageGoals(0, 0, FALSE);
 		pg = &this->pages[this->page];
 		sel = this->pages[this->page].selection - 1;
 		if (sel < 0) {
@@ -371,7 +371,7 @@ void CPauseScreen::MoveCursorLeft() {
 			}
 		}
 		pg->selection = sel;
-		this->SetStageChild(this->items[this->page][sel].id, this->items[this->page][sel].value, TRUE);
+		this->ShowStageGoals(this->items[this->page][sel].id, this->items[this->page][sel].value, TRUE);
 		break;
 	}
 	}
@@ -402,7 +402,7 @@ void CPauseScreen::MoveCursorRight() {
 		RoboyMenuPage * pg;
 		int sel;
 		int count;
-		this->SetStageChild(0, 0, FALSE);
+		this->ShowStageGoals(0, 0, FALSE);
 		count = this->pages[this->page].count;
 		pg = &this->pages[this->page];
 		sel = pg->selection + 1;
@@ -415,7 +415,7 @@ void CPauseScreen::MoveCursorRight() {
 			}
 		}
 		pg->selection = sel;
-		this->SetStageChild(this->items[this->page][sel].id, this->items[this->page][sel].value, TRUE);
+		this->ShowStageGoals(this->items[this->page][sel].id, this->items[this->page][sel].value, TRUE);
 		playSound(eSFXFILE_SYS, 8, NULL);
 		return;
 	}
@@ -428,14 +428,14 @@ void CPauseScreen::MoveCursorRight() {
 void CPauseScreen::ReadInput() {
 	if (PauseSettingsInput()) return;
 	// for test scripts (host/script.cpp)
-	HostScreen("pause mode=%d page=%d map=%d item=%d enabled=%d", this->mode, this->page, this->toggle, this->pages[this->page].selection,
+	HostScreen("pause mode=%d page=%d map=%d item=%d enabled=%d", this->mode, this->page, this->shownMap, this->pages[this->page].selection,
 	           this->items[this->page] ? (int)this->items[this->page][this->pages[this->page].selection].enabled : 1);
-	if (this->page == 0 && (g_activeControllerInput_MAYBE.pressedButtonMask & 0x40)) {   // Y
+	if (this->page == 0 && (g_activeControllerInput.pressedButtonMask & 0x40)) {   // Y
 		PauseSettingsShow();
 		return;
 	}
 	// X asks "Return to Title?" in the Retry box. State 8 of Exec0CoveredPause takes the answer.
-	if (this->page == 0 && PauseTitleOffered() && (g_activeControllerInput_MAYBE.pressedButtonMask & 0x20)) {   // X
+	if (this->page == 0 && PauseTitleOffered() && (g_activeControllerInput.pressedButtonMask & 0x20)) {   // X
 		char prompt[64];
 		int language = g_Language.Get();
 		sprintf(prompt, "%s%s", g_uncoveredMenuTexts[language][3], language == 0 ? "\201H" : "?");
@@ -446,34 +446,34 @@ void CPauseScreen::ReadInput() {
 		return;
 	}
 	// Back asks "Quit to Desktop?". State 9 takes the answer.
-	if (this->page == 0 && QuitOffered() && (g_activeControllerInput_MAYBE.pressedButtonMask & 2)) {
+	if (this->page == 0 && QuitOffered() && (g_activeControllerInput.pressedButtonMask & 2)) {
 		this->state = 9;
 		this->closed = 0;
 		AskQuit(this, (int *)&this->closed, (int *)&this->choice);
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 4) {
+	if (g_activeControllerInput.pressedButtonMask & 4) {
 		this->SelectItem();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 1) {
+	if (g_activeControllerInput.pressedButtonMask & 1) {
 		this->SelectItem();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 8) {
+	if (g_activeControllerInput.pressedButtonMask & 8) {
 		this->GoBack();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 2) {
+	if (g_activeControllerInput.pressedButtonMask & 2) {
 		this->GoBack();
 		return;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x1000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x1000) {
 		this->MoveCursorUp();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x1000) {
+	if (g_activeControllerInput.heldButtonMask & 0x1000) {
 		if (++this->timers[0].count > this->timers[0].delay) {
 			this->MoveCursorUp();
 			this->timers[0].count = 0;
@@ -486,7 +486,7 @@ void CPauseScreen::ReadInput() {
 		this->timers[0].count = 0;
 		this->timers[0].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickY <= -0.5f) {
+	if (g_activeControllerInput.lStickY <= -0.5f) {
 		if (this->timers[4].count == -1) {
 			this->timers[4].count = 0;
 			this->MoveCursorUp();
@@ -505,11 +505,11 @@ void CPauseScreen::ReadInput() {
 		this->timers[4].delay = 15;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x2000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x2000) {
 		this->MoveCursorDown();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x2000) {
+	if (g_activeControllerInput.heldButtonMask & 0x2000) {
 		if (++this->timers[1].count > this->timers[1].delay) {
 			this->MoveCursorDown();
 			this->timers[1].count = 0;
@@ -522,7 +522,7 @@ void CPauseScreen::ReadInput() {
 		this->timers[1].count = 0;
 		this->timers[1].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickY >= 0.5f) {
+	if (g_activeControllerInput.lStickY >= 0.5f) {
 		if (this->timers[5].count == -1) {
 			this->timers[5].count = 0;
 			this->MoveCursorDown();
@@ -541,11 +541,11 @@ void CPauseScreen::ReadInput() {
 		this->timers[5].delay = 15;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x4000) {
 		this->MoveCursorLeft();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x4000) {
+	if (g_activeControllerInput.heldButtonMask & 0x4000) {
 		if (++this->timers[3].count > this->timers[3].delay) {
 			this->MoveCursorLeft();
 			this->timers[3].count = 0;
@@ -558,7 +558,7 @@ void CPauseScreen::ReadInput() {
 		this->timers[3].count = 0;
 		this->timers[3].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickX <= -0.5f) {
+	if (g_activeControllerInput.lStickX <= -0.5f) {
 		if (this->timers[7].count == -1) {
 			this->timers[7].count = 0;
 			this->MoveCursorLeft();
@@ -577,11 +577,11 @@ void CPauseScreen::ReadInput() {
 		this->timers[7].delay = 15;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x8000) {
 		this->MoveCursorRight();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x8000) {
+	if (g_activeControllerInput.heldButtonMask & 0x8000) {
 		if (++this->timers[2].count > this->timers[2].delay) {
 			this->MoveCursorRight();
 			this->timers[2].count = 0;
@@ -594,7 +594,7 @@ void CPauseScreen::ReadInput() {
 		this->timers[2].count = 0;
 		this->timers[2].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickX >= 0.5f) {
+	if (g_activeControllerInput.lStickX >= 0.5f) {
 		if (this->timers[6].count == -1) {
 			this->timers[6].count = 0;
 			this->MoveCursorRight();
@@ -613,12 +613,12 @@ void CPauseScreen::ReadInput() {
 		this->timers[6].delay = 15;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x100) {
-		this->PreviousToggle();
+	if (g_activeControllerInput.pressedButtonMask & 0x100) {
+		this->PreviousMap();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x200) {
-		this->NextToggle();
+	if (g_activeControllerInput.pressedButtonMask & 0x200) {
+		this->NextMap();
 	}
 }
 

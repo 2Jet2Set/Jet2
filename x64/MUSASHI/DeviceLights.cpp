@@ -29,13 +29,13 @@ UINT __fastcall ClassifySphere(D3DVECTOR4 * sphere) {
 	} else {
 		if (!(y - r * g_viewVolume[0][0] < z * g_viewVolume[0][1])) return 0;
 	}
-	return z - r < g_someMin ? 2 : 1;
+	return z - r < g_viewNearZ ? 2 : 1;
 }
 
 // Address: 0x00153C50
 // Slot 0x9C: visibility of a view-space sphere, 0 outside the clip distances
 UINT __stdcall CMGameGL::SphereVisibility(D3DVECTOR4 * sphere) {
-	if (sphere->z + sphere->w <= g_someMin || sphere->z - sphere->w >= g_someMax) {
+	if (sphere->z + sphere->w <= g_viewNearZ || sphere->z - sphere->w >= g_viewFarZ) {
 		return 0;
 	}
 	return ClassifySphere(sphere);
@@ -46,7 +46,7 @@ UINT __stdcall CMGameGL::SphereVisibility(D3DVECTOR4 * sphere) {
 UINT __stdcall CMGameGL::WorldSphereVisibility(D3DVECTOR4 * sphere) {
 	TransformVertex(&g_viewSphere.x, &sphere->x);
 	g_viewSphere.w = sphere->w;
-	if (g_viewSphere.z + sphere->w <= g_someMin || g_viewSphere.z - sphere->w >= g_someMax) {
+	if (g_viewSphere.z + sphere->w <= g_viewNearZ || g_viewSphere.z - sphere->w >= g_viewFarZ) {
 		return 0;
 	}
 	return ClassifySphere(&g_viewSphere);
@@ -72,7 +72,7 @@ UINT __fastcall IsPointInView(D3DVECTOR4 * point) {
 // Address: 0x00153DB0
 // Slot 0x98: visibility of a view-space point
 UINT __stdcall CMGameGL::PointVisibility(D3DVECTOR4 * point) {
-	if (point->z <= g_someMin || point->z >= g_someMax) {
+	if (point->z <= g_viewNearZ || point->z >= g_viewFarZ) {
 		return 0;
 	}
 	return IsPointInView(point);
@@ -82,7 +82,7 @@ UINT __stdcall CMGameGL::PointVisibility(D3DVECTOR4 * point) {
 // Slot 0xA0: the same for a world-space point
 UINT __stdcall CMGameGL::WorldPointVisibility(D3DVECTOR4 * point) {
 	TransformVertex(&g_viewPoint.x, &point->x);
-	if (g_viewPoint.z <= g_someMin || g_viewPoint.z >= g_someMax) {
+	if (g_viewPoint.z <= g_viewNearZ || g_viewPoint.z >= g_viewFarZ) {
 		return 0;
 	}
 	return IsPointInView(&g_viewPoint);
@@ -90,20 +90,20 @@ UINT __stdcall CMGameGL::WorldPointVisibility(D3DVECTOR4 * point) {
 
 // Address: 0x00154130
 // Slot 0x90: projects a view-space point to the screen
-void __stdcall CMGameGL::projectHomogeneous(float * out, D3DVECTOR * v) {
+void __stdcall CMGameGL::ProjectToScreen(float * out, D3DVECTOR * v) {
 	float rz = RcpSS(v->z);
-	out[0] = v->x * rz * g_someHomogeneousScalingFactorX + g_viewportCentreX;
-	out[1] = v->y * rz * g_someHomogeneousScalingFactorY + g_viewportCentreY;
+	out[0] = v->x * rz * g_viewportScaleX + g_viewportCentreX;
+	out[1] = v->y * rz * g_viewportScaleY + g_viewportCentreY;
 }
 
 // Address: 0x00154180
 // Slot 0x94: screen position and depth to view space
-void __stdcall CMGameGL::UnprojectHomogeneous(float * out, float * position, float size) {
-	float x = (position[0] - g_viewportCentreX) * size * RcpSS(g_someHomogeneousScalingFactorX);
-	float y = (position[1] - g_viewportCentreY) * size * RcpSS(g_someHomogeneousScalingFactorY);
+void __stdcall CMGameGL::UnprojectFromScreen(float * out, float * position, float depth) {
+	float x = (position[0] - g_viewportCentreX) * depth * RcpSS(g_viewportScaleX);
+	float y = (position[1] - g_viewportCentreY) * depth * RcpSS(g_viewportScaleY);
 	out[0] = x;
 	out[1] = y;
-	out[2] = size;
+	out[2] = depth;
 }
 
 // Address: 0x00154250

@@ -25,6 +25,8 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
 
     static native void nativeTouch(int buttons, int lx, int ly, int rx, int ry);
     static native void nativeDrag(float down);   // in screen heights, for scrolling the chat while a line is typed
+    static native void nativeShown(boolean shown, float keyboard);   // the keyboard's height, in screen heights
+    static native boolean nativeMenu();
 
     private static class Button {
         final int id;
@@ -43,17 +45,18 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
     }
 
     private static final int WHITE = 0xFFFFFF;
+    private static final float TOP = 0.07f;
     private static final Button[] BUTTONS = {
         // right thumb: face buttons named as in the game's hints, the others by what they do
-        new Button(A, "A", -0.17f, 0.80f, 0.105f, 0x7AD04A), new Button(B, "B", -0.115f, 0.56f, 0.080f, 0xE8503A),
+        new Button(A, "A", -0.17f, 0.80f, 0.105f, 0x7AD04A), new Button(B, "B", -0.115f, 0.575f, 0.080f, 0xE8503A),
         new Button(X, "X", -0.40f, 0.86f, 0.080f, 0x4A90E8), new Button(Y, "Y", -0.345f, 0.635f, 0.080f, 0xF2C230),
-        new Button(RT, "SPRAY", -0.33f, 0.39f, 0.085f, WHITE), new Button(L3, "SHUFFLE", -0.56f, 0.70f, 0.080f, WHITE),
-        new Button(LT, "CAM", -0.11f, 0.32f, 0.070f, WHITE),
-        // along the top: free camera, HUD and next song (host/input.cpp), then Back, chat, Start
-        new Button(LB, "FLY", 0.40f, 0.08f, 0.050f, WHITE), new Button(RB, "HUD", 0.54f, 0.08f, 0.050f, WHITE),
-        new Button(R3, "SONG", 0.68f, 0.08f, 0.050f, WHITE),
-        new Button(BACK, "BACK", -0.37f, 0.08f, 0.050f, WHITE), new Button(CHAT, "CHAT", -0.23f, 0.08f, 0.050f, WHITE),
-        new Button(START, "START", -0.09f, 0.08f, 0.050f, WHITE),
+        new Button(RT, "SPRAY", -0.33f, 0.42f, 0.085f, WHITE), new Button(L3, "SHUFFLE", -0.56f, 0.70f, 0.080f, WHITE),
+        new Button(LT, "CAM", -0.115f, 0.425f, 0.058f, WHITE),
+        // along the top, left of the game's gauges: free camera, HUD and next song (host/input.cpp), then Back, chat, Start
+        new Button(LB, "FLY", 5, TOP, 0.046f, WHITE), new Button(RB, "HUD", 4, TOP, 0.046f, WHITE),
+        new Button(R3, "SONG", 3, TOP, 0.046f, WHITE),
+        new Button(BACK, "BACK", 2, TOP, 0.046f, WHITE), new Button(CHAT, "CHAT", 1, TOP, 0.046f, WHITE),
+        new Button(START, "START", 0, TOP, 0.046f, WHITE),
     };
     private static final float PAD_X = 0.16f, PAD_Y = 0.21f, PAD_R = 0.11f, STICK_R = 0.16f;
 
@@ -63,6 +66,8 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
     private float moveX, moveY, moveToX, moveToY, lookX, lookY;
     private int padBits;
     private boolean moving, shown = true, chatDown, startHeld;
+    private boolean menu = true;   // the D-pad is only there in menus: in play the score and the race are in its place
+    private float keyboard;
     private boolean pad, always = true;   // pad: a gamepad is connected; always: a touch still brings the controls back
 
     public TouchPad(Context context) {
@@ -88,10 +93,36 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
         super.onAttachedToWindow();
         input.registerInputDeviceListener(this, null);
         lookForPads();
+        watch.run();
+    }
+
+    private final Runnable watch = new Runnable() {
+        @Override
+        public void run() {
+            if (menu != nativeMenu()) {
+                menu = !menu;
+                if (!menu) padBits = 0;
+                send();
+                invalidate();
+            }
+            postDelayed(this, 100);
+        }
+    };
+
+    @Override
+    public android.view.WindowInsets onApplyWindowInsets(android.view.WindowInsets insets) {
+        float covered = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom / (float) Math.max(getHeight(), 1);
+        if (covered != keyboard) {
+            keyboard = covered;
+            release();
+            invalidate();
+        }
+        return super.onApplyWindowInsets(insets);
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(watch);
         input.unregisterInputDeviceListener(this);
         super.onDetachedFromWindow();
     }
@@ -127,13 +158,20 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
         send();
     }
 
-    private float cx(Button b) { return b.x < 0 ? getWidth() + b.x * getHeight() : b.x * getHeight(); }
+    // the top row's x counts from its right end, and it closes up on a narrow screen
+    private float cx(Button b) {
+        float w = getWidth(), h = Math.max(getHeight(), 1);
+        float gauges = w / h < 1.45f ? 0.52f : 0.47f;
+        if (b.y == TOP) return w - (gauges + (b.x + 0.5f) * Math.min(0.12f, (w / h - gauges - 0.02f) / 6)) * h;
+        return b.x < 0 ? w + b.x * h : b.x * h;
+    }
 
     private int find(float x, float y) {
+        if (keyboard > 0) return LOOK;
         float h = getHeight();
         for (Button b : BUTTONS)
             if (Math.hypot(x - cx(b), y - b.y * h) < b.r * h * 1.15f) return b.id;
-        if (Math.hypot(x - PAD_X * h, y - PAD_Y * h) < PAD_R * h * 1.1f) return PAD;
+        if (menu && Math.hypot(x - PAD_X * h, y - PAD_Y * h) < PAD_R * h * 1.1f) return PAD;
         return x < getWidth() / 2f ? MOVE : LOOK;
     }
 
@@ -152,6 +190,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
     private static int axis(float v) { return Math.round(Math.max(-1, Math.min(1, v)) * 32767); }
 
     private void send() {
+        nativeShown(shown, keyboard);
         int buttons = padBits | (startHeld ? 1 << START : 0);
         boolean chat = false;
         for (int id : what) {
@@ -264,7 +303,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!shown) return;
+        if (!shown || keyboard > 0) return;
         float h = getHeight();
         for (Button b : BUTTONS) {
             boolean down = false;
@@ -275,9 +314,9 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
             paint.setTextSize(b.r * h * Math.min(0.9f, 2.3f / b.label.length()));
             canvas.drawText(b.label, cx(b), b.y * h - (paint.ascent() + paint.descent()) / 2, paint);
         }
-        circle(canvas, PAD_X * h, PAD_Y * h, PAD_R * h, WHITE, false);
+        if (menu) circle(canvas, PAD_X * h, PAD_Y * h, PAD_R * h, WHITE, false);
         int[] bits = { RIGHT, DOWN, LEFT, UP };
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; menu && i < 4; i++) {
             double turn = Math.PI / 2 * i;
             circle(canvas, PAD_X * h + (float) Math.cos(turn) * PAD_R * h * 0.62f, PAD_Y * h + (float) Math.sin(turn) * PAD_R * h * 0.62f,
                    PAD_R * h * 0.24f, WHITE, (padBits & 1 << bits[i]) != 0);

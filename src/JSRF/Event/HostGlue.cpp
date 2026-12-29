@@ -33,6 +33,8 @@ float HudDx(int side) {
 	if (HostHudAway() > 0.0f) return (float)side * HostHudAway();
 	return HostPlayerViews() > 1 ? 0.0f : (float)side * HostHudX(1);
 }
+extern "C" float HostTouchRoom(void);
+float HudClearOfTouch(float dx) { return dx - HostTouchRoom(); }
 float HudDy(int end) { return HostPlayerViews() > 1 ? 0.0f : (float)end * HostHudY(); }
 
 // The action being drawn, or 0 for the game's own draws (host/device.cpp)
@@ -127,15 +129,15 @@ extern "C" int HostTalkInside(int n, const float * point) {
 	TalkCharacterNode * node = TalkNode(n);
 	if (!node) return 0;
 	D3DVECTOR p = { point[0], point[1], point[2] };
-	if (!node->character.boundsOnly_MAYBE && someVecsDirectionCheck(&p, node->character.bounds2)) return 2;
-	return someVecsDirectionCheck(&p, node->character.bounds) ? 1 : 0;
+	if (!node->character.boundsOnly && IsInVolume(&p, node->character.bounds2)) return 2;
+	return IsInVolume(&p, node->character.bounds) ? 1 : 0;
 }
 
 // Mission file number of the character the first player can talk to with the right trigger, -1 if none
 #include "../Player/CPlayer.hpp"
 extern "C" int HostTalkOffered(void) {
 	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
-	if (!p || !p->talkTrigger.touched_MAYBE) return -1;
+	if (!p || !p->talkTrigger.canTalk) return -1;
 	// the trigger doesn't record whose box it touched, so find the one the player is in
 	float at[3] = { p->position.x, p->position.y, p->position.z };
 	int n = 0;

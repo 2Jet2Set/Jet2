@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.10.5 (2026-12-29)
+
+**New**
+
+- Android: keep the game on an SD card, and share your log from the launcher.
+- The title menu and the L and R buttons are in HD in French, German, Spanish and Italian.
+- Windows: if your graphics card doesn't support Vulkan, Jet2 now falls back to DirectX 11, which works on DirectX 10 cards too, instead of not starting. Everyone else still gets Vulkan.
+- Linux: Jet2 now works on older systems too, back to 2022.
+
+**Fixed**
+
+- Android: the HUD and the chat stay clear of the touch controls, and closing the keyboard no longer locks you out.
+- Boosting no longer washes out the picture or hides the speed bar.
+- The pause map, the Garage's speakers, Clutch's ear and the Jet Tech score look right again.
+- Races: nobody creeps over the line, is hurt before the start or can be knocked out after finishing, and cans come back faster.
+- Bombs and mines from very tall characters no longer start high up.
+- Custom songs play in Tokyo Underground.
+- Your own graffiti show in a new game and with Start In.
+- Start In: the police, rivals and scenes come in missions entered from inside a stage.
+- Handbrakes and pedals no longer move the menus.
+- Messages wait for the voice before them.
+- The settings and the online menu stay on screen on slow PCs.
+- Jet2 tells you why it can't start.
+
+## v0.10.4 (2026-12-26)
+
+- Fixed: after the credits, the game went to a Flag match or a black screen. Now you see the last scene and can save your finished game.
+- If this happened to you, load your last save and beat the last boss again.
+
+## v0.10.3 (2026-12-24)
+
+- Fixed: the game froze if a character's voice file was missing from your game folder, even when it was another player online who had that character. Now they just have no voice.
+
 ## v0.10.2 (2026-12-23)
 
 - Fixed: online, your voice mods played for other players too. Now they're only for you.
@@ -7,12 +40,10 @@
 - Fixed: if you were tagged out, you dropped dead when your next Tagger's Tag began.
 - Fixed: bombs and mines did nothing to other players in Tagger's Tag and in Showa, Raden and Tsuzura Park.
 - Fixed: in Tagger's Tag, you could fall forever out of a park's doorway.
-- 0.10.0 and 0.10.1 players can still play with you.
 
 ## v0.10.1 (2026-12-23)
 
 - Fixed: online, your own character mod could still show on other players, if it only repainted the character or changed the model a little. Now everyone shows in their own mod, or as the normal character.
-- 0.10.0 players can still play with you.
 
 ## v0.10.0 (2026-12-23)
 
@@ -69,7 +100,6 @@
 
 - Online: the Site of Tokyo Line is open. Go in from the Skyscraper District, or type /go tokyoline.
 - Fixed: the online doors put you in the wrong place in the next stage.
-- 0.9.26 and 0.9.27 players can still play with you.
 
 ## v0.9.27 (2026-12-23)
 
@@ -86,7 +116,6 @@
 - Fixed: the Mac game crashed at start in French, German, Spanish and Italian.
 - Fixed: Start In did nothing without the launcher.
 - Fixed: a damaged shader file froze or crashed the game.
-- 0.9.26 players can still play with you.
 
 ## v0.9.26 (2026-12-22)
 
@@ -99,7 +128,6 @@
 ## v0.9.25 (2026-12-21)
 
 - Fixed: the speed meter did not show in online races and Tagger's Tag.
-- 0.9.24 players can still play with you.
 
 ## v0.9.24 (2026-12-21)
 
@@ -110,7 +138,6 @@
 
 - Fixed: Discord did not show the game on Windows and Linux.
 - Online: everyone has all three gangs from the start, each with its own cash and characters.
-- 0.9.21 and 0.9.22 players can still play with you.
 
 ## v0.9.22 (2026-12-21)
 
@@ -120,14 +147,12 @@
 - Apps made with Make Android App update themselves. Make the app once more with this version first.
 - Fixed: custom music did not play on Android, Mac and Linux.
 - Fixed: the Android launcher was black after coming back to it.
-- 0.9.21 players can still play with you.
 
 ## v0.9.21 (2026-12-21)
 
 - Online: everyone sees your character mod's model, not just its repaints. Up to 12 different models show at once.
 - Fixed: some character mods could crash the game.
 - Fixed: loading graffiti at startup could crash the game.
-- 0.9.20 players can still play with you. They see your normal character.
 
 ## v0.9.20 (2026-12-21)
 

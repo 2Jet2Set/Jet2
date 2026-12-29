@@ -277,3 +277,28 @@ def dxc():
         build(DXC_SOURCE, folder, *DXC_OPTIONS, *for_mac(), targets=('dxcompiler', 'llvm-tblgen', 'clang-tblgen'))
     dxc_source()
     return kept(DXC_SOURCE / 'build', f'{DXC[1]} {DEPLOYMENT} relative', make) / 'lib/libdxcompiler.dylib'
+
+
+def for_linux():
+    """cmake flags for a Linux library that runs on old systems (host/posix/glibc_compat.h)."""
+    root, clang = LOCAL / 'sysroot-linux-x64', llvm() / 'bin/clang'
+    flags = f'--sysroot={root} -include {PORT / "host/posix/glibc_compat.h"}'
+    tools = mingw() / 'bin'
+    return ['-DCMAKE_SYSTEM_NAME=Linux', '-DCMAKE_SYSTEM_PROCESSOR=x86_64', f'-DCMAKE_C_COMPILER={clang}', f'-DCMAKE_CXX_COMPILER={clang}++',
+            '-DCMAKE_C_COMPILER_TARGET=x86_64-linux-gnu', '-DCMAKE_CXX_COMPILER_TARGET=x86_64-linux-gnu',
+            f'-DCMAKE_C_FLAGS={flags} {" ".join(RELATIVE)}', f'-DCMAKE_CXX_FLAGS={flags} {" ".join(RELATIVE)} -Wno-invalid-specialization -stdlib=libc++',
+            '-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -static-libstdc++ -static-libgcc -Wl,-s', '-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld',
+            f'-DCMAKE_AR={tools / "llvm-ar"}', f'-DCMAKE_RANLIB={tools / "llvm-ranlib"}',
+            f'-DCMAKE_FIND_ROOT_PATH={root}', '-DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER', '-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY', '-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY']
+
+
+def dxc_linux():
+    """Microsoft's own Linux release needs glibc 2.38."""
+    def make(folder):
+        print('building libdxcompiler.so', flush=True)
+        tools = dxc().parents[1] / 'bin'
+        build(DXC_SOURCE, folder / 'build', *DXC_OPTIONS, *for_linux(), f'-DLLVM_TABLEGEN={tools / "llvm-tblgen"}', f'-DCLANG_TABLEGEN={tools / "clang-tblgen"}',
+              '-DLLVM_HOST_TRIPLE=x86_64-linux-gnu', '-DHAVE_DECL_ARC4RANDOM=0', targets=('dxcompiler',))
+        shutil.copy2((folder / 'build/lib/libdxcompiler.so').resolve(), folder)
+        shutil.rmtree(folder / 'build')
+    return kept(LOCAL / 'dxc-linux-2.35', DXC[1], make) / 'libdxcompiler.so'

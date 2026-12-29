@@ -13,7 +13,7 @@ extern "C" void * __stdcall HostVirtualAlloc(void * address, SIZE_T bytes, DWORD
 }
 
 // Mission files in use, from CMission::WaitMssnBin and setupFromBin until the mission ends. Releasing one while its
-// mission runs is a bug (CMission::InitStage1 crashes), so log who did it.
+// mission runs is a bug (CMission::QueueStage1 crashes), so log who did it.
 extern "C" void HostLogStack(const char * why);   // host/log.cpp
 struct MissionFile { void * mission, * file; };
 static MissionFile s_missionFiles[4];

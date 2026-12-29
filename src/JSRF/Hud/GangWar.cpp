@@ -52,7 +52,7 @@ extern "C" int HostNetInEvent(void);   // host/online.cpp
 
 void NetGangHud() {
 	if (HostNetGraffitiId() == 0 || !HostInStory()) return;
-	if (g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN) == NULL) return;   // only while playing
+	if (g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN) == NULL) return;   // only while playing
 	if (g_lpActMan->GetAction((eACTID)0x1167) != NULL) return;
 	if (HostNetInEvent()) return;                                            // events have their own HUD
 	// In the corner above the health gauge, which starts at y 40
@@ -109,7 +109,7 @@ void NetGangMenu(CGraffitiMenu * menu, BOOL board) {
 			g_pMGameGLInterface->setTextureByIndex(stage, -1);
 		}
 	}
-	g_quadBatch->SetScale(1.51f, 0);
+	g_quadBatch->SetDepth(1.51f, 0);
 	for (int cell = 0; cell < 28; cell++) {
 		int tag = menu->tagType * 28 + cell;
 		if (!NetGraffitiLocked(tag)) continue;
@@ -118,13 +118,13 @@ void NetGangMenu(CGraffitiMenu * menu, BOOL board) {
 		ScreenVertex box[2] = { { x, y, colour, 0.0f, 0.0f, 0.0f }, { x + CELL_SIZE, y + CELL_SIZE, colour, 0.0f, 1.0f, 1.0f } };
 		g_quadBatch->DrawQuad(box, 1);
 	}
-	g_quadBatch->SetScale(5.0f, 0);
+	g_quadBatch->SetDepth(5.0f, 0);
 	int under = (menu->tagType * 4 + menu->row) * 7 + menu->column, cash = HostNetCash();
 	if (menu->row < 0 || menu->row > 3 || menu->column < 0 || menu->column > 6) return;
 	if (!NetGraffitiLocked(under)) return;   // already owned
 	if (cash >= HostNetTagPrice(under)) sprintf(text, "$$%d: confirm to buy   (you have $$%d)", HostNetTagPrice(under), cash);
 	else sprintf(text, "$$%d   (you have $$%d)", HostNetTagPrice(under), cash);
-	drawTextEx(48.0f, 400.0f, 1.0f, NetGraffitiLocked(under) ? 0xFFFFE040 : 0xFFFFFFFF, 0.7f, 0.7f, text);
+	drawTextNow(48.0f, 400.0f, 1.0f, NetGraffitiLocked(under) ? 0xFFFFE040 : 0xFFFFFFFF, 0.7f, 0.7f, text);
 }
 
 // A bar filled by part (0 to 1), used by Tagger's Tag (Mission/NetRace.cpp) for what's left of a player's back
@@ -136,14 +136,14 @@ void NetHudBar(float x, float y, float width, float height, float part, DWORD co
 		}
 	}
 	part = part < 0.0f ? 0.0f : part > 1.0f ? 1.0f : part;
-	g_quadBatch->SetScale(1.51f, 0);
+	g_quadBatch->SetDepth(1.51f, 0);
 	ScreenVertex back[2] = { { x - 1.0f, y - 1.0f, 0xC0000000, 0.0f, 0.0f, 0.0f }, { x + width + 1.0f, y + height + 1.0f, 0xC0000000, 0.0f, 1.0f, 1.0f } };
 	g_quadBatch->DrawQuad(back, 1);
 	if (part > 0.0f) {
 		ScreenVertex bar[2] = { { x, y, colour, 0.0f, 0.0f, 0.0f }, { x + width * part, y + height, colour, 0.0f, 1.0f, 1.0f } };
 		g_quadBatch->DrawQuad(bar, 1);
 	}
-	g_quadBatch->SetScale(5.0f, 0);
+	g_quadBatch->SetDepth(5.0f, 0);
 }
 
 void NetGraffitiBuy(int tag) {

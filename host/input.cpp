@@ -102,7 +102,7 @@ static bool s_keysLast = true;
 
 double HostGameSeconds();               // host/device.cpp
 // The menu for picking graffiti only reads the D-pad, so while it's open the arrows and WASD act as one too.
-// CGraffitiEditor::Exec0Default calls HostCrossMenu each tick (x64/edits.py).
+// CGraffitiPicker::Exec0Default calls HostCrossMenu each tick (x64/edits.py).
 static double s_crossMenu = -1.0;
 extern "C" void HostCrossMenu(void) { s_crossMenu = HostGameSeconds(); }
 

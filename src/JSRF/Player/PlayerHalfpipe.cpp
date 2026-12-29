@@ -1,18 +1,18 @@
-/* More of the player's halfpipe movement (see PlayerGrindView.cpp) */
+/* More of the player's halfpipe movement (see PlayerGrind.cpp) */
 
-#include "PlayerGrindView.hpp"
+#include "PlayerGrind.hpp"
 #include "PlayerTick.hpp"
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
 // Address: 0x00098760
-void CPlayer::SteerTowardsPipe(int turnRate) {
+void CPlayer::SteerDownhill(int turnRate) {
 	int target = this->downHeading;
 	this->angleY = TurnAngle(this->angleY, target, PlayerWhole(&PlayerTickOf(this)->turnRest, turnRate / 60));
 }
 
 // Address: 0x000987A0
-void CPlayer::ApproachContactRatio() {
+void CPlayer::ApproachSlopeRatio() {
 	float ratio = (float)this->slopeAngle;
 	if (this->slopeAngle < 0) {
 		ratio = ratio * -6.1035156e-05f;
@@ -20,40 +20,40 @@ void CPlayer::ApproachContactRatio() {
 		ratio = ratio * 6.1035156e-05f;
 	}
 	ratio = fmin(ratio, 1.0f);
-	this->contactRatio = Approach(this->contactRatio, ratio, (1.0f / 60.0f) * g_playerStep);
+	this->slopeRatio = Approach(this->slopeRatio, ratio, (1.0f / 60.0f) * g_playerStep);
 }
 
 // Address: 0x00098800
 // Moves the rail speed toward the target from the stick and boost, and limits it to the boost speed or the top skate
 // speed
-void CPlayer::UpdateRailSpeed() {
+void CPlayer::UpdateHalfpipeSpeed() {
 	float target = StickMagnitude();
 	float limit;
 	if (this->boostTimer > 0) {
-		target = target * this->params->boostRailSpeedScale + this->params->boostRailSpeedBase;
+		target = target * this->params->boostHalfpipeSpeedScale + this->params->boostHalfpipeSpeedBase;
 		limit = this->stats->move[this->invincible].boostSpeed;
 	} else {
-		target = target * this->params->railSpeedScale + this->params->railSpeedBase;
+		target = target * this->params->halfpipeSpeedScale + this->params->halfpipeSpeedBase;
 		limit = this->stats->move[this->invincible].maxSkateSpeed;
 	}
 	float rail;
 	if (g_playerStep == 1.0f) {
-		rail = (target - this->railSpeed_MAYBE) / this->stats->move[this->invincible].maxSkateSpeed * this->stats->move[this->invincible].skateAccel + this->railSpeed_MAYBE;
+		rail = (target - this->halfpipeSpeed) / this->stats->move[this->invincible].maxSkateSpeed * this->stats->move[this->invincible].skateAccel + this->halfpipeSpeed;
 	} else {
 		// a share of what is left per frame, compounded over the ticks like the skating speed
 		float k = this->stats->move[this->invincible].skateAccel / this->stats->move[this->invincible].maxSkateSpeed;
-		rail = (target - this->railSpeed_MAYBE) * (k > 0.0f && k < 1.0f ? PlayerApproach(k) : k * g_playerStep) + this->railSpeed_MAYBE;
+		rail = (target - this->halfpipeSpeed) * (k > 0.0f && k < 1.0f ? PlayerApproach(k) : k * g_playerStep) + this->halfpipeSpeed;
 	}
-	this->railSpeed_MAYBE = rail;
+	this->halfpipeSpeed = rail;
 	if (limit == 0.0f) {
 		if (rail < 0.0f) {
 			rail = -rail;
 		}
 		if (rail < this->stats->move[this->invincible].skateAccel) {
-			this->railSpeed_MAYBE = 0;
+			this->halfpipeSpeed = 0;
 		}
 	}
-	this->speedForwards = this->railBaseSpeed_MAYBE + this->railSpeed_MAYBE;
+	this->speedForwards = this->halfpipeBaseSpeed + this->halfpipeSpeed;
 	if (this->boostTimer == 0) {
 		if (this->speedForwards > limit) {
 			this->speedForwards = limit;
@@ -68,24 +68,24 @@ void CPlayer::UpdateRailSpeed() {
 void CPlayer::SaveHandplantAngles() {
 	this->handplantAngleX = this->angleX;
 	this->handplantAngleZ = this->angleZ;
-	this->handplantHeading_MAYBE = this->downHeading;
+	this->handplantDownHeading = this->downHeading;
 	this->handplantFacing = this->downHeading + 0x8000;
 	this->handplantAngleY = this->downHeading - AngleDiff(this->downHeading, this->angleY);
 }
 
 // Address: 0x00098970
 void CPlayer::SetPipeTurnLimit() {
-	this->pipeTurnSide_MAYBE = 0;
+	this->pipeTurnSide = 0;
 	if (this->angleFromUp > 0x1555) {
 		int back = this->downHeading + 0x8000;
 		this->pipeBackHeading = back;
 		int diff = AngleDiff(this->angleY, back);
 		if (diff < -0x222) {
-			this->pipeTurnSide_MAYBE = 1;
+			this->pipeTurnSide = 1;
 			return;
 		}
 		if (diff > 0x222) {
-			this->pipeTurnSide_MAYBE = 2;
+			this->pipeTurnSide = 2;
 		}
 	}
 }
@@ -93,7 +93,7 @@ void CPlayer::SetPipeTurnLimit() {
 // Address: 0x000989D0
 // Steers halfpipe skating towards the stick, turning less at higher speed, and keeps the angle within 0x4000 of the
 // pipe's
-void CPlayer::HalfpipeAirTricks() {
+void CPlayer::SteerHalfpipe() {
 	if (StickMagnitude() != 0.0f) {
 		float turn;
 		if (this->boostTimer > 0) {
@@ -127,7 +127,7 @@ void CPlayer::HalfpipeAirTricks() {
 			diff = AngleDiff(this->angleY, this->downHeading);
 		}
 		if (diff > 0x4000) {
-			switch (this->pipeTurnSide_MAYBE) {
+			switch (this->pipeTurnSide) {
 			case 1:
 				if (AngleDiff(this->angleY, this->pipeBackHeading) > 0) {
 					this->angleY = this->pipeBackHeading + 0x222;
@@ -142,7 +142,7 @@ void CPlayer::HalfpipeAirTricks() {
 		}
 	}
 	if (g_playerFrame) {
-		this->halfpipeFrame_MAYBE = (UINT)(this->halfpipeFrame_MAYBE + 1) % 0x78;
+		this->halfpipePushFrame = (UINT)(this->halfpipePushFrame + 1) % 0x78;
 	}
 }
 
@@ -152,13 +152,13 @@ void CPlayer::handplant() {
 	this->handplantFrames = 180;
 	this->handplantPhase = 0;
 	this->requestedAnimation = 120;
-	this->halfpipeSkating_MAYBE = 0;
+	this->leavingHandplant = 0;
 	this->angleX = this->handplantAngleX;
 	this->angleZ = this->handplantAngleZ;
 	this->angleY = this->handplantFacing;
 	playLongVoice();
-	ShowFlagPopup();
-	wallrideHandlplantScore();
+	ShowHandplantPopup();
+	wallrideHandplantScore();
 	this->handplantHeld = 1;
 	this->layersDisabled = 0;
 	this->movementState = MOVESTATE_HANDPLANT;
@@ -169,7 +169,7 @@ void CPlayer::UpdateHandplantFrame() {
 	PlaceBackTag();
 	UpdateTalkTrigger(0);
 	SetupSphereQuery();
-	if (this->handplantHeld != 0 && !(getInputMask_MAYBE() & 0x10)) {
+	if (this->handplantHeld != 0 && !(GetButtons() & 0x10)) {
 		this->handplantHeld = 0;
 	}
 }
@@ -180,44 +180,44 @@ void CPlayer::UpdateHalfpipeAirState() {
 	int second;
 	if (g_playerFrame) {
 		TakePickups();
-		spray_MAYBE();
+		Spray();
 		FollowTagStamina();
 	}
 	int kind = FindPriorityContact(&first, &second);
-	UINT buttons = (BYTE)getInputMask_MAYBE();
+	UINT buttons = (BYTE)GetButtons();
 	int angle = 0;
-	int turn = MovePipeAir(&angle, buttons >> 4 & 1);
+	int result = MovePipeAir(&angle, buttons >> 4 & 1);
 	if (g_halfpipeAirContactMethods[kind] != NULL && (this->*g_halfpipeAirContactMethods[kind])(first, *(float *)&second)) {
 		return;
 	}
-	if (g_halfpipeTurnMethods[turn] != NULL) {
-		(this->*g_halfpipeTurnMethods[turn])(angle);
+	if (g_halfpipeAirMoveResultMethods[result] != NULL) {
+		(this->*g_halfpipeAirMoveResultMethods[result])(angle);
 	}
 }
 
 // Address: 0x00098D80
-void CPlayer::DispatchHalfpipeAir0(int index) {
+void CPlayer::DispatchHalfpipeJumpInAir(int index) {
 	(this->*g_halfpipeItemMethods[index])();
 }
 
 // Address: 0x00098D90
-void CPlayer::DispatchHalfpipeAir1(int index) {
+void CPlayer::DispatchHalfpipeJumpOnGround(int index) {
 	(this->*g_halfpipeLandingMethods[index])();
 }
 
 // Address: 0x00098DA0
-void CPlayer::DispatchHalfpipeAir2(int index) {
+void CPlayer::DispatchHalfpipeJumpOnRail(int index) {
 	(this->*g_halfpipeGrindMethods[index])();
 }
 
 // Address: 0x00098DB0
-void CPlayer::DispatchHalfpipeAir3(int index) {
-	(this->*g_halfpipeWallrideMethods_MAYBE[index])();
+void CPlayer::DispatchHalfpipeJumpOnWall(int index) {
+	(this->*g_halfpipeWallrideMethods[index])();
 }
 
 // Address: 0x00098DC0
 int CPlayer::StartGrindAtVerticalSpeed() {
-	this->speedForwards = this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed;
+	this->speedForwards = this->verticalSpeed < 0.0f ? -this->verticalSpeed : this->verticalSpeed;
 	grind(0);
 	return 1;
 }
@@ -225,74 +225,74 @@ int CPlayer::StartGrindAtVerticalSpeed() {
 // Address: 0x00098DF0
 // Air tricks of the halfpipe jump, from the buttons or, for a computer player, comboList. Two can be chained in the
 // frames airTrickFirst to airTrickLast. airState follows the height lost since airStartY.
-void CPlayer::UpdateAirTricks() {
+void CPlayer::UpdateHalfpipeAir() {
 	BOOL expired = FALSE;
-	if (this->airTrickPlaying_MAYBE != 0 && this->animationDone != 0) {
+	if (this->airTrickPlaying != 0 && this->animationDone != 0) {
 		this->requestedAnimation = 0x7E;
 	}
-	BOOL hit = FALSE;
-	BOOL miss = FALSE;
-	if (g_playerFrame && this->comboList != NULL && parentStateIsFour() && this->airComboTimer >= this->minAirComboTime_MAYBE) {
+	BOOL yTrick = FALSE;
+	BOOL xTrick = FALSE;
+	if (g_playerFrame && this->comboList != NULL && IsComputerPlayer() && this->airComboTimer >= this->minAirComboTime) {
 		ComboList * list = this->comboList;
 		UINT index = this->comboIndex;
 		if (index < list->count) {
 			if (list->values[index] != 0) {
-				hit = TRUE;
+				yTrick = TRUE;
 			} else {
-				miss = TRUE;
+				xTrick = TRUE;
 			}
 			this->comboIndex = index + 1;
 		}
 	}
-	if (((getInputMask_MAYBE() & 0x100000) || miss) && this->consecutiveAirTricks_MAYBE != 0) {
-		if (this->airComboTimer < this->minAirComboTime_MAYBE || this->airComboTimer > this->maxAirComboTime_MAYBE) {
+	if (((GetButtons() & 0x100000) || xTrick) && this->airComboOpen != 0) {
+		if (this->airComboTimer < this->minAirComboTime || this->airComboTimer > this->maxAirComboTime) {
 			PlayTrickFail();
-			this->consecutiveAirTricks_MAYBE = 0;
-		} else {
-			this->currentAnimation = this->airAnim;
-			int node = NextYTrickAnimation();
-			this->airAnim = node;
-			this->requestedAnimation = node;
-			ShowAnimationPopup(node);
-			airScore(2);
-			new CPickupEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
-			playLongVoice();
-			this->airComboTimer = 0;
-			this->minAirComboTime_MAYBE = 0x2D;
-			this->maxAirComboTime_MAYBE = 0x44;
-			this->airAnim = 0x6A;
-			this->airXTricks++;
-			this->airTricks++;
-		}
-	}
-	if (((getInputMask_MAYBE() & 0x80000) || hit) && this->consecutiveAirTricks_MAYBE != 0) {
-		if (this->airComboTimer < this->minAirComboTime_MAYBE || this->airComboTimer > this->maxAirComboTime_MAYBE) {
-			PlayTrickFail();
-			this->consecutiveAirTricks_MAYBE = 0;
+			this->airComboOpen = 0;
 		} else {
 			this->currentAnimation = this->airAnim;
 			int node = NextXTrickAnimation();
 			this->airAnim = node;
 			this->requestedAnimation = node;
-			ShowAnimationPopup(node);
+			ShowAirTrickPopup(node);
+			airScore(2);
+			new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
+			playLongVoice();
+			this->airComboTimer = 0;
+			this->minAirComboTime = 0x2D;
+			this->maxAirComboTime = 0x44;
+			this->airAnim = 0x6A;
+			this->airXTricks++;
+			this->airTricks++;
+		}
+	}
+	if (((GetButtons() & 0x80000) || yTrick) && this->airComboOpen != 0) {
+		if (this->airComboTimer < this->minAirComboTime || this->airComboTimer > this->maxAirComboTime) {
+			PlayTrickFail();
+			this->airComboOpen = 0;
+		} else {
+			this->currentAnimation = this->airAnim;
+			int node = NextYTrickAnimation();
+			this->airAnim = node;
+			this->requestedAnimation = node;
+			ShowAirTrickPopup(node);
 			airScore(3);
 			playLongVoice();
 			this->airComboTimer = 0;
-			this->minAirComboTime_MAYBE = 0x3E;
-			this->maxAirComboTime_MAYBE = 0x57;
-			new CPickupEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
+			this->minAirComboTime = 0x3E;
+			this->maxAirComboTime = 0x57;
+			new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
 			this->airAnim = 0x6A;
 			this->airYTricks++;
 			this->airTricks++;
 		}
 	}
-	if (this->airTrickPlaying_MAYBE != 0 && g_playerFrame && ++this->airComboTimer > this->maxAirComboTime_MAYBE) {
-		this->airTrickPlaying_MAYBE = 0;
+	if (this->airTrickPlaying != 0 && g_playerFrame && ++this->airComboTimer > this->maxAirComboTime) {
+		this->airTrickPlaying = 0;
 		expired = TRUE;
 	}
 	switch (this->airState) {
 	case 0:
-		if (this->animationDone == 0 || this->airTrickPlaying_MAYBE != 0) {
+		if (this->animationDone == 0 || this->airTrickPlaying != 0) {
 			break;
 		}
 		if (!expired) {
@@ -313,7 +313,7 @@ void CPlayer::UpdateAirTricks() {
 			this->airStartY = this->position.y;
 			this->requestedAnimation = 0x9C;
 			this->airState = 3;
-			StartLoopSound();
+			StartFallVoice();
 		}
 		break;
 	case 3:
@@ -324,15 +324,15 @@ void CPlayer::UpdateAirTricks() {
 		}
 		break;
 	}
-	this->someSpeed = this->someSpeed - this->fallStep * g_playerStep;
+	this->verticalSpeed = this->verticalSpeed - this->fallStep * g_playerStep;
 	float fastest = -this->stats->maxFallSpeed;
-	if (this->someSpeed < fastest) {
-		this->someSpeed = fastest;
+	if (this->verticalSpeed < fastest) {
+		this->verticalSpeed = fastest;
 	} else {
 		// the speed changes before the move here, so this tick's move (MovePipeAir) takes the correction
 		PlayerTickOf(this)->fallAdd = PlayerFallAdd(this->fallStep, -1.0f);
 	}
-	if ((this->someSpeed < 0.0f ? -this->someSpeed : this->someSpeed) < this->halfpipeMinSpeed_MAYBE) {
+	if ((this->verticalSpeed < 0.0f ? -this->verticalSpeed : this->verticalSpeed) < this->halfpipeMinRiseSpeed) {
 		int turn = AngleDiff(this->halfpipeAirYaws[0], this->halfpipeAirYaws[1]);
 		this->angleY = (int)(turn * this->airTurnBlend) + this->halfpipeAirYaws[0];
 		this->airTurnBlend = this->airTurnBlend + (1.0f / 60.0f) * g_playerStep;
@@ -341,8 +341,8 @@ void CPlayer::UpdateAirTricks() {
 		}
 	}
 	fastest = -this->stats->maxFallSpeed;
-	if (this->someSpeed < fastest) {
-		this->someSpeed = fastest;
+	if (this->verticalSpeed < fastest) {
+		this->verticalSpeed = fastest;
 	}
 	if (this->position.y > this->airTop) {
 		this->airTop = this->position.y;
@@ -350,11 +350,11 @@ void CPlayer::UpdateAirTricks() {
 }
 
 // Address: 0x0020E554
-PlayerAngleMethod g_halfpipeTurnMethods[4] = {
-	&CPlayer::DispatchHalfpipeAir0,
-	&CPlayer::DispatchHalfpipeAir1,
-	&CPlayer::DispatchHalfpipeAir2,
-	&CPlayer::DispatchHalfpipeAir3
+PlayerAngleMethod g_halfpipeAirMoveResultMethods[4] = {
+	&CPlayer::DispatchHalfpipeJumpInAir,
+	&CPlayer::DispatchHalfpipeJumpOnGround,
+	&CPlayer::DispatchHalfpipeJumpOnRail,
+	&CPlayer::DispatchHalfpipeJumpOnWall
 };
 
 
@@ -372,14 +372,14 @@ PlayerMethod g_halfpipeItemMethods[8] = {
 
 // Address: 0x0020E584
 PlayerMethod g_halfpipeLandingMethods[8] = {
-	(PlayerMethod)&CPlayer::ResolveLanding,
-	(PlayerMethod)&CPlayer::ResolveLanding,
-	(PlayerMethod)&CPlayer::ResolveLanding,
-	(PlayerMethod)&CPlayer::ResolveLanding,
-	(PlayerMethod)&CPlayer::ResolveLanding,
-	(PlayerMethod)&CPlayer::ResolveLanding,
-	(PlayerMethod)&CPlayer::ResolveLanding,
-	(PlayerMethod)&CPlayer::ResolveLanding
+	(PlayerMethod)&CPlayer::ResolveHalfpipeLanding,
+	(PlayerMethod)&CPlayer::ResolveHalfpipeLanding,
+	(PlayerMethod)&CPlayer::ResolveHalfpipeLanding,
+	(PlayerMethod)&CPlayer::ResolveHalfpipeLanding,
+	(PlayerMethod)&CPlayer::ResolveHalfpipeLanding,
+	(PlayerMethod)&CPlayer::ResolveHalfpipeLanding,
+	(PlayerMethod)&CPlayer::ResolveHalfpipeLanding,
+	(PlayerMethod)&CPlayer::ResolveHalfpipeLanding
 };
 
 // Address: 0x0020E5A4
@@ -395,7 +395,7 @@ PlayerMethod g_halfpipeGrindMethods[8] = {
 };
 
 // Address: 0x0020E5C4
-PlayerMethod g_halfpipeWallrideMethods_MAYBE[8] = {
+PlayerMethod g_halfpipeWallrideMethods[8] = {
 	(PlayerMethod)&CPlayer::UseItemWithoutButton,
 	(PlayerMethod)&CPlayer::UseItemWithoutButton,
 	(PlayerMethod)&CPlayer::UseItemWithoutButton,

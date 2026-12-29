@@ -18,15 +18,15 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.LinkedList;
 
-// Shows the mods folder in the Files app and in other apps' file dialogs. A document's id is its path from the app's
-// folder, like mods/skins/Beat/2.png.
+// Shows the mods folder in the Files app and in other apps' file dialogs, and hands over the logs the player shares.
+// A document's id is its path from the app's folder, like mods/skins/Beat/2.png.
 public class ModsProvider extends DocumentsProvider {
     static final String AUTHORITY = "org.jet2set.jet2.mods", ROOT = "mods";
     private static final String[] ROOT_COLUMNS = { Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_ICON, Root.COLUMN_FLAGS };
     private static final String[] COLUMNS = { Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
         Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS };
 
-    private static File home(Context context) {
+    static File home(Context context) {
         File home = context.getExternalFilesDir(null);
         return home == null ? context.getFilesDir() : home;
     }
@@ -39,7 +39,7 @@ public class ModsProvider extends DocumentsProvider {
         File file = new File(home(getContext()), id);
         try {
             String root = new File(home(getContext()), ROOT).getCanonicalPath(), path = file.getCanonicalPath();
-            if (!path.equals(root) && !path.startsWith(root + "/")) throw new FileNotFoundException(id);
+            if (!path.equals(root) && !path.startsWith(root + "/") && !id.matches("(logs/)?jsrf[^/]*\\.log")) throw new FileNotFoundException(id);
         } catch (IOException e) {
             throw new FileNotFoundException(id);
         }

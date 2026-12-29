@@ -6,13 +6,13 @@
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
 // Address: 0x000A07C0
-void CPlayer::UpdateSkateMove() {
+void CPlayer::UpdateSkateState() {
 	int first;
 	int second;
 	int angle;
 	if (g_playerFrame) {
 		TakePickups();
-		spray_MAYBE();
+		Spray();
 		FollowTagStamina();
 		Bump();
 	}
@@ -25,42 +25,44 @@ void CPlayer::UpdateSkateMove() {
 	}
 	tick->skateSteps += g_playerStep;
 	tick->skated = 2;
-	int turn = MoveStep(&angle, NULL);
-	if ((UINT)CountSetEntries() >= 3) {
+	int result = MoveStep(&angle, NULL);
+	if ((UINT)CountHolders() >= 3) {
 		EnterDrop();
 		return;
 	}
-	if (g_skateContactHandlers[kind] != NULL && (this->*g_skateContactHandlers[kind])(first, *(float *)&second)) {
+	if (g_skateContactMethods[kind] != NULL && (this->*g_skateContactMethods[kind])(first, *(float *)&second)) {
 		return;
 	}
-	if (g_skateMoveResultHandlers[turn] != NULL) {
-		(this->*g_skateMoveResultHandlers[turn])(angle);
+	if (g_skateMoveResultMethods[result] != NULL) {
+		(this->*g_skateMoveResultMethods[result])(angle);
 	}
 }
 
 // Address: 0x000A0860
-void CPlayer::PreSkate(int angle) {
-	(this->*g_preSkateByDirection[angle])();
+void CPlayer::DispatchSkateInAir(int angle) {
+	(this->*g_skateInAirByDirection[angle])();
 }
 
 // Address: 0x000A0870
-void CPlayer::SkateMoveResult1(int angle) {
-	(this->*g_skateMoveResult1ByDirection[angle])();
+void CPlayer::DispatchSkateOnGround(int angle) {
+	(this->*g_skateOnGroundByDirection[angle])();
 	SaveStart();
 }
 
 // Address: 0x000A0890
-void CPlayer::SkateMoveResult2(int angle) {
-	(this->*g_skateMoveResult2ByDirection[angle])();
+void CPlayer::DispatchSkateOnRail(int angle) {
+	(this->*g_skateOnRailByDirection[angle])();
 }
 
 // Address: 0x000A08A0
-void CPlayer::SkateMoveResult3(int angle) {
-	(this->*g_skateMoveResult3ByDirection[angle])();
+void CPlayer::DispatchSkateOnWall(int angle) {
+	(this->*g_skateOnWallByDirection[angle])();
 }
 
+// The skate state update before the speed is changed: the angle step, the falls that kill, the
+// jump button, the item and the spray, and the countdown of the dash.
 // Address: 0x000A08B0
-int CPlayer::UpdateSkateState(int variant_MAYBE) {
+int CPlayer::UpdateSkateActions(int afterContact) {
 	this->angleY += PlayerWhole(&PlayerTickOf(this)->yawRest, this->triangleTurn);
 	if (this->dead != 0 && this->willPlayVictoryDance == 0) {
 		die(0x16);
@@ -73,17 +75,17 @@ int CPlayer::UpdateSkateState(int variant_MAYBE) {
 			return 1;
 		}
 	}
-	if (getInputMask_MAYBE() & 0x10000) {
-		jump_MAYBE(0);
+	if (GetButtons() & 0x10000) {
+		Jump(0);
 		return 0;
 	}
 	if (IsOnHalfpipe()) {
 		StartHalfpipeSkate(1, 0, 0, 0);
 		return 0;
 	}
-	if (IsMirrored() == 0 && (this->surfaceFlags & 0x10) == 0) {
+	if (IsFacingBackwards() == 0 && (this->surfaceFlags & 0x10) == 0) {
 		if (useItem(1)) {
-			if (this->lockedOn_MAYBE != 0) {
+			if (this->lockedOn != 0) {
 				D3DVECTOR local;
 				D3DVECTOR delta;
 				delta.x = this->lockonCamPos.x - this->position.x;
@@ -129,21 +131,24 @@ int CPlayer::UpdateSkateState(int variant_MAYBE) {
 }
 
 // Address: 0x000A0B20
-int CPlayer::Accelerate() {
-	jump_MAYBE(5);
+int CPlayer::SkateOffEdge() {
+	Jump(5);
 	return 1;
 }
 
+// Accelerates or brakes speedForwards towards the speed the stick asks for (the table of the
+// movement block selected by invincible), scaled by the slope (slopeAngle), and keeps it
+// within the limit; animationSpeed is the animation speed that follows.
 // Address: 0x000A0B30
 // Moves speedForwards towards the speed the stick asks for, scaled by the slope (slopeAngle). Also sets
 // animationSpeed.
 void CPlayer::ApproachTargetSpeed() {
 	float limit = StickMagnitude();
 	float target;
-	int fast = CountSetEntries();
+	int fast = CountHolders();
 	PlayerStats * stats = this->stats;
 	if (fast != 0) {
-		target = stats->fastTopSpeed_MAYBE;
+		target = stats->heldTopSpeed;
 	} else if (this->boostTimer > 0) {
 		limit = 1.0f;
 		target = MOVEROW(this)->boostSpeed;
@@ -187,7 +192,7 @@ void CPlayer::ApproachTargetSpeed() {
 		step = step * 0.2f;
 	} else if (boost > 0) {
 		if (step > 0.0f) {
-			step = step * g_boostAccelScale_MAYBE;
+			step = step * g_boostAccelScale;
 		}
 	} else if (this->dashTimer > 0) {
 		if (step > 0.0f) {
@@ -231,8 +236,8 @@ void CPlayer::ApplyDeceleration() {
 
 // Address: 0x000A0E20
 void CPlayer::StartBraking() {
-	this->turningAround_MAYBE = 0;
-	this->brakeAnimationActive_MAYBE = 0;
+	this->turningAround = 0;
+	this->brakeAnimationActive = 0;
 	this->braking = 1;
 	if (this->speedForwards <= 0.0f) {
 		this->deceleration = -(this->speedForwards / this->params->brakeReverseDecelDivisor);
@@ -258,19 +263,28 @@ void CPlayer::StartBraking() {
 	}
 	this->deceleration = -quotient;
 	this->requestedAnimation = 0x10;
-	PlaySlideSound_MAYBE();
+	PlaySlideSound();
 }
 
 // Address: 0x000A0EF0
 int CPlayer::SkateStep() {
-	return UpdateSkateState(0);
+	return UpdateSkateActions(0);
 }
 
 // Address: 0x000A0F00
-int CPlayer::SkateStepAfterContact_MAYBE() {
-	return UpdateSkateState(1);
+int CPlayer::SkateStepAfterContact() {
+	return UpdateSkateActions(1);
 }
 
+// The skate state step: turns the player towards the lock-on target, the graffiti camera or
+// the stick, brakes, starts the boost slide (sliding) and picks the animation (requestedAnimation).
+// Layout notes (docs/compiler.md, tail merging): the branches are written in the
+// original's block order (the else-if chain of the stick path and of the standing path,
+// `!= 0` cases first); `idleTimer = 0` is written once after the boost and stick chains,
+// and VC7 copies that one-store join block into every branch (the original's separate
+// `idleTimer = 0; jmp` copies). The steer tail is written in both paths and VC7
+// cross-jumps the stick path into the boost path's call. The spin test sets a
+// flag in each arm, which VC7 threads into one `je` per test past the spin.
 // Address: 0x000A0F10
 void CPlayer::UpdateSkate() {
 	D3DVECTOR local;
@@ -279,10 +293,10 @@ void CPlayer::UpdateSkate() {
 	int target;
 	int difference;
 	RegisteredPoint * point;
-	if (this->introRequested_MAYBE != 0 && this->introStarted_MAYBE == 0) {
+	if (this->victoryAnimationRequested != 0 && this->victoryAnimationStarted == 0) {
 		this->requestedAnimation = 0xB8;
 		this->animationLocked = 1;
-		this->introStarted_MAYBE = 1;
+		this->victoryAnimationStarted = 1;
 	}
 	if (this->ramTimer > 0) {
 		if (this->ramTimer > 0x12) {
@@ -297,7 +311,7 @@ void CPlayer::UpdateSkate() {
 	}
 	point = g_pointRegistry.FindPoint(this->boostTargetPoint);
 	if (this->boostTimer > 0 && point != NULL) {
-		if (IsTurnOverLimit() && this->turningAround_MAYBE == 0 && !parentStateIsFour()) {
+		if (IsTurnOverLimit() && this->turningAround == 0 && !IsComputerPlayer()) {
 			StartBraking();
 			this->boostTimer = 0;
 		} else {
@@ -315,7 +329,7 @@ void CPlayer::UpdateSkate() {
 			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
 			this->angleY = TurnAngle(this->angleY, target, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x71C));
 			if (!IsTurnOverLimit()) {
-				this->turningAround_MAYBE = 0;
+				this->turningAround = 0;
 			}
 			ApproachTargetSpeed();
 			if (this->animationLocked == 0) {
@@ -356,30 +370,30 @@ void CPlayer::UpdateSkate() {
 			turn = (1.0f - ABS(this->speedForwards) / MOVEROW(this)->maxSkateSpeed) * MOVEROW(this)->turnSpread + MOVEROW(this)->turnBase;
 		}
 		BOOL spin = FALSE;
-		if (parentStateIsFour()) {
-			if (this->mirrored != 0 && this->animationLocked == 0 && this->currentAnimation != 0x11) {
+		if (IsComputerPlayer()) {
+			if (this->facingBackwards != 0 && this->animationLocked == 0 && this->currentAnimation != 0x11) {
 				spin = TRUE;
 			}
 		} else {
-			if (this->boostTimer == 0 && (getInputMask_MAYBE() & 0x80000)) {
+			if (this->boostTimer == 0 && (GetButtons() & 0x80000)) {
 				spin = TRUE;
 			}
 		}
 		if (spin) {
 			this->braking = 0;
-			this->brakeAnimationActive_MAYBE = 0;
-			this->turningAround_MAYBE = 1;
+			this->brakeAnimationActive = 0;
+			this->turningAround = 1;
 			if (this->currentAnimation != 0x11) {
-				this->turnCount_MAYBE++;
+				this->turnCount++;
 			}
 			this->requestedAnimation = 0x11;
 			this->animationLocked = 1;
 		}
 		if (this->braking != 0) {
-			if (!IsTurnOverLimit() && (this->brakeAnimationActive_MAYBE == 0 || this->animationDone != 0)) {
+			if (!IsTurnOverLimit() && (this->brakeAnimationActive == 0 || this->animationDone != 0)) {
 				this->braking = 0;
-				this->brakeAnimationActive_MAYBE = 0;
-				this->turningAround_MAYBE = 1;
+				this->brakeAnimationActive = 0;
+				this->turningAround = 1;
 				this->animationLocked = 0;
 			} else {
 				ApplyDeceleration();
@@ -394,11 +408,11 @@ void CPlayer::UpdateSkate() {
 			}
 			UpdateStickReleased();
 			ApplyDeceleration();
-			if (IsStickRealigned_MAYBE() || IsActionButtonHeld_MAYBE() || this->autoskateNoTag_MAYBE != 0) {
+			if (IsStickRealigned() || IsSlideButtonPressed() || this->autoskateNoTag != 0) {
 				this->sliding = 0;
 				this->requestedAnimation = 0x84;
 				this->animationLocked = 1;
-			} else if (IsTurnOverLimit() && this->turningAround_MAYBE == 0) {
+			} else if (IsTurnOverLimit() && this->turningAround == 0) {
 				StartBraking();
 				this->boostTimer = 0;
 				this->sliding = 0;
@@ -442,7 +456,7 @@ void CPlayer::UpdateSkate() {
 					this->sliding = 0;
 				}
 			}
-		} else if ((IsActionButtonHeld_MAYBE() != 0 || this->autoskateSpraying_MAYBE != 0) && this->speedForwards > this->params->slideMinSpeed) {
+		} else if ((IsSlideButtonPressed() != 0 || this->autoskateSpraying != 0) && this->speedForwards > this->params->slideMinSpeed) {
 			this->boostTimer = 0;
 			this->sliding = 1;
 			this->stickReleased = 0;
@@ -451,8 +465,8 @@ void CPlayer::UpdateSkate() {
 			this->deceleration = -(this->speedForwards / this->params->slideDecelDivisor);
 			this->requestedAnimation = 0x83;
 			this->animationLocked = 0;
-			PlaySlideSound_MAYBE();
-		} else if (IsTurnOverLimit() && this->turningAround_MAYBE == 0) {
+			PlaySlideSound();
+		} else if (IsTurnOverLimit() && this->turningAround == 0) {
 			StartBraking();
 			this->boostTimer = 0;
 		} else {
@@ -464,7 +478,7 @@ void CPlayer::UpdateSkate() {
 			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
 			this->angleY = TurnAngle(this->angleY, target, PlayerWhole(&PlayerTickOf(this)->turnRest, turn * 1820.0f));
 			if (!IsTurnOverLimit()) {
-				this->turningAround_MAYBE = 0;
+				this->turningAround = 0;
 			}
 			ApproachTargetSpeed();
 			if (this->animationLocked == 0) {
@@ -518,10 +532,10 @@ void CPlayer::UpdateSkate() {
 			}
 			this->angleY += PlayerWhole(&PlayerTickOf(this)->turnRest, this->skateLean * -182.0f);
 		}
-		if (this->speedForwards <= 0.23148148f || IsActionButtonHeld_MAYBE() != 0 || this->autoskateNoTag_MAYBE != 0) {
+		if (this->speedForwards <= 0.23148148f || IsSlideButtonPressed() != 0 || this->autoskateNoTag != 0) {
 			this->sliding = 0;
 		}
-	} else if ((IsActionButtonHeld_MAYBE() != 0 || this->autoskateSpraying_MAYBE != 0) && this->speedForwards > this->params->slideMinSpeed) {
+	} else if ((IsSlideButtonPressed() != 0 || this->autoskateSpraying != 0) && this->speedForwards > this->params->slideMinSpeed) {
 		this->boostTimer = 0;
 		this->sliding = 1;
 		this->stickReleased = 0;
@@ -530,7 +544,7 @@ void CPlayer::UpdateSkate() {
 		this->deceleration = -(this->speedForwards / this->params->slideDecelDivisor);
 		this->requestedAnimation = 0x83;
 		this->animationLocked = 0;
-		PlaySlideSound_MAYBE();
+		PlaySlideSound();
 	} else {
 		if (this->boostTimer > 0) {
 			SmoothStick(0, 0.0f);
@@ -545,14 +559,14 @@ void CPlayer::UpdateSkate() {
 				}
 			}
 		} else {
-			if (CountSetEntries() != 0) {
+			if (CountHolders() != 0) {
 				this->idleTimer = 0;
 			} else {
 				if (g_playerFrame) {
 					this->idleTimer++;
 				}
-				if ((getInputMask_MAYBE() & 0x540004) == 0 && vNorm(&this->triangleMove) == 0.0f && vNorm((D3DVECTOR *)&this->stagePushX) == 0.0f) {
-					this->standingIdle_MAYBE = 1;
+				if ((GetButtons() & 0x540004) == 0 && vNorm(&this->triangleMove) == 0.0f && vNorm((D3DVECTOR *)&this->stagePushX) == 0.0f) {
+					this->standingIdle = 1;
 				}
 			}
 			if (this->animationLocked == 0) {
@@ -592,33 +606,33 @@ void CPlayer::UpdateSkate() {
 // Handlers by MoveStep's result, then by direction
 
 // Address: 0x00215230
-PlayerAngleMethod g_skateMoveResultHandlers[4] = {
-	&CPlayer::PreSkate, &CPlayer::SkateMoveResult1, &CPlayer::SkateMoveResult2, &CPlayer::SkateMoveResult3,
+PlayerAngleMethod g_skateMoveResultMethods[4] = {
+	&CPlayer::DispatchSkateInAir, &CPlayer::DispatchSkateOnGround, &CPlayer::DispatchSkateOnRail, &CPlayer::DispatchSkateOnWall,
 };
 
 // Address: 0x00215240
-PlayerMethod g_preSkateByDirection[8] = {
-	(PlayerMethod)&CPlayer::Accelerate, (PlayerMethod)&CPlayer::Accelerate, (PlayerMethod)&CPlayer::Accelerate, (PlayerMethod)&CPlayer::Accelerate,
-	(PlayerMethod)&CPlayer::Accelerate, (PlayerMethod)&CPlayer::Accelerate, (PlayerMethod)&CPlayer::Accelerate, (PlayerMethod)&CPlayer::Accelerate,
+PlayerMethod g_skateInAirByDirection[8] = {
+	(PlayerMethod)&CPlayer::SkateOffEdge, (PlayerMethod)&CPlayer::SkateOffEdge, (PlayerMethod)&CPlayer::SkateOffEdge, (PlayerMethod)&CPlayer::SkateOffEdge,
+	(PlayerMethod)&CPlayer::SkateOffEdge, (PlayerMethod)&CPlayer::SkateOffEdge, (PlayerMethod)&CPlayer::SkateOffEdge, (PlayerMethod)&CPlayer::SkateOffEdge,
 };
 
 // Address: 0x00215260
-PlayerMethod g_skateMoveResult1ByDirection[8] = {
-	(PlayerMethod)&CPlayer::SkateStep, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE,
-	(PlayerMethod)&CPlayer::SkateStep, (PlayerMethod)&CPlayer::SkateStep, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE,
+PlayerMethod g_skateOnGroundByDirection[8] = {
+	(PlayerMethod)&CPlayer::SkateStep, (PlayerMethod)&CPlayer::SkateStepAfterContact, (PlayerMethod)&CPlayer::SkateStepAfterContact, (PlayerMethod)&CPlayer::SkateStepAfterContact,
+	(PlayerMethod)&CPlayer::SkateStep, (PlayerMethod)&CPlayer::SkateStep, (PlayerMethod)&CPlayer::SkateStepAfterContact, (PlayerMethod)&CPlayer::SkateStepAfterContact,
 };
 
 // Address: 0x00215280
-PlayerMethod g_skateMoveResult2ByDirection[8] = {
+PlayerMethod g_skateOnRailByDirection[8] = {
 	(PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind,
 	(PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind,
 };
 
 // Address: 0x002152A0
-PlayerMethod g_skateMoveResult3ByDirection[8] = {
-	(PlayerMethod)&CPlayer::SkateStep, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE,
-	(PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE, (PlayerMethod)&CPlayer::SkateStepAfterContact_MAYBE,
+PlayerMethod g_skateOnWallByDirection[8] = {
+	(PlayerMethod)&CPlayer::SkateStep, (PlayerMethod)&CPlayer::SkateStepAfterContact, (PlayerMethod)&CPlayer::SkateStepAfterContact, (PlayerMethod)&CPlayer::SkateStepAfterContact,
+	(PlayerMethod)&CPlayer::SkateStepAfterContact, (PlayerMethod)&CPlayer::SkateStepAfterContact, (PlayerMethod)&CPlayer::SkateStepAfterContact, (PlayerMethod)&CPlayer::SkateStepAfterContact,
 };
 
 // Address: 0x002152C0
-float g_boostAccelScale_MAYBE = 6.0f;
+float g_boostAccelScale = 6.0f;

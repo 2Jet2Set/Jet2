@@ -22,7 +22,7 @@ void __fastcall ElementMulAdd(float * out, float * a, float * b, float * c) {
 
 // Address: 0x001869E0
 // out = (red, green, blue) / 255
-void __fastcall unpack3(D3DVECTOR * out, UINT packed) {
+void __fastcall UnpackColourRGB(D3DVECTOR * out, UINT packed) {
 	float s = RcpSS(255.0f);
 	out->x = (float)(((int)packed >> 16) & 0xFF) * s;
 	out->y = (float)(((int)packed >> 8) & 0xFF) * s;
@@ -31,7 +31,7 @@ void __fastcall unpack3(D3DVECTOR * out, UINT packed) {
 
 // Address: 0x00186A30
 // out = (red, green, blue, alpha) / 255
-void __fastcall unpack4(D3DVECTOR4 * out, UINT packed) {
+void __fastcall UnpackColour(D3DVECTOR4 * out, UINT packed) {
 	float s = RcpSS(255.0f);
 	out->x = (float)(((int)packed >> 16) & 0xFF) * s;
 	out->y = (float)(((int)packed >> 8) & 0xFF) * s;

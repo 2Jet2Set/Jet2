@@ -6,7 +6,7 @@ online game in the stage with the most players, or the Garage. */
 #include <string.h>
 #include "../Input/PadHost.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
-#include "../Menu/RoboyMenuFull.hpp"
+#include "RoboyMenuFull.hpp"
 #include "../Hud/CTextBox.hpp"
 #include "../Event/CEventCamera.hpp"
 #include "../Files/SaveData.hpp"
@@ -92,7 +92,7 @@ void HostNetWorld(void) {
 	for (int r = 0; r < 3; r++)
 		for (int f = global[r][0]; f <= global[r][1]; f++) g_SaveData.WriteStateFlagUnpacked(eFLAGLIST_GLOBAL, f, 1);
 	for (int r = 0; r < 4; r++)
-		for (int f = special[r][0]; f <= special[r][1]; f++) g_SaveData.WriteStateFlagUnpacked(eFLAGLIST_SPECIAL, f, 1);
+		for (int f = special[r][0]; f <= special[r][1]; f++) g_SaveData.WriteStateFlagUnpacked(eFLAGLIST_RIDDLETAPE, f, 1);
 	for (int e = 0; e < 16; e++) g_SaveData.m_SaveData.m_dwEventsSeen[e] = 0xFFFFFFFF;
 	// Unlock every graffiti by collecting its soul, which also removes the souls from the stages
 	for (DWORD soul = 0; soul < 0x100; soul++) {
@@ -135,7 +135,7 @@ BOOL NetLobbyInput() {
 	if (!s_open) return FALSE;
 	char text[256];
 	int state = HostNetLobby(text, sizeof text);
-	const Inputs & in = g_activeControllerInput_MAYBE;
+	const Inputs & in = g_activeControllerInput;
 	BOOL back = (in.pressedButtonMask & (8 | 2)) != 0, choose = (in.pressedButtonMask & (4 | 1)) != 0;
 	BOOL rename = (in.pressedButtonMask & 0x20) != 0;   // X
 	if (HostNetNameText(text, sizeof text)) {
@@ -256,9 +256,9 @@ void NetLobbyOverlay() {
 			g_pMGameGLInterface->setTextureByIndex(stage, -1);
 		}
 	}
-	g_quadBatch->SetScale(1.51f, 0);
+	g_quadBatch->SetDepth(1.51f, 0);
 	g_quadBatch->DrawQuad(box, 1);
-	g_quadBatch->SetScale(5.0f, 0);
+	g_quadBatch->SetDepth(5.0f, 0);
 	char text[256], name[64];
 	int state = HostNetLobby(text, sizeof text);
 	Text(70.0f, 160.0f, 0xFFFFFFFF, 0.9f, "Online");

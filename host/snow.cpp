@@ -758,6 +758,13 @@ bool SnowOpen(const float * m) {
 	return Open(at);
 }
 
+bool SnowStands(const float (*bone)[4]) {
+	const float seen[3] = { bone[0][3], bone[1][3], bone[2][3] };
+	float at[3];
+	ToWorld(seen, at);
+	return Ground(at[0] + s_eye[0], at[2] + s_eye[2]) - at[1] - s_eye[1] < SLACK;
+}
+
 UINT SnowLies(const float * m, std::vector<float> & vertices, UINT width, std::vector<uint32_t> & triangles, bool & moves) {
 	constexpr float LEAST = 2000, NARROW = 32;   // square units worth a draw, and what is too narrow to matter
 	static std::vector<uint32_t> lies, rest;
@@ -914,7 +921,7 @@ const float * SnowConstants(const SnowScreen & s) {
 
 const char * const SNOW_CONSTANTS_SOURCE =
 	"\tfloat4 snowX, snowY, snowZ;   // world position per pixel x, y and at 0, all times w. w: the light on level ground, time, how far trails have filled\n"
-	"\tfloat4 snowEye, snowMap, snowHeight, snowSun, snowHaze, snowTrailed[8];\n";
+	"\tfloat4 snowEye, snowMap, snowHeight, snowSun, snowHaze;\n\tuint4 snowTrailed[8];\n";
 
 std::string SnowFunctionsSource(bool more) {
 	const std::string start = more ? R"(
@@ -938,7 +945,7 @@ min16float2 SnowSlope(float2 at) {
 float SnowHigh(float4 map) { return dot(map.rg, snowHeight.xy) + snowHeight.z; }
 uint SnowTrailed(float2 at) {
 	uint2 c = (uint2)(int2)floor(at / 16) & 31;
-	return asuint(snowTrailed[c.y >> 2][c.y & 3]) >> c.x & 1;
+	return snowTrailed[c.y >> 2][c.y & 3] >> c.x & 1;
 }
 // snow height for a given depth
 min16float SnowLie(float2 at, min16float whole, min16float trails) {

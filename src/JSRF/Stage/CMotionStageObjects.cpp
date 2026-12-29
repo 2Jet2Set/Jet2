@@ -20,7 +20,7 @@ static inline void SeenFrameEnd(int * flag) {
 
 // For a motion played once at tick speed. HoldLast keeps it on the last key (past it the pose turns back towards the
 // first) and stores the excess, so the motion still ends on the same frame as at 60 Hz.
-static inline void PlayOnce(const void * object, float * frame, float step) {
+static inline void PlayArmEnd(const void * object, float * frame, float step) {
 	if (g_step == 1.0f) {
 		*frame += step;
 		return;
@@ -39,7 +39,7 @@ static inline void HoldLast(const void * object, float * frame, float last) {
 
 // Address: 0x000B0A20
 // Makes an object per placement, with a collision sphere (or a box with flag bit 21). With action flag bit 3, records
-// that IsNestedSetModel accepts become a nested set. Deletes itself without placements or memory.
+// that IsSortedModel accepts become a nested set. Deletes itself without placements or memory.
 CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placements == NULL) {
@@ -65,7 +65,7 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 				UINT entry = placements[i].id - (file << 10);
 				MotionSetRecord * table = (MotionSetRecord *)FileGet(eFILETYPE_STAGEOBJ, this->objects[i].fileIndex, 5, 4);
 				this->objects[i].data = table[entry];
-				if ((Flags & 8) && IsNestedSetModel(this->objects[i].data.modelKey)) {
+				if ((Flags & 8) && IsSortedModel(this->objects[i].data.modelKey)) {
 					this->objects[i].active = 0;
 					new CMotionStageObjects(this, (eACTID)-1, (eACTFLAG)0x200010, &placements[i], 1);
 				} else {
@@ -77,7 +77,7 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 						this->objects[i].kind = 2;
 					}
 					this->objects[i].drawn = 0;
-					this->objects[i].placed_MAYBE = 1;
+					this->objects[i].inView = 1;
 					this->objects[i].visible = 1;
 					this->objects[i].model = NULL;
 					this->objects[i].activeMotion = NULL;
@@ -85,15 +85,15 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 					this->objects[i].motion2 = NULL;
 					this->objects[i].blend = NULL;
 					this->objects[i].collider.parts = NULL;
-					this->objects[i].collider7.parts = NULL;
+					this->objects[i].boxCollider.parts = NULL;
 					this->objects[i].regionHandle = -1;
-					this->objects[i].regionValue = 0;
+					this->objects[i].lightValue = 0;
 					this->objects[i].frame = 0.0f;
 					this->objects[i].frame2 = 0;
 					PushIdentityMatrix();
-					SetTranslateTransformedCoord(&this->objects[i].placement.position.x);
+					TranslateCoord(&this->objects[i].placement.position.x);
 					RotateCoord(this->objects[i].placement.angles, 0);
-					SetTranslateTransformedCoord(&this->objects[i].data.offset.x);
+					TranslateCoord(&this->objects[i].data.offset.x);
 					RotateX((int)(this->objects[i].data.angles[0] * 182.04445f));
 					RotateY((int)(this->objects[i].data.angles[1] * 182.04445f));
 					RotateZ((int)(this->objects[i].data.angles[2] * 182.04445f));
@@ -110,7 +110,7 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 					this->objects[i].velocity.z = 0.0f;
 					this->objects[i].soundHandle = -1;
 					this->objects[i].state = 0;
-					this->objects[i].touched_MAYBE = 0;
+					this->objects[i].stateFrames = 0;
 					this->objects[i].stateFlags = 0;
 					this->objects[i].alpha = 0xFF;
 					if (this->objects[i].data.modelKey >= 0x812 && this->objects[i].data.modelKey <= 0x813) {
@@ -118,7 +118,7 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 					} else {
 						this->objects[i].frameStep = 1.0f;
 					}
-					this->objects[i].model = (Progress *)FileGet(eFILETYPE_STAGEOBJ, this->objects[i].fileIndex, 2, this->objects[i].data.modelKey);
+					this->objects[i].model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->objects[i].fileIndex, 2, this->objects[i].data.modelKey);
 					if (this->objects[i].model != NULL) {
 						if (this->objects[i].data.radius == 0.0f) {
 							this->objects[i].radius = this->objects[i].model->meshes->sphere.w;
@@ -145,10 +145,10 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 					}
 					if (this->objects[i].data.flags & 0x200000) {
 						this->objects[i].boxTemplate = (ColliderBoxPart *)FileGet(eFILETYPE_STAGEOBJ, this->objects[i].fileIndex, 7, this->objects[i].data.boxKey);
-						this->objects[i].collider7.parts = (ColliderBoxPart *)operator new(sizeof(ColliderBoxPart));
-						this->objects[i].collider7.parts->type = 3;
-						this->objects[i].collider7.parts->subtype = 0;
-						this->objects[i].collider7.partCnt = 1;
+						this->objects[i].boxCollider.parts = (ColliderBoxPart *)operator new(sizeof(ColliderBoxPart));
+						this->objects[i].boxCollider.parts->type = 3;
+						this->objects[i].boxCollider.parts->subtype = 0;
+						this->objects[i].boxCollider.partCnt = 1;
 					} else {
 						this->objects[i].collider.parts = (ColliderSpherePart *)operator new(sizeof(ColliderSpherePart));
 						this->objects[i].collider.parts->type = 3;
@@ -166,7 +166,7 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 					this->objects[i].railCount = 0;
 					this->objects[i].rails = NULL;
 					PushMatrix();
-					SetTranslateTransformedCoord(&this->objects[i].position.x);
+					TranslateCoord(&this->objects[i].position.x);
 					RotateCoord(this->objects[i].angles, 0);
 					if (this->objects[i].data.modelKey == 0xC45) {
 						this->objects[i].railCount = 8;
@@ -196,7 +196,7 @@ inline void CMotionStageObjects::Exec1Event() {
 
 inline void CMotionStageObjects::DrawListEvent(unsigned phase) {
 	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
-	if (action == NULL || action->ready_MAYBE != 0) {
+	if (action == NULL || action->drawInEvents != 0) {
 		this->DrawListDefault(phase);
 	}
 }
@@ -215,7 +215,7 @@ inline void CMotionStageObjects::DrawListUncoveredPause(unsigned phase) {
 void CMotionStageObjects::DrawListDefault(unsigned phase) {
 	UINT i;
 	for (i = 0; i < this->count; i++) {
-		if (this->objects[i].active != 0 && this->objects[i].regionHandle != -1 && g_stageRegions.IsRegionMarked(this->objects[i].regionHandle) != 0) {
+		if (this->objects[i].active != 0 && this->objects[i].regionHandle != -1 && g_stageRegions.IsVisible(this->objects[i].regionHandle) != 0) {
 			this->objects[i].drawn |= 1;
 			if (this->objects[i].state != 10) {
 				switch (phase) {
@@ -223,7 +223,7 @@ void CMotionStageObjects::DrawListDefault(unsigned phase) {
 					if (this->objects[i].turnAngle == 0) {
 						this->DrawEntry(i);
 					} else {
-						this->DrawEntryAtFrameZero(i);
+						this->DrawTurnedEntry(i);
 					}
 					break;
 				case 2:
@@ -236,7 +236,7 @@ void CMotionStageObjects::DrawListDefault(unsigned phase) {
 					break;
 				case 1:
 					PushMatrix();
-					SetTranslateTransformedCoord(&this->objects[i].position.x);
+					TranslateCoord(&this->objects[i].position.x);
 					RotateCoord(this->objects[i].angles, 0);
 					ScaleCoord(this->objects[i].scale);
 					this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
@@ -247,7 +247,7 @@ void CMotionStageObjects::DrawListDefault(unsigned phase) {
 								this->objects[i].model->alphaOverride = DepthFade(this->objects[i].depth);
 							}
 							if (this->objects[i].model->alphaOverride != 0.0f) {
-								this->objects[i].model->stage1AlphaOffset = this->objects[i].regionValue;
+								this->objects[i].model->stage1VOffset = this->objects[i].lightValue;
 								this->objects[i].model->Draw(this->objects[i].activeMotion, this->objects[i].frame);
 							}
 							if (this->objects[i].kind != 1 && this->objects[i].visibility == 1) {
@@ -272,14 +272,14 @@ CMotionStageObjects::~CMotionStageObjects() {
 				if (this->objects[i].collider.parts != NULL) {
 					delete this->objects[i].collider.parts;
 				}
-				if (this->objects[i].collider7.parts != NULL) {
-					delete this->objects[i].collider7.parts;
+				if (this->objects[i].boxCollider.parts != NULL) {
+					delete this->objects[i].boxCollider.parts;
 				}
 				if (this->objects[i].data.collisionKey != -1 && this->objects[i].collisionFile != NULL) {
-					g_collisionManager.RemoveNode(this->objects[i].collisionObject);
+					g_collisionManager.RemoveObject(this->objects[i].collisionObject);
 				}
 				if (this->objects[i].blend != NULL) {
-					operator_delete_wrapper(this->objects[i].blend);
+					FreeAnimation(this->objects[i].blend);
 				}
 				if (this->objects[i].rails != NULL) {
 					for (UINT j = 0; j < this->objects[i].railCount; j++) {
@@ -312,7 +312,7 @@ void CMotionStageObjects::Exec1Default() {
 			(this->*g_secondUpdateMethods[this->objects[i].kind])(i);
 			SeenFrameEnd(&this->objects[i].drawn);
 			SeenFrameEnd(&this->objects[i].visible);
-			this->objects[i].placed_MAYBE = 0;
+			this->objects[i].inView = 0;
 		}
 	}
 }
@@ -328,7 +328,7 @@ void CMotionStageObjects::DrawEntry(UINT index) {
 		if (this->objects[index].model->alphaOverride != 0.0f) {
 			PushMatrix();
 			LoadMatrix(this->objects[index].matrix);
-			this->objects[index].model->stage1AlphaOffset = this->objects[index].regionValue;
+			this->objects[index].model->stage1VOffset = this->objects[index].lightValue;
 			switch (this->objects[index].kind) {
 			case 1:
 				this->objects[index].model->Draw(this->objects[index].activeMotion, 0.0f);
@@ -347,7 +347,7 @@ void CMotionStageObjects::DrawEntry(UINT index) {
 
 // Address: 0x000B1440
 // DrawEntry with arguments 0, 0
-void CMotionStageObjects::DrawEntryAtFrameZero(UINT index) {
+void CMotionStageObjects::DrawTurnedEntry(UINT index) {
 	if ((this->objects[index].kind == 1 || (this->objects[index].visibility != 2 && this->objects[index].visibility != 3)) && this->objects[index].model != NULL) {
 		if (this->objects[index].kind != 1 && this->objects[index].visibility == 1) {
 			this->objects[index].model->alphaOverride = DepthFade(this->objects[index].depth);
@@ -355,7 +355,7 @@ void CMotionStageObjects::DrawEntryAtFrameZero(UINT index) {
 		if (this->objects[index].model->alphaOverride != 0.0f) {
 			PushMatrix();
 			LoadMatrix(this->objects[index].matrix);
-			this->objects[index].model->stage1AlphaOffset = this->objects[index].regionValue;
+			this->objects[index].model->stage1VOffset = this->objects[index].lightValue;
 			this->objects[index].model->Draw(0, 0);
 			PopMatrix();
 		}
@@ -369,7 +369,7 @@ void CMotionStageObjects::DrawEntryAtFrameZero(UINT index) {
 // Stores the entry's matrix and whether its model is in view. Kind 1 is posed first and uses its first mesh's matrix.
 void CMotionStageObjects::PlaceEntry(UINT index) {
 	PushMatrix();
-	SetTranslateTransformedCoord(&this->objects[index].position.x);
+	TranslateCoord(&this->objects[index].position.x);
 	RotateCoord(this->objects[index].angles, 0);
 	ScaleCoord(this->objects[index].scale);
 	StoreMatrix(this->objects[index].matrix);
@@ -381,7 +381,7 @@ void CMotionStageObjects::PlaceEntry(UINT index) {
 		this->objects[index].model->Animate(this->objects[index].activeMotion, 0.0f);
 		PopMatrix();
 		PushMatrix();
-		LoadMatrix((float *)((Progress *)this->objects[index].model)->matrices);
+		LoadMatrix((float *)((CModel *)this->objects[index].model)->matrices);
 		this->objects[index].visibility = TestModelVisible(this->objects[index].model, &this->objects[index].depth);
 		break;
 	}
@@ -397,7 +397,7 @@ void CMotionStageObjects::PlaceEntry(UINT index) {
 void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 	float turned[16];
 	PushMatrix();
-	SetTranslateTransformedCoord(&this->objects[index].position.x);
+	TranslateCoord(&this->objects[index].position.x);
 	RotateCoord(this->objects[index].angles, 0);
 	RotateY(this->objects[index].turnAngle);
 	ScaleCoord(this->objects[index].scale);
@@ -405,7 +405,7 @@ void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 	this->objects[index].model->Animate(this->objects[index].activeMotion, this->objects[index].frame);
 	PopMatrix();
 	PushMatrix();
-	LoadMatrix((float *)((Progress *)this->objects[index].model)->matrices);
+	LoadMatrix((float *)((CModel *)this->objects[index].model)->matrices);
 	PushIdentityMatrix();
 	RotateY(this->objects[index].turnAngle);
 	InverseMatrix();
@@ -431,7 +431,7 @@ void CMotionStageObjects::PlaceTurnedEntry(UINT index) {
 //     6  holds
 //     7  holds, turned about the vertical axis
 //     8  runs the motion back, to 3 if the collision file moves (unless flags bit 22)
-void CMotionStageObjects::FirstUpdateByState(UINT index) {
+void CMotionStageObjects::RunMotion(UINT index) {
 	float limit;
 	float next;
 	switch (this->objects[index].state) {
@@ -443,29 +443,29 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 		this->objects[index].sphereCenter.x = this->objects[index].position.x;
 		this->objects[index].sphereCenter.y = this->objects[index].position.y;
 		this->objects[index].sphereCenter.z = this->objects[index].position.z;
-		this->objects[index].homePosition_MAYBE.x = this->objects[index].position.x;
-		this->objects[index].homePosition_MAYBE.y = this->objects[index].position.y;
-		this->objects[index].homePosition_MAYBE.z = this->objects[index].position.z;
+		this->objects[index].homePosition.x = this->objects[index].position.x;
+		this->objects[index].homePosition.y = this->objects[index].position.y;
+		this->objects[index].homePosition.z = this->objects[index].position.z;
 		this->objects[index].velocity.x = 0.0f;
 		this->objects[index].velocity.y = 0.0f;
 		this->objects[index].velocity.z = 0.0f;
 		this->objects[index].alpha = 0xFF;
-		this->objects[index].touched_MAYBE = 0;
+		this->objects[index].stateFrames = 0;
 		this->objects[index].visibility = 0;
 		this->objects[index].depth = 0.0f;
 		if (this->objects[index].data.flags & 0x200000) {
 			PushMatrix();
-			SetTranslateTransformedCoord(&this->objects[index].position.x);
+			TranslateCoord(&this->objects[index].position.x);
 			RotateCoord(this->objects[index].angles, 0);
 			ScaleCoord(this->objects[index].scale);
 			for (int i = 0; i < 8; i++) {
-				TransformVertex(&this->objects[index].collider7.parts->corners[i].x, &this->objects[index].boxTemplate->corners[i].x);
+				TransformVertex(&this->objects[index].boxCollider.parts->corners[i].x, &this->objects[index].boxTemplate->corners[i].x);
 			}
 			PopMatrix();
-			this->objects[index].collider7.parts->centre = this->objects[index].velocity;
+			this->objects[index].boxCollider.parts->offset = this->objects[index].velocity;
 			this->objects[index].boxQuery.mask2 = 1;
 			this->objects[index].boxQuery.mask1 = 0x800;
-			this->objects[index].boxQuery.collider = &this->objects[index].collider7;
+			this->objects[index].boxQuery.collider = &this->objects[index].boxCollider;
 		} else {
 			g_collisionManager.SphereColliderBounds(&this->objects[index].collider);
 			this->objects[index].collider.parts->sphere.x = this->objects[index].sphereCenter.x;
@@ -479,7 +479,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 		if (this->objects[index].data.collisionKey != -1) {
 			PushMatrix();
 			IdentityMatrix();
-			SetTranslateTransformedCoord(&this->objects[index].placement.position.x);
+			TranslateCoord(&this->objects[index].placement.position.x);
 			RotateCoord(this->objects[index].placement.angles, 0);
 			ScaleCoord(this->objects[index].placement.scale);
 			g_collisionManager.PoseObject(this->objects[index].collisionObject);
@@ -487,11 +487,11 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 			PopMatrix();
 		}
 		this->objects[index].regionHandle = g_stageRegions.FindRegion(&this->objects[index].position, this->objects[index].regionHandle);
-		this->objects[index].regionValue = g_stageRegions.GetRegionValue(&this->objects[index].position, this->objects[index].regionHandle);
+		this->objects[index].lightValue = g_stageRegions.GetLightValue(&this->objects[index].position, this->objects[index].regionHandle);
 	case 1:
 		if (Seen(this->objects[index].drawn) && Seen(this->objects[index].visible)) {
 			if (this->objects[index].data.flags & 0x200000) {
-				g_collisionManager.BoxColliderBounds(&this->objects[index].collider7);
+				g_collisionManager.BoxColliderBounds(&this->objects[index].boxCollider);
 				g_collisionManager.addColliderBoxQuery(&this->objects[index].boxQuery);
 			} else {
 				g_collisionManager.SphereColliderBounds(&this->objects[index].collider);
@@ -499,13 +499,13 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 			}
 			if (this->objects[index].data.collisionKey != -1) {
 				PushIdentityMatrix();
-				SetTranslateTransformedCoord(&this->objects[index].position.x);
+				TranslateCoord(&this->objects[index].position.x);
 				RotateCoord(this->objects[index].angles, 0);
 				ScaleCoord(this->objects[index].placement.scale);
 				g_collisionManager.MoveObjectCollision(this->objects[index].collisionObject, this->objects[index].activeMotion, this->objects[index].frame);
 				PopMatrix();
 				// contacts from someone standing on it are known once a frame
-				if (g_frame && (this->objects[index].data.flags & 0x800000) && this->objects[index].collisionObject->pointCnt > 0) {
+				if (g_frame && (this->objects[index].data.flags & 0x800000) && this->objects[index].collisionObject->riderCnt > 0) {
 					this->objects[index].frame = 0.0f;
 					this->objects[index].state = 3;
 					this->objects[index].stateFlags |= 0x40000000;
@@ -518,7 +518,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 		}
 		break;
 	case 3:
-		PlayOnce(&this->objects[index], &this->objects[index].frame, this->objects[index].frameStep);
+		PlayArmEnd(&this->objects[index], &this->objects[index].frame, this->objects[index].frameStep);
 		limit = (float)this->objects[index].activeMotion->frames;
 		if (this->objects[index].frame >= limit) {
 			if (this->objects[index].data.flags & 0x80000000) {
@@ -544,7 +544,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 			HoldLast(&this->objects[index], &this->objects[index].frame, limit - 1.0f);
 		}
 		if (this->objects[index].data.flags & 0x200000) {
-			g_collisionManager.BoxColliderBounds(&this->objects[index].collider7);
+			g_collisionManager.BoxColliderBounds(&this->objects[index].boxCollider);
 			g_collisionManager.addColliderBoxQuery(&this->objects[index].boxQuery);
 		} else {
 			g_collisionManager.SphereColliderBounds(&this->objects[index].collider);
@@ -566,7 +566,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 				next = limit - 1.0f;
 			}
 			PushIdentityMatrix();
-			SetTranslateTransformedCoord(&this->objects[index].position.x);
+			TranslateCoord(&this->objects[index].position.x);
 			RotateCoord(this->objects[index].angles, 0);
 			ScaleCoord(this->objects[index].placement.scale);
 			if (this->objects[index].turnAngle != 0) {
@@ -579,19 +579,19 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 		break;
 	case 5:
 		if (this->objects[index].data.flags & 0x200000) {
-			g_collisionManager.BoxColliderBounds(&this->objects[index].collider7);
+			g_collisionManager.BoxColliderBounds(&this->objects[index].boxCollider);
 			g_collisionManager.addColliderBoxQuery(&this->objects[index].boxQuery);
 		} else {
 			g_collisionManager.SphereColliderBounds(&this->objects[index].collider);
 			g_collisionManager.addColliderSphereQuery(&this->objects[index].sphereQuery);
 		}
 		if (this->objects[index].data.collisionKey != -1) {
-			if (g_frame && !((this->objects[index].data.flags & 0x800000) && this->objects[index].collisionObject->pointCnt > 0)) {
+			if (g_frame && !((this->objects[index].data.flags & 0x800000) && this->objects[index].collisionObject->riderCnt > 0)) {
 				this->objects[index].stateFlags &= ~0x40000000;
 				this->objects[index].state = 8;
 			}
 			PushIdentityMatrix();
-			SetTranslateTransformedCoord(&this->objects[index].position.x);
+			TranslateCoord(&this->objects[index].position.x);
 			RotateCoord(this->objects[index].angles, 0);
 			ScaleCoord(this->objects[index].placement.scale);
 			g_collisionManager.MoveObjectCollision(this->objects[index].collisionObject, this->objects[index].activeMotion, this->objects[index].frame);
@@ -602,7 +602,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 	case 6:
 		if (this->objects[index].data.collisionKey != -1) {
 			PushIdentityMatrix();
-			SetTranslateTransformedCoord(&this->objects[index].position.x);
+			TranslateCoord(&this->objects[index].position.x);
 			RotateCoord(this->objects[index].angles, 0);
 			ScaleCoord(this->objects[index].placement.scale);
 			g_collisionManager.MoveObjectCollision(this->objects[index].collisionObject, this->objects[index].activeMotion, this->objects[index].frame);
@@ -618,7 +618,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 		}
 		if (this->objects[index].data.collisionKey != -1) {
 			PushIdentityMatrix();
-			SetTranslateTransformedCoord(&this->objects[index].position.x);
+			TranslateCoord(&this->objects[index].position.x);
 			RotateCoord(this->objects[index].angles, 0);
 			if (this->objects[index].turnAngle != 0) {
 				RotateY(this->objects[index].turnAngle);
@@ -636,7 +636,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 			this->objects[index].state = 1;
 		}
 		if (this->objects[index].data.flags & 0x200000) {
-			g_collisionManager.BoxColliderBounds(&this->objects[index].collider7);
+			g_collisionManager.BoxColliderBounds(&this->objects[index].boxCollider);
 			g_collisionManager.addColliderBoxQuery(&this->objects[index].boxQuery);
 		} else {
 			g_collisionManager.SphereColliderBounds(&this->objects[index].collider);
@@ -644,12 +644,12 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 		}
 		if (this->objects[index].data.collisionKey != -1) {
 			PushIdentityMatrix();
-			SetTranslateTransformedCoord(&this->objects[index].position.x);
+			TranslateCoord(&this->objects[index].position.x);
 			RotateCoord(this->objects[index].angles, 0);
 			ScaleCoord(this->objects[index].placement.scale);
 			g_collisionManager.MoveObjectCollision(this->objects[index].collisionObject, this->objects[index].activeMotion, this->objects[index].frame);
 			PopMatrix();
-			if (g_frame && !(this->objects[index].data.flags & 0x400000) && (this->objects[index].data.flags & 0x800000) && this->objects[index].collisionObject->pointCnt > 0) {
+			if (g_frame && !(this->objects[index].data.flags & 0x400000) && (this->objects[index].data.flags & 0x800000) && this->objects[index].collisionObject->riderCnt > 0) {
 				this->objects[index].frame = 0.0f;
 				this->objects[index].state = 3;
 				this->objects[index].stateFlags |= 0x40000000;
@@ -676,7 +676,7 @@ void CMotionStageObjects::FirstUpdateByState(UINT index) {
 // Second update of kind 0. In states 1 and 8 (unless flags bit 22 or 23 is set) a stage contact with a normal over
 // 0.01 restarts the motion in state 3, which holds while the contact lasts. State 5 returns to 8 when it ends. Flags
 // bit 19 turns the entry to face the contact.
-void CMotionStageObjects::SecondUpdateKind0(UINT index) {
+void CMotionStageObjects::StartOnTouch(UINT index) {
 	if (this->objects[index].data.flags & 0x800000) {
 		return;
 	}
@@ -756,7 +756,7 @@ void CMotionStageObjects::SecondUpdateKind0(UINT index) {
 // First update of kind 1, whose model blends two motions, by state: 0 sets up and runs as 1, 1 waits for the
 // collision file to move, 3 plays both motions, 8 runs them back to 1, 4 fades out and returns to 0, 10 deletes. Then
 // poses the model and the collision file.
-void CMotionStageObjects::FirstUpdateKind1(UINT index) {
+void CMotionStageObjects::RunTwoMotions(UINT index) {
 	float frame = 0.0f;
 	float frame2 = 0.0f;
 	switch (this->objects[index].state) {
@@ -768,20 +768,20 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 		this->objects[index].sphereCenter.x = this->objects[index].position.x;
 		this->objects[index].sphereCenter.y = this->objects[index].position.y;
 		this->objects[index].sphereCenter.z = this->objects[index].position.z;
-		this->objects[index].homePosition_MAYBE.x = this->objects[index].position.x;
-		this->objects[index].homePosition_MAYBE.y = this->objects[index].position.y;
-		this->objects[index].homePosition_MAYBE.z = this->objects[index].position.z;
+		this->objects[index].homePosition.x = this->objects[index].position.x;
+		this->objects[index].homePosition.y = this->objects[index].position.y;
+		this->objects[index].homePosition.z = this->objects[index].position.z;
 		this->objects[index].velocity.x = 0.0f;
 		this->objects[index].velocity.y = 0.0f;
 		this->objects[index].velocity.z = 0.0f;
 		this->objects[index].alpha = 0xFF;
-		this->objects[index].touched_MAYBE = 0;
+		this->objects[index].stateFrames = 0;
 		this->objects[index].visibility = 0;
 		this->objects[index].depth = 0.0f;
 		if (this->objects[index].data.collisionKey != -1) {
 			PushMatrix();
 			IdentityMatrix();
-			SetTranslateTransformedCoord(&this->objects[index].placement.position.x);
+			TranslateCoord(&this->objects[index].placement.position.x);
 			RotateCoord(this->objects[index].placement.angles, 0);
 			ScaleCoord(this->objects[index].placement.scale);
 			g_collisionManager.PoseObject(this->objects[index].collisionObject);
@@ -789,9 +789,9 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 			PopMatrix();
 		}
 		this->objects[index].regionHandle = g_stageRegions.FindRegion(&this->objects[index].position, this->objects[index].regionHandle);
-		this->objects[index].regionValue = g_stageRegions.GetRegionValue(&this->objects[index].position, this->objects[index].regionHandle);
+		this->objects[index].lightValue = g_stageRegions.GetLightValue(&this->objects[index].position, this->objects[index].regionHandle);
 	case 1:
-		if (g_frame && Seen(this->objects[index].drawn) && Seen(this->objects[index].visible) && this->objects[index].collisionObject->pointCnt > 0) {
+		if (g_frame && Seen(this->objects[index].drawn) && Seen(this->objects[index].visible) && this->objects[index].collisionObject->riderCnt > 0) {
 			this->objects[index].frame = 0.0f;
 			this->objects[index].frame2 = 0.0f;
 			this->objects[index].state = 3;
@@ -805,7 +805,7 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 		if ((float)this->objects[index].motion2->frames - 1.0f < this->objects[index].frame2) {
 			this->objects[index].frame2 = (float)this->objects[index].motion2->frames - 1.0f;
 		}
-		PlayOnce(&this->objects[index], &this->objects[index].frame, 1.0f);
+		PlayArmEnd(&this->objects[index], &this->objects[index].frame, 1.0f);
 		if ((float)this->objects[index].motion->frames <= this->objects[index].frame) {
 			this->objects[index].frame = (float)this->objects[index].motion->frames - 1.0f;
 			this->objects[index].frame2 = 0.0f;
@@ -863,7 +863,7 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 	}
 	PoseTreeAdded(this->objects[index].model->meshes, this->objects[index].blend, 0, this->objects[index].motion, frame, this->objects[index].motion2, frame2);
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord(&this->objects[index].position.x);
+	TranslateCoord(&this->objects[index].position.x);
 	RotateCoord(this->objects[index].angles, 0);
 	ScaleCoord(this->objects[index].placement.scale);
 	g_collisionManager.MoveObjectCollision(this->objects[index].collisionObject, this->objects[index].blend, 0.0f);
@@ -873,10 +873,10 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 	if (this->objects[index].rails != NULL) {
 		this->objects[index].model->Animate(this->objects[index].blend, 0.0f);
 		PushMatrix();
-		SetTranslateTransformedCoord(&this->objects[index].position.x);
+		TranslateCoord(&this->objects[index].position.x);
 		RotateCoord(this->objects[index].angles, 0);
 		ScaleCoord(this->objects[index].placement.scale);
-		MultiMatrix((float *)((Progress *)this->objects[index].model)->matrices);
+		MultiMatrix((float *)((CModel *)this->objects[index].model)->matrices);
 		for (UINT i = 0; i < this->objects[index].railCount; i++) {
 			g_collisionManager.TransformRail(this->objects[index].rails[i]);
 		}
@@ -887,7 +887,7 @@ void CMotionStageObjects::FirstUpdateKind1(UINT index) {
 // Address: 0x000B2B60
 // Second update of kind 2 (states 1 and 8): the first stage contact with a normal over 0.01 starts state 3. The
 // motion depends on which side of the entry's turned x axis the contact is.
-void CMotionStageObjects::SecondUpdateKind2(UINT index) {
+void CMotionStageObjects::StartOnTouchBySide(UINT index) {
 	D3DVECTOR axis;
 	axis.x = 1.0f;
 	axis.y = 0.0f;
@@ -938,14 +938,14 @@ void CMotionStageObjects::SecondUpdateKind2(UINT index) {
 
 // Address: 0x00215D48
 MotionEntryUpdate g_firstUpdateMethods[3] = {
-	&CMotionStageObjects::FirstUpdateByState,
-	&CMotionStageObjects::FirstUpdateKind1,
-	&CMotionStageObjects::FirstUpdateByState
+	&CMotionStageObjects::RunMotion,
+	&CMotionStageObjects::RunTwoMotions,
+	&CMotionStageObjects::RunMotion
 };
 
 // Address: 0x00215D54
 MotionEntryUpdate g_secondUpdateMethods[3] = {
-	&CMotionStageObjects::SecondUpdateKind0,
+	&CMotionStageObjects::StartOnTouch,
 	&CMotionStageObjects::Nop1Arg,
-	&CMotionStageObjects::SecondUpdateKind2
+	&CMotionStageObjects::StartOnTouchBySide
 };

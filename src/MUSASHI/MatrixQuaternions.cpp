@@ -15,7 +15,7 @@ static inline __m128 Splat(float f) { return _mm_set1_ps(f); }
 // Address: 0x001BB7C0
 // Rotate the current matrix by a quaternion (w, x, y, z). The rotation is built in the first matrix of the stack's
 // base (nine of its floats, the others are kept).
-void __fastcall Quaternion(MGLQUATERNION * p0) {
+void __fastcall RotateQuaternion(MGLQUATERNION * p0) {
 	float * m = *g_lplpCurrentMatrix;
 	float * b = g_lpMatrixStackBase;
 	const float * q = (const float *)p0;

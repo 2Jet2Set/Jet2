@@ -1,5 +1,6 @@
 // The Xbox D3D8 device on Vulkan, or Metal on a Mac (gpu.h). Draws read D3D__RenderState and D3D__TextureState, which
 // the game keeps current.
+#include <SDL3/SDL_video.h>
 #include <atomic>
 #include <bit>
 #include <chrono>
@@ -816,7 +817,10 @@ static const int s_fastTimes = 0;
 
 double HostGameSeconds() { return s_ticks / (double)g_options.logic; }
 unsigned long HostTicks() { return s_ticks; }   // game logic ticks so far
-extern "C" unsigned long HostFrameNumber(void) { return (unsigned long)s_swapCount; }
+// The number of the frame being drawn. Frames drawn unseen count too, or an overlay that draws once a frame takes the
+// next one for the same.
+static unsigned long s_drawings;
+extern "C" unsigned long HostFrameNumber(void) { return s_drawings; }
 
 static double s_next;   // when the next game frame is due on screen, one logic tick after the last
 
@@ -1331,8 +1335,8 @@ static gpu::Texture * GlowTexture(int level, UINT width, UINT height) {
 
 static void KeptForSnow();
 static SnowScreen s_snowScreen;
-static gpu::Texture * s_snowScene, * s_snowDepth, * s_snowFell;   // the scene (the boost has its own copy), and the last
-																  // one with snowflakes
+static gpu::Texture * s_snowScene, * s_snowDepth;   // the scene (the boost has its own copy)
+static bool s_snowOver;   // it's done: nothing more this frame is in the snow
 static bool s_snowOverlay;
 static const float * s_drawBox;   // the draw's box as centre and half size, if known
 static bool s_drawSteep;          // all walls, so no snow lies on it
@@ -1343,8 +1347,8 @@ static bool s_drawTinted;         // and every pixel needs its colours
 
 // Falling snow, over the scene and under the HUD
 static void SnowOver() {
-	if (s_snowFell == s_snowScene || !SnowReady()) return;
-	s_snowFell = s_snowScene;
+	if (!s_snowScene || s_snowOver || !SnowReady()) return;
+	s_snowOver = true;
 	SnowFall(s_snowScene, s_snowDepth, s_snowScreen);
 }
 
@@ -1578,6 +1582,7 @@ static void ShowAtRenderScale() {
 
 static void Present() {
 	s_lastPresent = GetTickCount();
+	s_drawings++;
 	if (s_unseen) {
 		s_unseen = s_ticked = false;
 		s_next += 1.0 / (REFRESH * g_options.logic / 60);
@@ -1606,7 +1611,7 @@ static void Present() {
 	next += 1.0 / (REFRESH * g_options.logic / 60) * net::Pace() / (s_fast && s_fastTimes > 1 ? s_fastTimes : 1);
 	s_swapCount = s_swapCount + 1;
 	if (s_fast) {
-		// one vblank per frame, which the game counts to wait (CActMan::IdleSub)
+		// one vblank per frame, which the game counts to wait (CActMan::RunFrame)
 		s_vblankCount = s_vblankCount + 1;
 		if (auto callback = s_vblankCallback) {
 			XVBlankData data = { s_vblankCount, s_swapCount, 0 };
@@ -1729,20 +1734,23 @@ static void InitDevice() {
 #if defined(__APPLE__)
 	// JSRF_RENDERER=vulkan uses Vulkan through MoltenVK instead of Metal 4, for comparison
 	if (getenv("JSRF_RENDERER") && !strcmp(getenv("JSRF_RENDERER"), "vulkan")) g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
-	else g_gpu = gpu::CreateMetal(g_window, OutputWidth(), OutputHeight());
+	else g_gpu = !g_window ? nullptr : gpu::CreateMetal(g_window, OutputWidth(), OutputHeight());
 	const char * why = "Metal 4 could not be started. Jet2 needs a Mac whose graphics have it. The log says what was missing.";
 #else
-	g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
+	const char * renderer = getenv("JSRF_RENDERER");   // for tests
+	if (g_window && !(renderer && !strcmp(renderer, "d3d11"))) g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
+#ifdef _WIN32
+	if (g_window && !g_gpu) g_gpu = gpu::CreateD3D11(g_window, OutputWidth(), OutputHeight());
+#endif
 #ifdef __ANDROID__
 	const char * why = "Vulkan could not be started. Jet2 needs a phone or tablet whose graphics driver has Vulkan 1.1.";
+#elif defined(_WIN32)
+	const char * why = "Neither Vulkan nor DirectX 11 could be started. Try updating your graphics card's driver. The log says what was missing.";
 #else
 	const char * why = "Vulkan could not be started. Jet2 needs a graphics card with Vulkan 1.1: try updating its driver. The log says what was missing.";
 #endif
 #endif
-	if (!g_gpu) {
-		HostErrorBox(why);
-		HostFatal("%s", why);
-	}
+	if (!g_gpu) HostFatal("%s", why);
 	g_gpu = gpu::CreateThreaded(g_gpu);
 	if (HostSpecs()) s_fast = true;
 	HostDecodeSheets();
@@ -3073,17 +3081,26 @@ extern "C" void HostEndScene(void) {
 
 static void NextScene() {
 	SnowDrawn();
-	s_snowFell = s_snowScene = nullptr;
+	s_snowScene = nullptr;
+	s_snowOver = false;
 	s_hdrSceneDrawn = s_hdrSceneEnded = false;
 	if (s_overlayDepth) s_overlayDepth = nullptr, s_targetEpoch++;
 	s_scaleScene = false;
+}
+
+// Around the boost's quads, which show a picture that has its snow already
+extern "C" void HostBoostQuads(int on) {
+	if (s_unseen) return;
+	if (s_asking) s_snowOver = on;
+	else if (on) SnowOver(), s_snowOver = true;
+	else if (HostPlayerViews() > 1) s_snowScene = nullptr, s_snowOver = false;   // the next player's scene
 }
 
 static SnowScreen s_drawScreen;
 // What the snow does to a draw in the scene
 static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool programmed, bool transformed, gpu::Texture * const views[4]) {
 	const DWORD * rs = D3D__RenderState;
-	if (!SnowReady() || s_snowFell == b.colour->texture || !b.depth) return 0;
+	if (!SnowReady() || s_snowOver || !b.depth) return 0;
 	bool low = HostSnow() == SNOW_LOW;
 	if (low && !transformed) {
 		if (s_drawTinted) return SNOW_LOW_COVER;
@@ -3107,7 +3124,7 @@ static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool progra
 	if (!programmed && !blended) s_snowScene = b.colour->texture, s_snowDepth = b.depth, s_snowScreen = s_drawScreen;
 	if (low) return 0;
 	if (s_drawSteep) return word;
-	if (programmed) return word | SNOW_COVER | SNOW_DUST;
+	if (programmed) return SnowStands(s_constants + 96 + 11) ? word | SNOW_COVER | SNOW_DUST : word;   // c11: the first bone
 	bool near = true;
 	if (s_drawBox) {
 		const XMatrix & m = Together().worldView;
@@ -3207,7 +3224,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		}
 	}
 	s_drawTinted = false;
-	bool covered = s_drawCovered && dimensions[0] == 2 && !(D3D__TextureState[0][TSS_TEXCOORDINDEX] >> 16) && !rs[RS_ALPHABLENDENABLE] && SnowReady();
+	bool covered = s_drawCovered && dimensions[0] == 2 && !(D3D__TextureState[0][TSS_TEXCOORDINDEX] >> 16) && !rs[RS_ALPHABLENDENABLE] && !s_snowOver && SnowReady();
 	gpu::Draw & d = r.draw;
 	d.colour = b.colour->texture;
 	d.depth = b.depth;
@@ -3470,7 +3487,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	bool overlay = transformed && b.colour == BackTarget() && !D3D__RenderState[RS_STENCILENABLE] && HostDrawActionObject();
 	s_hdrOverlay = overlay && s_hdr && s_hdrSceneDrawn && !s_hdrSceneEnded;
 	s_scaleOverlay = overlay && s_scaleScene && !s_shown.target;
-	s_snowOverlay = overlay && s_snowFell != s_snowScene;
+	s_snowOverlay = overlay && s_snowScene && !s_snowOver;
 	DumpDraw(programmed ? object : nullptr, fixed, attributes, pixelKey, place);
 	SeenShaders(programmed ? object : nullptr, fixed, attributes, pixelKey);
 	return true;
@@ -3618,6 +3635,48 @@ extern "C" float HostHudY(void) { return 2.0f * (g_options.hudHeight - 100); }
 // How far off screen the HUD is drawn while hidden (H, host/input.cpp). 0 in menus.
 extern "C" int HostHudHidden(void);
 extern "C" float HostHudAway(void) { return !s_menu && HostHudHidden() ? 8000.0f : 0; }
+#ifdef __ANDROID__
+#include <jni.h>
+extern "C" JNIEXPORT jboolean JNICALL Java_org_jet2set_jet2_TouchPad_nativeMenu(JNIEnv *, jclass) { return s_menu; }
+#endif
+
+// Room for the touch controls (TouchPad.java) and the phone's keyboard. They are placed in heights of the screen, on
+// which the picture can have bars; these give a distance from the screen's side or top in the picture's 640x480 units.
+extern "C" int HostTouchShown(void);    // host/pads.cpp
+extern "C" float HostKeyboard(void);
+static float ScreenShape(float * fromSide, float * fromTop) {
+	int width = 0, height = 0;
+	SDL_GetWindowSizeInPixels(g_window, &width, &height);
+	if (width <= 0 || height <= 0 || !s_pictureWidth || !s_pictureHeight) return 2;
+	float scale = std::min((float)width / s_pictureWidth, (float)height / s_pictureHeight), shown = s_pictureHeight * scale;
+	float across = std::min(shown / 480, s_pictureWidth * scale / 640);   // narrower than 4:3 is squeezed
+	if (fromSide) *fromSide = (*fromSide * height - (width - s_pictureWidth * scale) / 2) / across;
+	if (fromTop) *fromTop = (*fromTop * height - (height - shown) / 2) * 480 / shown;
+	return (float)width / height;
+}
+// How far the bottom right's parts move in, to be left of X
+extern "C" float HostTouchRoom(void) {
+	float side = 0.50f;
+	if (!HostTouchShown()) return 0;
+	ScreenShape(&side, nullptr);
+	return std::max(0.0f, side - 14);
+}
+// Where the chat's lowest row is, from the picture's left side, and how many rows fit above it
+extern "C" int HostChatPlace(float * left, float * foot) {
+	float side = 0.50f, keyboard = 1 - HostKeyboard();
+	float shape = ScreenShape(&side, &keyboard);
+	if (HostKeyboard() > 0) {
+		*foot = keyboard - 24;
+		return std::clamp((int)((*foot - 8) / 17) + 1, 1, 12);
+	}
+	if (!HostTouchShown()) return 12;
+	if (shape < 1.7f) {   // no room between the thumbs: above the stick, under a race's clock
+		*foot = 220;
+		return 8;
+	}
+	*left = std::max(*left, side);
+	return 12;
+}
 
 // PlaceQuick places a draw from the state alone, or returns PLACE_UNKNOWN when it depends on the vertices, which
 // PlaceOf looks at.

@@ -3,7 +3,7 @@
   python3 tools/sdl3_linux.py
 
 SDL loads X11, Wayland, PulseAudio, PipeWire, ALSA etc. at run time, so the library only links the C library and works
-on any desktop and SteamOS. Uses host/posix/glibc_compat.h to run on glibc 2.38. Needs the headers of each part. On
+on any desktop and SteamOS. Uses host/posix/glibc_compat.h to run on glibc 2.35. Needs the headers of each part. On
 Ubuntu or Debian:
 
   sudo apt install build-essential cmake ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
@@ -45,6 +45,7 @@ def main():
     run('cmake', '-S', source, '-B', build, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
         '-DSDL_SHARED=ON', '-DSDL_STATIC=OFF', '-DSDL_TESTS=OFF', '-DSDL_TEST_LIBRARY=OFF', '-DSDL_EXAMPLES=OFF',
         '-DSDL_INSTALL=OFF', '-DSDL_DEPS_SHARED=ON', f'-DCMAKE_C_FLAGS=-include {compat}',
+        *[f'-DLIBC_HAS_{name}=0' for name in ('STRLCPY', 'STRLCAT', 'WCSLCPY', 'WCSLCAT')],   # glibc 2.38's
         '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--as-needed')
     config = '\n'.join(f.read_text() for f in build.rglob('SDL_build_config.h'))
     missing = [w for w in WANTED if f'#define {w} ' not in config]

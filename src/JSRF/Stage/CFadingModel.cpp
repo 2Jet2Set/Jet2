@@ -1,18 +1,18 @@
-/* The effect actions CFadingModel and CBouncingParticle, and the functions that make them */
+/* The effect actions CFadingModel and CKigurumiPiece, and the functions that make them */
 
 #include <string.h>
 #include "CFadingModel.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
-#include "../Effect/CMotionTrail.hpp" // EnemyFile
+#include "../Actor/CHomingTrail.hpp" // EnemyFile
 
 struct SegmentHits;
 
 // The fading models' enemy file: models at 0x00, animations at 0x18
 struct FadingModelFile {
-	Progress ** models;      // 0x00
-	UINT modelCount; void * modelData; UINT modelDataCount; void * textureKeys; UINT textureCount;
+	CModel ** models;      // 0x00
+	UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;
 	Motion **   animations;  // 0x18
 };
 // Must match FileManager's PeopleRecord (getEnemy) member for member
@@ -20,8 +20,8 @@ struct FadingModelFile {
 #include "../Files/FileManager.hpp"
 static_assert(offsetof(FadingModelFile, models) == offsetof(PeopleRecord, models), "FadingModelFile::models");
 static_assert(offsetof(FadingModelFile, modelCount) == offsetof(PeopleRecord, modelCount), "FadingModelFile::modelCount");
-static_assert(offsetof(FadingModelFile, modelData) == offsetof(PeopleRecord, modelData), "FadingModelFile::modelData");
-static_assert(offsetof(FadingModelFile, modelDataCount) == offsetof(PeopleRecord, modelDataCount), "FadingModelFile::modelDataCount");
+static_assert(offsetof(FadingModelFile, partTextures) == offsetof(PeopleRecord, partTextures), "FadingModelFile::partTextures");
+static_assert(offsetof(FadingModelFile, partTexturesCount) == offsetof(PeopleRecord, partTexturesCount), "FadingModelFile::partTexturesCount");
 static_assert(offsetof(FadingModelFile, textureKeys) == offsetof(PeopleRecord, textureKeys), "FadingModelFile::textureKeys");
 static_assert(offsetof(FadingModelFile, textureCount) == offsetof(PeopleRecord, textureCount), "FadingModelFile::textureCount");
 static_assert(offsetof(FadingModelFile, animations) == offsetof(PeopleRecord, animations), "FadingModelFile::animations");
@@ -32,7 +32,7 @@ static_assert(offsetof(FadingModelFile, animations) == offsetof(PeopleRecord, an
 CFadingModel::CFadingModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT kind)
 	: CActBase(lpParent, ActID, Flags) {
 	FadingModelFile * file = (FadingModelFile *)FileGet(eFILETYPE_ENEMY, g_fadingModelFiles[kind], 0, 0);
-	this->progress = file->models[g_fadingModelModels[kind]];
+	this->model = file->models[g_fadingModelModels[kind]];
 	this->animation = file->animations[g_fadingModelAnimations[kind]];
 	this->frame = 0.0f;
 	this->fade = 1.0f;
@@ -67,7 +67,7 @@ CFadingModel::CFadingModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UI
 // move with the model's nodes.
 void CFadingModel::Exec0Default() {
 	TICK_EVERY(this);
-	if (!addModOrClamp(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
+	if (!AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
 		if ((float)this->animation->frames - 1.0f - this->frame <= 30.0f) {
 			this->fade -= 1.0f / 60.0f * g_step;
 			if (this->fade < 0.0f) {
@@ -81,7 +81,7 @@ void CFadingModel::Exec0Default() {
 	if (this->handles[0] != 0) {
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager != NULL) {
-			this->progress->Animate(this->animation, this->frame);
+			this->model->Animate(this->animation, this->frame);
 			switch (this->kind) {
 			case 3: {
 				int nodes[2];
@@ -89,9 +89,9 @@ void CFadingModel::Exec0Default() {
 				nodes[1] = 4;
 				for (UINT i = 0; i < 2; i++) {
 					D3DVECTOR4 position;
-					this->progress->LoadMeshMatrix(nodes[i]);
+					this->model->LoadMeshMatrix(nodes[i]);
 					TransformVertex(&position.x, NULL);
-					manager->SetDirection(this->handles[i], (D3DVECTOR *)&position);
+					manager->SetPosition(this->handles[i], (D3DVECTOR *)&position);
 				}
 				break;
 			}
@@ -103,9 +103,9 @@ void CFadingModel::Exec0Default() {
 				nodes[3] = 4;
 				for (UINT i = 0; i < 4; i++) {
 					D3DVECTOR4 position;
-					this->progress->LoadMeshMatrix(nodes[i]);
+					this->model->LoadMeshMatrix(nodes[i]);
 					TransformVertex(&position.x, NULL);
-					manager->SetDirection(this->handles[i], (D3DVECTOR *)&position);
+					manager->SetPosition(this->handles[i], (D3DVECTOR *)&position);
 				}
 				break;
 			}
@@ -119,8 +119,8 @@ void CFadingModel::DrawListDefault(unsigned phase) {
 	MultiMatrix(this->matrix);
 	switch (phase) {
 	case 8:
-		this->progress->alphaOverride = this->fade;
-		this->progress->Draw(this->animation, this->frame);
+		this->model->alphaOverride = this->fade;
+		this->model->Draw(this->animation, this->frame);
 		break;
 	case 7: {
 		D3DVECTOR position;
@@ -141,16 +141,16 @@ inline void CFadingModel::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000C4850
 // A particle that moves along direction, turned a quarter to either side depending on the position's parity
-CBouncingParticle::CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, int heading_MAYBE)
+CKigurumiPiece::CKigurumiPiece(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction, int heading)
 	: CActBase(lpParent, ActID, Flags) {
-	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, 5, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_KIGURUMI, 0, 0);
 	this->model = file->models[4];
 	this->position = *position;
-	this->tilt_MAYBE = 0;
-	this->spin_MAYBE = 0;
-	this->heading_MAYBE = heading_MAYBE;
+	this->tilt = 0;
+	this->spin = 0;
+	this->heading = heading;
 	this->speed = 0.46296296f;
-	this->gravity = 0.8333333f;
+	this->verticalSpeed = 0.8333333f;
 	this->life = 1.0f;
 	this->bounced = 0;
 	MGLROTATE rotation;
@@ -170,7 +170,7 @@ CBouncingParticle::CBouncingParticle(CActBase * lpParent, eACTID ActID, eACTFLAG
 }
 
 // Address: 0x000C4960
-void CBouncingParticle::Exec0Default() {
+void CKigurumiPiece::Exec0Default() {
 	TICK_EVERY(this);
 	if (this->life <= 0.0f) {
 		this->SetDelete(this);
@@ -183,19 +183,19 @@ void CBouncingParticle::Exec0Default() {
 	}
 	this->position.x = this->velocity.x * this->speed * g_step + this->position.x;
 	this->position.z = this->velocity.z * this->speed * g_step + this->position.z;
-	this->position.y = this->position.y + this->gravity * g_step;
-	this->gravity = this->gravity - 1.0f / 36.0f * g_step;
+	this->position.y = this->position.y + this->verticalSpeed * g_step;
+	this->verticalSpeed = this->verticalSpeed - 1.0f / 36.0f * g_step;
 	g_collisionManager.makeAABB(&this->query.bounds, &this->position, 1, 4.0f);
 	g_collisionManager.addQuery(&this->query, -1);
 }
 
 // Address: 0x000C4A10
-void CBouncingParticle::DrawListDefault(unsigned phase) {
+void CKigurumiPiece::DrawListDefault(unsigned phase) {
 	if (this->life > 0.0f) {
-		SetTranslateTransformedCoord(&this->position.x);
-		RotateY(this->heading_MAYBE);
-		RotateY(this->spin_MAYBE);
-		RotateY(this->tilt_MAYBE);
+		TranslateCoord(&this->position.x);
+		RotateY(this->heading);
+		RotateY(this->spin);
+		RotateY(this->tilt);
 		switch (phase) {
 		case 8:
 			this->model->alphaOverride = this->life;
@@ -211,17 +211,17 @@ void CBouncingParticle::DrawListDefault(unsigned phase) {
 	}
 }
 
-inline void CBouncingParticle::DrawListFreezeCam(unsigned phase) {
+inline void CKigurumiPiece::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
-inline void CBouncingParticle::DrawListUncoveredPause(unsigned phase) {
+inline void CKigurumiPiece::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
 
 // Address: 0x000C4A90
 // Pushes the particle out of the contact and reflects its velocity off the normal, losing 30% of its speed
-void CBouncingParticle::BounceOff(void * hit, BOOL stage) {
+void CKigurumiPiece::BounceOff(void * hit, BOOL stage) {
 	D3DVECTOR * normal;
 	if (stage) {
 		SegmentStageHit * stageHit = (SegmentStageHit *)hit;
@@ -234,13 +234,13 @@ void CBouncingParticle::BounceOff(void * hit, BOOL stage) {
 	}
 	D3DVECTOR direction = this->velocity;
 	direction.x = direction.x * this->speed;
-	direction.y = this->gravity;
+	direction.y = this->verticalSpeed;
 	direction.z = direction.z * this->speed;
 	float length = vNormalizedEx(&direction, &direction);
 	float dot = vDot(&direction, normal);
 	vAddProd(&direction, normal, dot * -2.0f);
 	vMultNorm(&direction, &direction, length * 0.7f);
-	this->gravity = direction.y;
+	this->verticalSpeed = direction.y;
 	direction.y = 0.0f;
 	this->speed = vNormalizedEx(&this->velocity, &direction);
 }
@@ -252,15 +252,15 @@ void SpawnFadingModel(UINT kind) {
 }
 
 // Address: 0x000C4BE0
-void SpawnParticle(int kind, D3DVECTOR * position, D3DVECTOR * direction, int heading_MAYBE) {
+void SpawnKigurumiPiece(int kind, D3DVECTOR * position, D3DVECTOR * direction, int heading) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	if (kind == 0) {
-		new CBouncingParticle(mission, (eACTID)-1, (eACTFLAG)0x100, position, direction, heading_MAYBE);
+		new CKigurumiPiece(mission, (eACTID)-1, (eACTFLAG)0x100, position, direction, heading);
 	}
 }
 
 // Address: 0x000C4C60
-void CBouncingParticle::Exec1Default() {
+void CKigurumiPiece::Exec1Default() {
 	if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
 		SegmentHits probe;
 		void * hit;

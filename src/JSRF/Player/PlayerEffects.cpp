@@ -2,7 +2,7 @@
 
 #include "PlayerEffects.hpp"
 #include "PlayerHelpers.hpp"
-#include "../Effect/CShards.hpp" // CollisionPlane, DistanceToPlane
+#include "../Stage/CShatteringStageObjects.hpp" // CollisionPlane, DistanceToPlane
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
@@ -40,13 +40,13 @@ extern int g_texIndexPerStage[4];
 			} \
 		} else { \
 			if (*(active) == 0 && g_frame) { \
-				(effects)->RestartEffect(*(handle), 0); \
+				(effects)->SetEmissionStopped(*(handle), 0); \
 				*(active) = 1; \
 			} \
 			if (*(active) != 0) { \
-				(effects)->SetDirection(*(handle), (position)); \
+				(effects)->SetPosition(*(handle), (position)); \
 				if ((dir) != NULL) { \
-					(effects)->SetNormal(*(handle), (dir)); \
+					(effects)->SetDirection(*(handle), (dir)); \
 				} \
 				if (useScale) { \
 					(effects)->SetBlend(*(handle), (scale)); \
@@ -54,7 +54,7 @@ extern int g_texIndexPerStage[4];
 			} \
 		} \
 	} else if (*(active) != 0 && g_frame) { \
-		(effects)->RestartEffect(*(handle), 1); \
+		(effects)->SetEmissionStopped(*(handle), 1); \
 		*(active) = 0; \
 	} \
 }
@@ -304,7 +304,7 @@ CWindEffect::~CWindEffect() {
 
 #define WIND_STATE(state, whenSet, whenClear) \
 	case state: \
-		if (player->mirrored != 0) { \
+		if (player->facingBackwards != 0) { \
 			id = whenSet; \
 			this->variant = 1; \
 		} else { \
@@ -340,9 +340,9 @@ void CWindEffect::Exec1Default() {
 	up.y = 1.0f;
 	up.z = 0.0f;
 	PushIdentityMatrix();
-	RotateX(player->someAngleYZ);
-	RotateZ(player->someAngleXY);
-	RotateY(player->someAngleXZ + 0x8000);
+	RotateX(player->drawAngleX);
+	RotateZ(player->drawAngleZ);
+	RotateY(player->drawAngleY + 0x8000);
 	TransformNormal(&direction.x, &up.x);
 	PopMatrix();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -350,8 +350,8 @@ void CWindEffect::Exec1Default() {
 		if (!g_frame) {
 			// between frames the effect only follows the player
 			if (id != 0 && this->kind == id && this->playing != 0) {
-				effects->SetDirection(this->handle, &player->attachPointsWorld[11]);
-				effects->SetNormal(this->handle, &direction);
+				effects->SetPosition(this->handle, &player->attachPointsWorld[11]);
+				effects->SetDirection(this->handle, &direction);
 			}
 			return;
 		}
@@ -360,8 +360,8 @@ void CWindEffect::Exec1Default() {
 				if (effects->IsOver(this->handle) == 1) {
 					this->playing = 0;
 				} else {
-					effects->SetDirection(this->handle, &player->attachPointsWorld[11]);
-					effects->SetNormal(this->handle, &direction);
+					effects->SetPosition(this->handle, &player->attachPointsWorld[11]);
+					effects->SetDirection(this->handle, &direction);
 				}
 			} else {
 				if (this->playing != 0) {
@@ -400,20 +400,20 @@ CSkateRibbon::CSkateRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 			this->handles[i][j] = -1;
 		}
 	}
-	this->sideFlags_MAYBE[0] = 0;
-	this->sideFlags_MAYBE[1] = 0;
+	this->unused_0x1E84[0] = 0;
+	this->unused_0x1E84[1] = 0;
 }
 
 // Same as CFadingRibbon::Exec1Default
-void CFadingRibbonAlt_MAYBE::Exec1Default() {
-	int age = this->age;
-	if (age < 0x3C) {
-		this->fade = age * 256 / 0x3C;
+void CFadingWallrideRibbon::Exec1Default() {
+	int framesLeft = this->framesLeft;
+	if (framesLeft < 0x3C) {
+		this->fade = framesLeft * 256 / 0x3C;
 	} else {
 		this->fade = 0x100;
 	}
-	this->age = age - 1;
-	if (this->age < 0) {
+	this->framesLeft = framesLeft - 1;
+	if (this->framesLeft < 0) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 	}
@@ -442,16 +442,16 @@ static void MoveRibbonHead(RibbonSegment * segments, D3DVECTOR * current, Collis
 			dirA.x = segments[1].a.x - segments[0].a.x;
 			dirA.y = segments[1].a.y - segments[0].a.y;
 			dirA.z = segments[1].a.z - segments[0].a.z;
-			effects->SetDirection(handles[0], &segments[0].a);
-			effects->SetNormal(handles[0], &dirA);
+			effects->SetPosition(handles[0], &segments[0].a);
+			effects->SetDirection(handles[0], &dirA);
 		}
 		if (handles[1] >= 0) {
 			D3DVECTOR dirB;
 			dirB.x = segments[1].b.x - segments[0].b.x;
 			dirB.y = segments[1].b.y - segments[0].b.y;
 			dirB.z = segments[1].b.z - segments[0].b.z;
-			effects->SetDirection(handles[1], &segments[0].b);
-			effects->SetNormal(handles[1], &dirB);
+			effects->SetPosition(handles[1], &segments[0].b);
+			effects->SetDirection(handles[1], &dirB);
 		}
 	}
 }
@@ -471,8 +471,8 @@ void CSkateRibbon::Exec1Default() {
 		}
 	}
 	for (UINT i = 0; i < 2; i++) {
-		UINT kind = (UINT)player->animationFrame;
-		BOOL leaves = player->movementState == 1 && player->currentAnimation == 7 && player->boostTimer > 0 && kind < 0x1C && g_ribbonFrameFlags[i][kind] != 0 && this->counts[i] < 0x78;
+		UINT frame = (UINT)player->animationFrame;
+		BOOL leaves = player->movementState == 1 && player->currentAnimation == 7 && player->boostTimer > 0 && frame < 0x1C && g_ribbonFrameFlags[i][frame] != 0 && this->counts[i] < 0x78;
 		if (!g_frame) {
 			if (leaves && this->counts[i] > 0) {
 				MoveRibbonHead(this->segments[i], this->current[i], &player->groundPlane, effects, this->handles[i]);
@@ -504,8 +504,8 @@ void CSkateRibbon::Exec1Default() {
 					dirA.x = this->segments[i][1].a.x - this->segments[i][0].a.x;
 					dirA.y = this->segments[i][1].a.y - this->segments[i][0].a.y;
 					dirA.z = this->segments[i][1].a.z - this->segments[i][0].a.z;
-					effects->SetDirection(this->handles[i][0], &this->segments[i][0].a);
-					effects->SetNormal(this->handles[i][0], &dirA);
+					effects->SetPosition(this->handles[i][0], &this->segments[i][0].a);
+					effects->SetDirection(this->handles[i][0], &dirA);
 				}
 				if (this->handles[i][1] < 0) {
 					this->handles[i][1] = effects->CreateEffect(7, &this->segments[i][0].b, NULL);
@@ -514,8 +514,8 @@ void CSkateRibbon::Exec1Default() {
 					dirB.x = this->segments[i][1].b.x - this->segments[i][0].b.x;
 					dirB.y = this->segments[i][1].b.y - this->segments[i][0].b.y;
 					dirB.z = this->segments[i][1].b.z - this->segments[i][0].b.z;
-					effects->SetDirection(this->handles[i][1], &this->segments[i][0].b);
-					effects->SetNormal(this->handles[i][1], &dirB);
+					effects->SetPosition(this->handles[i][1], &this->segments[i][0].b);
+					effects->SetDirection(this->handles[i][1], &dirB);
 				}
 			}
 			UINT n = this->counts[i];
@@ -639,7 +639,7 @@ CFadingRibbon::CFadingRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 		this->alphas[i][0] = source->alphas[side][i][0];
 		this->alphas[i][1] = source->alphas[side][i][1];
 	}
-	this->age = 0x168;
+	this->framesLeft = 0x168;
 	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
 }
 
@@ -653,21 +653,21 @@ CFadingRibbon::~CFadingRibbon() {
 // Address: 0x00096980
 // Full strength (0x100) until 60 frames are left, then fades to 0 and deletes the action
 inline void CFadingRibbon::Exec1Default() {
-	int age = this->age;
-	if (age < 0x3C) {
-		this->fade = age * 256 / 0x3C;
+	int framesLeft = this->framesLeft;
+	if (framesLeft < 0x3C) {
+		this->fade = framesLeft * 256 / 0x3C;
 	} else {
 		this->fade = 0x100;
 	}
-	this->age = age - 1;
-	if (this->age < 0) {
+	this->framesLeft = framesLeft - 1;
+	if (this->framesLeft < 0) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 	}
 }
 
 // Address: 0x000969E0
-CSkateRibbonAlt_MAYBE::CSkateRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
+CWallrideRibbon::CWallrideRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
 	this->counts[0] = 0;
 	this->counts[1] = 0;
@@ -678,14 +678,14 @@ CSkateRibbonAlt_MAYBE::CSkateRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, 
 			this->handles[i][j] = -1;
 		}
 	}
-	this->sideFlags_MAYBE[0] = 0;
-	this->sideFlags_MAYBE[1] = 0;
+	this->unused_0x1E84[0] = 0;
+	this->unused_0x1E84[1] = 0;
 }
 
 // Address: 0x00097870
 // Like CSkateRibbon::Exec1Default, but for movement state 4, with the plane at 0xEA4 and effect type 9
 
-void CSkateRibbonAlt_MAYBE::Exec1Default() {
+void CWallrideRibbon::Exec1Default() {
 	TICK_EVERY(this);
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -729,8 +729,8 @@ void CSkateRibbonAlt_MAYBE::Exec1Default() {
 					dirA.x = this->segments[i][1].a.x - this->segments[i][0].a.x;
 					dirA.y = this->segments[i][1].a.y - this->segments[i][0].a.y;
 					dirA.z = this->segments[i][1].a.z - this->segments[i][0].a.z;
-					effects->SetDirection(this->handles[i][0], &this->segments[i][0].a);
-					effects->SetNormal(this->handles[i][0], &dirA);
+					effects->SetPosition(this->handles[i][0], &this->segments[i][0].a);
+					effects->SetDirection(this->handles[i][0], &dirA);
 				}
 				if (this->handles[i][1] < 0) {
 					this->handles[i][1] = effects->CreateEffect(9, &this->segments[i][0].b, NULL);
@@ -739,8 +739,8 @@ void CSkateRibbonAlt_MAYBE::Exec1Default() {
 					dirB.x = this->segments[i][1].b.x - this->segments[i][0].b.x;
 					dirB.y = this->segments[i][1].b.y - this->segments[i][0].b.y;
 					dirB.z = this->segments[i][1].b.z - this->segments[i][0].b.z;
-					effects->SetDirection(this->handles[i][1], &this->segments[i][0].b);
-					effects->SetNormal(this->handles[i][1], &dirB);
+					effects->SetPosition(this->handles[i][1], &this->segments[i][0].b);
+					effects->SetDirection(this->handles[i][1], &dirB);
 				}
 			}
 			UINT n = this->counts[i];
@@ -764,7 +764,7 @@ void CSkateRibbonAlt_MAYBE::Exec1Default() {
 				this->handles[i][1] = -1;
 			}
 			if (this->counts[i] > 1) {
-				new CFadingRibbonAlt_MAYBE(this, (eACTID)-1, (eACTFLAG)0, this, i);
+				new CFadingWallrideRibbon(this, (eACTID)-1, (eACTFLAG)0, this, i);
 			}
 			this->counts[i] = 0;
 		}
@@ -773,7 +773,7 @@ void CSkateRibbonAlt_MAYBE::Exec1Default() {
 
 // Address: 0x00096AB0
 // Releases both vertex buffers until nothing holds them, and stops the running effects
-CSkateRibbonAlt_MAYBE::~CSkateRibbonAlt_MAYBE() {
+CWallrideRibbon::~CWallrideRibbon() {
 	for (UINT i = 0; i < 2; i++) {
 		while (this->buffers[i]->Release() != 0) {
 		}
@@ -792,7 +792,7 @@ CSkateRibbonAlt_MAYBE::~CSkateRibbonAlt_MAYBE() {
 
 // Address: 0x00096B60
 // Same as CSkateRibbon::DrawListDefault
-void CSkateRibbonAlt_MAYBE::DrawListDefault(unsigned phase) {
+void CWallrideRibbon::DrawListDefault(unsigned phase) {
 	if (phase == 4) {
 		void * data;
 		for (UINT i = 0; i < 2; i++) {
@@ -846,7 +846,7 @@ void CSkateRibbonAlt_MAYBE::DrawListDefault(unsigned phase) {
 
 // Address: 0x00096DC0
 // Copies the samples of one side of the ribbon, to fade out over 0x168 frames
-CFadingRibbonAlt_MAYBE::CFadingRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CSkateRibbonAlt_MAYBE * source, int side) : CActBase(lpParent, ActID, ActFlag) {
+CFadingWallrideRibbon::CFadingWallrideRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CWallrideRibbon * source, int side) : CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
 	this->count = source->counts[side];
 	for (UINT i = 0; i < this->count; i++) {
@@ -855,13 +855,13 @@ CFadingRibbonAlt_MAYBE::CFadingRibbonAlt_MAYBE(CActBase * lpParent, eACTID ActID
 		this->alphas[i][0] = source->alphas[side][i][0];
 		this->alphas[i][1] = source->alphas[side][i][1];
 	}
-	this->age = 0x168;
+	this->framesLeft = 0x168;
 	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
 }
 
 // Address: 0x00096F00
 // Releases the vertex buffer until nothing holds it
-CFadingRibbonAlt_MAYBE::~CFadingRibbonAlt_MAYBE() {
+CFadingWallrideRibbon::~CFadingWallrideRibbon() {
 	while (this->buffer->Release() != 0) {
 	}
 }
@@ -936,7 +936,7 @@ inline void CFadingRibbon::DrawListDefault(unsigned phase) {
 	}
 }
 
-void CSkateRibbonAlt_MAYBE::Exec1Event() {
+void CWallrideRibbon::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
 		this->Exec1Default();
@@ -950,21 +950,21 @@ void CSkateRibbon::Exec1Event() {
 	}
 }
 
-void CFadingRibbonAlt_MAYBE::Exec1Event() {
+void CFadingWallrideRibbon::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
 		this->Exec1Default();
 	}
 }
 
-inline void CSkateRibbonAlt_MAYBE::DrawListEvent(unsigned phase) {
+inline void CWallrideRibbon::DrawListEvent(unsigned phase) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
 		this->DrawListDefault(phase);
 	}
 }
 
-inline void CFadingRibbonAlt_MAYBE::DrawListDefault(unsigned phase) {
+inline void CFadingWallrideRibbon::DrawListDefault(unsigned phase) {
 	if (phase == 4) {
 		void * data;
 		if (this->count > 1) {
@@ -1009,7 +1009,7 @@ inline void CFadingRibbonAlt_MAYBE::DrawListDefault(unsigned phase) {
 	}
 }
 
-inline void CFadingRibbonAlt_MAYBE::DrawListEvent(unsigned phase) {
+inline void CFadingWallrideRibbon::DrawListEvent(unsigned phase) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
 		this->DrawListDefault(phase);
@@ -1017,7 +1017,7 @@ inline void CFadingRibbonAlt_MAYBE::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x00097190
-CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int type, int point) : CActBase(lpParent, ActID, Flags) {
+CAttachedEffect::CAttachedEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int type, int point) : CActBase(lpParent, ActID, Flags) {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	this->type = type;
@@ -1032,7 +1032,7 @@ CPickupEffect::CPickupEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 }
 
 // Address: 0x00097250
-CPickupEffect::~CPickupEffect() {
+CAttachedEffect::~CAttachedEffect() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL && this->handle >= 0) {
 		effects->StopEmission(this->handle);
@@ -1040,7 +1040,7 @@ CPickupEffect::~CPickupEffect() {
 }
 
 // Address: 0x000972C0
-void CPickupEffect::Exec0Default() {
+void CAttachedEffect::Exec0Default() {
 	TICK_EVERY(this);
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	CPlayer * player = (CPlayer *)this->getParentAction();
@@ -1049,9 +1049,9 @@ void CPickupEffect::Exec0Default() {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 		} else {
-			effects->SetDirection(this->handle, &player->attachPointsWorld[this->point]);
+			effects->SetPosition(this->handle, &player->attachPointsWorld[this->point]);
 			if (this->type == 0x12) {
-				effects->SetNormal(this->handle, &player->upDirection);
+				effects->SetDirection(this->handle, &player->upDirection);
 			}
 		}
 	}
@@ -1065,7 +1065,7 @@ void CWindEffect::Exec1Event() {
 }
 
 // Address: 0x00097350
-inline void CPickupEffect::Exec0Event() {
+inline void CAttachedEffect::Exec0Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player->movementState == 0x1B) {
 		this->Exec0Default();

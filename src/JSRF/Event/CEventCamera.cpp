@@ -42,7 +42,7 @@ void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float fra
 // Address: 0x00024150
 CEventCamera::CEventCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD unused) :
 	CDrawBase(lpParent, ActID, ActFlag) {
-	memset(&this->reserved_MAYBE, 0, sizeof(CEventCamera) - sizeof(CDrawBase));
+	memset(&this->unused_0x98, 0, sizeof(CEventCamera) - sizeof(CDrawBase));
 	this->fov = 0x3555;
 	new CSunFlareSpawner(this, eACTID_NOTINDEXED, (eACTFLAG)0, 0x64);
 	PauseAllSounds(1);
@@ -71,8 +71,8 @@ void CEventCamera::SetTo(D3DVECTOR * point) {
 }
 
 // Address: 0x00023A90
-void CEventCamera::SetAngle(int newAngle) {
-	this->angle = newAngle;
+void CEventCamera::SetRoll(int newRoll) {
+	this->roll = newRoll;
 }
 
 // Address: 0x00023AA0
@@ -81,8 +81,8 @@ void CEventCamera::SetFov(int newFov) {
 }
 
 // Address: 0x00023AB0
-void CEventCamera::SetUseFrom(int newUseFrom) {
-	this->useFrom = newUseFrom;
+void CEventCamera::SetRegionsFollowEye(int newRegionsFollowEye) {
+	this->regionsFollowEye = newRegionsFollowEye;
 }
 
 // Address: 0x00023AC0
@@ -113,7 +113,7 @@ void CEventCamera::StartColourFade(UINT targetColour, float step) {
 }
 
 // Clamps the four channels to 0..1 and packs them as A8R8G8B8
-DWORD CEventCamera::packVec4(D3DVECTOR4 * v) {
+DWORD CEventCamera::PackColour(D3DVECTOR4 * v) {
 	float * c = (float *)v;
 	for (UINT i = 0; i < 4; i++) {
 		c[i] = fmin(c[i], 1.0f);
@@ -130,7 +130,7 @@ DWORD CEventCamera::packVec4(D3DVECTOR4 * v) {
 // Exec1Event calls this too, so the fade moves two steps a frame, as on the Xbox
 void CEventCamera::Exec0Event() {
 	TICK_EVERY(this);
-	this->copySomeVectors();
+	this->SaveLastCamera();
 	this->cameraPosition[0] = this->from.x;
 	this->cameraPosition[1] = this->from.y;
 	this->cameraPosition[2] = this->from.z;
@@ -138,7 +138,7 @@ void CEventCamera::Exec0Event() {
 	this->cameraTarget[1] = this->to.y;
 	this->cameraTarget[2] = this->to.z;
 	this->cameraFov = this->fov;
-	this->cameraRoll = this->angle;
+	this->cameraRoll = this->roll;
 	if (this->done == 0) {
 		int reached = 0;
 		for (int i = 0; i < 4; i++) {
@@ -163,7 +163,7 @@ void CEventCamera::Exec0Event() {
 		if (reached == 4) {
 			this->done = 1;
 		}
-		this->packed = this->packVec4((D3DVECTOR4 *)this->colour);
+		this->packed = this->PackColour((D3DVECTOR4 *)this->colour);
 	}
 }
 
@@ -193,9 +193,9 @@ void CEventCamera::DrawListEvent(unsigned phase) {
 				g_texIndexPerStage[1] = -1;
 				g_pMGameGLInterface->setTextureByIndex(1, -1);
 			}
-			g_quadBatch->SetScale(1.51f, 0);
+			g_quadBatch->SetDepth(1.51f, 0);
 			g_quadBatch->DrawQuad(g_fadeQuad, 1);
-			g_quadBatch->SetScale(5.0f, 0);
+			g_quadBatch->SetDepth(5.0f, 0);
 			if (g_alphaBlendEnabled != blend) {
 				g_alphaBlendEnabled = blend;
 				g_pMGameGLInterface->setAlphaBlendEnabled(blend);
@@ -208,16 +208,16 @@ void CEventCamera::DrawListEvent(unsigned phase) {
 		}
 		g_pMGameGLInterface->setViewport(&g_viewports[this->viewport]);
 		g_pMGameGLInterface->SetProjection(this->fov, 1.5f, 5000.0f);
-		LookAt(&this->from.x, &this->to.x, this->angle);
-		if (this->useFrom) {
+		LookAt(&this->from.x, &this->to.x, this->roll);
+		if (this->regionsFollowEye) {
 			g_stageRegions.UpdateVisibleRegions(&this->from);
 		} else {
 			g_stageRegions.UpdateVisibleRegions(&farAway);
 		}
 		g_lightStack.LoadLightSettings((D3DVECTOR *)&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
-		g_textureSlots.SetKey100Index(g_lightStack.ptrIntoArray1->key100Index);
-		g_textureSlots.SetKey101Index(g_lightStack.ptrIntoArray1->key101Index);
+		g_textureSlots.SetKey100Index(g_lightStack.currentPart->key100Index);
+		g_textureSlots.SetKey101Index(g_lightStack.currentPart->key101Index);
 		break;
 	}
 	default:

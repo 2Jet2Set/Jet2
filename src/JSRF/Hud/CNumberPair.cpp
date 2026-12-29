@@ -10,42 +10,42 @@
 CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACTID ownerId, int first, int second) :
 	CActBase(lpParent, ActID, ActFlag) {
 	this->ownerId = ownerId;
-	this->value0 = first;
-	this->value1 = second;
+	this->count = first;
+	this->total = second;
 	this->quad = NULL;
 	this->state = 0;
 	this->counter = 0;
 	this->alpha = 1.0f;
-	if (g_drawFactory->createChild(5, 0, &this->quad) < 0) {
+	if (g_drawFactory->CreateQuadBatch(5, 0, &this->quad) < 0) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		this->quad = NULL;
 	} else {
-		WriteDigits(this->value0, 2, this->digits0, -1);
-		WriteDigits(this->value1, 2, this->digits1, 0);
+		WriteDigits(this->count, 2, this->countDigits, -1);
+		WriteDigits(this->total, 2, this->totalDigits, 0);
 		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));
 		for (int i = 0; i < 4; i++) {
 			this->vertices[i].colour = -1;
-			this->vertices[i].specular_MAYBE = 0xFFFFFF;
-			this->frame[i].colour = -1;
-			this->frame[i].specular_MAYBE = 0xFFFFFF;
+			this->vertices[i].specular = 0xFFFFFF;
+			this->slash[i].colour = -1;
+			this->slash[i].specular = 0xFFFFFF;
 		}
-		this->frame[0].x = g_numberPairPlaces[4][0];
-		this->frame[0].y = g_numberPairPlaces[4][1];
-		this->frame[1].x = g_plateWidth_MAYBE + this->frame[0].x;
-		this->frame[1].y = this->frame[0].y;
-		this->frame[2].x = this->frame[0].x;
-		this->frame[2].y = g_plateHeight_MAYBE + this->frame[0].y;
-		this->frame[3].x = this->frame[1].x;
-		this->frame[3].y = this->frame[2].y;
-		this->frame[0].u = g_iconGlyph_MAYBE.u0;
-		this->frame[0].v = g_iconGlyph_MAYBE.v0;
-		this->frame[1].u = g_iconGlyph_MAYBE.u1;
-		this->frame[1].v = g_iconGlyph_MAYBE.v0;
-		this->frame[2].u = g_iconGlyph_MAYBE.u0;
-		this->frame[2].v = g_iconGlyph_MAYBE.v1;
-		this->frame[3].u = g_iconGlyph_MAYBE.u1;
-		this->frame[3].v = g_iconGlyph_MAYBE.v1;
+		this->slash[0].x = g_numberPairPlaces[4][0];
+		this->slash[0].y = g_numberPairPlaces[4][1];
+		this->slash[1].x = g_slashWidth + this->slash[0].x;
+		this->slash[1].y = this->slash[0].y;
+		this->slash[2].x = this->slash[0].x;
+		this->slash[2].y = g_slashHeight + this->slash[0].y;
+		this->slash[3].x = this->slash[1].x;
+		this->slash[3].y = this->slash[2].y;
+		this->slash[0].u = g_slashGlyph.u0;
+		this->slash[0].v = g_slashGlyph.v0;
+		this->slash[1].u = g_slashGlyph.u1;
+		this->slash[1].v = g_slashGlyph.v0;
+		this->slash[2].u = g_slashGlyph.u0;
+		this->slash[2].v = g_slashGlyph.v1;
+		this->slash[3].u = g_slashGlyph.u1;
+		this->slash[3].v = g_slashGlyph.v1;
 	}
 }
 
@@ -65,8 +65,8 @@ void CNumberPair::Exec0Default() {
 	case 0:
 		this->counter = 0;
 		this->alpha = 1.0f;
-		WriteDigits(this->value0, 2, this->digits0, -1);
-		WriteDigits(this->value1, 2, this->digits1, 0);
+		WriteDigits(this->count, 2, this->countDigits, -1);
+		WriteDigits(this->total, 2, this->totalDigits, 0);
 		this->state = 2;
 		break;
 	case 2:
@@ -118,7 +118,7 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 			}
 			if (this->quad->BeginBatch() >= 0) {
 				for (int i = 0; i < 2; i++) {
-					if (this->digits0[i] >= 0) {
+					if (this->countDigits[i] >= 0) {
 						this->vertices[0].colour = colour;
 						this->vertices[1].colour = colour;
 						this->vertices[2].colour = colour;
@@ -131,19 +131,19 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						this->vertices[2].y = this->vertices[0].y + 27.0f;
 						this->vertices[3].x = this->vertices[0].x + 25.0f;
 						this->vertices[3].y = this->vertices[0].y + 27.0f;
-						this->vertices[0].u = g_hudSlotGlyphs[this->digits0[i]].u0;
-						this->vertices[0].v = g_hudSlotGlyphs[this->digits0[i]].v0;
-						this->vertices[1].u = g_hudSlotGlyphs[this->digits0[i]].u1;
-						this->vertices[1].v = g_hudSlotGlyphs[this->digits0[i]].v0;
-						this->vertices[2].u = g_hudSlotGlyphs[this->digits0[i]].u0;
-						this->vertices[2].v = g_hudSlotGlyphs[this->digits0[i]].v1;
-						this->vertices[3].u = g_hudSlotGlyphs[this->digits0[i]].u1;
-						this->vertices[3].v = g_hudSlotGlyphs[this->digits0[i]].v1;
+						this->vertices[0].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u0;
+						this->vertices[0].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v0;
+						this->vertices[1].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u1;
+						this->vertices[1].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v0;
+						this->vertices[2].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u0;
+						this->vertices[2].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v1;
+						this->vertices[3].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u1;
+						this->vertices[3].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v1;
 						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(1));
 					}
 				}
 				for (int i = 0; i < 2; i++) {
-					if (this->digits1[i] >= 0) {
+					if (this->totalDigits[i] >= 0) {
 						this->vertices[0].colour = colour;
 						this->vertices[1].colour = colour;
 						this->vertices[2].colour = colour;
@@ -156,24 +156,24 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;
-						this->vertices[0].u = g_hudDigitGlyphs[this->digits1[i]].u0;
-						this->vertices[0].v = g_hudDigitGlyphs[this->digits1[i]].v0;
-						this->vertices[1].u = g_hudDigitGlyphs[this->digits1[i]].u1;
-						this->vertices[1].v = g_hudDigitGlyphs[this->digits1[i]].v0;
-						this->vertices[2].u = g_hudDigitGlyphs[this->digits1[i]].u0;
-						this->vertices[2].v = g_hudDigitGlyphs[this->digits1[i]].v1;
-						this->vertices[3].u = g_hudDigitGlyphs[this->digits1[i]].u1;
-						this->vertices[3].v = g_hudDigitGlyphs[this->digits1[i]].v1;
+						this->vertices[0].u = g_hudDigitGlyphs[this->totalDigits[i]].u0;
+						this->vertices[0].v = g_hudDigitGlyphs[this->totalDigits[i]].v0;
+						this->vertices[1].u = g_hudDigitGlyphs[this->totalDigits[i]].u1;
+						this->vertices[1].v = g_hudDigitGlyphs[this->totalDigits[i]].v0;
+						this->vertices[2].u = g_hudDigitGlyphs[this->totalDigits[i]].u0;
+						this->vertices[2].v = g_hudDigitGlyphs[this->totalDigits[i]].v1;
+						this->vertices[3].u = g_hudDigitGlyphs[this->totalDigits[i]].u1;
+						this->vertices[3].v = g_hudDigitGlyphs[this->totalDigits[i]].v1;
 						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(1));
 					}
 				}
-				this->frame[0].colour = colour;
-				this->frame[1].colour = colour;
-				this->frame[2].colour = colour;
-				this->frame[3].colour = colour;
-				HudWriteQuad(this->quad, this->frame, FALSE, HudDx(1));
+				this->slash[0].colour = colour;
+				this->slash[1].colour = colour;
+				this->slash[2].colour = colour;
+				this->slash[3].colour = colour;
+				HudWriteQuad(this->quad, this->slash, FALSE, HudDx(1));
 				this->saved = this->quad->EndBatch();
-				this->quad->SetScale(1.3f, 0.0f);
+				this->quad->SetDepth(1.3f, 0.0f);
 				this->quad->DrawQuads(this->saved);
 			}
 			if (g_alphaBlendEnabled != blend) {
@@ -193,7 +193,7 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 float g_numberPairPlaces[5][2] = { { 500.0f, 114.0f }, { 525.0f, 114.0f }, { 573.0f, 122.0f }, { 588.0f, 122.0f }, { 550.0f, 118.0f } };
 
 // Address: 0x00220478
-char * g_fullTalkLabel_MAYBE = "\x83t\x83\x8b\x83g\x81[\x83N";
+char * g_fullTalkLabel = "\x83t\x83\x8b\x83g\x81[\x83N";
 
 // Address: 0x0022047C
 float g_counterDigitOffsets[3][2] = { { 146.0f, 79.0f }, { 162.0f, 79.0f }, { 178.0f, 79.0f } };

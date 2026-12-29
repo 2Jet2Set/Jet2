@@ -25,8 +25,8 @@ CSysTagManager::CSysTagManager() {
 	}
 	this->tagRoot = NULL;
 	this->tagPtr = &this->tagRoot;
-	this->secondTagRoot_MAYBE = NULL;
-	this->secondTagPtr_MAYBE = &this->secondTagRoot_MAYBE;
+	this->secondTagRoot = NULL;
+	this->secondTagPtr = &this->secondTagRoot;
 }
 
 inline CSysTagManager::~CSysTagManager() {
@@ -35,12 +35,12 @@ inline CSysTagManager::~CSysTagManager() {
 // Address: 0x0003EE90
 // Copies a tag record of the mission file into a new CSysTagManagerChild with room for its marks, adds it to the
 // lists and returns its id
-UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tagID_MAYBE, BOOL excludeFromTagProgress, float gStamina, DWORD kind, DWORD ownerActID, DWORD team) {
+UINT CSysTagManager::AddTag(TagData * binData, UINT stageId, UINT tagIndex, BOOL excludeFromTagProgress, float gStamina, DWORD kind, DWORD ownerActID, DWORD team) {
 	UINT size = binData->marks.count * (sizeof(TagMarkSource) + sizeof(TagMark)) + sizeof(CSysTagManagerChild);
 	if (binData->pointsAndNormal.p != NULL) {
 		size += sizeof(TagPointBlock) * 2;
 	}
-	if (binData->secondVolume.p != NULL) {
+	if (binData->graffitiStopVolume.p != NULL) {
 		size += sizeof(TagVolume) * 2;
 	}
 	if (binData->matrix.p != NULL) {
@@ -65,9 +65,9 @@ UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tag
 		memcpy(cursor, binData->pointsAndNormal.p, sizeof(TagPointBlock));
 		cursor += sizeof(TagPointBlock);
 	}
-	if (binData->secondVolume.p != NULL) {
-		copy->secondVolume.p = cursor;
-		memcpy(cursor, binData->secondVolume.p, sizeof(TagVolume));
+	if (binData->graffitiStopVolume.p != NULL) {
+		copy->graffitiStopVolume.p = cursor;
+		memcpy(cursor, binData->graffitiStopVolume.p, sizeof(TagVolume));
 		cursor += sizeof(TagVolume);
 	}
 	if (binData->matrix.p != NULL) {
@@ -78,7 +78,7 @@ UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tag
 	tag->marks = (TagMark *)cursor;
 	tag->stageID = stageId;
 	tag->data = copy;
-	tag->tagIndex = tagID_MAYBE;
+	tag->tagIndex = tagIndex;
 	cursor += copy->marks.count * sizeof(TagMark);
 	tag->GMarkCnt = copy->marks.count;
 	tag->id = this->nextTagID << 4;
@@ -86,35 +86,35 @@ UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tag
 	tag->type = copy->type;
 	tag->excludeFromTagProgress = excludeFromTagProgress;
 	tag->stamina = gStamina * 60.0f;
-	tag->kind_MAYBE = kind;
+	tag->targetKind = kind;
 	tag->maxStamina = gStamina * 60.0f;
 	tag->team = team;
 	tag->ownerActID = ownerActID;
-	tag->matrixEffect_MAYBE = 0;
-	tag->somePlayerIndex = -1;
+	tag->isGraffitiStop = 0;
+	tag->ownerPlayer = -1;
 	tag->graffitiWarsOwner = -1;
-	if (stageId == -1 || tagID_MAYBE == -1) {
+	if (stageId == -1 || tagIndex == -1) {
 		tag->frontTagState = -1;
 		tag->backTagState = -1;
 	} else {
-		tag->frontTagState = g_SaveData.GetTagState(stageId, tagID_MAYBE, 0);
+		tag->frontTagState = g_SaveData.GetTagState(stageId, tagIndex, 0);
 		tag->backTagState = g_SaveData.GetTagState(tag->stageID, tag->tagIndex, 1);
 	}
-	tag->backTagState2_MAYBE = tag->frontTagState;
+	tag->delayedFrontTagState = tag->frontTagState;
 	tag->rivalOwners = -1;
-	tag->tagValue_MAYBE = tag->backTagState;
+	tag->delayedBackTagState = tag->backTagState;
 	for (UINT i = 0; i < tag->GMarkCnt; i++) {
 		tag->marks[i].paintFade = 0.0f;
-		tag->marks[i].paintState1_MAYBE = 0;
-		tag->marks[i].paintState2_MAYBE = 0;
-		tag->marks[i].paintState3_MAYBE = 0;
+		tag->marks[i].unused_0xAC = 0;
+		tag->marks[i].unused_0xB0 = 0;
+		tag->marks[i].unused_0xB4 = 0;
 	}
 	if (binData->pointsAndNormal.p != NULL) {
 		tag->transformedPoints = (TagPointBlock *)cursor;
 		cursor += 0x50;
 	}
-	if (binData->secondVolume.p != NULL) {
-		tag->secondVolume = (TagVolume *)cursor;
+	if (binData->graffitiStopVolume.p != NULL) {
+		tag->graffitiStopVolume = (TagVolume *)cursor;
 		cursor += 0x90;
 	}
 	if (binData->matrix.p != NULL) {
@@ -129,10 +129,10 @@ UINT CSysTagManager::registerTag_MAYBE(TagData * binData, UINT stageId, UINT tag
 	tag->prevNext = this->tagPtr;
 	this->tagPtr = &tag->next;
 	tag->next = NULL;
-	*this->secondTagPtr_MAYBE = tag;
-	tag->secondTagPrevNext_MAYBE = this->secondTagPtr_MAYBE;
-	this->secondTagPtr_MAYBE = &tag->secondTagNext_MAYBE;
-	tag->secondTagNext_MAYBE = NULL;
+	*this->secondTagPtr = tag;
+	tag->secondTagPrevNext = this->secondTagPtr;
+	this->secondTagPtr = &tag->secondTagNext;
+	tag->secondTagNext = NULL;
 	this->TransformTag(tag);
 	this->nextTagID++;
 	return tag->id;
@@ -163,14 +163,14 @@ void CSysTagManager::RemoveTag(UINT id) {
 				this->tagPtr = tag->prevNext;
 			}
 		}
-		if (tag->secondTagPrevNext_MAYBE != NULL) {
-			*tag->secondTagPrevNext_MAYBE = tag->secondTagNext_MAYBE;
-			if (tag->secondTagNext_MAYBE != NULL) {
-				tag->secondTagNext_MAYBE->secondTagPrevNext_MAYBE = tag->secondTagPrevNext_MAYBE;
+		if (tag->secondTagPrevNext != NULL) {
+			*tag->secondTagPrevNext = tag->secondTagNext;
+			if (tag->secondTagNext != NULL) {
+				tag->secondTagNext->secondTagPrevNext = tag->secondTagPrevNext;
 				operator delete(tag);
 				return;
 			}
-			this->secondTagPtr_MAYBE = tag->secondTagPrevNext_MAYBE;
+			this->secondTagPtr = tag->secondTagPrevNext;
 		}
 		operator delete(tag);
 	}
@@ -214,7 +214,7 @@ void CSysTagManager::AddTagQuery(TagQuery * query) {
 	*this->queryPtr = query;
 	this->queryPtr = &query->next;
 	query->tagID = 0;
-	query->found = 0;
+	query->atGraffitiStop = 0;
 	query->next = NULL;
 }
 
@@ -248,14 +248,14 @@ int CSysTagManager::getTotalTagCount() {
 }
 
 // Address: 0x0003E7A0
-UINT CSysTagManager::getFinishedTagCount(BOOL bBackLayer) {
+UINT CSysTagManager::getFinishedTagCount(BOOL delayed) {
 	UINT tagCnt = 0;
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
 		if (tag->excludeFromTagProgress == 0 && tag->tagIndex >= 3) {
 			UINT marksTotal = tag->GMarkCnt;
 			UINT marksPainted;
 			for (marksPainted = 0; marksPainted < marksTotal; marksPainted++) {
-				UINT state = ((bBackLayer != 0 ? tag->backTagState2_MAYBE : tag->frontTagState) >> marksPainted * 3) & 7;
+				UINT state = ((delayed != 0 ? tag->delayedFrontTagState : tag->frontTagState) >> marksPainted * 3) & 7;
 				if (state == 7 || state == 7) {
 					break;
 				}
@@ -269,10 +269,10 @@ UINT CSysTagManager::getFinishedTagCount(BOOL bBackLayer) {
 }
 
 // Address: 0x0003E830
-UINT CSysTagManager::countTagsByPlayer(UINT playerIndex, UINT flag_MAYBE) {
+UINT CSysTagManager::countTagsByPlayer(UINT playerIndex, UINT unused) {
 	UINT cnt = 0;
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
-		if (tag->excludeFromTagProgress == 0 && tag->tagIndex >= 3 && tag->somePlayerIndex == playerIndex) {
+		if (tag->excludeFromTagProgress == 0 && tag->tagIndex >= 3 && tag->ownerPlayer == playerIndex) {
 			cnt++;
 		}
 	}
@@ -291,13 +291,13 @@ int CSysTagManager::getGraffitiWarsScore(UINT player) {
 }
 
 // Address: 0x0003E8B0
-BOOL CSysTagManager::allTagsFinished(BOOL bBackLayer) {
+BOOL CSysTagManager::allTagsFinished(BOOL delayed) {
 	for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
 		if (tag->excludeFromTagProgress == 0 && tag->tagIndex >= 3) {
 			UINT marksTotal = tag->GMarkCnt;
 			UINT marksPainted;
 			for (marksPainted = 0; marksPainted < marksTotal; marksPainted++) {
-				UINT state = ((bBackLayer != 0 ? tag->backTagState2_MAYBE : tag->frontTagState) >> marksPainted * 3) & 7;
+				UINT state = ((delayed != 0 ? tag->delayedFrontTagState : tag->frontTagState) >> marksPainted * 3) & 7;
 				if (state == 7 || state == 7) {
 					break;
 				}
@@ -321,7 +321,7 @@ void CSysTagManager::updateSaveDataTagState() {
 }
 
 // Address: 0x0003E9A0
-void CSysTagManager::resetSomeList() {
+void CSysTagManager::ClearQueries() {
 	this->queryRoot = NULL;
 	this->queryPtr = &this->queryRoot;
 }
@@ -329,7 +329,7 @@ void CSysTagManager::resetSomeList() {
 // Address: 0x0003E9C0
 extern "C" int HostNetInEvent(void);   // host/online.cpp
 
-void CSysTagManager::calledDuringExec() {
+void CSysTagManager::RunQueries() {
 	for (TagQuery * query = this->queryRoot; query != NULL; query = query->next) {
 		// Online, in a Tagger's Tag (Player/NetGhost.cpp), the tag on a player's back must win over a wall's tag at
 		// the same place. During any online event the stage's own tags can't be sprayed.
@@ -337,14 +337,14 @@ void CSysTagManager::calledDuringExec() {
 		for (CSysTagManagerChild * tag = this->tagRoot; tag != NULL; tag = tag->next) {
 			if (event && !tag->excludeFromTagProgress) continue;
 			if (tag->ownerActID != query->ownerActID) {
-				if (tag->matrixEffect_MAYBE != 0 && tag->active == 0) {
-					if (tag->secondVolume != NULL && someVecsDirectionCheck(&query->position, (D3DVECTOR *)tag->secondVolume)) {
-						query->found = 1;
+				if (tag->isGraffitiStop != 0 && tag->active == 0) {
+					if (tag->graffitiStopVolume != NULL && IsInVolume(&query->position, (D3DVECTOR *)tag->graffitiStopVolume)) {
+						query->atGraffitiStop = 1;
 						query->tagID = tag->id;
 					}
 				}
 				if (tag->active != 0) {
-					if (someVecsDirectionCheck(&query->position, (D3DVECTOR *)&tag->volume)) {
+					if (IsInVolume(&query->position, (D3DVECTOR *)&tag->volume)) {
 						if (!hit) query->tagID = tag->id;
 						hit = TRUE;
 						if (!tag->excludeFromTagProgress) continue;
@@ -374,8 +374,8 @@ void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 		} while (i < 5);
 		TransformNormal(&tag->transformedPoints->normal.x, &((TagPointBlock *)data->pointsAndNormal.p)->normal.x);
 	}
-	if (tag->secondVolume != NULL) {
-		TransformVolume((D3DVECTOR *)tag->secondVolume, (D3DVECTOR *)((TagVolume *)data->secondVolume.p));
+	if (tag->graffitiStopVolume != NULL) {
+		TransformVolume((D3DVECTOR *)tag->graffitiStopVolume, (D3DVECTOR *)((TagVolume *)data->graffitiStopVolume.p));
 	}
 	if (tag->transformedMatrix != NULL) {
 		PushMatrix();
@@ -386,24 +386,24 @@ void CSysTagManager::TransformTag(CSysTagManagerChild * tag) {
 }
 
 // Address: 0x0003F4E0
-Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData) :
+Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT stageID, UINT tagIndex, TagData * binData) :
 	CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x84);
 	this->mssnID = mssnID;
 	this->stageID = stageID;
-	this->tagID_MAYBE = tagID_MAYBE;
+	this->tagIndex = tagIndex;
 	this->binData = binData;
 	this->mode = 0;
-	this->managerTagId = g_lpTagManager.registerTag_MAYBE(binData, stageID, tagID_MAYBE, 0, 0.0f, 0, -1, -1);
-	this->statePlayer = g_SaveData.GetTagState(this->stageID, this->tagID_MAYBE, 0);
-	this->stateRival = g_SaveData.GetTagState(this->stageID, this->tagID_MAYBE, 1);
+	this->managerTagId = g_lpTagManager.AddTag(binData, stageID, tagIndex, 0, 0.0f, 0, -1, -1);
+	this->statePlayer = g_SaveData.GetTagState(this->stageID, this->tagIndex, 0);
+	this->stateRival = g_SaveData.GetTagState(this->stageID, this->tagIndex, 1);
 	this->regionHandle = g_stageRegions.FindRegion(&binData->position, -1);
-	this->miscFiles[0] = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 6);
-	this->miscFiles[1] = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 7);
-	this->miscFiles[2] = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 8);
-	this->miscFiles[3] = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 9);
-	this->miscFiles[4] = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 10);
-	this->miscFiles[5] = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 8);
+	this->miscFiles[0] = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 6);
+	this->miscFiles[1] = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 7);
+	this->miscFiles[2] = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 8);
+	this->miscFiles[3] = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 9);
+	this->miscFiles[4] = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 10);
+	this->miscFiles[5] = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 8);
 	this->miscFile7 = FileGet(eFILETYPE_MISC, 0, 4, 4);
 	this->miscFile7Frame = 0.0f;
 	this->mssnDatData1 = (TagMssnDat1 *)FileGet((eFILETYPE)0x1D, this->mssnID, 0, this->binData->idInMssnDat);
@@ -453,7 +453,7 @@ void Tag::Exec0Default() {
 	TICK_EVERY(this);
 	// The marker's animation and the fades move every tick. Tag manager updates and mark states are read on the 60 Hz
 	// frame.
-	addModOrClamp((Motion *)this->miscFile7, &this->miscFile7Frame, 0.5f * g_step, 0);
+	AdvanceMotionFrame((Motion *)this->miscFile7, &this->miscFile7Frame, 0.5f * g_step, 0);
 	switch (this->mode) {
 	case 0:
 		if (g_frame) {
@@ -505,10 +505,10 @@ void Tag::Exec0Default() {
 		if (g_frame && this->mssnDatData1->type == 5) {
 			other = g_lpTagManager.FindTag(this->managerTagId);
 			if (other != NULL) {
-				other->matrixEffect_MAYBE = 1;
+				other->isGraffitiStop = 1;
 			}
 		}
-		if (tag->matrixEffect_MAYBE != 0 && tag->active == 0 && tag->transformedMatrix != NULL && !HostNetInEvent()) {
+		if (tag->isGraffitiStop != 0 && tag->active == 0 && tag->transformedMatrix != NULL && !HostNetInEvent()) {
 			CEffectManager * act = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (act != NULL) {
 				D3DVECTOR position;
@@ -564,7 +564,7 @@ void Tag::Exec0Default() {
 
 // Address: 0x000402C0
 void Tag::DrawListDefault(unsigned phase) {
-	if (g_stageRegions.IsRegionMarked(this->regionHandle) != 0) {
+	if (g_stageRegions.IsVisible(this->regionHandle) != 0) {
 		if (phase == 0) {
 			this->RegisterView();
 		}
@@ -574,7 +574,7 @@ void Tag::DrawListDefault(unsigned phase) {
 
 // Address: 0x00040300
 void Tag::DrawListEvent(unsigned phase) {
-	if (g_stageRegions.IsRegionMarked(this->regionHandle) != 0) {
+	if (g_stageRegions.IsVisible(this->regionHandle) != 0) {
 		this->DrawPaint(phase);
 	}
 }
@@ -598,7 +598,7 @@ void Tag::RegisterView() {
 	if (count < 4) {
 		this->views[count].active = TRUE;
 		this->views[this->viewCount].actID = g_lpActMan->m_CurrentDrawActID;
-		this->views[this->viewCount].drawState_MAYBE = g_lpActMan->m_CurrentDrawSomeActID;
+		this->views[this->viewCount].playerIndex = g_lpActMan->m_CurrentDrawViewIndex;
 		this->views[this->viewCount].fade = 0.0f;
 		this->views[this->viewCount].distance = 1000.0f;
 		CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->managerTagId);
@@ -635,7 +635,7 @@ void Tag::UpdateViews() {
 			}
 			CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->managerTagId);
 			for (UINT j = 0; j < tag->GMarkCnt; j++) {
-				if (((tag->frontTagState >> j * 3) & 7) != view->drawState_MAYBE) {
+				if (((tag->frontTagState >> j * 3) & 7) != view->playerIndex) {
 					view->marks[j] = 1.0f;
 				} else {
 					if (view->marks[j] > 0.0f) {
@@ -677,7 +677,7 @@ void Tag::DrawPaint(UINT phase) {
 			UINT otherKey[11];
 			UINT otherPart[11];
 			UINT others = 0;
-			int key = NetGraffitiKey(this->stageID, this->tagID_MAYBE);
+			int key = NetGraffitiKey(this->stageID, this->tagIndex);
 			for (UINT i = 0; i < tag->GMarkCnt; i++) {
 				float level;
 				UINT state = (tag->frontTagState >> i * 3) & 7;
@@ -754,7 +754,7 @@ void Tag::DrawPaint(UINT phase) {
 							position.y = (((TagMarkSource *)this->binData->marks.offset.p)[j].position.y - this->binData->position.y) * view->fade + this->binData->position.y;
 							position.z = (((TagMarkSource *)this->binData->marks.offset.p)[j].position.z - this->binData->position.z) * view->fade + this->binData->position.z;
 							PushMatrix();
-							SetTranslateTransformedCoord(&position.x);
+							TranslateCoord(&position.x);
 							IdentityRotate();
 							this->miscFiles[this->mssnDatData1->type]->alphaOverride = view->marks[j];
 							this->miscFiles[this->mssnDatData1->type]->Draw((Motion *)this->miscFile7, this->miscFile7Frame);
@@ -770,7 +770,7 @@ void Tag::DrawPaint(UINT phase) {
 					}
 					if (painted > 0) {
 						PushMatrix();
-						SetTranslateTransformedCoord(&this->binData->position.x);
+						TranslateCoord(&this->binData->position.x);
 						IdentityRotate();
 						this->miscFiles[this->mssnDatData1->type]->Draw((Motion *)this->miscFile7, this->miscFile7Frame);
 						PopMatrix();
@@ -802,7 +802,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 			switch (entries[i].kind) {
 			case 0:
 				this->tags[i].kind = 0;
-				actID = allocateTag(this, this->missionID, this->stageID, entries[i].tagID_MAYBE, (TagData *)entries[i].tagData);
+				actID = allocateTag(this, this->missionID, this->stageID, entries[i].tagIndex, (TagData *)entries[i].tagData);
 				this->tags[i].actID = actID;
 				break;
 			case 1: {
@@ -810,7 +810,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 				if (act != NULL) {
 					UINT value = (UINT)(size_t)entries[i].tagData;
 					this->tags[i].kind = 1;
-					actID = act->SpawnFromRecord((StageObjectSpawn *)&value, this->stageID, entries[i].tagID_MAYBE, -1);
+					actID = act->SpawnFromRecord((StageObjectSpawn *)&value, this->stageID, entries[i].tagIndex, -1);
 					this->tags[i].actID = actID;
 				}
 				break;
@@ -820,7 +820,7 @@ TagList::TagList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT mssnID,
 				if (act != NULL) {
 					UINT value = (UINT)(size_t)entries[i].tagData;
 					this->tags[i].kind = 2;
-					actID = act->SpawnFromRecord((StageObjectSpawn *)&value, this->stageID, entries[i].tagID_MAYBE, -1);
+					actID = act->SpawnFromRecord((StageObjectSpawn *)&value, this->stageID, entries[i].tagIndex, -1);
 					this->tags[i].actID = actID;
 				}
 				break;
@@ -839,7 +839,7 @@ TagList::~TagList() {
 }
 
 // Address: 0x0003EDA0
-void TagList::setFieldForAllTags(UINT val) {
+void TagList::SetMode(UINT val) {
 	for (UINT i = 0; i < this->len; i++) {
 		if (this->tags[i].kind == 0) {
 			Tag * tag = (Tag *)g_lpActMan->GetAction(this->tags[i].actID);
@@ -851,23 +851,23 @@ void TagList::setFieldForAllTags(UINT val) {
 }
 
 // Address: 0x0003FE20
-eACTID allocateTag(CActBase * parent, UINT mssnID, UINT stageID, UINT tagID_MAYBE, TagData * binData) {
-	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_GENERICMISSIONSTORAGE_MAYBE_MIN, eACTID_GENERICMISSIONSTORAGE_MAYBE_MAX);
-	new Tag(parent, ActID, eFLAGLIST_MISSION, mssnID, stageID, tagID_MAYBE, binData);
+eACTID allocateTag(CActBase * parent, UINT mssnID, UINT stageID, UINT tagIndex, TagData * binData) {
+	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_TAG_MIN, eACTID_TAG_MAX);
+	new Tag(parent, ActID, eFLAGLIST_MISSION, mssnID, stageID, tagIndex, binData);
 	return ActID;
 }
 
 // Address: 0x0003EDF0
-void setFieldForAllTagsInList(eACTID TagListActID, UINT Value) {
+void SetTagListMode(eACTID TagListActID, UINT Value) {
 	TagList * list = (TagList *)g_lpActMan->GetAction(TagListActID);
 	if (list != NULL) {
-		list->setFieldForAllTags(Value);
+		list->SetMode(Value);
 	}
 }
 
 // Address: 0x000404C0
 eACTID spawnTags(CMission * mssn, UINT mssnID, UINT stageID, OffCnt * mssnBinTagList) {
-	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_GENERICMISSIONSTORAGE_MAYBE_MIN, eACTID_GENERICMISSIONSTORAGE_MAYBE_MAX);
+	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_TAG_MIN, eACTID_TAG_MAX);
 	new TagList((CActBase *)mssn, ActID, eACTFLAG_NONE, mssnID, stageID, mssnBinTagList);
 	return ActID;
 }

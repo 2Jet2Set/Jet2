@@ -2,9 +2,11 @@
 
 ![Online in 99th Street](docs/jet2.jpg)
 
-Jet2 is a Jet Set Radio Future source port for Windows, macOS, Linux and Android, based on [Jet2Decomp](https://github.com/2Jet2Set/Jet2Decomp). It is not an emulator or a recompilation.
+Jet2 is a Jet Set Radio Future source port for Windows, macOS, Linux and Android, based on [Jet2Decomp](https://github.com/2Jet2Set/Jet2Decomp). It is not a recompilation.
 
 [Download the latest release](https://github.com/2Jet2Set/Jet2/releases). You need your own ISO.
+
+Jet2 is made with the assistance of AI coding tools.
 
 https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 
@@ -16,7 +18,7 @@ https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 - Game logic at up to 480 ticks a second, without interpolation or frame generation
 - Online for 64 players: gang war, races, Tagger's Tag, cash and bets
 - 8x MSAA, 400% supersampling
-- Vulkan and Metal
+- Vulkan, Metal and DirectX 11
 - 20x object draw distance, any resolution, widescreen
 - HD font, HUD and menus
 - Your own music on the radio
@@ -74,4 +76,4 @@ The [modding guide](https://github.com/2Jet2Set/Jet2/blob/main/docs/MODDING.md) 
 
 ## Reporting a problem
 
-Send `jsrf.log` from beside the game. After a crash, send the `-crashed` log from the `logs` folder.
+Send `jsrf.log` from beside the game. After a crash, send the `-crashed` log from the `logs` folder. On Android, press Share Log in the launcher.

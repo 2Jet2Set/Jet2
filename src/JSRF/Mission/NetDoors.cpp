@@ -111,7 +111,7 @@ static int ArenaOf(UINT missionId) {
 // Puts the arena's versus mission into a mission file's path (FileManager::readMissionBin, readMissionDat)
 void NetDoorsPath(char * path, UINT missionId) {
 	int arena = ArenaOf(missionId);
-	if (arena < 0) return;
+	if (arena < 0 || g_lpActMan->GetGlobal(eGLOBAL_ISENDING)) return;   // the disc's own 9,96 follows the credits
 	UINT number = s_arenas[arena].chapter * 100 + s_arenas[arena].versus;
 	char * digits = path + strlen(path) - 8;   // "0981.bin"
 	for (int i = 3; i >= 0; i--, number /= 10) digits[i] = (char)('0' + number % 10);
@@ -159,7 +159,7 @@ static void AddDoors(UINT mission, ExitNameRegionSource * names, UINT & nameCoun
 				float at[3] = { door.origin.x + s * 60.0f, door.origin.y + 35.0f, door.origin.z + c * 60.0f };   // what the arrow points at
 				memset(&name, 0, sizeof name);
 				memcpy(&name.volume, volume, sizeof volume);
-				memcpy(&name.nameParam0_MAYBE, at, sizeof at);
+				memcpy(&name.nameX, at, sizeof at);
 				name.name = door.own ? OWN_NAME + i : door.goes == GARAGE ? GARAGE_NAME : SKYSCRAPER_NAME;
 				Command(start[count], CMD_CREATEEXITNAMEREGION);
 				start[count++].args[0].i = (int)nameCount++;
@@ -313,7 +313,7 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 				// fight's place (LastStage). 160 is their paths. Not the Site of Tokyo Line's train, which every game
 				// would have its own of.
 				BOOL scene = arena < TAGS && s_arenas[arena].mission != TOKYO_LINE && (cmd->header.opcode == CMD_SPAWNENEMYGROUP || cmd->header.opcode == 160);
-				if (cmd->header.opcode == CMD_SPAWNOBJECTS || cmd->header.opcode == CMD_SPAWNSTATIONARYCARS_MAYBE || scene) {
+				if (cmd->header.opcode == CMD_SPAWNOBJECTS || cmd->header.opcode == CMD_SPAWNSTATIONARYCARS || scene) {
 					start[count] = *cmd;
 					start[count].header.conditions.count = start[count].header.writes.count = 0;
 					count++;
@@ -368,7 +368,7 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		bin->missionFlags[3] = 0;
 		// No lens flare. The race's file lacks the sun's textures, so it drew as a white box across Chuo Street.
 		bin->missionFlags[4] = 0x400;
-		bin->global19FValue_MAYBE = 0x80000000 | 30;   // cans on a track are back in half a second (CanHideFrames)
+		bin->pickupRespawnSeconds = 0x80000000 | 12;   // cans on a track are back in a fifth of a second (CanHideFrames)
 		bin->multipleControllers = FALSE;
 		bin->professorKMode = 1;
 		memset(bin->pad_0x24, 0, sizeof bin->pad_0x24);
@@ -453,7 +453,7 @@ static void Alley(CollisionModel & model) {
 	for (UINT t = 0; t < 14; t++) {
 		UINT v = t / 2 * 4, corner[3] = { v, v + 1 + (t & 1 ? 0 : 1), v + 2 + (t & 1 ? 0 : 1) };
 		// 1 is a floor, 4 a wall. The upper bits say which corners have the least and greatest x, y and z
-		// (RunQueries).
+		// (QueryStage).
 		UINT flags = t / 2 == 1 || t / 2 == 5 ? 1 : 4;
 		for (int axis = 0; axis < 3; axis++) {
 			UINT least = 0, most = 0;
@@ -583,7 +583,7 @@ static void Skin(HallSkin & skin, const Cut & t, int up, DWORD key) {
 
 // Cuts the openings out of a stage model before its buffers are made (StageBin::LoadModelSet). A mesh with a cut
 // becomes a triangle list, which the buffers copy.
-void NetDoorsModel(StageBin * stage, ProgressNode * node, const void * textures) {
+void NetDoorsModel(StageBin * stage, ModelNode * node, const void * textures) {
 	int hall = HallIn(stage);
 	if (hall < 0 || node == NULL || node->model == NULL) return;
 	HallOf & of = Of(stage, hall);
@@ -599,10 +599,10 @@ void NetDoorsModel(StageBin * stage, ProgressNode * node, const void * textures)
 	s_vertices = (BYTE *)operator new((vertexCount + MORE) * mesh.stride);
 	s_indices = (WORD *)operator new((mesh.indexCount * 3 + MORE * 3) * sizeof(WORD));
 	memcpy(s_vertices, mesh.vertices, vertexCount * mesh.stride);
-	ProgressMeshPart whole = { 0 };
+	ModelMeshPart whole = { 0 };
 	whole.triangles = mesh.primitiveKind == 0 ? mesh.indexCount / 3 : mesh.indexCount - 2;
 	UINT partCount = node->partCount > 0 ? node->partCount : 1;
-	ProgressMeshPart * parts = node->partCount > 0 ? node->parts : &whole;
+	ModelMeshPart * parts = node->partCount > 0 ? node->parts : &whole;
 	struct { DWORD triangles, first; } made[32];
 	if (partCount > 32) return;
 	for (UINT p = 0; p < partCount; p++) {
@@ -706,7 +706,7 @@ template <class Box> static void GuestBox(Box & box, const float * matrix) {
 }
 
 // Moves the rails and lists them by grid cell again. The grid is 32 by 32 cells of 128 units and wraps around, and a
-// rail is in every cell it crosses (CSysColiManager::RunQueries). Returns their number.
+// rail is in every cell it crosses (CSysColiManager::QueryStage). Returns their number.
 static UINT GuestRails(StageBin * stage, const float * matrix) {
 	GrindPathGroup * * header = (GrindPathGroup * *)stage->GetRails();
 	if (header == NULL || *header == NULL) return 0;
@@ -875,7 +875,7 @@ static void GuestLoad(StageBin * host) {
 	if (file == NULL) return;
 	StageBin * stage = new StageBin(file);
 	UINT sets = 0;
-	for (UINT set = stage->fileBuf->groupModelSets[0]; set < stage->fileBuf->groupModelSets[2]; set++) {
+	for (UINT set = stage->fileBuf->modelSetStarts[0]; set < stage->fileBuf->modelSetStarts[2]; set++) {
 		char suffix[16];
 		sprintf(suffix, "%02u.dat", set);
 		void * models = GuestFile(suffix);
@@ -901,7 +901,7 @@ static void GuestLoad(StageBin * host) {
 				}
 			GuestBox(model.bounds, matrix);
 			// A triangle's flags say which corner is least and greatest on each axis (two bits each from bit 16), and
-			// queries take its box from them (CSysColiManager::RunQueries). Recompute them after the turn or walls
+			// queries take its box from them (CSysColiManager::QueryStage). Recompute them after the turn or walls
 			// aren't found.
 			const float * corners = (const float *)model.vertices;   // four floats a corner
 			for (UINT t = 0; t < model.triangleCnt; t++) {
@@ -969,15 +969,15 @@ static void GuestDraw(StageBin * host) {
 				if (object.type < 0 || object.type > 3 || (object.type == 1 || object.type == 3) != (pass == 1)) continue;
 				if (object.model < 0 || (UINT)object.model >= stage->modelCnt) continue;
 				StageModel & model = stage->models[object.model];
-				if (model.progress == NULL) continue;
+				if (model.model == NULL) continue;
 				if (g_lighting != model.lighting) {
 					g_lighting = model.lighting;
 					g_pMGameGLInterface->setLighting(model.lighting);
 				}
 				PushMatrix();
 				if (object.type == 1 || object.type == 2) MultiMatrix(object.matrix);
-				if (object.type == 1) model.progress->stage1AlphaOffset = object.modelValue_MAYBE;
-				model.progress->Draw(0, 0);
+				if (object.type == 1) model.model->stage1VOffset = object.stage1VOffset;
+				model.model->Draw(0, 0);
 				PopMatrix();
 			}
 		}
@@ -1017,8 +1017,8 @@ static HallVertex HallPoint(const HallSkin & skin, const float light[3], float p
 static void WallsLog() {
 	static const char * asked = getenv("JSRF_WALLS");
 	static UINT last;
-	if (asked == NULL || g_collisionManager.objectGrindPathCnt == last) return;
-	last = g_collisionManager.objectGrindPathCnt;
+	if (asked == NULL || g_collisionManager.nextRailId == last) return;
+	last = g_collisionManager.nextRailId;
 	for (int bucket = 0; bucket < 256; bucket++)
 		for (ObjectGrindPathNode * rail = g_collisionManager.objectGrindPathLists[bucket]; rail != NULL; rail = rail->bucketNext) {
 			GrindPathNode * nodes = rail->nodes[rail->nodeSet];
@@ -1102,7 +1102,7 @@ void NetDoorsHalls(StageBin * stage) {
 	}
 }
 
-// Which corners have the least and greatest x, y and z: the upper half of a collision triangle's flags (RunQueries)
+// Which corners have the least and greatest x, y and z: the upper half of a collision triangle's flags (QueryStage)
 static UINT Extremes(const float * const corner[3]) {
 	UINT flags = 0;
 	for (int axis = 0; axis < 3; axis++) {
@@ -1205,7 +1205,7 @@ void NetDoorsStage(StageBin * stage, UINT missionId) {
 	if (!IsGarage(missionId)) return;
 	static const float END = -340.19f, LONGER = -900.0f;
 	Collisions * all = stage->GetCollisions();
-	int fences = 0, panels = 0;
+	int fences = 0, stagePieces = 0;
 	for (UINT g = 0; g < all->groupCnt; g++) {
 		CollisionModelGroup & group = all->groups[g];
 		for (UINT m = 0; m < group.modelCnt; m++) {
@@ -1237,14 +1237,14 @@ void NetDoorsStage(StageBin * stage, UINT missionId) {
 		for (UINT k = 0; k < group.count; k++) {
 			StageObject & object = ((StageObject *)group.objects.p)[k];
 			for (int i = 0; i < FENCES && object.type == 1; i++)
-				if (Near(object.matrix[12], s_fences[i].x) && Near(object.matrix[14], s_fences[i].z)) object.type = -1, panels++;
+				if (Near(object.matrix[12], s_fences[i].x) && Near(object.matrix[14], s_fences[i].z)) object.type = -1, stagePieces++;
 		}
 	}
-	if (fences + panels > 0) HostLog("doors: removed %d panels of the Garage fence and %d wall triangles", panels, fences);
+	if (fences + stagePieces > 0) HostLog("doors: removed %d panels of the Garage fence and %d wall triangles", stagePieces, fences);
 }
 
 static CPlayer * Me() {
-	CPlayerInput * input = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+	CPlayerInput * input = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 	return input != NULL ? (CPlayer *)g_lpActMan->GetAction(input->childActID) : NULL;
 }
 
@@ -1280,9 +1280,9 @@ int NetDoorsExit(UINT missionId, int * place) {
 	return goes < 0 ? -1 : (int)(CHAPTER * 100) + goes;
 }
 
-// Draws a door's own name on the band (CEffectModel::DrawType0Or1), right-aligned and fading like the disc's names
+// Draws a door's own name on the band (CCaption::DrawSingle), right-aligned and fading like the disc's names
 void NetDoorsName(int kind, float alpha) {
-	int door = kind - 15 - (int)OWN_NAME;   // CMissionWindow::SetEffectPart adds the 15
+	int door = kind - 15 - (int)OWN_NAME;   // CMissionWindow::SetMarkerPart adds the 15
 	if (door < 0 || door >= DOORS || s_doors[door].own == NULL || alpha <= 0.0f) return;
 	const float SCALE = 0.72f, RIGHT = 339.0f, TOP = 172.0f;
 	char text[48];

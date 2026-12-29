@@ -1,4 +1,4 @@
-/* CThrownPickup: makes a PickupList of one pickup and throws it. SpawnPickupPair throws two. */
+/* CThrownPickup: makes a CPickupList of one pickup and throws it. SpawnPickupPair throws two. */
 
 #include <string.h>
 #include "ThrownPickup.hpp"
@@ -32,7 +32,7 @@ CThrownPickup::CThrownPickup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, 
 // Address: 0x000C67A0
 void CThrownPickup::PlaceQueryBox() {
 	PushMatrix();
-	SetTranslateTransformedCoord(&this->position.x);
+	TranslateCoord(&this->position.x);
 	D3DVECTOR up;
 	up.x = 0.0f;
 	up.y = this->radius;
@@ -87,21 +87,21 @@ void __cdecl SpawnPickupPair(D3DVECTOR * position, D3DVECTOR * direction) {
 	RotateY(angle);
 	D3DVECTOR spawn = *position;
 	D3DVECTOR offset;
-	TransformNormal(&offset.x, &g_pickupRightOffset_MAYBE.x);
+	TransformNormal(&offset.x, &g_pickupRightDirection.x);
 	vAddProd(&spawn, &offset, 10.0f);
 	new CThrownPickup(mission, (eACTID)-1, (eACTFLAG)0, &spawn, &offset, 1);
 	spawn = *position;
-	TransformNormal(&offset.x, &g_pickupLeftOffset_MAYBE.x);
+	TransformNormal(&offset.x, &g_pickupLeftDirection.x);
 	vAddProd(&spawn, &offset, 10.0f);
 	new CThrownPickup(mission, (eACTID)-1, (eACTFLAG)0, &spawn, &offset, 1);
 	PopMatrix();
 }
 
 // Address: 0x000C6A90
-// Moves the pickup. Ends after 1200 frames or when its PickupList is gone.
+// Moves the pickup. Ends after 1200 frames or when its CPickupList is gone.
 void CThrownPickup::Exec0Default() {
 	TICK_EVERY(this);
-	PickupList * list = (PickupList *)g_lpActMan->GetAction(this->pickupList);
+	CPickupList * list = (CPickupList *)g_lpActMan->GetAction(this->pickupList);
 	if (list == NULL) {
 		this->state = 2;
 	}
@@ -111,8 +111,8 @@ void CThrownPickup::Exec0Default() {
 		if (this->flightFrames < 0x4B0) {
 			list->allocatedPickups->position = this->previous;
 			PushMatrix();
-			SetTranslateTransformedCoord(&this->previous.x);
-			g_collisionManager.setupSphereCollider(list->allocatedPickups->query.collider, &g_colliderSphereTemplatePickup);
+			TranslateCoord(&this->previous.x);
+			g_collisionManager.TransformSphereCollider(list->allocatedPickups->query.collider, &g_colliderSphereTemplatePickup);
 			PopMatrix();
 			// over a frame's ticks this adds up to the 60 Hz move and fall
 			this->position.x = this->previous.x + this->velocity.x * g_step;
@@ -132,7 +132,7 @@ void CThrownPickup::Exec0Default() {
 
 // Address: 0x000C6B50
 void CThrownPickup::Exec1Default() {
-	PickupList * list = (PickupList *)g_lpActMan->GetAction(this->pickupList);
+	CPickupList * list = (CPickupList *)g_lpActMan->GetAction(this->pickupList);
 	if (list != NULL) {
 		if (list->allocatedPickups->visible != 0) {
 			if (this->state == 0) {
@@ -145,7 +145,7 @@ void CThrownPickup::Exec1Default() {
 }
 
 // Address: 0x00216228
-D3DVECTOR g_pickupRightOffset_MAYBE = { 0.4f, 1.0f, 0.0f };
+D3DVECTOR g_pickupRightDirection = { 0.4f, 1.0f, 0.0f };
 
 // Address: 0x00216234
-D3DVECTOR g_pickupLeftOffset_MAYBE = { -0.4f, 1.0f, 0.0f };
+D3DVECTOR g_pickupLeftDirection = { -0.4f, 1.0f, 0.0f };

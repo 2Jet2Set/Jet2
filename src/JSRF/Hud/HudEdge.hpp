@@ -16,6 +16,8 @@ float HudDx(int side);   // Event/HostGlue.cpp
 float HudDy(int end);
 // HudDx for the port's own HUD at the window's edge (chat, race clock, skip prompt). Also works in event scenes.
 float HudWindowDx(int side);   // Event/HostGlue.cpp
+// For parts at the bottom right: HudDx or HudWindowDx of that side, or left of the touch controls' buttons
+float HudClearOfTouch(float dx);   // Event/HostGlue.cpp
 // For parts that can be on either side: picks the side from x
 inline float HudDxAt(float x) { return HudDx(x < 320.0f ? -1 : 1); }
 inline float HudDyAt(float y) { return HudDy(y < 240.0f ? -1 : 1); }

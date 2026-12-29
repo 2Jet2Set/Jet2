@@ -32,7 +32,7 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 		this->motions[1] = NULL;
 		this->blend = NULL;
 		this->collider.parts = NULL;
-		this->regionValue = 0.0f;
+		this->lightValue = 0.0f;
 		this->region = -1;
 		for (int j = 0; j < 3; j++) {
 			this->angles[j] = this->placement.angles[j];
@@ -60,7 +60,7 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 		if (this->data.flags & 0x40000000) {
 			this->flags = 0x80000000;
 		}
-		this->model = (Progress *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 2, this->data.modelKey);
+		this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 2, this->data.modelKey);
 		if (this->model != NULL) {
 			this->radius = this->model->meshes->sphere.w;
 			if (this->data.motionKey != -1) {
@@ -109,9 +109,9 @@ void CStageChildObject::Exec0Default() {
 		this->previous.x = this->placement.position.x;
 		this->previous.y = this->placement.position.y;
 		this->previous.z = this->placement.position.z;
-		this->pushFrom_MAYBE.x = this->placement.position.x;
-		this->pushFrom_MAYBE.y = this->placement.position.y;
-		this->pushFrom_MAYBE.z = this->placement.position.z;
+		this->lastPosition.x = this->placement.position.x;
+		this->lastPosition.y = this->placement.position.y;
+		this->lastPosition.z = this->placement.position.z;
 		this->velocity.x = 0.0f;
 		this->velocity.y = 0.0f;
 		this->velocity.z = 0.0f;
@@ -289,7 +289,7 @@ void CStageChildObject::Exec1Default() {
 				this->InheritParentMotion();
 			}
 			this->region = g_stageRegions.FindRegion(&this->position, this->region);
-			this->regionValue = g_stageRegions.GetRegionValue(&this->position, this->region);
+			this->lightValue = g_stageRegions.GetLightValue(&this->position, this->region);
 		}
 		break;
 	case 3:
@@ -322,7 +322,7 @@ void CStageChildObject::Exec1Default() {
 					this->velocity.z = this->velocity.z - this->velocity.z * friction;
 				}
 			}
-			this->pushFrom_MAYBE = this->previous;
+			this->lastPosition = this->previous;
 		}
 		break;
 	}
@@ -338,7 +338,7 @@ inline void CStageChildObject::Exec1Event() {
 
 inline void CStageChildObject::DrawListEvent(unsigned phase) {
 	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
-	if (action == NULL || action->ready_MAYBE != 0) {
+	if (action == NULL || action->drawInEvents != 0) {
 		this->DrawListDefault(phase);
 	}
 }
@@ -357,7 +357,7 @@ CStageChildObject::~CStageChildObject() {
 		delete this->collider.parts;
 	}
 	if (this->blend != NULL) {
-		operator_delete_wrapper(this->blend);
+		FreeAnimation(this->blend);
 	}
 }
 
@@ -378,7 +378,7 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 				}
 				PushMatrix();
 				LoadMatrix(this->matrix);
-				this->model->stage1AlphaOffset = this->regionValue;
+				this->model->stage1VOffset = this->lightValue;
 				this->model->Draw(this->motion, this->frame);
 				PopMatrix();
 				if (this->alpha < 0xFF) {
@@ -394,13 +394,13 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 				here.z = 0.0f;
 				PushMatrix();
 				if (!(this->flags & 0x40000000)) {
-					SetTranslateTransformedCoord(&this->placement.position.x);
+					TranslateCoord(&this->placement.position.x);
 					RotateCoord(this->placement.angles, 0);
 					ScaleCoord(this->placement.scale);
-					SetTranslateTransformedCoord(&this->data.offset.x);
+					TranslateCoord(&this->data.offset.x);
 					RotateCoord(this->baseAngles, 0);
 				} else {
-					SetTranslateTransformedCoord(&this->position.x);
+					TranslateCoord(&this->position.x);
 					TranslateY(this->lift * -1.0f);
 					RotateCoord(this->angles, 0);
 					ScaleCoord(this->scale);
@@ -434,7 +434,7 @@ void CStageChildObject::InheritParentMotion() {
 	CStageHitObject * owner = (CStageHitObject *)g_lpActMan->GetAction(this->parent);
 	PushMatrix();
 	IdentityMatrix();
-	SetTranslateTransformedCoord(&owner->position.x);
+	TranslateCoord(&owner->position.x);
 	TranslateY(owner->lift * -1.0f);
 	RotateCoord(owner->baseAngles, 0);
 	RotateCoord(owner->angles, 0);
@@ -452,7 +452,7 @@ void CStageChildObject::InheritParentMotion() {
 	this->velocity.y = (direction.y + owner->velocity.y) * speed * 0.6f;
 	this->velocity.z = (direction.z + owner->velocity.z) * speed * 0.6f;
 	PopMatrix();
-	SetTranslateTransformedCoord(&this->data.offset.x);
+	TranslateCoord(&this->data.offset.x);
 	RotateCoord(this->baseAngles, 0);
 	GetTranslate(&this->position.x);
 	GetRotationCoord(this->angles, 0);

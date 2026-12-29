@@ -35,9 +35,9 @@ void MenuKeyHints() {
 	if (g_lpActMan == NULL || HostKeyHint(KEY_A) == NULL || PauseSettingsOpen() || NetLobbyOpen()) return;
 	BOOL title = Up(eACTID_TITLESCREEN), pause = Up(eACTID_PAUSESCREEN);
 	BOOL menu = title || pause || Up(eACTID_ROBOYMENUFULL) || Up(eACTID_CHARACTERSELECT) || Up(eACTID_SAVEMENU) ||
-	            Up(eACTID_MESSAGEBOX) || Up(eACTID_GRAFFITIMENU) || Up(eACTID_GRAFFITIEDITOR) || Up(eACTID_GRAFFITITAGSELECT) ||
-	            Up(eACTID_VERSUSTAGSELECT) || Up(eACTID_VERSUSMODESELECT) || Up(eACTID_VSMENU_MAYBE);
-	for (int id = eACTID_MENUCHILD_MAYBE_MIN; id <= eACTID_MENUCHILD_MAYBE_MAX && !menu; id++) menu = Up(id);
+	            Up(eACTID_MESSAGEBOX) || Up(eACTID_GRAFFITIMENU) || Up(eACTID_GRAFFITIPICKER) || Up(eACTID_GRAFFITICREATOR) ||
+	            Up(eACTID_VERSUSTAGSELECT) || Up(eACTID_VERSUSMODESELECT) || Up(eACTID_VERSUSMENU);
+	for (int id = eACTID_MENUCHILD_MIN; id <= eACTID_MENUCHILD_MAX && !menu; id++) menu = Up(id);
 	if (!menu) return;
 	char line[200];
 	line[0] = 0;

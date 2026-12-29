@@ -7,7 +7,7 @@
 // The two font sheets, at 0x001F8B20. Glyph n is on page n / perPage, row (n % perPage) / cols, column (n % perPage)
 // % cols.
 struct FontSheet {
-	int   pages;        // 0x00, one file each (eFILETYPE_MARKFONTORDEFAULT)
+	int   pages;        // 0x00, one file each (eFILETYPE_FONT)
 	int   firstFile;    // 0x04
 	float textureWidth; // 0x08, width of the sheet's texture in pixels
 	int   perPage;      // 0x0C, glyphs on a page
@@ -79,14 +79,14 @@ struct TextVertex {
 struct CTextRenderer : CActBase {
 	CQuadBatch *  quad;           // 0x44
 	TextBuffer  buffers[2][2];  // 0x48, [string index][sheet]
-	int             queuedCount_MAYBE[2];
+	int             unused_0x4B0E8[2];
 	float           z[2];           // 0x4B0F0
 	D3DCOLOR        colours[2];     // 0x4B0F8
 	float           scales[2][2];   // 0x4B100
 	float           positions[2][2];// 0x4B110
 	float           xStart[2];      // 0x4B120, where '$n' returns to
 	int             alphas[2];      // 0x4B128
-	int             strIndex;       // 0x4B130, 0 for drawText, 1 for drawTextEx
+	int             strIndex;       // 0x4B130, 0 for drawText, 1 for drawTextNow
 
 	CTextRenderer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag);   // 0x0003C150
 	virtual ~CTextRenderer();                                      // 0x0003C2B0
@@ -103,7 +103,7 @@ struct CTextRenderer : CActBase {
 
 	int   CodeRange(WORD code);
 	int   FindGlyphInRange(int kind, WORD code);
-	int   FindGlyphAbove(WORD code);
+	int   FindKanjiGlyph(WORD code);
 	int   FindLatinGlyph(int hint, WORD code);
 	void  SetTextColour(int colour);
 	void  AddJapaneseGlyph(WORD code);
@@ -111,7 +111,7 @@ struct CTextRenderer : CActBase {
 	int   DrawMissingSouls(char * str);
 	void  LayOut(char * str);
 	void  DrawText(float x, float y, float depth, D3DCOLOR colour, float scaleX, float scaleY, char * str);
-	void  DrawTextEx(float x, float y, float depth, D3DCOLOR colour, float scaleX, float scaleY, char * str);
+	void  DrawTextNow(float x, float y, float depth, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 	float LatinWidth(WORD c);
 	void  FillGlyph(char * str, TextGlyph * out);
 	float StringWidth(float scaleFactor, char * text);
@@ -119,7 +119,7 @@ struct CTextRenderer : CActBase {
 
 // Positions are in 640x480 pixels
 void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
-void drawTextEx(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
+void drawTextNow(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 void FillTextGlyph(char * str, struct TextGlyph * out);
 float TextStringWidth(float scaleFactor, char * text);
 

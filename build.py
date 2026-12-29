@@ -35,10 +35,10 @@ COMPILE_FLAGS = re.compile(r'^[ \t]*(?://|;)[ \t]*CompileFlags:[ \t]*(.+?)[ \t]*
 # Functions that write a pointer through an argument before they return. A 32-bit member's address is passed to them
 # through OUTP (ptr32.h).
 X64_OUT_FUNCTIONS = [
-    'createChild', 'CreateEntryList', 'CreateBuffers', 'MakeNamedEvent', 'MakeCubicCurve', 'MakeLinearCurve',
+    'CreateQuadBatch', 'CreateGammaRamp', 'CreateEntryList', 'CreateBuffers', 'MakeEventGroup', 'MakeCubicCurve', 'MakeLinearCurve',
     'CreatePixelShader', 'CreateQuadBuffer', 'LockVertices', 'Lock', 'OpenStream', 'OpenWave', 'GetFormat',
     'D3DDevice_GetBackBuffer', 'D3DDevice_GetDepthStencilSurface', 'CreateSurface', 'CreateManager',
-    'CreateInputWrapperManager', 'StartAlertableThread', 'BuildTree', 'StageHitFromContacts', 'ContactSide',
+    'DirectInput8Create', 'StartAlertableThread', 'BuildTree', 'CharacterHitFromContacts', 'ContactSide',
     'RetainEffectBin', 'LoadEffects', 'NearestContact', 'FindFarthestContact', 'QueryInterface',
     'CreateVertexShader', 'CreateMemStreamFromBuffer', 'Direct3D_CreateDevice',
 ]
@@ -78,7 +78,7 @@ X64_REWRITES = [
 # Units with string literals in 32-bit `char *` tables. clang needs a cast (literal_elements in x64rewrite.py).
 X64_LITERAL_TABLES = {
     'JSRF/data_001CC118.cpp', 'JSRF/data_0021D5D0.cpp', 'JSRF/Files/EventFiles.cpp', 'JSRF/Files/TalkEventFiles.cpp',
-    'JSRF/Graffiti/GraffitiEditor.cpp', 'JSRF/Menu/CharacterGridMenu.cpp', 'JSRF/Menu/VersusModeSelect.cpp',
+    'JSRF/Graffiti/GraffitiPicker.cpp', 'JSRF/Menu/CharacterGridMenu.cpp', 'JSRF/Menu/VersusModeSelect.cpp',
     'JSRF/Menu/VersusTagSaves.cpp', 'JSRF/Sound/CTrtADXStreamManagerXbox.cpp',
 }
 
@@ -354,7 +354,7 @@ def target_flags(target):
                 # stop clang claiming to be GCC, which the SDK headers check. Fortified memcpy etc. are macros and
                 # break the game's own declarations.
                 '-fgnuc-version=4.2.1', '-D_FORTIFY_SOURCE=0']
-    # glibc_compat.h pins libm functions to old versions, so the game runs on glibc 2.38 and up (checked by
+    # glibc_compat.h pins functions to old versions, so the game runs on glibc 2.35 and up (checked by
     # tools/package.py)
     return [f'--target={target}', *fetch.RELATIVE, f'--sysroot={SYSROOTS[target]}', '-include', str(HOST / 'posix/glibc_compat.h')]
 
@@ -425,6 +425,8 @@ def compile_game(target):
     out = OUT / f'obj-{target}{VARIANT}'
     out.mkdir(parents=True, exist_ok=True)
     own_headers = b''.join(f.read_bytes() for f in sorted([*(X64_FUNCS / 'include').glob('*'), *(X64_FUNCS / 'posix').glob('*')]))
+    if target == 'x86_64-linux-gnu':
+        own_headers += (HOST / 'posix/glibc_compat.h').read_bytes()
     COMPILER = json.loads((JET2 / 'config/project.json').read_text())['compiler']
     units = sorted(u for u in SHADOW.rglob('*') if u.suffix in ('.cpp', '.c')
                    and u.relative_to(SHADOW).as_posix().startswith(UNITS))
@@ -567,8 +569,8 @@ def link(target, objs):
             r = subprocess.run(['xcrun', 'clang++', *common[1:], '-x', 'objective-c++', '-fobjc-arc', '-o', str(obj), str(src)],
                                capture_output=True, text=True, errors='replace')
         else:
-            # sys_windows.cpp uses Windows' own headers
-            words = [w for w in common if w != f'-I{HOST / "posix"}'] if src.name == 'sys_windows.cpp' else common
+            # these use Windows' own headers
+            words = [w for w in common if w != f'-I{HOST / "posix"}'] if src.name in ('sys_windows.cpp', 'gpu_d3d11.cpp') else common
             r = subprocess.run([*words, '-o', str(obj), str(src)], capture_output=True, text=True, errors='replace')
         if r.returncode:
             obj.unlink(missing_ok=True)
@@ -752,7 +754,7 @@ def link(target, objs):
         beside(sdl3.WINDOWS / 'SDL3.dll', folder / 'SDL3.dll')
         beside(PORT / '.local/dxc-windows/dxcompiler.dll', folder / 'dxcompiler.dll')
     elif target != ANDROID:   # tools/android.py packs Android's
-        beside(PORT / '.local/dxc-linux/lib/libdxcompiler.so', folder / 'libdxcompiler.so')
+        beside(fetch.dxc_linux(), folder / 'libdxcompiler.so')
     print(f'linked {exe.relative_to(PORT)}, {len(extra)} aliases, {len(missing)} stubbed')
     if not VARIANT and not EXE:   # --exe builds only the game
         build_launcher(target, out, clang)

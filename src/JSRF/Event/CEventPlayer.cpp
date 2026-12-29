@@ -14,7 +14,7 @@
 static_assert(offsetof(EventData, eventId) == offsetof(EventInfo, id), "EventData::eventId is not EventInfo::id");
 static_assert(offsetof(EventData, frameCount) == offsetof(EventInfo, duration), "EventData::frameCount is not EventInfo::duration");
 static_assert(offsetof(EventData, language) == offsetof(EventInfo, language), "EventData::language is not EventInfo::language");
-static_assert(offsetof(EventData, useFrom) == offsetof(EventInfo, useFrom), "EventData::useFrom is not EventInfo::useFrom");
+static_assert(offsetof(EventData, regionsFollowEye) == offsetof(EventInfo, regionsFollowEye), "EventData::regionsFollowEye is not EventInfo::regionsFollowEye");
 static_assert(offsetof(EventData, entityCount) == offsetof(EventInfo, actorCnt), "EventData::entityCount is not EventInfo::actorCnt");
 static_assert(offsetof(EventData, records) == offsetof(EventInfo, actors), "EventData::records is not EventInfo::actors");
 static_assert(offsetof(EventData, pathPointCount) == offsetof(EventInfo, pathPointCounts), "EventData::pathPointCount is not EventInfo::pathPointCounts");
@@ -23,26 +23,26 @@ static_assert(offsetof(EventData, pathTilts) == offsetof(EventInfo, pathTilts), 
 static_assert(offsetof(EventData, pathPoints) == offsetof(EventInfo, pathPoints), "EventData::pathPoints is not EventInfo::pathPoints");
 static_assert(offsetof(EventData, pathValues) == offsetof(EventInfo, pathValues), "EventData::pathValues is not EventInfo::pathValues");
 static_assert(offsetof(EventData, curves) == offsetof(EventInfo, curves), "EventData::curves is not EventInfo::curves");
-static_assert(offsetof(EventData, resourceFileCount) == offsetof(EventInfo, resourceFileCnt), "EventData::resourceFileCount is not EventInfo::resourceFileCnt");
-static_assert(offsetof(EventData, resources) == offsetof(EventInfo, resources), "EventData::resources is not EventInfo::resources");
-static_assert(offsetof(EventData, hasResources) == offsetof(EventInfo, kindCnt), "EventData::hasResources is not EventInfo::kindCnt");
-static_assert(offsetof(EventData, moverFlags) == offsetof(EventInfo, moverFlags), "EventData::moverFlags is not EventInfo::moverFlags");
-static_assert(offsetof(EventData, hidesOtherParts) == offsetof(EventInfo, hidesOtherParts), "EventData::hidesOtherParts is not EventInfo::hidesOtherParts");
-static_assert(offsetof(EventData, drawMode_MAYBE) == offsetof(EventInfo, drawMode_MAYBE), "EventData::drawMode_MAYBE is not EventInfo::drawMode_MAYBE");
+static_assert(offsetof(EventData, motionFileCount) == offsetof(EventInfo, motionFileCnt), "EventData::motionFileCount is not EventInfo::motionFileCnt");
+static_assert(offsetof(EventData, motions) == offsetof(EventInfo, motions), "EventData::motions is not EventInfo::motions");
+static_assert(offsetof(EventData, kindCount) == offsetof(EventInfo, kindCnt), "EventData::kindCount is not EventInfo::kindCnt");
+static_assert(offsetof(EventData, isLoaded) == offsetof(EventInfo, isLoaded), "EventData::isLoaded is not EventInfo::isLoaded");
+static_assert(offsetof(EventData, hasOutline) == offsetof(EventInfo, hasOutline), "EventData::hasOutline is not EventInfo::hasOutline");
+static_assert(offsetof(EventData, drawMode) == offsetof(EventInfo, drawMode), "EventData::drawMode is not EventInfo::drawMode");
 static_assert(offsetof(EventData, textureKeyKind) == offsetof(EventInfo, textureKeyKind), "EventData::textureKeyKind is not EventInfo::textureKeyKind");
-static_assert(offsetof(EventData, shaderMode_MAYBE) == offsetof(EventInfo, shaderMode_MAYBE), "EventData::shaderMode_MAYBE is not EventInfo::shaderMode_MAYBE");
+static_assert(offsetof(EventData, isLayered) == offsetof(EventInfo, isLayered), "EventData::isLayered is not EventInfo::isLayered");
 static_assert(offsetof(EventData, playerSlot) == offsetof(EventInfo, playerSlot), "EventData::playerSlot is not EventInfo::playerSlot");
-static_assert(offsetof(EventData, hasExtraPart) == offsetof(EventInfo, hasExtraPart), "EventData::hasExtraPart is not EventInfo::hasExtraPart");
-static_assert(offsetof(EventData, updateFlags) == offsetof(EventInfo, updateFlags), "EventData::updateFlags is not EventInfo::updateFlags");
+static_assert(offsetof(EventData, hasShadowModel) == offsetof(EventInfo, hasShadowModel), "EventData::hasShadowModel is not EventInfo::hasShadowModel");
+static_assert(offsetof(EventData, partSource) == offsetof(EventInfo, partSource), "EventData::partSource is not EventInfo::partSource");
 static_assert(offsetof(EventData, characterIds) == offsetof(EventInfo, characterIds), "EventData::characterIds is not EventInfo::characterIds");
 static_assert(offsetof(EventData, names) == offsetof(EventInfo, kindNames), "EventData::names is not EventInfo::kindNames");
 static_assert(offsetof(EventData, partCount) == offsetof(EventInfo, partCount), "EventData::partCount is not EventInfo::partCount");
 static_assert(offsetof(EventData, parts) == offsetof(EventInfo, parts), "EventData::parts is not EventInfo::parts");
-static_assert(offsetof(EventData, extraParts) == offsetof(EventInfo, extraParts), "EventData::extraParts is not EventInfo::extraParts");
+static_assert(offsetof(EventData, shadowModels) == offsetof(EventInfo, shadowModels), "EventData::shadowModels is not EventInfo::shadowModels");
 static_assert(offsetof(EventData, firstLookModels) == offsetof(EventInfo, lookModels), "EventData::firstLookModels is not EventInfo::lookModels");
 static_assert(offsetof(EventData, sceneAnimations) == offsetof(EventInfo, sceneAnimations), "EventData::sceneAnimations is not EventInfo::sceneAnimations");
 static_assert(offsetof(EventData, lineCounts) == offsetof(EventInfo, lineCounts), "EventData::lineCounts is not EventInfo::lineCounts");
-static_assert(offsetof(EventData, textIds) == offsetof(EventInfo, textIds), "EventData::textIds is not EventInfo::textIds");
+static_assert(offsetof(EventData, lineCharacters) == offsetof(EventInfo, lineCharacters), "EventData::lineCharacters is not EventInfo::lineCharacters");
 static_assert(offsetof(EventData, lineStyles) == offsetof(EventInfo, lineStyles), "EventData::lineStyles is not EventInfo::lineStyles");
 static_assert(offsetof(EventData, secondBoxFlags) == offsetof(EventInfo, secondBoxFlags), "EventData::secondBoxFlags is not EventInfo::secondBoxFlags");
 static_assert(offsetof(EventData, lineWaits) == offsetof(EventInfo, lineWaits), "EventData::lineWaits is not EventInfo::lineWaits");
@@ -54,21 +54,21 @@ static_assert(offsetof(EventData, fades) == offsetof(EventInfo, fadeCnt), "Event
 static_assert(offsetof(EventData, soundList) == offsetof(EventInfo, soundCnt), "EventData::soundList is not EventInfo::soundCnt");
 static_assert(offsetof(EventData, effectFiles) == offsetof(EventInfo, effectFiles), "EventData::effectFiles is not EventInfo::effectFiles");
 static_assert(sizeof(EventEntityRecord) == sizeof(Actor), "EventEntityRecord is not Actor");
-static_assert(offsetof(EventEntityRecord, unused_0x00) == offsetof(Actor, type_MAYBE), "EventEntityRecord::unused_0x00 is not Actor::type_MAYBE");
+static_assert(offsetof(EventEntityRecord, unused_0x00) == offsetof(Actor, type), "EventEntityRecord::unused_0x00 is not Actor::type");
 static_assert(offsetof(EventEntityRecord, kind) == offsetof(Actor, kind), "EventEntityRecord::kind is not Actor::kind");
 static_assert(offsetof(EventEntityRecord, hasPlayerModel) == offsetof(Actor, hasPlayerModel), "EventEntityRecord::hasPlayerModel is not Actor::hasPlayerModel");
 static_assert(offsetof(EventEntityRecord, pathCount) == offsetof(Actor, pathCnt), "EventEntityRecord::pathCount is not Actor::pathCnt");
 static_assert(offsetof(EventEntityRecord, pathIds) == offsetof(Actor, pathIndices), "EventEntityRecord::pathIds is not Actor::pathIndices");
 static_assert(offsetof(EventEntityRecord, pathStart) == offsetof(Actor, pathStartFrames), "EventEntityRecord::pathStart is not Actor::pathStartFrames");
 static_assert(offsetof(EventEntityRecord, pathEnd) == offsetof(Actor, pathEndFrames), "EventEntityRecord::pathEnd is not Actor::pathEndFrames");
-static_assert(offsetof(EventEntityRecord, resourceCount) == offsetof(Actor, animationCnt), "EventEntityRecord::resourceCount is not Actor::animationCnt");
-static_assert(offsetof(EventEntityRecord, resources) == offsetof(Actor, animationIds), "EventEntityRecord::resources is not Actor::animationIds");
-static_assert(offsetof(EventEntityRecord, resourceStart) == offsetof(Actor, animationStartFrames), "EventEntityRecord::resourceStart is not Actor::animationStartFrames");
-static_assert(offsetof(EventEntityRecord, resourceEnd) == offsetof(Actor, animationEndFrames), "EventEntityRecord::resourceEnd is not Actor::animationEndFrames");
-static_assert(offsetof(EventEntityRecord, resourceLoop) == offsetof(Actor, animationLoops), "EventEntityRecord::resourceLoop is not Actor::animationLoops");
-static_assert(offsetof(EventEntityRecord, resourceLength) == offsetof(Actor, animationLengths), "EventEntityRecord::resourceLength is not Actor::animationLengths");
-static_assert(offsetof(EventEntityRecord, resourceRandom) == offsetof(Actor, animationRandomStarts), "EventEntityRecord::resourceRandom is not Actor::animationRandomStarts");
-static_assert(offsetof(EventEntityRecord, resourceSpeed) == offsetof(Actor, animationSpeeds), "EventEntityRecord::resourceSpeed is not Actor::animationSpeeds");
+static_assert(offsetof(EventEntityRecord, motionCount) == offsetof(Actor, animationCnt), "EventEntityRecord::motionCount is not Actor::animationCnt");
+static_assert(offsetof(EventEntityRecord, motions) == offsetof(Actor, animationIds), "EventEntityRecord::motions is not Actor::animationIds");
+static_assert(offsetof(EventEntityRecord, motionStart) == offsetof(Actor, animationStartFrames), "EventEntityRecord::motionStart is not Actor::animationStartFrames");
+static_assert(offsetof(EventEntityRecord, motionEnd) == offsetof(Actor, animationEndFrames), "EventEntityRecord::motionEnd is not Actor::animationEndFrames");
+static_assert(offsetof(EventEntityRecord, motionLoop) == offsetof(Actor, animationLoops), "EventEntityRecord::motionLoop is not Actor::animationLoops");
+static_assert(offsetof(EventEntityRecord, motionLength) == offsetof(Actor, animationLengths), "EventEntityRecord::motionLength is not Actor::animationLengths");
+static_assert(offsetof(EventEntityRecord, motionRandom) == offsetof(Actor, animationRandomStarts), "EventEntityRecord::motionRandom is not Actor::animationRandomStarts");
+static_assert(offsetof(EventEntityRecord, motionSpeed) == offsetof(Actor, animationSpeeds), "EventEntityRecord::motionSpeed is not Actor::animationSpeeds");
 static_assert(offsetof(EventEntityRecord, sceneCount) == offsetof(Actor, sceneCnt), "EventEntityRecord::sceneCount is not Actor::sceneCnt");
 static_assert(offsetof(EventEntityRecord, sceneStart) == offsetof(Actor, sceneStartFrames), "EventEntityRecord::sceneStart is not Actor::sceneStartFrames");
 static_assert(offsetof(EventEntityRecord, sceneEnd) == offsetof(Actor, sceneEndFrames), "EventEntityRecord::sceneEnd is not Actor::sceneEndFrames");
@@ -158,11 +158,11 @@ static BOOL ValueJumps(int from, int to, int before, int after, int least) {
 EventEntity::EventEntity(EventEntityRecord * record) {
 	memset(this, 0, sizeof(EventEntity));
 	this->record = record;
-	this->slot_MAYBE = -1;
+	this->unused_0x04 = -1;
 	for (int i = 0; i < 3; i++) {
 		this->look.value[i] = 0;
 	}
-	this->voiceHold_MAYBE = -1;
+	this->voiceHold = -1;
 	this->voiceLine = -1;
 	this->modelState = -1;
 	this->drawPhase = 8;
@@ -172,7 +172,7 @@ EventEntity::EventEntity(EventEntityRecord * record) {
 // Address: 0x0001E540
 CEventPlayer::CEventPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int eventId) :
 	CActBase(lpParent, ActID, ActFlag) {
-	memset(&this->flags_MAYBE, 0, sizeof(CEventPlayer) - sizeof(CActBase));
+	memset(&this->unused_0x44, 0, sizeof(CEventPlayer) - sizeof(CActBase));
 	this->eventId = eventId;
 	this->line = -1;
 	EndWindow(0);
@@ -189,7 +189,7 @@ CEventPlayer::CEventPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 void CEventPlayer::LoadEvent() {
 	D3DVECTOR from = { 0.0f, 0.0f, 0.0f };
 	D3DVECTOR to = { 0.0f, 0.0f, -1.0f };
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCAMERA);
 	this->LoadEventData(FileGet(eFILETYPE_EVENT, this->eventId, 0, 0));
 	if (this->data->entityCount > 0) {
 		this->depths = new float[this->data->entityCount];
@@ -202,7 +202,7 @@ void CEventPlayer::LoadEvent() {
 	EventSounds * sounds = &this->data->soundList;
 	StopVoiceLines();
 	if (sounds->count > 0) {
-		RestartVoiceStream(FALSE, *sounds->list);
+		PrepareVoiceStream(FALSE, *sounds->list);
 	}
 	CActBase * display = g_lpActMan->GetAction(eACTID_SCREENBARS);
 	if (this->data->lineCounts[this->data->language] != NULL) {
@@ -231,22 +231,22 @@ void CEventPlayer::LoadEvent() {
 			this->entities[i]->soundHandles = new int[this->entities[i]->record->cues.count];
 		}
 	}
-	camera->SetUseFrom(this->data->useFrom);
-	if (this->data->keepOtherUseFrom_MAYBE == 0) {
-		CEventCamera * other = (CEventCamera *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
-		if (other != NULL) {
-			other->SetUseFrom(0);
+	camera->SetRegionsFollowEye(this->data->regionsFollowEye);
+	if (this->data->drawStageObjects == 0) {
+		CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
+		if (manager != NULL) {
+			manager->SetDrawInEvents(FALSE);
 		}
 	}
 	this->PatchActors();
 	for (UINT i = 0; i < this->data->entityCount; i++) {
-		if (this->data->hasResources > 0 && this->data->moverFlags[this->entities[i]->record->kind] != 0 &&
-		    this->entities[i]->record->resourceCount > 0) {
-			this->entities[i]->blendedPose = NewAnimation((Motion *)this->data->resources[*this->entities[i]->record->resources], 1);
+		if (this->data->kindCount > 0 && this->data->isLoaded[this->entities[i]->record->kind] != 0 &&
+		    this->entities[i]->record->motionCount > 0) {
+			this->entities[i]->blendedPose = NewAnimation((Motion *)this->data->motions[*this->entities[i]->record->motions], 1);
 		}
 	}
 	for (UINT i = 0; i < this->data->entityCount; i++) {
-		if (i >= 2 && this->data->moverFlags[this->entities[i]->record->kind] != 0) {
+		if (i >= 2 && this->data->isLoaded[this->entities[i]->record->kind] != 0) {
 			(this->*g_loadMovers[this->entities[i]->mover])(i);
 		}
 	}
@@ -255,7 +255,7 @@ void CEventPlayer::LoadEvent() {
 // Places the camera for this tick, interpolated between frames. On a cut (eye, target, field of view or roll) it
 // stays on the shown frame.
 static void PlaceCameraTick(CEventPlayer * event) {
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCAMERA);
 	if (s_part <= 0.0f) {
 		s_at = s_shown;
 		event->PlaceEventCamera();
@@ -273,7 +273,7 @@ static void PlaceCameraTick(CEventPlayer * event) {
 		event->PlaceEventCamera();
 		from[i] = camera->from;
 		to[i] = camera->to;
-		angle[i] = camera->angle;
+		angle[i] = camera->roll;
 		fov[i] = camera->fov;
 	}
 	if (CameraJumps(&from[3], &from[1], &from[0], &from[2]) || CameraJumps(&to[3], &to[1], &to[0], &to[2])
@@ -289,7 +289,7 @@ static void PlaceCameraTick(CEventPlayer * event) {
 	point.y = to[3].y + (to[1].y - to[3].y) * s_part;
 	point.z = to[3].z + (to[1].z - to[3].z) * s_part;
 	camera->SetTo(&point);
-	camera->SetAngle(AnglePart(angle[3], angle[1]));
+	camera->SetRoll(AnglePart(angle[3], angle[1]));
 	camera->SetFov(AnglePart(fov[3], fov[1]));
 }
 
@@ -298,7 +298,7 @@ static void PlaceCameraTick(CEventPlayer * event) {
 // press if the event was seen before.
 void CEventPlayer::Exec0Event() {
 	TICK_EVERY(this);
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCAMERA);
 	D3DVECTOR from = { 0.0f, 0.0f, 0.0f };
 	D3DVECTOR to = { 0.0f, 0.0f, -1.0f };
 	switch (this->state) {
@@ -324,7 +324,7 @@ void CEventPlayer::Exec0Event() {
 			this->UpdateLooks(i);
 			this->RunEffectCues(i);
 			this->RunSoundCues(i);
-			if (i >= 2 && this->data->updateFlags[this->entities[i]->record->kind] > 0) {
+			if (i >= 2 && this->data->partSource[this->entities[i]->record->kind] > 0) {
 				(this->*g_updateMovers[this->entities[i]->mover])(i);
 			}
 		}
@@ -334,7 +334,7 @@ void CEventPlayer::Exec0Event() {
 			int playing = this->StepSubtitles();
 			PlaceCameraTick(this);
 			this->StartScreenFades();
-			this->UpdateSoundList();
+			this->PlayVoiceStreams();
 			s_moving = FALSE;
 			if (this->frame < this->data->frameCount - 1) {
 				if (this->frameHold == 0) {
@@ -344,17 +344,17 @@ void CEventPlayer::Exec0Event() {
 			} else {
 				int finished = GetWindowState(this->textBox);
 				if (playing != 0 && finished == 0 && GetVoiceLineState(0) == 0 && GetVoiceLineState(1) == 0) {
-					this->endEvent_MAYBE();
+					this->EndEvent();
 					return;
 				}
 			}
 		}
 		// Any tick can skip, but the event ends on a 60 Hz frame: what it frees is still drawn until then
-		if (g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
+		if (g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput.pressedButtonMask & 5)) {
 			s_skip = TRUE;
 		}
-		if (g_frame && (HostSkipEvent(g_activeControllerInput_MAYBE.heldButtonMask & 1) || s_skip)) {
-			this->endEvent_MAYBE();
+		if (g_frame && (HostSkipEvent(g_activeControllerInput.heldButtonMask & 1) || s_skip)) {
+			this->EndEvent();
 		}
 		break;
 	case 1:
@@ -397,13 +397,13 @@ void CEventPlayer::Exec0Event() {
 // of light and wind effects
 void CEventPlayer::PatchActors() {
 	EventData * data = this->data;
-	for (UINT i = 0; i < data->hasResources; i++) {
-		if (data->updateFlags[i] == 1 && strstr(data->names[i], "gosousha_run.mdb") != NULL) {
+	for (UINT i = 0; i < data->kindCount; i++) {
+		if (data->partSource[i] == 1 && strstr(data->names[i], "gosousha_run.mdb") != NULL) {
 			data->parts[i]->object[0]->stage1Key = (DWORD)(size_t)FileGet(eFILETYPE_STAGEOBJ, 0, 0, 4);
 		}
 	}
-	for (UINT i = 0; i < data->hasResources; i++) {
-		if (data->updateFlags[i] == 1 && strstr(data->names[i], "dl_01_yakuza_.mdb") != NULL) {
+	for (UINT i = 0; i < data->kindCount; i++) {
+		if (data->partSource[i] == 1 && strstr(data->names[i], "dl_01_yakuza_.mdb") != NULL) {
 			data->textureKeyKind[i] = 2;
 			data->parts[i]->object[0]->stage1Key = 2;
 		}
@@ -446,7 +446,7 @@ void CEventPlayer::PatchActors() {
 
 // Address: 0x0001E8C0
 // Marks the event seen, fades the sound back in, and frees and deletes everything it made
-void CEventPlayer::endEvent_MAYBE() {
+void CEventPlayer::EndEvent() {
 	g_SaveData.SetEventSeen(this->data->eventId);
 	FadeStream(0, 0, 1.0f, 0x3C);
 	for (UINT i = 0; i < this->data->entityCount; i++) {
@@ -513,7 +513,7 @@ float CEventPlayer::MapThroughCurve(int curve, float t) {
 			break;
 		}
 	}
-	return sub_scale_add(prev->y, cur->y, (t - prev->x) / (cur->x - prev->x));
+	return Lerp(prev->y, cur->y, (t - prev->x) / (cur->x - prev->x));
 }
 
 // Address: 0x0001EBE0
@@ -587,16 +587,16 @@ int CEventPlayer::FindSegment(int entity, UINT frame, int useScene, UINT * kind)
 
 // Address: 0x0001ED60
 // Finds the resources of an actor that play at a frame, at most two
-int CEventPlayer::FindResources(int entity, UINT frame, int * out) {
+int CEventPlayer::FindMotions(int entity, UINT frame, int * out) {
 	EventEntityRecord * record = this->entities[entity]->record;
-	if (record->resourceCount <= 0) {
+	if (record->motionCount <= 0) {
 		return 0;
 	}
 	out[1] = -1;
 	out[0] = -1;
 	UINT found = 0;
-	for (UINT i = 0; i < record->resourceCount && found < 2; i++) {
-		if (record->resourceStart[i] <= frame && frame <= record->resourceEnd[i]) {
+	for (UINT i = 0; i < record->motionCount && found < 2; i++) {
+		if (record->motionStart[i] <= frame && frame <= record->motionEnd[i]) {
 			out[found++] = i;
 		}
 	}
@@ -629,7 +629,7 @@ void CEventPlayer::SampleScene(int entity, int index, int frame, D3DVECTOR * out
 	} else {
 		origin = &record->scenePosition[index];
 	}
-	SetTranslateTransformedCoord(&origin->x);
+	TranslateCoord(&origin->x);
 	memset(&in, 0, sizeof(in));
 	RotateY((int)(record->sceneAngle[index].y * (65536.0f / 360.0f)));
 	SampleCameraAnim(&in, (CameraAnim *)this->data->sceneAnimations[index],
@@ -760,34 +760,34 @@ int CEventPlayer::SampleActor(int entity, UINT frame, D3DVECTOR * position, int 
 // Finds the resource animations an actor plays at an event frame (at most two), with the frame of each: doubled
 // speed, looping or held on the last frame. With two, also sets the actor's blend from their overlap. Returns 0 if
 // there are none. Between 60 Hz frames, s_part is added.
-int CEventPlayer::ResourceFrames(int entity, int frame, int * indices, float * frames) {
+int CEventPlayer::MotionFrames(int entity, int frame, int * indices, float * frames) {
 	EventEntityRecord * record = this->entities[entity]->record;
-	void ** table = this->data->resources;
-	if (record->resourceCount == 0 || table == NULL) {
+	void ** table = this->data->motions;
+	if (record->motionCount == 0 || table == NULL) {
 		indices[1] = -1;
 		indices[0] = -1;
 		*frames = 0.0f;
 		return 0;
 	}
-	int found = this->FindResources(entity, frame, indices);
+	int found = this->FindMotions(entity, frame, indices);
 	if (found <= 0) {
 		return 0;
 	}
 	for (int i = 0; i < found; i++) {
 		int index = indices[i];
 		if (index >= 0) {
-			float speed = record->resourceSpeed[index];
+			float speed = record->motionSpeed[index];
 			if (speed <= 0.0f) {
 				speed = 0.0001f;
 			}
-			Motion * animation = (Motion *)table[record->resources[index]];
+			Motion * animation = (Motion *)table[record->motions[index]];
 			if (animation == NULL) {
 				return 0;
 			}
-			int ticks = record->resourceLength[index] - record->resourceStart[index] + frame;
-			if (record->resourceLoop[index] != 0) {
-				if (record->resourceStart[index] == record->resourceEnd[index]) {
-					frames[i] = (float)record->resourceLength[index];
+			int ticks = record->motionLength[index] - record->motionStart[index] + frame;
+			if (record->motionLoop[index] != 0) {
+				if (record->motionStart[index] == record->motionEnd[index]) {
+					frames[i] = (float)record->motionLength[index];
 				} else {
 					int period = (int)((float)(animation->frames * 2) / speed);
 					frames[i] = ((float)(ticks % period) + s_part) * speed * 0.5f;
@@ -800,29 +800,29 @@ int CEventPlayer::ResourceFrames(int entity, int frame, int * indices, float * f
 				}
 				frames[i] = f;
 			}
-			int count = ((Motion *)table[record->resources[index]])->frames;
+			int count = ((Motion *)table[record->motions[index]])->frames;
 			if ((float)count <= frames[i]) {
 				frames[i] = (float)(count - 1);
 			}
 		}
 	}
 	if (found >= 2) {
-		UINT startB = record->resourceStart[indices[1]];
-		UINT startA = record->resourceStart[indices[0]];
+		UINT startB = record->motionStart[indices[1]];
+		UINT startA = record->motionStart[indices[0]];
 		int mode;
 		if (startB == startA) {
 			mode = 2;
 		} else if (startB < startA) {
-			mode = (record->resourceEnd[indices[1]] < record->resourceEnd[indices[0]]) ? 1 : 2;
+			mode = (record->motionEnd[indices[1]] < record->motionEnd[indices[0]]) ? 1 : 2;
 		} else {
-			mode = (record->resourceEnd[indices[0]] < record->resourceEnd[indices[1]]) ? 0 : 2;
+			mode = (record->motionEnd[indices[0]] < record->motionEnd[indices[1]]) ? 0 : 2;
 		}
 		switch (mode) {
 		case 0:
-			this->entities[entity]->blend = ((float)frame + s_part - (float)startB) / ((float)record->resourceEnd[indices[0]] - (float)startB);
+			this->entities[entity]->blend = ((float)frame + s_part - (float)startB) / ((float)record->motionEnd[indices[0]] - (float)startB);
 			break;
 		case 1:
-			this->entities[entity]->blend = 1.0f - ((float)frame + s_part - (float)startA) / ((float)record->resourceEnd[indices[1]] - (float)startA);
+			this->entities[entity]->blend = 1.0f - ((float)frame + s_part - (float)startA) / ((float)record->motionEnd[indices[1]] - (float)startA);
 			break;
 		default:
 			this->entities[entity]->blend = 0.5f;
@@ -830,10 +830,10 @@ int CEventPlayer::ResourceFrames(int entity, int frame, int * indices, float * f
 		}
 	}
 	if (indices[0] >= 0) {
-		indices[0] = record->resources[indices[0]];
+		indices[0] = record->motions[indices[0]];
 	}
 	if (indices[1] >= 0) {
-		indices[1] = record->resources[indices[1]];
+		indices[1] = record->motions[indices[1]];
 	}
 	return 1;
 }
@@ -848,7 +848,7 @@ int CEventPlayer::ActorHeading(int entity) {
 	heading.x = heading.x * (1.0f / length);
 	heading.z = (1.0f / length) * heading.z;
 	float cosine = vDot(&heading, &forward);
-	int angle = ASin(cosine);
+	int angle = ACos(cosine);
 	if (heading.x > 0.0f) {
 		return 0x10000 - angle;
 	}
@@ -858,118 +858,118 @@ int CEventPlayer::ActorHeading(int entity) {
 // Address: 0x0001F820
 // Loads the file of a kind of actor from the event file, or from the first enemy file if the event marks it so. Go
 // through EventInfo's members: EventFile's offsets (0x50, 0x58) are the Xbox's and are wrong with 8-byte pointers.
-void CEventPlayer::LoadActorFile(UINT kind) {
+void CEventPlayer::LoadMotion(UINT index) {
 	EventInfo * file = (EventInfo *)FileGet(eFILETYPE_EVENT, this->data->eventId, 0, 0);
-	switch (file->resourceFetched_MAYBE[kind]) {
+	switch (file->motionFromEnemy[index]) {
 	case 1: {
-		EventEnemyFile * enemy = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0, 0, 0);
+		EventEnemyFile * enemy = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_KEIKAN, 0, 0);
 		if (enemy != NULL) {
-			this->data->resources[kind] = enemy->list[file->resourceUnusedB_MAYBE[kind]];
+			this->data->motions[index] = enemy->list[file->motionEnemyIndex[index]];
 		}
 		break;
 	}
 	default:
-		this->data->resources[kind] = FileGet(eFILETYPE_EVENT, this->data->eventId, 2, kind);
+		this->data->motions[index] = FileGet(eFILETYPE_EVENT, this->data->eventId, 2, index);
 		break;
 	}
 }
 
 // Address: 0x0001F8B0
-// Loads a kind's parts by its updateFlags: the player's own (2), a crowd person (0xC), one entry of a file (0x13,
+// Loads a kind's parts by its partSource: the player's own (2), a crowd person (0xC), one entry of a file (0x13,
 // 0x15), otherwise those in g_partSources. Kinds with a missing file are switched off. Then sets every part's alpha
-// to 1 and clears its flag 0x10, or sets the flag on all but shownPart if the kind has hidesOtherParts.
+// to 1 and clears its flag 0x10, or sets the flag on all but shadowPart if the kind has hasOutline.
 void CEventPlayer::LoadActorParts(UINT kind) {
 	EventData * data = this->data;
-	if (data->moverFlags[kind] == 0) {
+	if (data->isLoaded[kind] == 0) {
 		return;
 	}
 	EventPartFile * file;
-	switch (this->data->updateFlags[kind]) {
+	switch (this->data->partSource[kind]) {
 	case 0:
-		data->moverFlags[kind] = 0;
+		data->isLoaded[kind] = 0;
 		break;
 	case 2: {
 		data->partCount[kind] = 0xD;
 		UINT id = data->characterIds[kind];
 		int slot = data->playerSlot[kind];
 		if (slot >= 0) {
-			id = g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE));
+			id = g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE));
 		}
 		if (FileGet(eFILETYPE_CURRENT_PLAYER, id, 0, 0) != NULL) {
 			for (int j = 0; j < data->partCount[kind]; j++) {
 				data->parts[kind]->object[j] = (EventResourceObject *)FileGet(eFILETYPE_CURRENT_PLAYER, id, 0, j);
 			}
-			if (data->hasExtraPart[kind] == 0) {
+			if (data->hasShadowModel[kind] == 0) {
 				break;
 			}
-			data->extraParts[kind] = (EventResourceObject *)FileGet(eFILETYPE_CURRENT_PLAYER, id, 1, 0);
+			data->shadowModels[kind] = (EventResourceObject *)FileGet(eFILETYPE_CURRENT_PLAYER, id, 1, 0);
 		} else if (FileGet(eFILETYPE_PLAYER, id, 0, 0) != NULL) {
 			for (int j = 0; j < data->partCount[kind]; j++) {
 				data->parts[kind]->object[j] = (EventResourceObject *)FileGet(eFILETYPE_PLAYER, id, 0, j);
 			}
-			if (data->hasExtraPart[kind] == 0) {
+			if (data->hasShadowModel[kind] == 0) {
 				break;
 			}
-			data->extraParts[kind] = (EventResourceObject *)FileGet(eFILETYPE_PLAYER, id, 1, 0);
+			data->shadowModels[kind] = (EventResourceObject *)FileGet(eFILETYPE_PLAYER, id, 1, 0);
 		} else {
-			data->moverFlags[kind] = 0;
+			data->isLoaded[kind] = 0;
 		}
 		break;
 	}
 	case 3: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11:
 	case 13: case 14: case 15: case 16: case 17: case 0x14: case 0x16: case 0x17: case 0x18: {
-		EventPartSource * source = &g_partSources[data->updateFlags[kind]];
+		EventPartSource * source = &g_partSources[data->partSource[kind]];
 		data->partCount[kind] = source->count;
 		file = (EventPartFile *)FileGet(source->type, source->id, 0, 0);
 		if (file != NULL) {
 			for (int j = 0; j < source->count; j++) {
 				data->parts[kind]->object[j] = file->list[j];
 			}
-			if (data->hasExtraPart[kind] != 0 && source->shownPart >= 0) {
-				data->extraParts[kind] = file->list[source->shownPart];
+			if (data->hasShadowModel[kind] != 0 && source->shadowPart >= 0) {
+				data->shadowModels[kind] = file->list[source->shadowPart];
 			}
 		} else {
-			data->moverFlags[kind] = 0;
+			data->isLoaded[kind] = 0;
 		}
 		break;
 	}
 	case 0x12: {
-		EventPartSource * source = &g_partSources[data->updateFlags[kind]];
+		EventPartSource * source = &g_partSources[data->partSource[kind]];
 		data->partCount[kind] = source->count;
 		file = (EventPartFile *)FileGet(source->type, source->id, 0, 0);
 		if (file != NULL) {
 			for (int j = 0; j < source->count; j++) {
 				data->parts[kind]->object[j] = file->list[j];
 			}
-			if (data->hasExtraPart[kind] != 0 && source->shownPart >= 0) {
-				data->extraParts[kind] = file->list[source->shownPart];
+			if (data->hasShadowModel[kind] != 0 && source->shadowPart >= 0) {
+				data->shadowModels[kind] = file->list[source->shadowPart];
 			}
 			data->parts[kind]->object[0] = file->list[6];
 		} else {
-			data->moverFlags[kind] = 0;
+			data->isLoaded[kind] = 0;
 		}
 		break;
 	}
 	case 0x13: {
-		EventPartSource * source = &g_partSources[data->updateFlags[kind]];
+		EventPartSource * source = &g_partSources[data->partSource[kind]];
 		file = (EventPartFile *)FileGet(source->type, source->id, 0, 0);
 		if (file != NULL) {
 			data->partCount[kind] = 1;
 			data->parts[kind]->object[0] = file->list[4];
 			break;
 		}
-		data->moverFlags[kind] = 0;
+		data->isLoaded[kind] = 0;
 		break;
 	}
 	case 0x15: {
-		EventPartSource * source = &g_partSources[data->updateFlags[kind]];
+		EventPartSource * source = &g_partSources[data->partSource[kind]];
 		file = (EventPartFile *)FileGet(source->type, source->id, 0, 0);
 		if (file != NULL) {
 			data->partCount[kind] = 1;
 			data->parts[kind]->object[0] = file->list[1];
 			break;
 		}
-		data->moverFlags[kind] = 0;
+		data->isLoaded[kind] = 0;
 		break;
 	}
 	case 0xC:
@@ -979,16 +979,16 @@ void CEventPlayer::LoadActorParts(UINT kind) {
 			data->parts[kind]->object[0] = file->list[kind % file->count];
 			break;
 		}
-		data->moverFlags[kind] = 0;
+		data->isLoaded[kind] = 0;
 		break;
 	}
-	EventPartSource * source = &g_partSources[data->updateFlags[kind]];
+	EventPartSource * source = &g_partSources[data->partSource[kind]];
 	for (int j = 0; j < data->partCount[kind]; j++) {
-		if (data->moverFlags[kind] != 0 && data->parts[kind]->object[j] != NULL) {
+		if (data->isLoaded[kind] != 0 && data->parts[kind]->object[j] != NULL) {
 			data->parts[kind]->object[j]->alphaOverride = 1.0f;
-			data->parts[kind]->object[j]->secondAlpha = 1.0f;
-			if (data->hidesOtherParts[kind] != 0) {
-				if (j != source->shownPart) {
+			data->parts[kind]->object[j]->outlineAlpha = 1.0f;
+			if (data->hasOutline[kind] != 0) {
+				if (j != source->shadowPart) {
 					data->parts[kind]->object[j]->flags &= ~0x10;
 					data->parts[kind]->object[j]->flags |= 0x10;
 				}
@@ -1004,24 +1004,24 @@ void CEventPlayer::LoadActorParts(UINT kind) {
 void CEventPlayer::UseFixedTextureKey(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
-	if (entity > 1 && data->moverFlags[actor->record->kind] != 0) {
+	if (entity > 1 && data->isLoaded[actor->record->kind] != 0) {
 		data->textureKeyKind[actor->record->kind] = 2;
 	}
 }
 
 // Address: 0x0001FD50
 // Makes an actor's two cloths from its kind's 13th and 14th parts
-void CEventPlayer::MakeOwnedParts(UINT entity) {
+void CEventPlayer::MakeClothGrids(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
-	actor->firstGrid = new CClothGrid_MAYBE(data->parts[actor->record->kind]->object[12]);
+	actor->firstGrid = new CClothGrid(data->parts[actor->record->kind]->object[12]);
 	actor->firstGrid->MakeGrid();
 	actor->firstGrid->gravity = 0.0f;
 	actor->firstGrid->velocityScale = 0.6f;
 	actor->firstGrid->anchorPull = 0.08f;
 	actor->firstGrid->windStrength = 0.0f;
 	actor->firstGrid->wobbleStrength = 0.0f;
-	actor->secondGrid = new CClothGrid_MAYBE(data->parts[actor->record->kind]->object[13]);
+	actor->secondGrid = new CClothGrid(data->parts[actor->record->kind]->object[13]);
 	actor->secondGrid->MakeGrid();
 	actor->secondGrid->gravity = 0.0f;
 	actor->secondGrid->velocityScale = 0.6f;
@@ -1032,7 +1032,7 @@ void CEventPlayer::MakeOwnedParts(UINT entity) {
 
 // Address: 0x0001FE80
 // Restarts at 5 on a random 1 in 120 frames, otherwise counts down to 0
-void CEventPlayer::RandomCountdown(UINT entity) {
+void CEventPlayer::UpdateBlink(UINT entity) {
 	if (!g_frame) {
 		return;
 	}
@@ -1046,103 +1046,103 @@ void CEventPlayer::RandomCountdown(UINT entity) {
 
 // Address: 0x0001FED0
 // Steps the animation of a kind of actor, from the third on, by half a frame: the 20th entry of enemy file 12
-void CEventPlayer::AdvanceActorAnimation(UINT entity) {
+void CEventPlayer::AdvanceRoboGlow(UINT entity) {
 	EventEntity * actor = this->entities[entity];
-	if (entity > 1 && this->data->moverFlags[actor->record->kind] != 0) {
-		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
+	if (entity > 1 && this->data->isLoaded[actor->record->kind] != 0) {
+		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ROBO, 0, 0);
 		if (file != NULL) {
-			addModOrClamp((Motion *)file->list[19], &actor->effectFrame, 0.5f * g_step, 0);
+			AdvanceMotionFrame((Motion *)file->list[19], &actor->effectFrame, 0.5f * g_step, 0);
 		}
 	}
 }
 
 // Address: 0x0001FF30
-// AdvanceActorAnimation with the second entry of file 0x11
-void CEventPlayer::AdvanceFile11Animation(UINT entity) {
+// AdvanceRoboGlow with the second entry of file 0x11
+void CEventPlayer::AdvanceBarricadeEffect(UINT entity) {
 	EventEntity * actor = this->entities[entity];
-	if (entity > 1 && this->data->moverFlags[actor->record->kind] != 0) {
-		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x11, 0, 0);
+	if (entity > 1 && this->data->isLoaded[actor->record->kind] != 0) {
+		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_BARRICADE, 0, 0);
 		if (file != NULL) {
-			addModOrClamp((Motion *)file->list[1], &actor->effectFrame, 0.5f * g_step, 0);
+			AdvanceMotionFrame((Motion *)file->list[1], &actor->effectFrame, 0.5f * g_step, 0);
 		}
 	}
 }
 
 // Address: 0x0001FF90
-// AdvanceActorAnimation with the third entry of file 0x10
-void CEventPlayer::AdvanceFile10Animation(UINT entity) {
+// AdvanceRoboGlow with the third entry of file 0x10
+void CEventPlayer::AdvanceSearchLightGlow(UINT entity) {
 	EventEntity * actor = this->entities[entity];
-	if (entity > 1 && this->data->moverFlags[actor->record->kind] != 0) {
-		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x10, 0, 0);
+	if (entity > 1 && this->data->isLoaded[actor->record->kind] != 0) {
+		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_SEARCHLIGHT, 0, 0);
 		if (file != NULL) {
-			addModOrClamp((Motion *)file->list[2], &actor->effectFrame, 0.5f * g_step, 0);
+			AdvanceMotionFrame((Motion *)file->list[2], &actor->effectFrame, 0.5f * g_step, 0);
 		}
 	}
 }
 
 // Address: 0x0001FFF0
-// Steps an actor's two cloths (MakeOwnedParts) in its pose, and advances the four animations of file 0x14
-// (file14Frames)
-void CEventPlayer::DrawOwnedParts(UINT entity) {
+// Steps an actor's two cloths (MakeClothGrids) in its pose, and advances the four animations of file 0x14
+// (lastStageFrames)
+void CEventPlayer::StepClothGrids(UINT entity) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
 	EventEnemyFile * file = NULL;
-	file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x14, 0, 0);
-	if (data->moverFlags[actor->record->kind] != 0) {
-		Progress * progress = data->parts[actor->record->kind]->object[2];
+	file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_LASTSTAGE, 0, 0);
+	if (data->isLoaded[actor->record->kind] != 0) {
+		CModel * model = data->parts[actor->record->kind]->object[2];
 		// Each cloth step is a whole 60 Hz frame, whatever g_step is
-		if (actor->resource != -1 && g_frame) {
+		if (actor->motion != -1 && g_frame) {
 			float step = g_step;
 			g_step = 1.0f;
 			D3DVECTOR4 point;
 			PushMatrix();
-			SetTranslateTransformedCoord(&actor->position.x);
+			TranslateCoord(&actor->position.x);
 			RotateY(actor->heading + actor->turn);
 			if (this->data->pathTilts[actor->pathId] != 0) {
 				RotateX(actor->pitch);
 			}
 			RotateZ(actor->roll);
-			progress->Animate((Motion *)data->resources[actor->resource], actor->resourceFrame);
-			progress->LoadMeshMatrix(10);
+			model->Animate((Motion *)data->motions[actor->motion], actor->motionFrame);
+			model->LoadMeshMatrix(10);
 			actor->firstGrid->StepNodes();
-			progress->LoadMeshMatrix(1);
-			TransformVertex(&point.x, g_sphereOffsetMesh1_MAYBE);
+			model->LoadMeshMatrix(1);
+			TransformVertex(&point.x, g_clothSphereOffset1);
 			point.w = 3.1603f;
-			actor->secondGrid->AddVector(&point);
-			progress->LoadMeshMatrix(2);
-			TransformVertex(&point.x, g_sphereOffsetMesh2_MAYBE);
+			actor->secondGrid->AddSphere(&point);
+			model->LoadMeshMatrix(2);
+			TransformVertex(&point.x, g_clothSphereOffset2);
 			point.w = 3.4805f;
-			actor->secondGrid->AddVector(&point);
-			progress->LoadMeshMatrix(9);
+			actor->secondGrid->AddSphere(&point);
+			model->LoadMeshMatrix(9);
 			actor->secondGrid->StepNodes();
 			PopMatrix();
 			g_step = step;
 		}
 		if (file != NULL) {
 			for (UINT i = 0; i < 4; i++) {
-				addModOrClamp((Motion *)file->list[i], &this->file14Frames[i], 0.5f * g_step, 0);
+				AdvanceMotionFrame((Motion *)file->list[i], &this->lastStageFrames[i], 0.5f * g_step, 0);
 			}
 		}
 	}
 }
 
 // Address: 0x00020160
-// AdvanceActorAnimation with the fifth entry of file 2
-void CEventPlayer::AdvanceFile2Animation(UINT entity) {
+// AdvanceRoboGlow with the fifth entry of file 2
+void CEventPlayer::AdvancePatcarLight(UINT entity) {
 	EventEntity * actor = this->entities[entity];
-	if (entity > 1 && this->data->moverFlags[actor->record->kind] != 0) {
-		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 2, 0, 0);
+	if (entity > 1 && this->data->isLoaded[actor->record->kind] != 0) {
+		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_PATCAR, 0, 0);
 		if (file != NULL) {
-			addModOrClamp((Motion *)file->list[4], &actor->effectFrame, 0.5f * g_step, 0);
+			AdvanceMotionFrame((Motion *)file->list[4], &actor->effectFrame, 0.5f * g_step, 0);
 		}
 	}
 }
 
 // Address: 0x000201C0
 // Draws the first object of enemy file 0x12, turned to the light's direction
-void CEventPlayer::DrawFacingObject() {
-	EventPartFile * file = (EventPartFile *)FileGet(eFILETYPE_ENEMY, 0x12, 0, 0);
-	LightSettings * source = g_lightStack.ptrIntoArray1;
+void CEventPlayer::DrawShadow() {
+	EventPartFile * file = (EventPartFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
+	LightSettings * source = g_lightStack.currentPart;
 	if (file == NULL) {
 		return;
 	}
@@ -1170,14 +1170,14 @@ void CEventPlayer::DrawFacingObject() {
 
 // Address: 0x000202A0
 // In the given state: draws the first part of the actor's kind with three more attached to it
-void CEventPlayer::DrawPlayerParts(int entity, int state, Motion * animation, float unused) {
+void CEventPlayer::DrawPlayerParts(int entity, int phase, Motion * animation, float unused) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		UINT kind = actor->record->kind;
 		EventResourceObject * object = data->parts[kind]->object[0];
 		if (animation != 0) {
-			object->Draw(animation, actor->resourceFrame);
+			object->Draw(animation, actor->motionFrame);
 		} else {
 			object->Draw(0, 0);
 		}
@@ -1188,44 +1188,44 @@ void CEventPlayer::DrawPlayerParts(int entity, int state, Motion * animation, fl
 }
 
 // Address: 0x00020330
-// DrawPlayerParts with the first part only, then DrawFacingObject
-void CEventPlayer::DrawWithFacingObject(int entity, int state, Motion * animation, float unused) {
+// DrawPlayerParts with the first part only, then DrawShadow
+void CEventPlayer::DrawWithShadow(int entity, int phase, Motion * animation, float unused) {
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		EventResourceObject * object = this->data->parts[actor->record->kind]->object[0];
 		if (animation != 0) {
-			object->Draw(animation, actor->resourceFrame);
+			object->Draw(animation, actor->motionFrame);
 		} else {
 			object->Draw(0, 0);
 		}
-		this->DrawFacingObject();
+		this->DrawShadow();
 	}
 }
 
 // Address: 0x000203A0
-// DrawWithFacingObject, setting the part's flag 0x10 and alpha 1
-void CEventPlayer::DrawMover10(int entity, int state, Motion * animation, float unused) {
+// DrawWithShadow, setting the part's flag 0x10 and alpha 1
+void CEventPlayer::DrawNoiseTank(int entity, int phase, Motion * animation, float unused) {
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		EventResourceObject * object = this->data->parts[actor->record->kind]->object[0];
 		object->flags |= 0x10;
 		object->alphaOverride = 1.0f;
 		if (animation != 0) {
-			object->Draw(animation, actor->resourceFrame);
+			object->Draw(animation, actor->motionFrame);
 		} else {
 			object->Draw(0, 0);
 		}
-		this->DrawFacingObject();
+		this->DrawShadow();
 	}
 }
 
 // Address: 0x00020420
 // In the given state: draws the first part with the part picked by its first look value (negative counts as 0)
-// attached, then DrawFacingObject
-void CEventPlayer::DrawMover5(int entity, int state, Motion * animation, float frame) {
+// attached, then DrawShadow
+void CEventPlayer::DrawArmKaijin(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		UINT kind = actor->record->kind;
 		int look[3];
 		for (int i = 0; i <= 2; i++) {
@@ -1236,21 +1236,21 @@ void CEventPlayer::DrawMover5(int entity, int state, Motion * animation, float f
 		}
 		EventResourceObject * object = data->parts[kind]->object[0];
 		if (animation != 0) {
-			object->Draw(animation, actor->resourceFrame);
+			object->Draw(animation, actor->motionFrame);
 		} else {
 			object->Draw(0, 0);
 		}
 		data->parts[kind]->object[look[0] + 6]->DrawAt(object);
-		this->DrawFacingObject();
+		this->DrawShadow();
 	}
 }
 
 // Address: 0x000204D0
-// DrawMover5 with a part of the first set (object 1 on), without DrawFacingObject
-void CEventPlayer::DrawMover6(int entity, int state, Motion * animation, float frame) {
+// DrawArmKaijin with a part of the first set (object 1 on), without DrawShadow
+void CEventPlayer::DrawFireKaijin(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		UINT kind = actor->record->kind;
 		int look[3];
 		for (int i = 0; i <= 2; i++) {
@@ -1261,7 +1261,7 @@ void CEventPlayer::DrawMover6(int entity, int state, Motion * animation, float f
 		}
 		EventResourceObject * object = data->parts[kind]->object[0];
 		if (animation != 0) {
-			object->Draw(animation, actor->resourceFrame);
+			object->Draw(animation, actor->motionFrame);
 		} else {
 			object->Draw(0, 0);
 		}
@@ -1270,12 +1270,12 @@ void CEventPlayer::DrawMover6(int entity, int state, Motion * animation, float f
 }
 
 // Address: 0x00020570
-// DrawMover6 at the given frame, with a part from each of the kind's three sets, then DrawFacingObject. For look
+// DrawFireKaijin at the given frame, with a part from each of the kind's three sets, then DrawShadow. For look
 // value 3 the first set uses object 3 while blinking, else 4.
-void CEventPlayer::DrawMover3(int entity, int state, Motion * animation, float frame) {
+void CEventPlayer::DrawHayashi(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		UINT kind = actor->record->kind;
 		EventResourceObject * object = data->parts[kind]->object[0];
 		if (animation != 0) {
@@ -1299,17 +1299,17 @@ void CEventPlayer::DrawMover3(int entity, int state, Motion * animation, float f
 		}
 		data->parts[kind]->object[look[1] + 5]->DrawAt(object);
 		data->parts[kind]->object[look[2] + 9]->DrawAt(object);
-		this->DrawFacingObject();
+		this->DrawShadow();
 	}
 }
 
 // Address: 0x00020670
 // State 8 draws the first part, states 15 and 16 the extra part
-void CEventPlayer::DrawMover13(int entity, int state, Motion * animation, float frame) {
+void CEventPlayer::DrawTank(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	UINT kind = this->entities[entity]->record->kind;
 	EventResourceObject * object = data->parts[kind]->object[0];
-	switch ((UINT)state) {
+	switch ((UINT)phase) {
 	case 8:
 		if (animation != 0) {
 			object->Draw(animation, frame);
@@ -1319,8 +1319,8 @@ void CEventPlayer::DrawMover13(int entity, int state, Motion * animation, float 
 		break;
 	case 15:
 	case 16:
-		if (data->hasExtraPart[kind] != 0) {
-			EventResourceObject * extra = data->extraParts[kind];
+		if (data->hasShadowModel[kind] != 0) {
+			EventResourceObject * extra = data->shadowModels[kind];
 			if (extra != NULL) {
 				extra->Draw(0, 0);
 			}
@@ -1331,9 +1331,9 @@ void CEventPlayer::DrawMover13(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020700
 // In the given state: draws the second part
-void CEventPlayer::SetSecondPartAnimation(int entity, int state, Motion * animation, float frame) {
+void CEventPlayer::DrawSecondPart(int entity, int phase, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		EventResourceObject * object = this->data->parts[actor->record->kind]->object[1];
 		if (animation != 0) {
 			object->Draw(animation, frame);
@@ -1346,16 +1346,16 @@ void CEventPlayer::SetSecondPartAnimation(int entity, int state, Motion * animat
 // Address: 0x00020760
 // Needs enemy file 12. State 8 draws the first part and sets its four shader values to 2 or 0 by kind, state 13 adds
 // the third part and the animated fifth with additive blending, states 15 and 16 draw the extra part attached.
-void CEventPlayer::DrawMover14(int entity, int state, Motion * animation, float frame) {
+void CEventPlayer::DrawRobo(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0xC, 0, 0);
+	EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ROBO, 0, 0);
 	if (file == NULL) {
 		return;
 	}
 	UINT kind = actor->record->kind;
 	EventResourceObject * object = data->parts[kind]->object[0];
-	switch (state) {
+	switch (phase) {
 	case 8:
 		if (animation != 0) {
 			object->Draw(animation, frame);
@@ -1364,7 +1364,7 @@ void CEventPlayer::DrawMover14(int entity, int state, Motion * animation, float 
 		}
 		object->SetShaderConstants();
 		for (int i = 0; i < 4; i++) {
-			if (data->shaderMode_MAYBE[kind] != 0) {
+			if (data->isLayered[kind] != 0) {
 				object->shaderValues[i] = 2.0f;
 			} else {
 				object->shaderValues[i] = 0.0f;
@@ -1384,8 +1384,8 @@ void CEventPlayer::DrawMover14(int entity, int state, Motion * animation, float 
 		break;
 	case 15:
 	case 16:
-		if (data->hasExtraPart[kind] != 0) {
-			EventResourceObject * extra = data->extraParts[kind];
+		if (data->hasShadowModel[kind] != 0) {
+			EventResourceObject * extra = data->shadowModels[kind];
 			if (extra != NULL) {
 				extra->DrawAt(object);
 			}
@@ -1395,15 +1395,15 @@ void CEventPlayer::DrawMover14(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020900
-// DrawMover19, then draws the part again with alpha blending
-void CEventPlayer::DrawMover18(int entity, int state, Motion * animation, float frame) {
+// DrawTrainWreck, then draws the part again with alpha blending
+void CEventPlayer::DrawRoboWreck(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		UINT kind = actor->record->kind;
 		EventResourceObject * object = data->parts[kind]->object[0];
 		for (int i = 0; i < 4; i++) {
-			if (data->shaderMode_MAYBE[kind] != 0) {
+			if (data->isLayered[kind] != 0) {
 				object->shaderValues[i] = 2.0f;
 			} else {
 				object->shaderValues[i] = 2.0f;
@@ -1422,9 +1422,9 @@ void CEventPlayer::DrawMover18(int entity, int state, Motion * animation, float 
 
 // Address: 0x000209B0
 // In the given state: draws the first part
-void CEventPlayer::SetFirstPartAnimation(int entity, int state, Motion * animation, float frame) {
+void CEventPlayer::DrawFirstPart(int entity, int phase, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		EventResourceObject * object = this->data->parts[actor->record->kind]->object[0];
 		if (animation != 0) {
 			object->Draw(animation, frame);
@@ -1436,14 +1436,14 @@ void CEventPlayer::SetFirstPartAnimation(int entity, int state, Motion * animati
 
 // Address: 0x00020A10
 // In the given state: sets the first part's four shader values to 2 and draws it
-void CEventPlayer::DrawMover19(int entity, int state, Motion * animation, float frame) {
+void CEventPlayer::DrawTrainWreck(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		UINT kind = actor->record->kind;
 		EventResourceObject * object = data->parts[kind]->object[0];
 		for (int i = 0; i < 4; i++) {
-			if (data->shaderMode_MAYBE[kind] != 0) {
+			if (data->isLayered[kind] != 0) {
 				object->shaderValues[i] = 2.0f;
 			} else {
 				object->shaderValues[i] = 2.0f;
@@ -1459,19 +1459,19 @@ void CEventPlayer::DrawMover19(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020A90
 // State 8 draws the third part with three attached, the two cloths and, if enemy file 0x14 is loaded, its four
-// objects (file14Frames). States 15 and 16 draw the extra part.
-void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float frame) {
+// objects (lastStageFrames). States 15 and 16 draw the extra part.
+void CEventPlayer::DrawTaggedAkumu(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x14, 0, 0);
+	EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_LASTSTAGE, 0, 0);
 	UINT kind = actor->record->kind;
-	switch ((UINT)state) {
+	switch ((UINT)phase) {
 	case 8: {
 		EventResourceObject * object = data->parts[kind]->object[2];
 		for (int i = 0; i < 1; i++) {
 			object->shaderValues[i] = 2.0f;
 		}
-		object->shaderFlags_MAYBE = 0x102;
+		object->stage23Key = 0x102;
 		if (animation != 0) {
 			object->Draw(animation, frame);
 		} else {
@@ -1487,9 +1487,9 @@ void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float 
 		if (file != NULL) {
 			PushMatrix();
 			LoadMatrix(this->matrix);
-			SetTranslateTransformedCoord(g_file14Position_MAYBE);
+			TranslateCoord(g_lastStagePosition);
 			for (int i = 0; i < 4; i++) {
-				file->objects[i]->Draw((Motion *)file->list[i], this->file14Frames[i]);
+				file->objects[i]->Draw((Motion *)file->list[i], this->lastStageFrames[i]);
 			}
 			PopMatrix();
 		}
@@ -1497,8 +1497,8 @@ void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float 
 	}
 	case 15:
 	case 16:
-		if (data->hasExtraPart[kind] != 0) {
-			EventResourceObject * extra = data->extraParts[kind];
+		if (data->hasShadowModel[kind] != 0) {
+			EventResourceObject * extra = data->shadowModels[kind];
 			if (extra != NULL) {
 				extra->Draw(0, 0);
 			}
@@ -1508,16 +1508,16 @@ void CEventPlayer::DrawMover20(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00020C00
-// DrawMover20 with the first part instead of the third. Does nothing without file 0x14.
-void CEventPlayer::DrawMover24(int entity, int state, Motion * animation, float frame) {
+// DrawTaggedAkumu with the first part instead of the third. Does nothing without file 0x14.
+void CEventPlayer::DrawAkumu(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x14, 0, 0);
+	EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_LASTSTAGE, 0, 0);
 	if (file == NULL) {
 		return;
 	}
 	UINT kind = actor->record->kind;
-	switch ((UINT)state) {
+	switch ((UINT)phase) {
 	case 8: {
 		EventResourceObject * object = data->parts[kind]->object[0];
 		if (animation != 0) {
@@ -1535,17 +1535,17 @@ void CEventPlayer::DrawMover24(int entity, int state, Motion * animation, float 
 		g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 		PushMatrix();
 		LoadMatrix(this->matrix);
-		SetTranslateTransformedCoord(g_file14Position_MAYBE);
+		TranslateCoord(g_lastStagePosition);
 		for (int i = 0; i < 4; i++) {
-			file->objects[i]->Draw((Motion *)file->list[i], this->file14Frames[i]);
+			file->objects[i]->Draw((Motion *)file->list[i], this->lastStageFrames[i]);
 		}
 		PopMatrix();
 		break;
 	}
 	case 15:
 	case 16:
-		if (data->hasExtraPart[kind] != 0) {
-			EventResourceObject * extra = data->extraParts[kind];
+		if (data->hasShadowModel[kind] != 0) {
+			EventResourceObject * extra = data->shadowModels[kind];
 			if (extra != NULL) {
 				extra->Draw(0, 0);
 			}
@@ -1557,13 +1557,13 @@ void CEventPlayer::DrawMover24(int entity, int state, Motion * animation, float 
 // Address: 0x00020D70
 // Clears the first part's flag 0x10. State 8 draws it, state 13 draws an object of enemy file 2 on it with additive
 // blending, states 15 and 16 draw the second part, moved up.
-void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float frame) {
+void CEventPlayer::DrawPatcar(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
 	UINT kind = actor->record->kind;
 	EventResourceObject * object = data->parts[kind]->object[0];
 	object->flags &= ~0x10;
-	switch (state) {
+	switch (phase) {
 	case 8:
 		if (animation != 0) {
 			object->Draw(animation, frame);
@@ -1572,7 +1572,7 @@ void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float 
 		}
 		break;
 	case 13: {
-		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 2, 0, 0);
+		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_PATCAR, 0, 0);
 		if (file != NULL) {
 			EventResourceObject * effect = file->objects[2];
 			g_pMGameGLInterface->SetCullMode(0);
@@ -1588,10 +1588,10 @@ void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float 
 	case 15:
 	case 16: {
 		float offset[3] = { 0.0f, 6.0f, 0.0f };
-		SetTranslateTransformedCoord(offset);
+		TranslateCoord(offset);
 		data->parts[kind]->object[1]->flags &= ~0x10;
 		EventResourceObject * second = data->parts[kind]->object[1];
-		if (data->hasExtraPart[kind] != 0) {
+		if (data->hasShadowModel[kind] != 0) {
 			second->Draw(0, 0);
 		}
 		break;
@@ -1601,19 +1601,19 @@ void CEventPlayer::DrawMover23(int entity, int state, Motion * animation, float 
 
 // Address: 0x00020F10
 // In the given state: draws the first part. State 13 also draws the fourth object of enemy file 0x11 on it.
-void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float frame) {
+void CEventPlayer::DrawGosousha(int entity, int phase, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
 	EventResourceObject * object = data->parts[actor->record->kind]->object[0];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		if (animation != 0) {
 			object->Draw(animation, frame);
 		} else {
 			object->Draw(0, 0);
 		}
 	}
-	if (state == 13) {
-		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x11, 0, 0);
+	if (phase == 13) {
+		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_BARRICADE, 0, 0);
 		if (file != NULL) {
 			EventResourceObject * effect = file->objects[3];
 			g_pMGameGLInterface->SetCullMode(0);
@@ -1628,20 +1628,20 @@ void CEventPlayer::DrawMover25(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00021010
-// DrawMover25 with the fifth object of enemy file 0x10
-void CEventPlayer::DrawMover26(int entity, int state, Motion * animation, float frame) {
+// DrawGosousha with the fifth object of enemy file 0x10
+void CEventPlayer::DrawSearchLight(int entity, int phase, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
 	EventResourceObject * object = data->parts[actor->record->kind]->object[0];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		if (animation != 0) {
 			object->Draw(animation, frame);
 		} else {
 			object->Draw(0, 0);
 		}
 	}
-	if (state == 13) {
-		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, 0x10, 0, 0);
+	if (phase == 13) {
+		EventEnemyFile * file = (EventEnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_SEARCHLIGHT, 0, 0);
 		if (file != NULL) {
 			EventResourceObject * effect = file->objects[4];
 			g_pMGameGLInterface->SetCullMode(0);
@@ -1656,26 +1656,26 @@ void CEventPlayer::DrawMover26(int entity, int state, Motion * animation, float 
 }
 
 // Address: 0x00021110
-// DrawWithFacingObject at the given frame
-void CEventPlayer::DrawWithFacingObjectAtFrame(int entity, int state, Motion * animation, float frame) {
+// DrawWithShadow at the given frame
+void CEventPlayer::DrawWithShadowAtFrame(int entity, int phase, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		EventResourceObject * object = this->data->parts[actor->record->kind]->object[0];
 		if (animation != 0) {
 			object->Draw(animation, frame);
 		} else {
 			object->Draw(0, 0);
 		}
-		this->DrawFacingObject();
+		this->DrawShadow();
 	}
 }
 
 // Address: 0x00021180
-// In the given state: draws the first part with the second attached, then DrawFacingObject
-void CEventPlayer::DrawMover9(int entity, int state, Motion * animation, float frame) {
+// In the given state: draws the first part with the second attached, then DrawShadow
+void CEventPlayer::DrawZako(int entity, int phase, Motion * animation, float frame) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		UINT kind = actor->record->kind;
 		EventResourceObject * object = data->parts[kind]->object[0];
 		if (animation != 0) {
@@ -1684,20 +1684,20 @@ void CEventPlayer::DrawMover9(int entity, int state, Motion * animation, float f
 			object->Draw(0, 0);
 		}
 		data->parts[kind]->object[1]->DrawAt(object);
-		this->DrawFacingObject();
+		this->DrawShadow();
 	}
 }
 
 // Address: 0x00021200
-// In the given state: draws every part twice, attached to the first. With shaderMode_MAYBE, the second draw has full
-// weight in the first shader value. Kinds with drawMode_MAYBE 4 only draw the extra part.
-void CEventPlayer::SetKindAnimation(int entity, int state, Motion * animation, float frame) {
+// In the given state: draws every part twice, attached to the first. With isLayered, the second draw has full
+// weight in the first shader value. Kinds with drawMode 4 only draw the extra part.
+void CEventPlayer::DrawAllParts(int entity, int phase, Motion * animation, float frame) {
 	EventData * data = this->data;
 	EventEntity * actor = this->entities[entity];
-	if (actor->drawPhase == state) {
+	if (actor->drawPhase == phase) {
 		UINT kind = actor->record->kind;
-		if (data->drawMode_MAYBE[kind] == 4) {
-			EventResourceObject * extra = data->extraParts[kind];
+		if (data->drawMode[kind] == 4) {
+			EventResourceObject * extra = data->shadowModels[kind];
 			extra->Draw(0, 0);
 			return;
 		}
@@ -1706,19 +1706,19 @@ void CEventPlayer::SetKindAnimation(int entity, int state, Motion * animation, f
 			if (part != NULL) {
 				if (i == 0) {
 					if (animation != 0) {
-						part->Draw(animation, actor->resourceFrame);
+						part->Draw(animation, actor->motionFrame);
 					} else {
 						part->Draw(0, 0);
 					}
 				} else {
 					part->DrawAt(data->parts[kind]->object[0]);
 				}
-				if (data->shaderMode_MAYBE[kind] != 0) {
+				if (data->isLayered[kind] != 0) {
 					part->shaderValues[2] = 0.0f;
 					part->shaderValues[0] = 1.0f;
 					if (i == 0) {
 						if (animation != 0) {
-							part->Draw(animation, actor->resourceFrame);
+							part->Draw(animation, actor->motionFrame);
 						} else {
 							part->Draw(0, 0);
 						}
@@ -1728,7 +1728,7 @@ void CEventPlayer::SetKindAnimation(int entity, int state, Motion * animation, f
 				} else {
 					if (i == 0) {
 						if (animation != 0) {
-							part->Draw(animation, actor->resourceFrame);
+							part->Draw(animation, actor->motionFrame);
 						} else {
 							part->Draw(0, 0);
 						}
@@ -1743,7 +1743,7 @@ void CEventPlayer::SetKindAnimation(int entity, int state, Motion * animation, f
 
 // Address: 0x00021320
 // Draws one actor in a phase with its resource animation and draw mover (g_drawMovers), if its kind is loaded. Phases
-// 8 and 13 use alpha blending, or additive for drawMode_MAYBE 3.
+// 8 and 13 use alpha blending, or additive for drawMode 3.
 void CEventPlayer::DrawActor(int entity, int phase) {
 	EventEntity * actor = this->entities[entity];
 	EventData * data = this->data;
@@ -1752,19 +1752,19 @@ void CEventPlayer::DrawActor(int entity, int phase) {
 		g_alphaBlendEnabled = 1;
 		g_pMGameGLInterface->setAlphaBlendEnabled(1);
 	}
-	if (this->entities[entity]->record->resourceCount != 0 && actor->resource != -1) {
-		animation = (Motion *)data->resources[actor->resource];
+	if (this->entities[entity]->record->motionCount != 0 && actor->motion != -1) {
+		animation = (Motion *)data->motions[actor->motion];
 	}
 	UINT kind = actor->record->kind;
-	if (data->moverFlags[kind] != 0) {
+	if (data->isLoaded[kind] != 0) {
 		if (phase == 8 || phase == 0xD) {
-			if (data->drawMode_MAYBE[kind] == 3) {
+			if (data->drawMode[kind] == 3) {
 				g_pMGameGLInterface->SetBlendFunc(0x302, 1);
 			} else {
 				g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 			}
 		}
-		(this->*g_drawMovers[actor->mover])(entity, phase, animation, actor->resourceFrame);
+		(this->*g_drawMovers[actor->mover])(entity, phase, animation, actor->motionFrame);
 		if (phase == 8 || phase == 0xD) {
 			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 		}
@@ -1773,11 +1773,11 @@ void CEventPlayer::DrawActor(int entity, int phase) {
 
 // Address: 0x00021420
 // Draws an actor at its position and angles, unless its kind has update 2 and it has a player model
-void CEventPlayer::DrawActorInOrder(int index, unsigned phase) {
+void CEventPlayer::DrawPlacedActor(int index, unsigned phase) {
 	EventEntity * actor = this->entities[index];
-	if (actor->record->hasPlayerModel == 0 || this->data->updateFlags[actor->record->kind] != 2) {
+	if (actor->record->hasPlayerModel == 0 || this->data->partSource[actor->record->kind] != 2) {
 		PushMatrix();
-		SetTranslateTransformedCoord(&actor->position.x);
+		TranslateCoord(&actor->position.x);
 		RotateY(actor->heading + actor->turn);
 		if (this->data->pathTilts[actor->pathId] != 0) {
 			RotateX(actor->pitch);
@@ -1795,7 +1795,7 @@ void CEventPlayer::DrawActorInOrder(int index, unsigned phase) {
 // record's two curves, which hold the last key's value or ease to the next key if it's marked eased.
 void CEventPlayer::PlaceEventCamera() {
 	D3DVECTOR none = { 0.0f, 0.0f, 0.0f };
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCAMERA);
 	camera->SetDrawChildren(1);
 	int pathId;
 	D3DVECTOR position;
@@ -1804,7 +1804,7 @@ void CEventPlayer::PlaceEventCamera() {
 	int kind = this->SampleActor(0, s_at, &position, &pathId, &direction, &value, 1);
 	camera->SetFrom(&position);
 	if (kind == 2 && (this->sceneFlags & 4) != 0) {
-		camera->SetAngle(this->sceneRoll);
+		camera->SetRoll(this->sceneRoll);
 	} else {
 		EventEntityRecord * record = this->entities[0]->record;
 		float frame = (float)s_at;
@@ -1834,10 +1834,10 @@ void CEventPlayer::PlaceEventCamera() {
 			} else {
 				value[1] = (float)record->angleValues[k];
 				UINT span = record->angleKeys[k] - beforeKey;
-				angle = (int)(((float)span != 0.0f ? sub_scale_add(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
+				angle = (int)(((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
 			}
 		}
-		camera->SetAngle(angle);
+		camera->SetRoll(angle);
 	}
 	if (kind == 2 && (this->sceneFlags & 8) != 0) {
 		camera->SetTo(&this->sceneTarget);
@@ -1880,7 +1880,7 @@ void CEventPlayer::PlaceEventCamera() {
 		} else {
 			value[1] = (float)record->fovValues[k];
 			UINT span = record->fovKeys[k] - beforeKey;
-			fov = (int)(((float)span != 0.0f ? sub_scale_add(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
+			fov = (int)(((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
 		}
 	}
 	camera->SetFov(fov);
@@ -1957,15 +1957,15 @@ int CEventPlayer::StepSubtitles() {
 		if (text[0] == '$' && text[1] == 'e') {
 			return 1;
 		}
-		int id = data->textIds[0][line];
-		setShowText(this->textBox, id, data->charDelay, text, 0);
+		int id = data->lineCharacters[0][line];
+		ShowTextMessage(this->textBox, id, data->charDelay, text, 0);
 		if (g_eventMappings[findInEventMappingArray(this->eventId)].values[2] == 0) {
 			return 0;
 		}
 		strcpy(buffer, "$n");
 		strcat(buffer, g_talkSpeakerNames[data->language][id]);
 		strcat(buffer, "$r$e$r");
-		setShowText(5, id, 0, buffer, 0);
+		ShowTextMessage(5, id, 0, buffer, 0);
 		return 0;
 	}
 	}
@@ -1994,25 +1994,25 @@ void CEventPlayer::RunSoundCues(UINT entity) {
 			actor->soundHandles[i] = -1;
 		}
 		if (entity >= 2) {
-			if (this->data->moverFlags[actor->record->kind] != 0) {
-				Progress * progress = this->data->parts[actor->record->kind]->object[0];
+			if (this->data->isLoaded[actor->record->kind] != 0) {
+				CModel * model = this->data->parts[actor->record->kind]->object[0];
 				PushIdentityMatrix();
-				SetTranslateTransformedCoord(&actor->position.x);
+				TranslateCoord(&actor->position.x);
 				RotateY(actor->heading + actor->turn);
 				if (this->data->pathTilts[actor->pathId] != 0) {
 					RotateX(actor->pitch);
 				}
 				RotateZ(actor->roll);
 				if (cues->model[i] != 0) {
-					if (actor->resource < 0) {
-						progress->Animate(0, 0);
+					if (actor->motion < 0) {
+						model->Animate(0, 0);
 					} else {
-						progress->Animate((Motion *)this->data->resources[actor->resource], actor->resourceFrame);
+						model->Animate((Motion *)this->data->motions[actor->motion], actor->motionFrame);
 					}
-					progress->LoadMeshMatrix(cues->part[i]);
+					model->LoadMeshMatrix(cues->part[i]);
 				}
 				memset(point, 0, sizeof(point));
-				SetTranslateTransformedCoord(&cues->position[i].x);
+				TranslateCoord(&cues->position[i].x);
 				TransformVertex(point, NULL);
 				SetSoundPosition3D(actor->soundHandles[i], (D3DVECTOR *)point);
 				PopMatrix();
@@ -2026,14 +2026,14 @@ void CEventPlayer::RunSoundCues(UINT entity) {
 // Address: 0x00021D00
 // When a listed sound starts on this frame, flips the audio pause and starts the next one if it begins before the
 // event ends
-void CEventPlayer::UpdateSoundList() {
+void CEventPlayer::PlayVoiceStreams() {
 	EventSounds * sounds = &this->data->soundList;
 	for (UINT i = 0; i < sounds->count; i++) {
 		if (this->frame == sounds->frames[i]) {
-			ResumeVoiceStream(this->audioPaused_MAYBE);
-			this->audioPaused_MAYBE ^= 1;
+			ResumeVoiceStream(this->voiceSlot);
+			this->voiceSlot ^= 1;
 			if (i < sounds->count - 1 && (UINT)sounds->frames[i + 1] < (UINT)this->data->frameCount) {
-				RestartVoiceStream(this->audioPaused_MAYBE, sounds->list[i + 1]);
+				PrepareVoiceStream(this->voiceSlot, sounds->list[i + 1]);
 			}
 			break;
 		}
@@ -2050,10 +2050,10 @@ void CEventPlayer::UpdateLooks(UINT entity) {
 	if (!g_frame) {
 		return;   // looks and blinks count 60 Hz frames
 	}
-	if (!(this->data->hasResources > 0)) {
+	if (!(this->data->kindCount > 0)) {
 		return;
 	}
-	if (this->data->moverFlags[record->kind] == 0) {
+	if (this->data->isLoaded[record->kind] == 0) {
 		return;
 	}
 	for (i = 0; i < record->lookCount; i++) {
@@ -2064,7 +2064,7 @@ void CEventPlayer::UpdateLooks(UINT entity) {
 	if (actor->record->hasPlayerModel == 0) {
 		return;
 	}
-	if (this->data->updateFlags[actor->record->kind] != 2) {
+	if (this->data->partSource[actor->record->kind] != 2) {
 		return;
 	}
 	EventLook look = actor->look;
@@ -2078,7 +2078,7 @@ void CEventPlayer::UpdateLooks(UINT entity) {
 	}
 	for (i = 0; i < 3; i++) {
 		if (look.value[i] >= 0) {
-			look.value[i] = g_lookParts_MAYBE[i][look.value[i]];
+			look.value[i] = g_lookParts[i][look.value[i]];
 		}
 	}
 	actor->player->SetPartModels(look.value[0], look.value[1], look.value[2]);
@@ -2100,7 +2100,7 @@ void CEventPlayer::UpdateLooks(UINT entity) {
 // Starts the screen fades (black or white, in or out) that begin on this frame
 void CEventPlayer::StartScreenFades() {
 	EventFades * fades = &this->data->fades;
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCAMERA);
 	for (UINT i = 0; i < fades->count; i++) {
 		if (this->frame == fades->frames[i]) {
 			float speed = 1.0f / (float)fades->durations[i];
@@ -2132,40 +2132,40 @@ void CEventPlayer::RunEffectCues(UINT entity) {
 	float point[3];
 	for (UINT i = 0; i < effects->count; i++) {
 		if (g_frame && effects->start[i] == this->frame) {
-			actor->effectHandles[i] = MakeQuadSystemKind84FromAction((ParticleParams *)this->data->effectFiles[effects->kind[i]].file, 0, 0);
+			actor->effectHandles[i] = MakeEventEffect((ParticleParams *)this->data->effectFiles[effects->kind[i]].file, 0, 0);
 		}
 		if (g_frame && effects->stop[i] == this->frame) {
 			StopEffectEmission(actor->effectHandles[i]);
 		}
 		if (entity >= 2) {
-			Progress * progress = this->data->parts[actor->record->kind]->object[0];
-			if (progress != NULL) {
+			CModel * model = this->data->parts[actor->record->kind]->object[0];
+			if (model != NULL) {
 				PushIdentityMatrix();
-				SetTranslateTransformedCoord(&actor->position.x);
+				TranslateCoord(&actor->position.x);
 				RotateY(actor->heading + actor->turn);
 				if (this->data->pathTilts[actor->pathId] != 0) {
 					RotateX(actor->pitch);
 				}
 				RotateZ(actor->roll);
 				if (effects->model[i] != 0) {
-					if (actor->resource < 0) {
-						progress->Animate(0, 0);
+					if (actor->motion < 0) {
+						model->Animate(0, 0);
 					} else {
-						progress->Animate((Motion *)this->data->resources[actor->resource], actor->resourceFrame);
+						model->Animate((Motion *)this->data->motions[actor->motion], actor->motionFrame);
 					}
-					progress->LoadMeshMatrix(effects->part[i]);
+					model->LoadMeshMatrix(effects->part[i]);
 				}
 				memset(point, 0, sizeof(point));
-				SetTranslateTransformedCoord(&effects->position[i].x);
+				TranslateCoord(&effects->position[i].x);
 				TransformVertex(point, NULL);
-				SetEffectDirection(actor->effectHandles[i], (D3DVECTOR *)point);
+				SetEffectPosition(actor->effectHandles[i], (D3DVECTOR *)point);
 				TransformNormal(point, &effects->direction[i].x);
-				SetEffectNormal(actor->effectHandles[i], (D3DVECTOR *)point);
+				SetEffectDirection(actor->effectHandles[i], (D3DVECTOR *)point);
 				PopMatrix();
 			}
 		} else {
-			SetEffectDirection(actor->effectHandles[i], &effects->position[i]);
-			SetEffectNormal(actor->effectHandles[i], &effects->direction[i]);
+			SetEffectPosition(actor->effectHandles[i], &effects->position[i]);
+			SetEffectDirection(actor->effectHandles[i], &effects->direction[i]);
 		}
 	}
 }
@@ -2349,7 +2349,7 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 	int angles[3] = { 0, 0, 0 };
 	EventEntity * actor = this->entities[entityIndex];
 	EventEntityRecord * record = actor->record;
-	if (this->data->hasResources > 0 && this->data->moverFlags[record->kind] != 0 && record->hasPlayerModel != 0 && actor->player != NULL) {
+	if (this->data->kindCount > 0 && this->data->isLoaded[record->kind] != 0 && record->hasPlayerModel != 0 && actor->player != NULL) {
 		angles[0] = actor->pitch;
 		angles[1] = actor->heading + actor->turn + 0x8000;
 		// Measure movement between 60 Hz frames
@@ -2360,25 +2360,25 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 			}
 		}
 		actor->player->PlacePlayerAt(&actor->position, angles, actor->speed, 0.0f);
-		if (actor->resource >= 0) {
-			if (actor->secondResource < 0) {
-				actor->player->SetPose((Motion *)this->data->resources[actor->resource], 0.0f, actor->resourceFrame);
+		if (actor->motion >= 0) {
+			if (actor->secondMotion < 0) {
+				actor->player->SetPose((Motion *)this->data->motions[actor->motion], 0.0f, actor->motionFrame);
 				return;
 			}
-			Progress * file = NULL;
+			CModel * file = NULL;
 			if (FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0) != NULL) {
-				file = (Progress *)FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0);
+				file = (CModel *)FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0);
 			} else if (FileGet(eFILETYPE_PLAYER, actor->characterId, 0, 0) != NULL) {
-				file = (Progress *)FileGet(eFILETYPE_PLAYER, actor->characterId, 0, 0);
+				file = (CModel *)FileGet(eFILETYPE_PLAYER, actor->characterId, 0, 0);
 			}
 			if (file != NULL) {
 				PoseTreeBlend(file->meshes, actor->blendedPose, 0,
-					(Motion *)this->data->resources[actor->secondResource], actor->secondResourceFrame,
-					(Motion *)this->data->resources[actor->resource], actor->resourceFrame, 1.0f - actor->blend);
+					(Motion *)this->data->motions[actor->secondMotion], actor->secondMotionFrame,
+					(Motion *)this->data->motions[actor->motion], actor->motionFrame, 1.0f - actor->blend);
 				actor->player->SetPose(actor->blendedPose, 0.0f, 0);
 				return;
 			}
-		} else if (g_frame && actor->voiceHold_MAYBE < 0) {
+		} else if (g_frame && actor->voiceHold < 0) {
 			if (actor->voiceLine < 0) {
 				for (UINT i = 0; i < record->voiceCount; i++) {
 					if (record->voiceStart[i] == (UINT)this->frame) {
@@ -2401,13 +2401,13 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 // Sets the texture key (by resource kind) and the region's light at the camera on every part
 void CEventPlayer::SetDrawStates() {
 	EventData * data = this->data;
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCAMERA);
 	if (data != NULL) {
 		D3DVECTOR * position = (D3DVECTOR *)camera->cameraPosition;
 		int handle = g_stageRegions.FindRegion(position, this->regionHandle);
 		this->regionHandle = handle;
-		float light = g_stageRegions.GetRegionValue(position, handle);
-		for (UINT i = 0; i < data->hasResources; i++) {
+		float light = g_stageRegions.GetLightValue(position, handle);
+		for (UINT i = 0; i < data->kindCount; i++) {
 			for (UINT j = 0; j < (UINT)data->partCount[i]; j++) {
 				EventResourceObject * part = data->parts[i]->object[j];
 				if (part != NULL) {
@@ -2422,7 +2422,7 @@ void CEventPlayer::SetDrawStates() {
 						part->stage1Key = 0x299D7657;
 						break;
 					}
-					part->stage1AlphaOffset = light;
+					part->stage1VOffset = light;
 				}
 			}
 		}
@@ -2483,14 +2483,14 @@ void CEventPlayer::SortDepths(int mode, int first, int last) {
 // Clears the camera's fade, resumes the audio, closes the six text boxes and frees the actors with what they made,
 // then the event file if it was loaded for this event
 CEventPlayer::~CEventPlayer() {
-	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCHILD1);
+	CEventCamera * camera = (CEventCamera *)g_lpActMan->GetAction(eACTID_EVENTCAMERA);
 	if (camera != NULL) {
 		camera->SetColour(0);
 		camera->StartColourFade(0, 1.0f);
 	}
 	StopVoiceLines();
 	pauseMusicVoiceStreams(0);
-	PauseThirdADXTrack(0);
+	PauseVoiceLine(0);
 	EndWindow(0);
 	EndWindow(1);
 	EndWindow(2);
@@ -2502,7 +2502,7 @@ CEventPlayer::~CEventPlayer() {
 			EventEntity * actor = this->entities[i];
 			if (actor != NULL) {
 				if (actor->blendedPose != NULL) {
-					operator_delete_wrapper(actor->blendedPose);
+					FreeAnimation(actor->blendedPose);
 				}
 				if (actor->player != NULL) {
 					delete actor->player;
@@ -2518,7 +2518,7 @@ CEventPlayer::~CEventPlayer() {
 		}
 		delete this->entities;
 	}
-	if (g_ownsEventFile_MAYBE != 0) {
+	if (g_ownsEventFile != 0) {
 		FileFree(eFILETYPE_EVENT, this->data->eventId);
 	}
 }
@@ -2559,7 +2559,7 @@ static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 			} else {
 				value[1] = (float)record->turnValues[k];
 				UINT span = record->turnKeys[k] - beforeKey;
-				turn = (int)(((float)span != 0.0f ? sub_scale_add(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
+				turn = (int)(((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
 			}
 		}
 		actor->turn = turn;
@@ -2591,7 +2591,7 @@ static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 			} else {
 				value[1] = (float)record->angleValues[k];
 				UINT span = record->angleKeys[k] - beforeKey;
-				roll = (int)(((float)span != 0.0f ? sub_scale_add(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
+				roll = (int)(((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
 			}
 		}
 		actor->roll = roll;
@@ -2599,7 +2599,7 @@ static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 		if (event->data->pathTilts[actor->pathId] != 0) {
 			direction = actor->direction;
 			vNormalized(&direction, &direction);
-			actor->pitch = ACos(direction.y);
+			actor->pitch = ASin(direction.y);
 		}
 	}
 }
@@ -2652,7 +2652,7 @@ void CEventPlayer::StepActors() {
 				actor->pitch = AnglePart(shown.pitch, next.pitch);
 			}
 		}
-		this->ResourceFrames(i, s_shown, &actor->resource, (float *)&actor->resourceFrame);
+		this->MotionFrames(i, s_shown, &actor->motion, (float *)&actor->motionFrame);
 	}
 }
 
@@ -2672,10 +2672,10 @@ void CEventPlayer::LoadEventData(void * unused) {
 		EventEntity * actor = this->entities[i];
 		actor->characterId = -1;
 		UINT kind = actor->record->kind;
-		if (this->data->updateFlags[kind] == 2) {
+		if (this->data->partSource[kind] == 2) {
 			int slot = data->playerSlot[kind];
 			if (slot >= 0) {
-				actor->characterId = g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE));
+				actor->characterId = g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE));
 			} else {
 				actor->characterId = data->characterIds[kind];
 			}
@@ -2684,34 +2684,34 @@ void CEventPlayer::LoadEventData(void * unused) {
 	for (UINT i = 2; i < this->data->entityCount; i++) {
 		EventEntity * actor = this->entities[i];
 		EventEntityRecord * record = actor->record;
-		if (this->data->updateFlags[record->kind] == 2 && record->hasPlayerModel != 0) {
+		if (this->data->partSource[record->kind] == 2 && record->hasPlayerModel != 0) {
 			if (actor->characterId == -1) {
-				this->data->moverFlags[record->kind] = 0;
+				this->data->isLoaded[record->kind] = 0;
 			} else if (FileGet(eFILETYPE_CURRENT_PLAYER, actor->characterId, 0, 0) != NULL) {
-				actor->player = new CPlayerHolder(actor->characterId, &position, angles, 0);
+				actor->player = new CPlayerStandIn(actor->characterId, &position, angles, 0);
 				actor->player->PlayAnimation(0);
 			} else {
-				this->data->moverFlags[actor->record->kind] = 0;
+				this->data->isLoaded[actor->record->kind] = 0;
 			}
 		}
 	}
-	for (UINT i = 0; i < this->data->hasResources; i++) {
+	for (UINT i = 0; i < this->data->kindCount; i++) {
 		this->LoadActorParts(i);
 	}
-	for (UINT i = 0; i < this->data->resourceFileCount; i++) {
-		this->LoadActorFile(i);
+	for (UINT i = 0; i < this->data->motionFileCount; i++) {
+		this->LoadMotion(i);
 	}
 	for (UINT i = 0; i < this->data->entityCount; i++) {
 		EventEntity * actor = this->entities[i];
-		for (UINT j = 0; j < actor->record->resourceCount; j++) {
-			if (this->data->resources[actor->record->resources[j]] != NULL && actor->record->resourceRandom[j] != 0) {
-				actor->record->resourceLength[j] = (UINT)(g_fRng.get() * (float)((Motion *)this->data->resources[actor->record->resources[j]])->frames);
+		for (UINT j = 0; j < actor->record->motionCount; j++) {
+			if (this->data->motions[actor->record->motions[j]] != NULL && actor->record->motionRandom[j] != 0) {
+				actor->record->motionLength[j] = (UINT)(g_fRng.get() * (float)((Motion *)this->data->motions[actor->record->motions[j]])->frames);
 			}
 		}
 	}
 	for (UINT i = 2; i < this->data->entityCount; i++) {
 		EventEntity * actor = this->entities[i];
-		actor->mover = this->data->updateFlags[actor->record->kind];
+		actor->mover = this->data->partSource[actor->record->kind];
 	}
 }
 
@@ -2748,14 +2748,14 @@ void CEventPlayer::DrawListEvent(unsigned phase) {
 		case 8:
 		case 0xD:
 			for (int i = 0; i < this->visibleCount; i++) {
-				this->DrawActorInOrder(this->order[i], phase);
+				this->DrawPlacedActor(this->order[i], phase);
 			}
 			break;
 		case 0xF:
 		case 0x10:
 			this->SortActors();
 			for (int i = 0; i < this->visibleCount; i++) {
-				this->DrawActorInOrder(this->order[i], phase);
+				this->DrawPlacedActor(this->order[i], phase);
 			}
 			break;
 		}
@@ -2768,7 +2768,7 @@ extern const int g_subtitleBoxes[5];
 const int g_subtitleBoxes[5] = { 0, 1, 2, 3, 4 };
 
 // Address: 0x001EBAE0
-D3DRECT g_fullScreenRect_MAYBE = { 0, 0, 640, 480 };
+D3DRECT g_eventFullScreenRect = { 0, 0, 640, 480 };
 
 // Address: 0x001EBAF0
 EventPartSource g_partSources[25] = {
@@ -2823,11 +2823,11 @@ LoadMoverFn g_loadMovers[28] = {
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
-	&CEventPlayer::MakeOwnedParts,
+	&CEventPlayer::MakeClothGrids,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::UseFixedTextureKey,
-	&CEventPlayer::MakeOwnedParts,
+	&CEventPlayer::MakeClothGrids,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
 	0
@@ -2838,8 +2838,8 @@ typedef void (CEventPlayer::*UpdateMoverFn)(UINT entity);
 UpdateMoverFn g_updateMovers[28] = {
 	0,
 	&CEventPlayer::Nop1Arg,
-	&CEventPlayer::RandomCountdown,
-	&CEventPlayer::RandomCountdown,
+	&CEventPlayer::UpdateBlink,
+	&CEventPlayer::UpdateBlink,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
@@ -2850,55 +2850,55 @@ UpdateMoverFn g_updateMovers[28] = {
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
-	&CEventPlayer::AdvanceActorAnimation,
+	&CEventPlayer::AdvanceRoboGlow,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
-	&CEventPlayer::DrawOwnedParts,
+	&CEventPlayer::StepClothGrids,
 	&CEventPlayer::Nop1Arg,
 	&CEventPlayer::Nop1Arg,
-	&CEventPlayer::AdvanceFile2Animation,
-	&CEventPlayer::DrawOwnedParts,
-	&CEventPlayer::AdvanceFile11Animation,
-	&CEventPlayer::AdvanceFile10Animation,
+	&CEventPlayer::AdvancePatcarLight,
+	&CEventPlayer::StepClothGrids,
+	&CEventPlayer::AdvanceBarricadeEffect,
+	&CEventPlayer::AdvanceSearchLightGlow,
 	0
 };
 
 // Address: 0x001EBD60
 DrawMoverFn g_drawMovers[27] = {
 	0,
-	&CEventPlayer::SetKindAnimation,
+	&CEventPlayer::DrawAllParts,
 	&CEventPlayer::DrawPlayerParts,
-	&CEventPlayer::DrawMover3,
-	&CEventPlayer::DrawWithFacingObject,
-	&CEventPlayer::DrawMover5,
-	&CEventPlayer::DrawMover6,
-	&CEventPlayer::SetKindAnimation,
-	&CEventPlayer::SetKindAnimation,
-	&CEventPlayer::DrawMover9,
-	&CEventPlayer::DrawMover10,
-	&CEventPlayer::SetKindAnimation,
-	&CEventPlayer::DrawWithFacingObject,
-	&CEventPlayer::DrawMover13,
-	&CEventPlayer::DrawMover14,
-	&CEventPlayer::SetFirstPartAnimation,
-	&CEventPlayer::SetFirstPartAnimation,
-	&CEventPlayer::SetSecondPartAnimation,
-	&CEventPlayer::DrawMover18,
-	&CEventPlayer::DrawMover19,
-	&CEventPlayer::DrawMover20,
-	&CEventPlayer::SetFirstPartAnimation,
-	&CEventPlayer::DrawWithFacingObjectAtFrame,
-	&CEventPlayer::DrawMover23,
-	&CEventPlayer::DrawMover24,
-	&CEventPlayer::DrawMover25,
-	&CEventPlayer::DrawMover26
+	&CEventPlayer::DrawHayashi,
+	&CEventPlayer::DrawWithShadow,
+	&CEventPlayer::DrawArmKaijin,
+	&CEventPlayer::DrawFireKaijin,
+	&CEventPlayer::DrawAllParts,
+	&CEventPlayer::DrawAllParts,
+	&CEventPlayer::DrawZako,
+	&CEventPlayer::DrawNoiseTank,
+	&CEventPlayer::DrawAllParts,
+	&CEventPlayer::DrawWithShadow,
+	&CEventPlayer::DrawTank,
+	&CEventPlayer::DrawRobo,
+	&CEventPlayer::DrawFirstPart,
+	&CEventPlayer::DrawFirstPart,
+	&CEventPlayer::DrawSecondPart,
+	&CEventPlayer::DrawRoboWreck,
+	&CEventPlayer::DrawTrainWreck,
+	&CEventPlayer::DrawTaggedAkumu,
+	&CEventPlayer::DrawFirstPart,
+	&CEventPlayer::DrawWithShadowAtFrame,
+	&CEventPlayer::DrawPatcar,
+	&CEventPlayer::DrawAkumu,
+	&CEventPlayer::DrawGosousha,
+	&CEventPlayer::DrawSearchLight
 };
 
 // Address: 0x001EBDCC
-int g_lookParts_MAYBE[3][4] = {
+int g_lookParts[3][4] = {
 	{ 1, 2, 3, 4 },
 	{ 5, 6, 7, 8 },
 	{ 9, 0xa, 0xb, 0xc }
@@ -2917,16 +2917,16 @@ char * g_soundBanks[57] = {
 };
 
 // Address: 0x001EBEE4
-float g_file14Position_MAYBE[3] = { 144.77585f, -658.3994f, 46.67175f };
+float g_lastStagePosition[3] = { 144.77585f, -658.3994f, 46.67175f };
 
 // Address: 0x001EBEF0
-float g_sphereOffsetMesh2_MAYBE[3] = { -0.002f, 2.026f, -0.0081f };
+float g_clothSphereOffset2[3] = { -0.002f, 2.026f, -0.0081f };
 
 // Address: 0x001EBEFC
-float g_sphereOffsetMesh1_MAYBE[9] = { -0.002f, 0.3996f, -0.6527f };
+float g_clothSphereOffset1[9] = { -0.002f, 0.3996f, -0.6527f };
 
 extern LightStack g_lightStack;
 // Address: 0x00230D94
-DWORD g_ownsEventFile_MAYBE = 0;
+DWORD g_ownsEventFile = 0;
 
-extern Inputs g_activeControllerInput_MAYBE;
+extern Inputs g_activeControllerInput;

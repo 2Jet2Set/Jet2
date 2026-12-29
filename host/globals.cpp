@@ -23,10 +23,10 @@ void RtlLeaveCriticalSection(CRITICAL_SECTION * section) { HostLeaveCriticalSect
 // is 0x40 bytes. Mach-O symbols need a leading _.
 #ifdef __APPLE__
 #define INPUTS "_g_inputs"
-#define ACTIVE "_g_activeControllerInput_MAYBE"
+#define ACTIVE "_g_activeControllerInput"
 #else
 #define INPUTS "g_inputs"
-#define ACTIVE "g_activeControllerInput_MAYBE"
+#define ACTIVE "g_activeControllerInput"
 #endif
 __asm__(R"(
 	.data

@@ -17,13 +17,13 @@ static float s_cameraStep = 1.0f;
 extern FRNG g_fRng;
 
 // Sound and parameter per text id, -1 for none
-struct TalkTextSound {
+struct TalkCharacterSound {
 	int sound;
 	int param;
 };
 
-extern const TalkTextSound g_talkTextSounds[45];
-extern const int g_talkSpeakers[6];
+extern const TalkCharacterSound g_talkCharacterSounds[45];
+extern const int g_talkWindows[6];
 
 // Address: 0x0020C768
 // Camera offsets per camera set
@@ -34,7 +34,7 @@ static TalkCameraSet g_talkCameraSets[4] = {
 	{ { 1, 1, 2, 0 }, { 0.0f, 15.0f, 0.0f }, { 0.0f, 16.5f, 0.0f } },
 };
 
-// Speaker names per variant of the event file (Shift-JIS)
+// Names of the characters per language (Shift-JIS)
 // Address: 0x0020C808
 char * g_talkSpeakerNames[6][45] = {
 	{
@@ -106,7 +106,7 @@ char * g_talkSpeakerNames[6][45] = {
 };
 
 // Address: 0x001CC198
-extern const TalkTextSound g_talkTextSounds[45] = {
+extern const TalkCharacterSound g_talkCharacterSounds[45] = {
 	{ 11, 0 },
 	{ 12, 0 },
 	{ 13, 0 },
@@ -156,20 +156,20 @@ extern const TalkTextSound g_talkTextSounds[45] = {
 
 // Address: 0x001CC300
 // Speaker per speaker index of a line, for GetWindowState
-extern const int g_talkSpeakers[6] = { 0, 1, 2, 3, 4, 5 };
+extern const int g_talkWindows[6] = { 0, 1, 2, 3, 4, 5 };
 
 // Address: 0x0006D9A0
 // Takes the event id and, with a camera mode, builds the camera matrices from matrix
 CTalkEvent::CTalkEvent(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT eventId, int mode, float * matrix, int * responses) :
 	CActBase(lpParent, ActID, ActFlag) {
-	memset(&this->reserved_MAYBE, 0, sizeof(CTalkEvent) - sizeof(CActBase));
+	memset(&this->unused_0x44, 0, sizeof(CTalkEvent) - sizeof(CActBase));
 	this->eventId = eventId;
 	this->mappingIndex = getTalkEventMappingIndex(eventId);
 	this->startWait = 30;
 	this->endWait = 30;
 	this->responses = responses;
 	this->line = -1;
-	this->active_MAYBE = 1;
+	this->active = 1;
 	this->mode = mode;
 	if (mode >= 0) {
 		this->BuildCameraMatrices(matrix);
@@ -183,7 +183,7 @@ CTalkEvent::~CTalkEvent() {
 	SetBarsTarget(0);
 	for (int i = 0; i < 6; i++) {
 		if (this->windowOpen[i]) {
-			EndWindow(g_talkSpeakers[i]);
+			EndWindow(g_talkWindows[i]);
 		}
 	}
 	if (this->lineStrings != NULL) {
@@ -196,15 +196,15 @@ CTalkEvent::~CTalkEvent() {
 void CTalkEvent::LoadEventFile() {
 	TalkEventFile * file = (TalkEventFile *)FileGet((eFILETYPE)8, this->eventId, 0, 0);
 	this->file = file;
-	this->count = file->lineCount[file->variant];
+	this->count = file->lineCount[file->language];
 	if (this->count != 0) {
 		this->lineStrings = (char * *)operator new(this->count * sizeof(char *));
 		for (UINT i = 0; i < this->count; i++) {
 			this->lineStrings[i] = file->lineStrings[i];
 		}
 	}
-	if (file->textIds[file->variant] != NULL) {
-		this->texts = file->textIds[0];
+	if (file->lineCharacters[file->language] != NULL) {
+		this->lineCharacters = file->lineCharacters[0];
 	}
 	for (int k = 0; k < 4; k++) {
 		this->anims[k] = file->anims[k];
@@ -220,7 +220,7 @@ void CTalkEvent::LoadEventFile() {
 // more lines.
 BOOL CTalkEvent::AdvanceLine() {
 	TalkEventFile * file = this->file;
-	if (this->texts == NULL) {
+	if (this->lineCharacters == NULL) {
 		return TRUE;
 	}
 	if (this->startWait != 0) {
@@ -231,10 +231,10 @@ BOOL CTalkEvent::AdvanceLine() {
 	if (line < 0) {
 		line = 0;
 	}
-	if (line >= (int)file->lineCount[file->variant]) {
-		line = file->lineCount[file->variant] - 1;
+	if (line >= (int)file->lineCount[file->language]) {
+		line = file->lineCount[file->language] - 1;
 	}
-	int speaker = g_talkSpeakers[file->lineSpeakers[file->variant][line]];
+	int speaker = g_talkWindows[file->lineStyles[file->language][line]];
 	switch (GetWindowState(speaker)) {
 	case 0: {
 		this->line++;
@@ -242,20 +242,20 @@ BOOL CTalkEvent::AdvanceLine() {
 			return TRUE;
 		}
 		this->part = 0;
-		int next = g_talkSpeakers[file->lineSpeakers[file->variant][this->line]];
-		if (next == 4 && file->lineAltSpeakers[file->variant][line] != 0) {
+		int next = g_talkWindows[file->lineStyles[file->language][this->line]];
+		if (next == 4 && file->secondBoxFlags[file->language][line] != 0) {
 			next = 5;
 		}
 		if (!(this->file->flags & 2) && this->mode >= 0) {
-			if (this->texts[this->line] != 0x2C) {
+			if (this->lineCharacters[this->line] != 0x2C) {
 				char buffer[0x100];
 				strcpy(buffer, "$n");
-				strcat(buffer, g_talkSpeakerNames[this->file->variant][this->texts[this->line]]);
+				strcat(buffer, g_talkSpeakerNames[this->file->language][this->lineCharacters[this->line]]);
 				strcat(buffer, "$r$e$r");
-				setShowText(5, this->texts[this->line], 0, buffer, 0);
+				ShowTextMessage(5, this->lineCharacters[this->line], 0, buffer, 0);
 				int i;
 				for (i = 0; i < 6; i++) {
-					if (g_talkSpeakers[i] == 5) {
+					if (g_talkWindows[i] == 5) {
 						break;
 					}
 				}
@@ -264,10 +264,10 @@ BOOL CTalkEvent::AdvanceLine() {
 				}
 			}
 		}
-		ShowMessageWithResponses(next, this->texts[this->line], file->charDelay, this->lineStrings[this->line], this->mode >= 0, this->responses);
+		ShowMessageWithResponses(next, this->lineCharacters[this->line], file->charDelay, this->lineStrings[this->line], this->mode >= 0, this->responses);
 		int j;
 		for (j = 0; j < 6; j++) {
-			if (g_talkSpeakers[j] == next) {
+			if (g_talkWindows[j] == next) {
 				break;
 			}
 		}
@@ -280,7 +280,7 @@ BOOL CTalkEvent::AdvanceLine() {
 	case 3:
 		if (this->mode < 0) {
 			if (this->delay == 0) {
-				this->delay = this->file->lineDelays[this->file->variant][this->line][this->part];
+				this->delay = this->file->lineDelays[this->file->language][this->line][this->part];
 			}
 			if (--this->delay <= 0) {
 				TurnPage(speaker);
@@ -309,23 +309,23 @@ void CTalkEvent::BuildCameraMatrices(float * matrix) {
 	delta.y = 0.0f;
 	delta.z = position.z - target.z;
 	vNormalized(&delta, &delta);
-	int angle = ASin(-delta.z);
+	int angle = ACos(-delta.z);
 	if (-delta.x < 0.0f) {
 		angle = -angle;
 	}
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord((float *)&position);
+	TranslateCoord((float *)&position);
 	RotateY(angle);
 	StoreMatrix(this->matrices[0]);
 	PopMatrix();
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord((float *)&target);
+	TranslateCoord((float *)&target);
 	RotateY(angle);
 	StoreMatrix(this->matrices[1]);
 	PopMatrix();
-	this->fpOffset = g_talkCameraSets[this->cameraSet].fpOffset;
+	this->targetOffset = g_talkCameraSets[this->cameraSet].targetOffset;
 	this->positionOffset = g_talkCameraSets[this->cameraSet].positionOffset;
-	this->frameStart_MAYBE = 0;
+	this->unused_0xBC = 0;
 }
 
 // Address: 0x0006D4C0
@@ -355,22 +355,22 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 	position.z = block.position.z + this->positionOffset.z;
 	LoadMatrix(this->matrices[matrixIndex]);
 	TransformVertex((float *)&position, (float *)&position);
-	camera->trackingCameraPos = position;
+	camera->finalEye = position;
 	camera->pos = position;
 	*(D3DVECTOR *)camera->cameraPosition = position;
-	*(D3DVECTOR *)camera->savedCameraPosition_MAYBE = position;
+	*(D3DVECTOR *)camera->lastCameraPosition = position;
 	position.y = 0.0f;
-	position.x = this->fpOffset.x;
+	position.x = this->targetOffset.x;
 	if (this->mode <= 1 || this->mode >= 3) {
-		position.y = this->fpOffset.y;
+		position.y = this->targetOffset.y;
 	}
-	position.z = this->fpOffset.z;
+	position.z = this->targetOffset.z;
 	LoadMatrix(this->matrices[1]);
 	TransformVertex((float *)&position, (float *)&position);
-	camera->fpCameraPos = position;
+	camera->finalTarget = position;
 	camera->target = position;
 	*(D3DVECTOR *)camera->cameraTarget = position;
-	*(D3DVECTOR *)camera->savedCameraTarget_MAYBE = position;
+	*(D3DVECTOR *)camera->lastCameraTarget = position;
 	PopMatrix();
 	// the random roll is drawn once a 60 Hz frame and kept for the ticks between
 	BOOL keepRoll = FALSE;
@@ -397,7 +397,7 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 		camera->finalRoll = angle;
 		camera->roll = angle;
 		camera->cameraRoll = angle;
-		camera->savedCameraRoll_MAYBE = angle;
+		camera->lastCameraRoll = angle;
 	}
 	this->frame += 1.0f * s_cameraStep;
 	float last = (float)this->anims[k]->frameCount - 1.0f;
@@ -406,7 +406,7 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 	}
 	camera->finalFov = block.fov;
 	camera->cameraFov = block.fov;
-	camera->savedCameraFov_MAYBE = block.fov;
+	camera->lastCameraFov = block.fov;
 }
 
 // Address: 0x0006D770
@@ -433,14 +433,14 @@ void CTalkEvent::Exec0Default() {
 		this->state++;
 		break;
 	case 3:
-		if (this->texts != NULL && g_talkTextSounds[*this->texts].sound >= 0) {
-			playSound(g_talkTextSounds[*this->texts].sound, g_talkTextSounds[*this->texts].param, NULL);
+		if (this->lineCharacters != NULL && g_talkCharacterSounds[*this->lineCharacters].sound >= 0) {
+			playSound(g_talkCharacterSounds[*this->lineCharacters].sound, g_talkCharacterSounds[*this->lineCharacters].param, NULL);
 		}
 		this->state++;
 		break;
 	case 4: {
 		BOOL done = this->AdvanceLine();
-		int speaker = g_talkSpeakers[this->file->lineSpeakers[this->file->variant][0]];
+		int speaker = g_talkWindows[this->file->lineStyles[this->file->language][0]];
 		if (this->mode <= 1) {
 			int talking = GetWindowState(speaker);
 			if (talking == 1 || talking == 3) {
@@ -449,14 +449,14 @@ void CTalkEvent::Exec0Default() {
 			if (this->cameraSet == 0 && this->speakerStarted && talking == 2) {
 				this->cameraSet = 1;
 				this->frame = 0.0f;
-				this->fpOffset = g_talkCameraSets[1].fpOffset;
+				this->targetOffset = g_talkCameraSets[1].targetOffset;
 				this->positionOffset = g_talkCameraSets[1].positionOffset;
 				g_lpActMan->SetGlobal((eGLOBAL)0x197, 1);
 			}
 		} else if (this->mode >= 3) {
 			this->cameraSet = 1;
 			this->frame = 0.0f;
-			this->fpOffset = g_talkCameraSets[1].fpOffset;
+			this->targetOffset = g_talkCameraSets[1].targetOffset;
 			this->positionOffset = g_talkCameraSets[1].positionOffset;
 		}
 		if (done && GetWindowState(speaker) == 0 && --this->endWait <= 0) {

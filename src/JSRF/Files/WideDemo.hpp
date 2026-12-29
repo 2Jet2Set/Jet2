@@ -7,7 +7,7 @@ camera entries (0x30 bytes). The input streams and camera keys stay in the file'
 built player records, never to the file.
 
 Debug key files (D:\KeyNN.dat) and the mission file's recordings also use PlayerRecordDisc. In a file the stream is
-at sizeof(PlayerRecordDisc), not after the in-memory SomePerPlayerObjMember, which has another size. For records
+at sizeof(PlayerRecordDisc), not after the in-memory PlayerStart, which has another size. For records
 made in memory (the key editor's), use PlayerRecordStream. */
 
 #ifndef WIDEDEMO_HPP
@@ -16,7 +16,7 @@ made in memory (the key editor's), use PlayerRecordStream. */
 #include <xtl.h>
 #include <stddef.h>
 
-struct SomePerPlayerObjMember;
+struct PlayerStart;
 struct CameraAnim;
 
 // A player record in a file (0x34 bytes). In every file inputRecord is 0x34 and path is 0.
@@ -26,7 +26,7 @@ struct PlayerRecordDisc {
 	float  startSpeed;        // 0x08
 	float  startPos[3];       // 0x0C
 	UINT   startAngleX;       // 0x18
-	UINT   startAngleMaybe;   // 0x1C
+	UINT   startAngleY;   // 0x1C
 	UINT   startAngleZ;       // 0x20
 	UINT   movementState;     // 0x24
 	UINT   recordOffset;      // 0x28
@@ -47,14 +47,14 @@ struct DemoCamDisc {
 	UINT   keys;              // 0x0C, offset of a camera motion in the file, 0 for none
 	float  eye[3];            // 0x10
 	float  target[3];         // 0x1C
-	UINT   projection;        // 0x28
-	UINT   angle;             // 0x2C
+	UINT   fov;               // 0x28
+	UINT   roll;              // 0x2C
 };
 static_assert(sizeof(DemoCamDisc) == 0x30, "DemoCamDisc");
 static_assert(offsetof(DemoCamDisc, keys) == 0x0C, "DemoCamDisc::keys");
 static_assert(offsetof(DemoCamDisc, eye) == 0x10, "DemoCamDisc::eye");
 static_assert(offsetof(DemoCamDisc, target) == 0x1C, "DemoCamDisc::target");
-static_assert(offsetof(DemoCamDisc, angle) == 0x2C, "DemoCamDisc::angle");
+static_assert(offsetof(DemoCamDisc, roll) == 0x2C, "DemoCamDisc::roll");
 
 // An entry (0x1C bytes). Offsets are from the start of the file.
 struct DemoEntryDisc {
@@ -84,13 +84,13 @@ struct DemoCamEntry {
 	CameraAnim *     keys;     // animation of the camera, or NULL
 	D3DVECTOR        eye;
 	D3DVECTOR        target;
-	DWORD            projection_MAYBE;
-	DWORD            angle_MAYBE;
+	DWORD            fov;
+	DWORD            roll;
 };
 // One entry of the demo file
 struct DemoEntry {
 	UINT                     frames;      // how long the entry plays
-	SomePerPlayerObjMember * players[4];  // globals 0x14D-0x150, NULL for none
+	PlayerStart * players[4];  // globals 0x14D-0x150, NULL for none
 	DemoCamEntry *           cameras;     // NULL for none
 	UINT                     cameraCount;
 };
@@ -100,10 +100,10 @@ struct DemoEntry {
 DemoEntry * WideLoadDemo(const DemoFileDisc * file);
 
 // Builds a player record from a file's, with its input stream at `stream` and no path
-void WidePlayerRecord(SomePerPlayerObjMember * out, const PlayerRecordDisc * disc, DWORD * stream);
+void WidePlayerRecord(PlayerStart * out, const PlayerRecordDisc * disc, DWORD * stream);
 // Turns a player record back into the file's layout
-void WidePlayerRecordDisc(PlayerRecordDisc * out, const SomePerPlayerObjMember * record);
+void WidePlayerRecordDisc(PlayerRecordDisc * out, const PlayerStart * record);
 // The input stream after a record made in memory (the key editor's blocks)
-DWORD * PlayerRecordStream(SomePerPlayerObjMember * record);
+DWORD * PlayerRecordStream(PlayerStart * record);
 
 #endif

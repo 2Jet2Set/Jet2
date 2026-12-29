@@ -143,8 +143,8 @@ BOOL TickRateEnter(const CActBase * lpAct) {
 			g_inputs[i].pressedButtonMask = s_pressed[i];
 			g_inputs[i].releasedButtonMask = s_released[i];
 		}
-		g_activeControllerInput_MAYBE.pressedButtonMask = s_pressed[g_activeController_MAYBE];
-		g_activeControllerInput_MAYBE.releasedButtonMask = s_released[g_activeController_MAYBE];
+		g_activeControllerInput.pressedButtonMask = s_pressed[g_activeController];
+		g_activeControllerInput.releasedButtonMask = s_released[g_activeController];
 		s_entered = TRUE;
 	}
 	return TRUE;
@@ -159,8 +159,8 @@ void TickRateLeave() {
 		g_inputs[i].pressedButtonMask = s_tickPressed[i];
 		g_inputs[i].releasedButtonMask = s_tickReleased[i];
 	}
-	g_activeControllerInput_MAYBE.pressedButtonMask = s_tickPressed[g_activeController_MAYBE];
-	g_activeControllerInput_MAYBE.releasedButtonMask = s_tickReleased[g_activeController_MAYBE];
+	g_activeControllerInput.pressedButtonMask = s_tickPressed[g_activeController];
+	g_activeControllerInput.releasedButtonMask = s_tickReleased[g_activeController];
 }
 
 void TickRateInputFrameEnd() {
@@ -168,7 +168,7 @@ void TickRateInputFrameEnd() {
 	for (UINT i = 0; i < 4; i++) s_pressed[i] = s_released[i] = 0;
 }
 
-// QueryObjects clears who stands on each object (pointCnt) and who grinds its rail (hitCnt). The player sets them
+// QueryObjects clears who stands on each object (riderCnt) and who grinds its rail (riderCnt). The player sets them
 // once a 60 Hz frame and the object reads them at the start of the next, so keep them across the ticks between.
 static UINT s_pointCnt[1024], s_hitCnt[1024];
 
@@ -176,15 +176,15 @@ void TickRateQueryObjects() {
 	CSysColiManager * m = &g_collisionManager;
 	UINT points = 0, hits = 0;
 	for (ObjectCollisionEntry * e = m->objectCollisionEntryList; e != NULL && points < 1024; e = e->next)
-		s_pointCnt[points++] = e->collision != NULL ? e->collision->pointCnt : 0;
+		s_pointCnt[points++] = e->collision != NULL ? e->collision->riderCnt : 0;
 	for (ObjectGrindPathNode * r = m->objectGrindPaths; r != NULL && hits < 1024; r = r->next)
-		s_hitCnt[hits++] = r->hitCnt;
-	m->calledDuringExec();
+		s_hitCnt[hits++] = r->riderCnt;
+	m->RunAllQueries();
 	points = hits = 0;
 	for (ObjectCollisionEntry * e = m->objectCollisionEntryList; e != NULL && points < 1024; e = e->next, points++)
-		if (e->collision != NULL) e->collision->pointCnt = s_pointCnt[points];
+		if (e->collision != NULL) e->collision->riderCnt = s_pointCnt[points];
 	for (ObjectGrindPathNode * r = m->objectGrindPaths; r != NULL && hits < 1024; r = r->next, hits++)
-		r->hitCnt = s_hitCnt[hits];
+		r->riderCnt = s_hitCnt[hits];
 }
 
 // JSRF_TRACE: logs how hard the player hit each thing this 60 Hz frame. The same run must give the same strengths at

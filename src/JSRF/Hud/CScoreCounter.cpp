@@ -18,34 +18,34 @@ CScoreCounter::CScoreCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	}
 	this->quad = NULL;
 	this->state = 0;
-	if (g_drawFactory->createChild(0xF, 0, &this->quad) < 0) {
+	if (g_drawFactory->CreateQuadBatch(0xF, 0, &this->quad) < 0) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		this->quad = NULL;
 	} else {
 		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));
 		for (int i = 0; i < 4; i++) {
-			this->frame[i].colour = -1;
-			this->frame[i].specular_MAYBE = 0xFFFFFF;
+			this->label[i].colour = -1;
+			this->label[i].specular = 0xFFFFFF;
 			this->vertices[i].colour = -1;
-			this->vertices[i].specular_MAYBE = 0xFFFFFF;
+			this->vertices[i].specular = 0xFFFFFF;
 		}
-		this->frame[0].x = g_plateGlyphs_MAYBE[7].u0;
-		this->frame[0].y = g_plateGlyphs_MAYBE[7].v0;
-		this->frame[1].x = g_slotOffsets[7][0] + this->frame[0].x;
-		this->frame[1].y = this->frame[0].y;
-		this->frame[2].x = this->frame[0].x;
-		this->frame[2].y = g_slotOffsets[7][1] + this->frame[0].y;
-		this->frame[3].x = this->frame[1].x;
-		this->frame[3].y = this->frame[2].y;
-		this->frame[0].u = g_hudSlotGlyphs[10].u0;
-		this->frame[0].v = g_hudSlotGlyphs[10].v0;
-		this->frame[1].u = g_hudSlotGlyphs[10].u1;
-		this->frame[1].v = g_hudSlotGlyphs[10].v0;
-		this->frame[2].u = g_hudSlotGlyphs[10].u0;
-		this->frame[2].v = g_hudSlotGlyphs[10].v1;
-		this->frame[3].u = g_hudSlotGlyphs[10].u1;
-		this->frame[3].v = g_hudSlotGlyphs[10].v1;
+		this->label[0].x = g_lapAndPlaceGlyphs[7].u0;
+		this->label[0].y = g_lapAndPlaceGlyphs[7].v0;
+		this->label[1].x = g_labelOffsets[7][0] + this->label[0].x;
+		this->label[1].y = this->label[0].y;
+		this->label[2].x = this->label[0].x;
+		this->label[2].y = g_labelOffsets[7][1] + this->label[0].y;
+		this->label[3].x = this->label[1].x;
+		this->label[3].y = this->label[2].y;
+		this->label[0].u = g_hudLargeDigitGlyphs[10].u0;
+		this->label[0].v = g_hudLargeDigitGlyphs[10].v0;
+		this->label[1].u = g_hudLargeDigitGlyphs[10].u1;
+		this->label[1].v = g_hudLargeDigitGlyphs[10].v0;
+		this->label[2].u = g_hudLargeDigitGlyphs[10].u0;
+		this->label[2].v = g_hudLargeDigitGlyphs[10].v1;
+		this->label[3].u = g_hudLargeDigitGlyphs[10].u1;
+		this->label[3].v = g_hudLargeDigitGlyphs[10].v1;
 	}
 }
 
@@ -111,7 +111,13 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 	case 3:
 	case 5:
 	case 8:
-		owner->SetCameraViewport(&g_playerViewports[owner->PlayerCursor()]);
+		{
+			// clips the rolling digits at the top and bottom, wherever the score is moved to
+			D3DRECT rows = g_playerViewports[owner->GetViewportIndex()];
+			if (HudDx(-1) != 0.0f) rows.x1 = 0, rows.x2 = 640;
+			rows.y1 += (int)HudDy(-1), rows.y2 += (int)HudDy(-1);
+			owner->SetCameraViewport(&rows);
+		}
 		if (owner->partFlags & 0x40000000) {
 			BOOL blend = g_alphaBlendEnabled;
 			if (g_alphaBlendEnabled != TRUE) {
@@ -183,9 +189,9 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1));
 					}
 				}
-				HudWriteQuad(this->quad, this->frame, FALSE, HudDx(-1));
+				HudWriteQuad(this->quad, this->label, FALSE, HudDx(-1));
 				this->saved = this->quad->EndBatch();
-				this->quad->SetScale(1.4f, 0.0f);
+				this->quad->SetDepth(1.4f, 0.0f);
 				this->quad->DrawQuads(this->saved);
 			}
 			if (g_alphaBlendEnabled != blend) {

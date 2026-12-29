@@ -1,13 +1,13 @@
 /* The other players of the online world (host/online.cpp), shown in this game.
 
-Each game runs only its own player. Another player in the same place gets a stand-in (CPlayerHolder, as in
+Each game runs only its own player. Another player in the same place gets a stand-in (CPlayerStandIn, as in
 cutscenes: a CPlayer that no pad controls), moved each tick to the position and pose their game sent.
 host/online.cpp predicts the position to the present. Cans, rivals and police aren't shared.
 
-Only this game's player is pushed, bumped or knocked down by a stand-in (CPlayer::TakeStageContact). Stand-ins are
+Only this game's player is pushed, bumped or knocked down by a stand-in (CPlayer::TakePlayerContact). Stand-ins are
 on the player's team, so a ram costs no health.
 
-NetGhostsTick runs once a tick before the actions (CActMan::IdleSub). A stand-in's CPlayer skips its own code and
+NetGhostsTick runs once a tick before the actions (CActMan::RunFrame). A stand-in's CPlayer skips its own code and
 runs NetGhostMeet and NetGhostPose instead (PlayerHelpers.cpp). */
 #include <math.h>
 #include <string.h>
@@ -60,7 +60,7 @@ extern "C" void HostNetModelHeld(UINT id);
 extern "C" void HostScreen(const char * format, ...);   // host/script.cpp
 extern "C" void HostNetModelFreed(UINT id);
 struct Ghost {
-	CPlayerHolder * holder;
+	CPlayerStandIn * holder;
 	CPlayer *       player;      // the stand-in, once the game has made it
 	CActBase *      input;       // its player state, once made
 	int             character;   // id its files are loaded by: their character, or a variant with their own model
@@ -122,7 +122,7 @@ BOOL NetGhostPlace(int index, D3DVECTOR * at, int * angleY) {
 // Sounds this game's player made, to send to the others (Sound/PlayerSounds.cpp)
 static BYTE s_sounds, s_sound[4];
 void NetGhostSound(const CPlayer * player, UINT sound) {
-	if (player != PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN)) return;
+	if (player != PlayerOfState(eACTID_PLAYERINPUT_MIN)) return;
 	memmove(s_sound, s_sound + 1, sizeof s_sound - 1);
 	s_sound[sizeof s_sound - 1] = (BYTE)sound;
 	s_sounds++;
@@ -141,7 +141,7 @@ int NetGhostIndex(const CPlayer * player) {
 	return -1;
 }
 
-extern UINT g_sphereColliderPartIds[12];   // PlayerMethodsTwo.cpp
+extern UINT g_sphereColliderPartIds[12];   // PlayerCollision.cpp
 
 // This player's body in the collisions (CPlayer::SetupSphereQuery), to send to the others
 static CPlayer * s_bodyPlayer;
@@ -166,7 +166,7 @@ BOOL NetGhostNoLift(const CPlayer * player) {
 	return FALSE;
 }
 
-// Tells another player they were rammed with a boost dash (CPlayer::TakeStageContact)
+// Tells another player they were rammed with a boost dash (CPlayer::TakePlayerContact)
 extern "C" void HostNetItemAt(int kind, const float at[3], int ghost);
 double HostGameSeconds();   // host/device.cpp
 void NetGhostRammed(int controller) {
@@ -190,7 +190,7 @@ void NetGhostMeet(CPlayer * player) {
 	for (int i = 0; i < GHOSTS; i++) {
 		Ghost & g = s_ghosts[i];
 		if (g.player != player) continue;
-		CPlayer * me = PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN);
+		CPlayer * me = PlayerOfState(eACTID_PLAYERINPUT_MIN);
 		RegisteredPoint * point = g_pointRegistry.FindPoint(player->ownLockOnPoint);
 		// bots have no body
 		BOOL body = me != NULL && g.state.contact >= 1 && g.state.contact <= 4 && !NetRaceApart() && !HostNetGhostIsBot(i);
@@ -209,11 +209,11 @@ void NetGhostMeet(CPlayer * player) {
 			player->colliderSphere1->parts[part].subtype = g_sphereColliderPartIds[part % 12] | id;
 		}
 		PushMatrix();
-		SetTranslateTransformedCoord(&player->position.x);
-		RotateX(player->someAngleYZ);
-		RotateZ(player->someAngleXY);
-		RotateY(player->someAngleXZ);
-		g_collisionManager.setupSphereCollider(player->colliderSphere1, player->colliderSphereTemplate);
+		TranslateCoord(&player->position.x);
+		RotateX(player->drawAngleX);
+		RotateZ(player->drawAngleZ);
+		RotateY(player->drawAngleY);
+		g_collisionManager.TransformSphereCollider(player->colliderSphere1, player->colliderSphereTemplate);
 		// the move their game sent, not the stand-in's move between ticks
 		for (UINT part = 0; part < player->colliderSphere1->partCnt; part++) {
 			player->colliderSphere1->parts[part].offset.x = g.state.move[0];
@@ -245,7 +245,7 @@ static void FillPose(Motion * pose, const NetGhostState & state) {
 
 // A standing bot sends no pose, so loop the character's idle dance (animation 0xDA) at 30 frames a second. FALSE if
 // it has none.
-static BOOL DancePose(ProgressMesh * meshes, Motion * pose, Motion * dance, int i) {
+static BOOL DancePose(ModelMesh * meshes, Motion * pose, Motion * dance, int i) {
 	if (dance == NULL || dance->frames < 2) return FALSE;
 	PoseTreeAtTime(meshes, pose, 0, dance, (float)fmod(GetTickCount() * 0.03 + i * 37.0, (double)(dance->frames - 1)));
 	return TRUE;
@@ -263,17 +263,17 @@ void NetGhostPose(CPlayer * player) {
 		player->position.z = g.state.position[2];
 		for (int a = 0; a < 3; a++) {
 			(&player->angleX)[a] = g.state.angles[a];
-			(&player->someAngleYZ)[a] = g.state.angles[a];
+			(&player->drawAngleX)[a] = g.state.angles[a];
 		}
 		player->speedForwards = 0.0f;
 		player->animationSpeed = 1.0f;
 		if (g.pose == NULL && player->pose != NULL) {
 			// start from the stand-in's own pose to keep its bone sizes
 			g.pose = NewAnimation(player->pose, 1);
-			if (g.pose != NULL) PoseTreeAtTime(player->currentPlayerFiles[0]->meshes, g.pose, 0, player->pose, 0.0f);
+			if (g.pose != NULL) PoseTreeAtTime(player->models[0]->meshes, g.pose, 0, player->pose, 0.0f);
 		}
 		if (g.pose != NULL) {
-			if (g.state.bones > 0 || !DancePose(player->currentPlayerFiles[0]->meshes, g.pose, player->animationFiles[g_playerAnimEntries[0xDA].fileIndex], i))
+			if (g.state.bones > 0 || !DancePose(player->models[0]->meshes, g.pose, player->animationFiles[g_playerAnimEntries[0xDA].fileIndex], i))
 				FillPose(g.pose, g.state);
 			player->SetEventPose(g.pose, 0.0f, 0.0f);
 			player->requestedAnimation = player->eventAnimation;
@@ -313,7 +313,7 @@ static void Nameplate(int i, const D3DVECTOR & position) {
 	if (view.z < 1.0f || view.z > NAME_FAR) return;
 	float alpha = view.z <= NAME_NEAR ? 1.0f : (NAME_FAR - view.z) / (NAME_FAR - NAME_NEAR);
 	float screen[2];
-	g_pMGameGLInterface->projectHomogeneous(screen, &view);
+	g_pMGameGLInterface->ProjectToScreen(screen, &view);
 	float x = screen[0] - TextStringWidth(NAME_SCALE, name) * 0.5f, y = screen[1] - 16.0f;
 	DWORD a = (DWORD)(alpha * 255.0f);
 	drawText(x + 1.0f, y + 1.0f, 1.1f, (a * 0xA0 / 255) << 24, NAME_SCALE, NAME_SCALE, name);   // shadow
@@ -337,13 +337,13 @@ void NetGhostMapName(int i) {
 	float zero[3] = { 0.0f, 0.0f, 0.0f }, screen[2];
 	D3DVECTOR view;
 	TransformVertex(&view.x, zero);
-	g_pMGameGLInterface->projectHomogeneous(screen, &view);
+	g_pMGameGLInterface->ProjectToScreen(screen, &view);
 	float x = screen[0] - TextStringWidth(NAME_SCALE, name) * 0.5f, y = screen[1] - 22.0f;
 	drawText(x + 1.0f, y + 1.0f, 1.1f, 0xA0000000, NAME_SCALE, NAME_SCALE, name);
 	drawText(x, y, 1.1f, 0xFF000000 | HostNetGhostColour(i), NAME_SCALE, NAME_SCALE, name);
 }
 
-// The number of online players in each stage on the pause screen's city map (Menu/CPinPanel.cpp). CITY_SPOTS has the
+// The number of online players in each stage on the pause screen's city map (Menu/CCityMap.cpp). CITY_SPOTS has the
 // disc centres in 640x480, at least 9.5 from borders, names and lines. Pieces are numbered as in netwire.h's
 // CityPiece: the first 14, and the Garage as the 23rd.
 extern "C" int HostNetCityPlayers(int piece);   // host/online.cpp
@@ -358,22 +358,22 @@ static const float CITY_GARAGE[2] = { 291.0f, 270.0f };
 
 void NetGhostCityCounts() {
 	for (int piece = 0; piece < 23; piece++) {
-		const float * spot = piece < 14 ? CITY_SPOTS[piece] : piece == 22 ? CITY_GARAGE : NULL;
-		int count = spot != NULL ? HostNetCityPlayers(piece) : 0;
+		const float * lastGraphPosition = piece < 14 ? CITY_SPOTS[piece] : piece == 22 ? CITY_GARAGE : NULL;
+		int count = lastGraphPosition != NULL ? HostNetCityPlayers(piece) : 0;
 		if (count == 0) continue;
 		char number[16];
 		sprintf(number, "%d", count);
 		FlatShapes();
 		DWORD depth = D3D__RenderState[D3DRS_ZWRITEENABLE];
 		g_pMGameGLInterface->SetDepthWriteEnable(FALSE);   // the number is drawn over it afterwards
-		FlatArc(spot[0], spot[1], 0.0f, CITY_DISC, 0.0f, 1.0f, 0xFF003038);
+		FlatArc(lastGraphPosition[0], lastGraphPosition[1], 0.0f, CITY_DISC, 0.0f, 1.0f, 0xFF003038);
 		g_pMGameGLInterface->SetDepthWriteEnable(depth);
-		drawText(spot[0] - TextStringWidth(CITY_SCALE, number) * 0.5f, spot[1] - 6.0f, 1.1f, 0xFFFFFFFF, CITY_SCALE, CITY_SCALE, number);
+		drawText(lastGraphPosition[0] - TextStringWidth(CITY_SCALE, number) * 0.5f, lastGraphPosition[1] - 6.0f, 1.1f, 0xFFFFFFFF, CITY_SCALE, CITY_SCALE, number);
 	}
 }
 
 void NetGhostNameplate(CPlayer * player) {
-	CPlayer * me = PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN);
+	CPlayer * me = PlayerOfState(eACTID_PLAYERINPUT_MIN);
 	if (me == NULL || g_lpActMan->m_CurrentDrawActID != me->cameraActID) return;
 	for (int i = 0; i < GHOSTS; i++)
 		if (s_ghosts[i].player == player) {
@@ -385,7 +385,7 @@ void NetGhostNameplate(CPlayer * player) {
 // Draws the players that got no slot: just the character's body and three part models (the skates) in the pose their
 // game sent. Runs in this player's draw list, with its camera (CPlayer::DrawListDefault, pass 5).
 void NetGhostPlainModels(CPlayer * player) {
-	if (player != PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN) || g_lpActMan->m_CurrentDrawActID != player->cameraActID) return;
+	if (player != PlayerOfState(eACTID_PLAYERINPUT_MIN) || g_lpActMan->m_CurrentDrawActID != player->cameraActID) return;
 	for (int i = 0; i < GHOSTS; i++) {
 		Ghost & g = s_ghosts[i];
 		if (!g.plain || g.holder) continue;
@@ -404,7 +404,7 @@ void NetGhostPlainModels(CPlayer * player) {
 			FillPose(g.plainPose, g.state);
 		HostSkinOwner(i);
 		PushMatrix();
-		SetTranslateTransformedCoord(g.state.position);
+		TranslateCoord(g.state.position);
 		RotateX(g.state.angles[0]);
 		RotateZ(g.state.angles[2]);
 		RotateY(g.state.angles[1] + 0x8000);
@@ -415,7 +415,7 @@ void NetGhostPlainModels(CPlayer * player) {
 			body->shaderValues[1] = 0.0f;
 			body->shaderValues[2] = 1.75f;
 			body->shaderValues[3] = 1.75f;
-			body->stage1AlphaOffset = player->regionValue;
+			body->stage1VOffset = player->lightValue;
 			body->Draw(g.plainPose, 0.0f);
 			static const UINT parts[3] = { 1, 5, 9 };   // as in CPlayer::partModels
 			for (int k = 0; k < 3; k++) {
@@ -426,7 +426,7 @@ void NetGhostPlainModels(CPlayer * player) {
 				part->shaderValues[1] = 0.0f;
 				part->shaderValues[2] = 1.75f;
 				part->shaderValues[3] = 1.75f;
-				part->stage1AlphaOffset = player->regionValue;
+				part->stage1VOffset = player->lightValue;
 				part->DrawAt(body);
 			}
 		}
@@ -445,13 +445,13 @@ void NetGhostPlainModels(CPlayer * player) {
 extern "C" int  HostNetTagTarget(int ghost);   // host/online.cpp
 extern "C" void HostNetTagged(int ghost, float sprayed, float most);
 extern "C" int  HostNetTagLeft(int ghost, int * backFrames);
-extern "C" int  HostPlayerPlace(const float * at, int angleY);   // Player/CPlayer.cpp
+extern "C" int  HostPlayerPlace(const float * at, int angleY);   // Player/Pickups.cpp
 
 // Reports this player's spray 20 times a second. The stamina follows the server's count, which has everyone's spray.
 // The tag is off before the start and once either player is out.
 static void TagTick(int i, Ghost & g, int target) {
 	if (!g.tag || g.player == NULL) return;
-	UINT slot = (UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN;
+	UINT slot = (UINT)g.holder->stateID - eACTID_PLAYERINPUT_MIN;
 	g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x80 + slot), 0);   // the slot's next player has no tag
 	CSysTagManagerChild * tag = g.player->hasBackTag ? g_lpTagManager.FindTag(g.player->backTagId) : NULL;
 	if (tag == NULL) return;
@@ -500,14 +500,14 @@ static void TagTick(int i, Ghost & g, int target) {
 // Whether the stand-in still exists. The game makes its state from the slot's record on the next frame. A mission
 // that ends deletes its players, and the next may reuse the ids.
 static BOOL Alive(Ghost & g) {
-	UINT slot = (UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN;
+	UINT slot = (UINT)g.holder->stateID - eACTID_PLAYERINPUT_MIN;
 	CActBase * state = g_lpActMan->GetAction(g.holder->stateID);
 	if (g.input == NULL) {
 		if (state != NULL) {
 			g.input = state;
 			return TRUE;
 		}
-		return g_lpActMan->GetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER)) == g.holder->record;
+		return g_lpActMan->GetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE)) == g.holder->record;
 	}
 	return state == g.input;
 }
@@ -548,8 +548,8 @@ static void Remove(Ghost & g) {
 	else if (g.input == NULL) {
 		// The slot still holds the record, which is freed below. Clear it, or the slot stays taken and the game later
 		// uses the freed record.
-		UINT slot = (UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN;
-		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), 0);
+		UINT slot = (UINT)g.holder->stateID - eACTID_PLAYERINPUT_MIN;
+		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), 0);
 		g.holder->stateID = eACTID_NOTINDEXED;
 	}
 	delete g.holder;
@@ -635,8 +635,8 @@ extern "C" void HostPlayerSettle(void * player, const float * at) {
 // Distance to the race's next gate, 0 outside a race. Uses the middle of its corners, since the section's own
 // position may be far under the floor.
 static float GateDistance(CPlayer * me, CMission * running) {
-	if (me->racePathMember == NULL || running->layout == NULL || running->layout->racePathLists.count == 0) return 0.0f;
-	RacePathSource * source = (RacePathSource *)running->layout->racePathLists.offset.p;
+	if (me->racePathMember == NULL || running->bin == NULL || running->bin->racePathLists.count == 0) return 0.0f;
+	RacePathSource * source = (RacePathSource *)running->bin->racePathLists.offset.p;
 	if (source->count == 0) return 0.0f;
 	const RaceSectionSource & gate = source->sections[(UINT)me->racePathMember->section % source->count];
 	float dx = (gate.p0.x + gate.p1.x + gate.p2.x + gate.p3.x) * 0.25f - me->position.x;
@@ -655,7 +655,7 @@ void NetGhostsTick() {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
 	// only in a story, since the title plays a demo behind its menu
 	CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
-	CPlayer * me = mission && running && HostInStory() ? PlayerOfState(eACTID_SOMEPLAYERSTATE_MIN) : NULL;
+	CPlayer * me = mission && running && HostInStory() ? PlayerOfState(eACTID_PLAYERINPUT_MIN) : NULL;
 	if (me) {
 		// Use the running mission, not the globals: they keep 97 for a game that began by choosing a character. The
 		// last two digits are the mission (920 is mission 20, entered from another stage in chapter 9). A chapter's
@@ -681,8 +681,8 @@ void NetGhostsTick() {
 			mine.move[1] = s_bodyMove.y;
 			mine.move[2] = s_bodyMove.z;
 		}
-		mine.loops = (BYTE)((me->moveLoopSound >= 0 ? (me->moveLoopKind < 2 ? me->moveLoopKind : 2) + 1 : 0) | (me->boostLoopSound >= 0) << 2 |
-			(me->animationLoopSound >= 0) << 3 | (me->tiredLoopSound >= 0) << 4 | (me->loopSound >= 0) << 5);
+		mine.loops = (BYTE)((me->grindLoopSound >= 0 ? (me->grindLoopKind < 2 ? me->grindLoopKind : 2) + 1 : 0) | (me->boostLoopSound >= 0) << 2 |
+			(me->slideLoopSound >= 0) << 3 | (me->tiredLoopSound >= 0) << 4 | (me->fallVoice >= 0) << 5);
 		mine.sounds = s_sounds;
 		memcpy(mine.sound, s_sound, sizeof mine.sound);
 		Motion * pose = me->pose;
@@ -747,8 +747,8 @@ void NetGhostsTick() {
 		if (!here) NetSoundsEnd(i);
 		else {
 			D3DVECTOR at = { theirs.position[0], theirs.position[1], theirs.position[2] };
-			UINT voice = g.player != NULL ? (UINT)g.player->playerSfxFileID : (UINT)(size_t)FileGet(eFILETYPE_PLAYER, want, 10, 0);
-			NetSoundsTick(i, &at, eSFXFILE_P_CMN, voice, theirs.loops, theirs.sounds, theirs.sound);
+			UINT animation = g.player != NULL ? (UINT)g.player->playerSfxFileID : (UINT)(size_t)FileGet(eFILETYPE_PLAYER, want, 10, 0);
+			NetSoundsTick(i, &at, eSFXFILE_P_CMN, animation, theirs.loops, theirs.sounds, theirs.sound);
 		}
 		if (!here) continue;
 		g.state = theirs;
@@ -775,7 +775,7 @@ void NetGhostsTick() {
 			position.x = theirs.position[0];
 			position.y = theirs.position[1];
 			position.z = theirs.position[2];
-			g.holder = new CPlayerHolder(want, &position, theirs.angles, 0);
+			g.holder = new CPlayerStandIn(want, &position, theirs.angles, 0);
 			g.character = want;
 			g.changing = 0;
 			if (g.holder->stateID == eACTID_NOTINDEXED) {   // no slot free
@@ -787,7 +787,7 @@ void NetGhostsTick() {
 			}
 			ClearPlain(g);
 			g.tag = target != 0;
-			g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x80 + ((UINT)g.holder->stateID - eACTID_SOMEPLAYERSTATE_MIN)), g.tag);
+			g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x80 + ((UINT)g.holder->stateID - eACTID_PLAYERINPUT_MIN)), g.tag);
 			HostLog("showing a player as character %d%s%s", want & 0xFF, want >> 16 ? " in a model of its own" : "", g.tag ? ", with a tag on their back" : "");
 			if (want >> 16) HostScreen("model theirs character=%d", want & 0xFF);   // for flows
 		}

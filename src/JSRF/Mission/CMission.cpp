@@ -1,5 +1,5 @@
 /* The mission and its script commands, the resource manager, the mission manager and its steps, the character select
-with its previews, and the mission effects (CMissionChild1/2/3). */
+with its previews, and the mission effects (CCanThrow/2/3). */
 
 #include <stdio.h>
 #include <string.h>
@@ -17,24 +17,23 @@ with its previews, and the mission effects (CMissionChild1/2/3). */
 extern "C" int HostDiscFileExists(const char * name);   // host/files.cpp
 #include "../Player/PlayerHelpers.hpp"
 #include "../Stage/CStage.hpp"  // CStage
-#include "../Effect/CSparks.hpp"  // StageObjectSpawn
+#include "../Stage/CTumblingStageObjects.hpp"  // StageObjectSpawn
 #include "../Hud/CMessageWindowManager.hpp"  // CMessageWindowManager
-#include "CMissionOverlay.hpp"  // eOVERLAY2
+#include "CMissionOverlay.hpp"  // eOVERLAY
 #include "../../MUSASHI/MMatrix.hpp"
-#include "../Sound/CVoiceQueue.hpp"
+#include "../Sound/CStageSoundQueue.hpp"
 #include "../Menu/CharacterGridMenu.hpp"  // MenuVertex
-#include "CGizaProgress_MAYBE.hpp"
+#include "CGizaModel.hpp"
 
-void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL alwaysFalse);
+void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL loadOnly);
 
 extern CQuadBatch * g_quadBatch;
 
 // Defined below
 void __cdecl ClearGameFlags();
-void __cdecl createMission(UINT chapter, UINT mssnDigits34, BOOL alwaysFalse);
+void __cdecl createNextMission(UINT chapter, UINT mssnDigits34, BOOL loadOnly);
 inline CMission * nextMission();
-struct MissionManagerChildEB;
-inline MissionManagerChildEB * actionManager();
+inline CStageObjectManager * stageObjectManager();
 UINT Random();
 
 #include "../../MUSASHI/CMGameGLFont.hpp"
@@ -48,23 +47,23 @@ float __fastcall vDot(D3DVECTOR * u, D3DVECTOR * v);
 void  __fastcall TransformVertex(float * out, float * v);
 void  __fastcall TransformNormal(float * out, float * v);
 void  __cdecl ShowWindowMenu(UINT ActID, int kind);
-int   __cdecl MenuSelection_MAYBE(UINT textOverlayID_MAYBE);
+int   __cdecl WindowMenuSelection(UINT windowID);
 void setMusic(int id, UINT mode);
 void setGarageMusic(int id);   // custom music may replace it (Sound/CTrtADXStreamManagerXbox.cpp)
 UINT GetMusicState();
 UINT GetJingleState();
-void  stopAdx1();
+void  StopJingle();
 void  showReconnectNMessage(UINT controllerId);
 BOOL  IsMessageBoxAbsent();
 int   GetWindowState(int kind);
 void  TurnPage(int kind);
 void MakeChoiceBox(int * answer, int * choice);
-void  setShowText(int kind, int iconCharacter, UINT charDelay, char * str, int canSkip);
-DWORD uncoveredPauseClosed_MAYBE();
+void  ShowTextMessage(int kind, int iconCharacter, UINT charDelay, char * str, int canSkip);
+DWORD IsMissionStartWindowClosed();
 void  EndAllEffects();
 extern CCarriedBall g_CarriedBall;
-void SetManagerKinds(UINT kinds, int on);
-void MakePauseWindow(int kind_MAYBE);
+void SetOverlayObjectFlags(UINT kinds, int on);
+void MakeMissionStartWindow(int kind);
 void __cdecl OpenBars(float frames);
 void __cdecl CloseBars(float frames);
 int  __cdecl IsWindowClearScreenGone(UINT ActID);
@@ -80,11 +79,11 @@ void  freeCurrentFile();
 void  ClearSoundSources();
 BOOL  SpawnMenuFromFlags(CActBase * lpParent, DWORD missionId);
 UINT  PlayerFlagCount(UINT playerIndex);
-void  Clear(UINT ActID, UINT clearType);
+void  ShowWindowClearScreen(UINT ActID, UINT clearType);
 void  SetFadeEndColour(DWORD packed, float fSpeed);
 void  SetFadeStartColour(DWORD packed);
-void __cdecl MakeWindowCounter(UINT ActID, int part, int count, int total, int extra_MAYBE);
-int   getSomeUnknownAllocated_0x6Field();
+void __cdecl MakeWindowCounter(UINT ActID, int part, int count, int total, int unused);
+int   IsFadeOver();
 void  CreateUncoveredPause(CActBase * lpParent);
 BOOL  IsReadPending();
 BOOL  FileCheck(enum eFILETYPE fileType, size_t id);
@@ -109,28 +108,29 @@ extern "C" int HostFrameState(char * out, int size) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL)
 		used += snprintf(out + used, size - used, "mission %x state %x return %x spawn %lx", (unsigned)mission->missionId, mission->nextSwitcherFunction,
-		                 mission->returnSwitcherFunction, (unsigned long)g_lpActMan->GetGlobal(eGLOBAL_SPAWNPOSINDEXALSO_MAYBE));
+		                 mission->returnSwitcherFunction, (unsigned long)g_lpActMan->GetGlobal(eGLOBAL_TAGSPAWNPOSINDEX));
 	CPlayer * p = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	if (p != NULL && used < size)
 		used += snprintf(out + used, size - used, "%splayer %.3f %.3f %.3f speed %.4f %.4f angles %d %d %d move %x ground %d cans %d tag %x/%d/%d rnd %08lX",
-		                 used ? "; " : "", p->position.x, p->position.y, p->position.z, p->speedForwards, p->someSpeed, (int)p->angleX, (int)p->angleY,
-		                 (int)p->angleZ, (unsigned)p->movementState, (int)p->onGround, (int)p->cans, (unsigned)p->tagQuery.tagID, (int)p->tagQuery.found,
+		                 used ? "; " : "", p->position.x, p->position.y, p->position.z, p->speedForwards, p->verticalSpeed, (int)p->angleX, (int)p->angleY,
+		                 (int)p->angleZ, (unsigned)p->movementState, (int)p->onGround, (int)p->cans, (unsigned)p->tagQuery.tagID, (int)p->tagQuery.atGraffitiStop,
 		                 (int)p->tagMenuShown, (unsigned long)g_dwRandom);
 	return used;
 }
-void  __cdecl SetPlayerOverlayFlag(CmdArg * args, int flag);
-void  __cdecl ScriptFade(CmdArg * args, int flag);
+void  __cdecl SetPlayerOverlay0(CmdArg * args, int flag);
+void  __cdecl SetScreenElement(CmdArg * args, int flag);
 void  EndWindow(int kind);
 void  playVoiceLine(UINT voiceLineId);
-void  playProfKClip(UINT clipID, UINT charID_MAYBE, UINT secondRow);
+BOOL  VoiceLinePlaying();
+void  playProfKClip(UINT clipID, UINT character, UINT flagsLeft);
 extern ePLAYERCHARID charIds[32];
 // Writes the flags a command sets when its condition holds
 #define WriteListenerFlags(cmd) g_SaveData.WriteStateFlags((DWORD *)(cmd)->header.writes.offset.p, (cmd)->header.writes.count)
-BOOL __cdecl getSomeController_MAYBE(UINT * out);
+BOOL __cdecl FindUnpluggedController(UINT * out);
 BOOL FindPressedController(UINT * out);
 UINT __cdecl TeamFlagCount(UINT team);
 
-BOOL someVecsDirectionCheck(D3DVECTOR * ref, D3DVECTOR * volume);
+BOOL IsInVolume(D3DVECTOR * ref, D3DVECTOR * volume);
 void TransformVolume(D3DVECTOR * out, D3DVECTOR * in);
 int xyToAngle(float x, float y);
 int AngleDiff(int a, int b);
@@ -140,9 +140,9 @@ float Approach(float a, float b, float step);
 // Address: 0x0004A910
 // Starts a mission: stores its chapter, digits and id, and clears the per-player globals and the mission's state
 // flags
-CMission::CMission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT chapter, UINT idDigits34, BOOL alwaysFalse)
+CMission::CMission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT chapter, UINT idDigits34, BOOL loadOnly)
 	: CActBase(lpParent, ActID, ActFlag) {
-	someCtorArg = alwaysFalse;
+	this->loadOnly = loadOnly;
 	this->chapter = chapter & 0xFFFF;
 	setupProgress = 0;
 	this->idDigits34 = idDigits34 & 0xFFFF;
@@ -164,8 +164,8 @@ CMission::CMission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT cha
 		profKModeSettings[i] = 0;
 		profKClipsPlayed[i] = 0;
 	}
-	actNodes = NULL;
-	actNodesTail = &actNodes;
+	carSets = NULL;
+	carSetsTail = &carSets;
 	portalsAllocated = NULL;
 	planeRegionsAllocated = NULL;
 	boxRegionListsAllocated = NULL;
@@ -204,30 +204,30 @@ CMission::CMission(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT cha
 	showTextPageFrames = 0;
 	showTextPageCountdown = 0;
 	currentShowText = NULL;
-	sequencingMode = 0;
-	showTextSequencingDelay = 0;
+	showTextSequencing = 0;
+	showTextDelay = 0;
 	nextImmediateCmdIndex = 0;
 	pendingWaitFrames = 0;
 	pendingWaitCmd = 0;
 	memset(&pauseOptions, 0, sizeof(pauseOptions));
 	keepStage = 0;
 	for (UINT i = 0; i < 32; i++) {
-		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CHARID_ALSO_MAYBE + i), 0xFFFFFFFF);
+		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CHARID_BASE + i), 0xFFFFFFFF);
 	}
-	lastFlagTeam = -1;
+	lastFlagsLeft = -1;
 	lastBallTeam = -1;
-	ballState_MAYBE = 0;
-	seatedCount = 0;
+	ballState = 0;
+	deadCount = 0;
 	musicIs10 = FALSE;
-	playerFieldsSet = 0;
-	playerFieldsFrames = 0;
+	inputsSkipped = 0;
+	inputSkipFrames = 0;
 	g_SaveData.ClearStateFlags(0);
 	activeController = 0;
 }
 
 // Address: 0x0004ABA0
 // Queues the mission bin read and goes to state 1
-void CMission::InitMssnBin() {
+void CMission::QueueMssnBin() {
 	if (!IsReadPending() && FileQueue(eFILETYPE_MISSIONBIN, missionId)) {
 		nextSwitcherFunction = 1;
 	}
@@ -235,7 +235,7 @@ void CMission::InitMssnBin() {
 
 // Address: 0x0004ABD0
 // Queues the mission data read and goes to state 4
-void CMission::InitMssnDat() {
+void CMission::QueueMssnDat() {
 	if (!IsReadPending() && FileQueue(eFILETYPE_MISSIONDAT, missionId)) {
 		nextSwitcherFunction = 4;
 	}
@@ -243,40 +243,40 @@ void CMission::InitMssnDat() {
 
 // Address: 0x0004AC00
 // Queues the mark file, or goes on if it's loaded
-void CMission::InitMark() {
-	if (FileCheck(eFILETYPE_MARKDEFAULT, layout->multipleControllers)) {
+void CMission::QueueMark() {
+	if (FileCheck(eFILETYPE_MARKDEFAULT, bin->multipleControllers)) {
 		nextSwitcherFunction = 7;
 		return;
 	}
-	if (!IsReadPending() && FileQueue(eFILETYPE_MARKDEFAULT, layout->multipleControllers)) {
+	if (!IsReadPending() && FileQueue(eFILETYPE_MARKDEFAULT, bin->multipleControllers)) {
 		nextSwitcherFunction = 6;
 	}
 }
 
 // Address: 0x0004AC50
 void CMission::WaitMark() {
-	if (FileCheck(eFILETYPE_MARKDEFAULT, layout->multipleControllers)) {
+	if (FileCheck(eFILETYPE_MARKDEFAULT, bin->multipleControllers)) {
 		nextSwitcherFunction = 7;
 	}
 }
 
 // Address: 0x0004AC80
-void CMission::InitStage1() {
-	if (!IsReadPending() && FileQueue(eFILETYPE_STAGE1, layout->stageId)) {
+void CMission::QueueStage1() {
+	if (!IsReadPending() && FileQueue(eFILETYPE_STAGE1, bin->stageId)) {
 		nextSwitcherFunction = 0xA;
 	}
 }
 
 // Address: 0x0004ACB0
-void CMission::InitStage2() {
-	if (!IsReadPending() && FileQueue(eFILETYPE_STAGE2, layout->stageId)) {
+void CMission::QueueStage2() {
+	if (!IsReadPending() && FileQueue(eFILETYPE_STAGE2, bin->stageId)) {
 		nextSwitcherFunction = 0xC;
 	}
 }
 
 // Address: 0x0004ACE0
 void CMission::WaitStage2() {
-	if (FileCheck(eFILETYPE_STAGE2, layout->stageId)) {
+	if (FileCheck(eFILETYPE_STAGE2, bin->stageId)) {
 		setupProgress = 2;
 		nextSwitcherFunction = 0xD;
 	}
@@ -284,13 +284,13 @@ void CMission::WaitStage2() {
 
 // Address: 0x0004AD10
 // Blocking command 0xE2, part 1: shows the menu overlay on the player's camera and pauses uncovered
-void CMission::blockingCmd0xE2_1() {
+void CMission::OpenWindowMenu() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			ShowWindowMenu(camera->textOverlayID_MAYBE, 4);
+			ShowWindowMenu(camera->windowID, 4);
 		}
 	}
 	g_lpActMan->setUncoveredPauseNextFrame(TRUE);
@@ -299,13 +299,13 @@ void CMission::blockingCmd0xE2_1() {
 
 // Address: 0x0004AD70
 // Blocking command 0xE2, part 2: stores the menu choice in the command's response slot, writes its flags and resumes
-void CMission::blockingCmd0xE2_2() {
+void CMission::WaitWindowMenuChoice() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			int choice = MenuSelection_MAYBE(camera->textOverlayID_MAYBE);
+			int choice = WindowMenuSelection(camera->windowID);
 			if (choice >= 0) {
 				yesNoResponses[currentBlockingCmd->args[0].i] = choice;
 				nextSwitcherFunction = returnSwitcherFunction;
@@ -319,9 +319,9 @@ void CMission::blockingCmd0xE2_2() {
 
 // Address: 0x0004AE00
 // Game over when the player is dead or lost (movement state 0x15 or 0x16), part 1: starts the music
-void CMission::gameOverIfDeadOrLost_1() {
+void CMission::StartGameOverMusic() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 		if (player != NULL) {
@@ -334,7 +334,7 @@ void CMission::gameOverIfDeadOrLost_1() {
 }
 
 // Address: 0x0004AE70
-void CMission::gameOverIfDeadOrLost_2() {
+void CMission::WaitGameOverMusic() {
 	if (GetMusicState() == 2) {
 		nextSwitcherFunction = 0x16;
 	}
@@ -342,15 +342,15 @@ void CMission::gameOverIfDeadOrLost_2() {
 
 // Address: 0x0004AE90
 // Reads the game over menu choice: 0 retries (state 0x63), 1 leaves (0x6B)
-void CMission::gameOverIfDeadOrLost_4() {
+void CMission::WaitGameOverChoice() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			int choice = MenuSelection_MAYBE(camera->textOverlayID_MAYBE);
+			int choice = WindowMenuSelection(camera->windowID);
 			if (choice >= 0) {
-				stopAdx1();
+				StopJingle();
 				g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p,
 					currentBlockingCmd->header.writes.count);
 				switch (choice) {
@@ -369,15 +369,15 @@ void CMission::gameOverIfDeadOrLost_4() {
 
 // Address: 0x0004AF30
 // Victory dance, part 1: sends the player to the command's end position, if it has one, and tells it to dance
-void CMission::victoryDance_1() {
+void CMission::SendToVictoryPlace() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
 		Cmd * cmd = currentBlockingCmd;
 		int player = cmd->args[0].i;
 		int index = cmd->args[1].i;
 		if (index >= 0) {
-			Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[index];
+			Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[index];
 			UINT type = coord->type;
 			BOOL hasEnd = type > COORDTYPE_START && type <= COORDTYPE_STARTDEST;
 			if (hasEnd) {
@@ -387,17 +387,17 @@ void CMission::victoryDance_1() {
 				state->setWillPlayVictoryDance(TRUE);
 			}
 		}
-		state->setSomethingTo1();
+		state->RequestVictoryAnimation();
 	}
 	nextSwitcherFunction = 0x19;
 }
 
 // Address: 0x0004AFC0
-void CMission::victoryDance_2() {
+void CMission::WaitVictoryPlace() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
-		if ((state->state == 0 || state->state == 6) && state->cutsceneActive_MAYBE == 0) {
+		if ((state->state == 0 || state->state == 6) && state->cutsceneActive == 0) {
 			nextSwitcherFunction = 0x1A;
 		}
 	}
@@ -405,7 +405,7 @@ void CMission::victoryDance_2() {
 
 // Address: 0x0004B010
 // Starts the victory music. musicIs10 records whether it's stream 10.
-void CMission::victoryDance_3() {
+void CMission::StartVictoryMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[4].i == 10);
 	setMusic(cmd->args[4].i, 0);
@@ -413,7 +413,7 @@ void CMission::victoryDance_3() {
 }
 
 // Address: 0x0004B050
-void CMission::victoryDance_4() {
+void CMission::WaitVictoryMusic() {
 	int playing;
 	if (musicIs10) {
 		playing = GetJingleState();
@@ -428,7 +428,7 @@ void CMission::victoryDance_4() {
 // Address: 0x0004B080
 void CMission::PauseForReconnect() {
 	g_lpActMan->setUncoveredPauseNextFrame(TRUE);
-	showReconnectNMessage(g_activeController_MAYBE);
+	showReconnectNMessage(g_activeController);
 	nextSwitcherFunction = 0x21;
 }
 
@@ -442,16 +442,16 @@ void CMission::EndReconnectPause() {
 
 // Address: 0x0004B0E0
 // Shows the command's text in the current language (text slot 1)
-void CMission::ShowCommandText() {
+void CMission::ShowTextWindow1() {
 	Cmd * cmd = currentBlockingCmd;
-	setShowText(1, cmd->args[7].i, cmd->args[8].i, cmd->args[g_Language.Get()].s, 0);
+	ShowTextMessage(1, cmd->args[7].i, cmd->args[8].i, cmd->args[g_Language.Get()].s, 0);
 	showText1PageCountdown = showText1PageFrames = 60;
 	g_lpActMan->setUncoveredPauseNextFrame(TRUE);
 	nextSwitcherFunction = 0x23;
 }
 
 // Address: 0x0004B140
-void CMission::UpdateCommandText() {
+void CMission::WaitTextWindow1() {
 	switch (GetWindowState(1)) {
 	case 3:
 		if (showText1PageFrames > 0) {
@@ -495,7 +495,7 @@ void CMission::FinishYesNoChoice1() {
 void CMission::ShowTextWindow0() {
 	Cmd * cmd = currentBlockingCmd;
 	yesNoResponses[0] = -1;
-	setShowText(0, cmd->args[7].i, cmd->args[8].i, cmd->args[g_Language.Get()].s, 0);
+	ShowTextMessage(0, cmd->args[7].i, cmd->args[8].i, cmd->args[g_Language.Get()].s, 0);
 	transmissionPageCountdown = transmissionPageFrames = 60;
 	g_lpActMan->setUncoveredPauseNextFrame(TRUE);
 	nextSwitcherFunction = 0x27;
@@ -546,7 +546,7 @@ void CMission::FinishYesNoChoice0() {
 void CMission::ShowTextWindow2() {
 	Cmd * cmd = currentBlockingCmd;
 	yesNoResponses[0] = -1;
-	setShowText(2, 0, cmd->args[7].i, cmd->args[g_Language.Get()].s, 0);
+	ShowTextMessage(2, 0, cmd->args[7].i, cmd->args[g_Language.Get()].s, 0);
 	showTextPageCountdown = showTextPageFrames = 60;
 	g_lpActMan->setUncoveredPauseNextFrame(TRUE);
 	nextSwitcherFunction = 0x2B;
@@ -610,20 +610,20 @@ void CMission::EndEffects() {
 }
 
 // Address: 0x0004B510
-void CMission::StartCountdown() {
+void CMission::StartRaceResultsDelay() {
 	frameCountdown = 180;
 	nextSwitcherFunction = 0x33;
 }
 
 // Address: 0x0004B530
-void CMission::WaitCountdown() {
+void CMission::WaitRaceResultsDelay() {
 	if (--frameCountdown == 0) {
 		nextSwitcherFunction = 0x34;
 	}
 }
 
 // Address: 0x0004B540
-void CMission::StartMusic() {
+void CMission::StartRaceResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[3].i == 10);
 	setMusic(cmd->args[3].i, 0x14);
@@ -631,7 +631,7 @@ void CMission::StartMusic() {
 }
 
 // Address: 0x0004B580
-void CMission::WaitForMusic() {
+void CMission::WaitRaceResultsMusic() {
 	int playing;
 	if (musicIs10) {
 		playing = GetJingleState();
@@ -647,7 +647,7 @@ void CMission::WaitForMusic() {
 // Creates the cop spawn view for the command's cop spawn camera (0x40 bytes each in the bin)
 void CMission::MakeCopSpawnView() {
 	copSpawnViewActID = createCopSpawnView(this,
-		&((CopSpawnData *)layout->copSpawnCameras.offset.p)[currentBlockingCmd->args[0].i]);
+		&((CopSpawnData *)bin->copSpawnCameras.offset.p)[currentBlockingCmd->args[0].i]);
 	nextSwitcherFunction = 0x39;
 }
 
@@ -658,8 +658,8 @@ void CMission::FadeToBlack() {
 }
 
 // Address: 0x0004B610
-void CMission::setPauseOpts_2() {
-	if (uncoveredPauseClosed_MAYBE()) {
+void CMission::WaitMissionStartWindow() {
+	if (IsMissionStartWindowClosed()) {
 		nextSwitcherFunction = returnSwitcherFunction;
 		Cmd * cmd = currentBlockingCmd;
 		g_SaveData.WriteStateFlags((DWORD *)cmd->header.writes.offset.p, cmd->header.writes.count);
@@ -673,8 +673,8 @@ void CMission::ShowRoboyMenu() {
 	g_SaveData.SetSpawnPosIndex(0);
 	g_lpTagManager.updateSaveDataTagState();
 	CmdArg overlay;
-	overlay.i = eOVERLAY2_ROBOYMENU;
-	showOverlay2(&overlay);
+	overlay.i = eOVERLAY_ROBOYMENU;
+	ScriptShowOverlay(&overlay);
 	nextSwitcherFunction = 0x41;
 }
 
@@ -688,7 +688,7 @@ void CMission::RankByFlags() {
 	UINT teamCount = 0;
 	UINT i, j;
 	for (i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_SOMEPLAYERSTATE_MIN + i));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_PLAYERINPUT_MIN + i));
 		if (state) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player) {
@@ -709,7 +709,7 @@ void CMission::RankByFlags() {
 		scores[i] = 0;
 	}
 	for (i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_SOMEPLAYERSTATE_MIN + i));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_PLAYERINPUT_MIN + i));
 		if (state) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player && player->movementState != 0x15) {
@@ -725,7 +725,7 @@ void CMission::RankByFlags() {
 		for (i = 0; i < 4; i++) {
 			UINT firstRank = rank;
 			best = -1;
-			for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+			for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 				if (state) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -748,7 +748,7 @@ void CMission::RankByFlags() {
 				ranked[used] = best;
 				used++;
 			}
-			for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+			for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 				if (state) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -765,30 +765,30 @@ void CMission::RankByFlags() {
 			}
 		}
 	}
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state && state->state == 0) {
 			if (g_lpActMan->GetAction(state->childActID)) {
 				UINT index = state->controllerIndex;
-				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-				SomePerPlayerObjMember * member = &perPlayer[index];
+				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+				PlayerStart * member = &perPlayer[index];
 				*member = child->perPlayer[index];
-				void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
+				void * path = &((BinPlayerPath *)bin->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
 				member->state = 4;
 				member->inputRecord = NULL;
 				member->path = path;
 				child->perPlayer[index] = *member;
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + index), member);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + index), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(205 + index), 1);
 			}
 		}
 	}
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 			if (camera) {
-				Clear(camera->textOverlayID_MAYBE, 0x11);
+				ShowWindowClearScreen(camera->windowID, 0x11);
 				break;
 			}
 		}
@@ -798,14 +798,14 @@ void CMission::RankByFlags() {
 }
 
 // Address: 0x0004B9D0
-void CMission::WaitCountdown2() {
+void CMission::WaitFlagResultsDelay() {
 	if (--frameCountdown == 0) {
 		nextSwitcherFunction = 0x44;
 	}
 }
 
 // Address: 0x0004B9E0
-void CMission::StartMusic2() {
+void CMission::StartFlagResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[3].i == 10);
 	setMusic(cmd->args[3].i, 0x14);
@@ -813,7 +813,7 @@ void CMission::StartMusic2() {
 }
 
 // Address: 0x0004BA20
-void CMission::WaitForMusic2() {
+void CMission::WaitFlagResultsMusic() {
 	int playing;
 	if (musicIs10) {
 		playing = GetJingleState();
@@ -826,14 +826,14 @@ void CMission::WaitForMusic2() {
 }
 
 // Address: 0x0004BA50
-void CMission::WaitCountdown3() {
+void CMission::WaitBallResultsDelay() {
 	if (--frameCountdown == 0) {
 		nextSwitcherFunction = 0x4A;
 	}
 }
 
 // Address: 0x0004BA60
-void CMission::StartMusic3() {
+void CMission::StartBallResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[3].i == 10);
 	setMusic(cmd->args[3].i, 0x14);
@@ -841,7 +841,7 @@ void CMission::StartMusic3() {
 }
 
 // Address: 0x0004BAA0
-void CMission::WaitForMusic3() {
+void CMission::WaitBallResultsMusic() {
 	int playing;
 	if (musicIs10) {
 		playing = GetJingleState();
@@ -854,7 +854,7 @@ void CMission::WaitForMusic3() {
 }
 
 // Address: 0x0004BAD0
-void CMission::StartMusic4() {
+void CMission::StartBackTagResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[2].i == 10);
 	setMusic(cmd->args[2].i, 0x14);
@@ -862,7 +862,7 @@ void CMission::StartMusic4() {
 }
 
 // Address: 0x0004BB10
-void CMission::WaitForMusic4() {
+void CMission::WaitBackTagResultsMusic() {
 	int playing;
 	if (musicIs10) {
 		playing = GetJingleState();
@@ -882,7 +882,7 @@ void CMission::RankByTags() {
 	UINT teamCount = 0;
 	UINT i, j;
 	for (i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_SOMEPLAYERSTATE_MIN + i));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_PLAYERINPUT_MIN + i));
 		if (state) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player) {
@@ -903,7 +903,7 @@ void CMission::RankByTags() {
 		scores[i] = 0;
 	}
 	for (i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_SOMEPLAYERSTATE_MIN + i));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_PLAYERINPUT_MIN + i));
 		if (state) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player && player->movementState != 0x15) {
@@ -919,7 +919,7 @@ void CMission::RankByTags() {
 		for (i = 0; i < 4; i++) {
 			UINT firstRank = rank;
 			best = -1;
-			for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+			for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 				if (state) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -942,7 +942,7 @@ void CMission::RankByTags() {
 				ranked[used] = best;
 				used++;
 			}
-			for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+			for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 				if (state) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -959,31 +959,31 @@ void CMission::RankByTags() {
 			}
 		}
 	}
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state && state->state == 0) {
 			if (g_lpActMan->GetAction(state->childActID)) {
 				UINT index = state->controllerIndex;
-				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-				SomePerPlayerObjMember * member = &perPlayer[index];
+				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+				PlayerStart * member = &perPlayer[index];
 				*member = child->perPlayer[index];
-				void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
+				void * path = &((BinPlayerPath *)bin->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
 				member->state = 4;
 				member->inputRecord = NULL;
 				member->path = path;
 				child->perPlayer[index] = *member;
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + index), member);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + index), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(205 + index), 1);
 			}
 		}
 	}
 	if (m_dwOnscreenTimerFrames == 0) {
-		for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+		for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 			if (state) {
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera) {
-					Clear(camera->textOverlayID_MAYBE, 0x10);
+					ShowWindowClearScreen(camera->windowID, 0x10);
 					break;
 				}
 			}
@@ -994,14 +994,14 @@ void CMission::RankByTags() {
 }
 
 // Address: 0x0004BE80
-void CMission::WaitCountdown4() {
+void CMission::WaitTagResultsDelay() {
 	if (--frameCountdown == 0) {
 		nextSwitcherFunction = 0x54;
 	}
 }
 
 // Address: 0x0004BE90
-void CMission::StartMusic5() {
+void CMission::StartTagResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[3].i == 10);
 	setMusic(cmd->args[3].i, 0x14);
@@ -1009,7 +1009,7 @@ void CMission::StartMusic5() {
 }
 
 // Address: 0x0004BED0
-void CMission::WaitForMusic5() {
+void CMission::WaitTagResultsMusic() {
 	int playing;
 	if (musicIs10) {
 		playing = GetJingleState();
@@ -1022,7 +1022,7 @@ void CMission::WaitForMusic5() {
 }
 
 // Address: 0x0004BF00
-void CMission::endTestRun_1() {
+void CMission::StartTestRunMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[2].i == 10);
 	setMusic(cmd->args[2].i, 0x14);
@@ -1030,7 +1030,7 @@ void CMission::endTestRun_1() {
 }
 
 // Address: 0x0004BF40
-void CMission::endTestRun_2() {
+void CMission::WaitTestRunMusic() {
 	int playing;
 	if (musicIs10) {
 		playing = GetJingleState();
@@ -1043,30 +1043,30 @@ void CMission::endTestRun_2() {
 }
 
 // Address: 0x0004BF70
-// End of a test run: copies player 0's block into includesPosAndAngles with state 0xA and the command's end position,
+// End of a test run: copies player 0's block into victoryStarts with state 0xA and the command's end position,
 // publishes it as global 0x6D and hands the onscreen timer to player 0
-void CMission::endTestRun_3() {
+void CMission::ShowTestRunClear() {
 	int coordIndex = currentBlockingCmd->args[0].i;
-	CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-	includesPosAndAngles = child->perPlayer[0];
+	CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+	victoryStarts[0] = child->perPlayer[0];
 	if (coordIndex >= 0) {
-		Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
-		SomePerPlayerObjMember * member = &includesPosAndAngles;
+		Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
+		PlayerStart * member = &victoryStarts[0];
 		member->state = 0xA;
-		vCopy(&member->startPosMaybe, &coord->startPos);
+		vCopy(&member->startPosition, &coord->startPos);
 		vCopy(&member->startAngleX, coord->startAngles);
 	}
-	g_lpActMan->SetGlobalPointer(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER, &includesPosAndAngles);
+	g_lpActMan->SetGlobalPointer(eGLOBAL_PLAYERSTART_BASE, victoryStarts);
 	g_lpActMan->SetGlobal(eGLOBAL_ENDPOS, 0);
-	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 	if (state != NULL) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 		if (player != NULL) {
-			player->m_dwSomeOnscreenTimerTimestamp_MAYBE = m_dwOnscreenTimerFrames;
+			player->finishTime = m_dwOnscreenTimerFrames;
 		}
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			Clear(camera->textOverlayID_MAYBE, currentBlockingCmd->args[1].i);
+			ShowWindowClearScreen(camera->windowID, currentBlockingCmd->args[1].i);
 		}
 	}
 	EndAllEffects();
@@ -1074,19 +1074,19 @@ void CMission::endTestRun_3() {
 }
 
 // Address: 0x0004C070
-void CMission::waitForSomePlayerState() {
+void CMission::WaitPlayerFree() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
-		if ((state->state == 0 || state->state == 6) && state->cutsceneActive_MAYBE == 0) {
+		if ((state->state == 0 || state->state == 6) && state->cutsceneActive == 0) {
 			nextSwitcherFunction = returnSwitcherFunction;
 		}
 	}
 }
 
 // Address: 0x0004C0C0
-void CMission::exitNextChapter_chap9() {
-	if (getSomeUnknownAllocated_0x6Field() && this != NULL) {
+void CMission::EndFinalChapterExit() {
+	if (IsFadeOver() && this != NULL) {
 		SetDelete(this);
 		SetDeleteChild(m_lpChild);
 	}
@@ -1125,7 +1125,7 @@ CMission::~CMission() {
 		freeCurrentFile();
 	}
 	FreeBinData();
-	g_stageRegions.setFirstMember(NULL);
+	g_stageRegions.SetVisuals(NULL);
 	CMissionObjectManager * child = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 	if (child != NULL) {
 		child->FreeSingletons();
@@ -1163,37 +1163,37 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 	// Address: 0x001FA0E0
 	static UINT g_profKModeSettings[13][4] = { { 0, 0, 0, 0 }, { 0x200, 0x3ff, 0, 0 }, { 0, 0xe0, 0, 0 }, { 0xa9, 0xe0, 0, 0 }, { 0x148, 0xe0, 0, 0 }, { 0xe, 0xe0, 0, 0 }, { 0x10, 0xe0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0x3908 }, { 0, 0, 0, 0x489 }, { 0, 0, 0, 0x268 }, { 0, 0, 0, 0x18 }, { 0, 0, 0, 0xe } };
 	if (loadBin != 0) {
-		layout = (MissionBin *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
-		HostMissionFile(this, layout, missionId);
-		NetDoorsMission(layout, missionId);
-		stageId = layout->stageId;
-		stageFile = FileGet(eFILETYPE_STAGE1, layout->stageId, 0, 0);
+		bin = (MissionBin *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
+		HostMissionFile(this, bin, missionId);
+		NetDoorsMission(bin, missionId);
+		stageId = bin->stageId;
+		stageFile = FileGet(eFILETYPE_STAGE1, bin->stageId, 0, 0);
 		NetDoorsStage((StageBin *)stageFile, missionId);
-		resources = (Resource *)operator new((layout->resources.count + 9) * sizeof(Resource));
+		resources = (Resource *)operator new((bin->resources.count + 9) * sizeof(Resource));
 		resourceCnt = 0;
-		for (UINT i = 0; i < layout->resources.count; i++) {
-			Resource * res = (Resource *)layout->resources.offset.p + i;
-			if (g_SaveData.CheckFlagConditions((DWORD *)res->conditions.offset.p, ((Resource *)layout->resources.offset.p)[i].conditions.count)) {
-				res = (Resource *)layout->resources.offset.p + i;
+		for (UINT i = 0; i < bin->resources.count; i++) {
+			Resource * res = (Resource *)bin->resources.offset.p + i;
+			if (g_SaveData.CheckFlagConditions((DWORD *)res->conditions.offset.p, ((Resource *)bin->resources.offset.p)[i].conditions.count)) {
+				res = (Resource *)bin->resources.offset.p + i;
 				BOOL unlocked = TRUE;
 				if (res->resType == 2 && (res->dwResId & 0x80000000) != 0 && res->dwResId != 0xFFFFFFFF) {
 					unlocked = g_SaveData.IsCharacterUnlocked((ePLAYERCHARID)(res->dwResId & 0xFF));
 				}
 				if (unlocked) {
-					if (((Resource *)layout->resources.offset.p)[i].resType == 2 && ((Resource *)layout->resources.offset.p)[i].dwResId == 0xFFFFFFFF) {
+					if (((Resource *)bin->resources.offset.p)[i].resType == 2 && ((Resource *)bin->resources.offset.p)[i].dwResId == 0xFFFFFFFF) {
 						ePLAYERCHARID chars[9];
-						UINT n = populateSomeCharIdArray(chars);
+						UINT n = CollectNearbyCharacters(chars);
 						for (UINT k = 0; k < n; k++) {
 							resources[resourceCnt].resType = (eRESTYPE)2;
 							resources[resourceCnt].dwResId = chars[k];
 							resourceCnt++;
 						}
 					} else {
-						resources[resourceCnt].resType = ((Resource *)layout->resources.offset.p)[i].resType;
-						resources[resourceCnt].dwResId = ((Resource *)layout->resources.offset.p + i)->dwResId & 0xFFFF;
+						resources[resourceCnt].resType = ((Resource *)bin->resources.offset.p)[i].resType;
+						resources[resourceCnt].dwResId = ((Resource *)bin->resources.offset.p + i)->dwResId & 0xFFFF;
 						resourceCnt++;
 					}
-					Resource * done = (Resource *)layout->resources.offset.p + i;
+					Resource * done = (Resource *)bin->resources.offset.p + i;
 					g_SaveData.WriteStateFlags((DWORD *)done->writes.offset.p, done->writes.count);
 				}
 			}
@@ -1204,115 +1204,115 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 		setupProgress = 3;
 		nextSwitcherFunction = 0xE;
 		SetGameFlags();
-		SetManagerKinds(~layout->missionFlags[1], 0);
-		SetManagerKinds(layout->missionFlags[1], 1);
+		SetOverlayObjectFlags(~bin->missionFlags[1], 0);
+		SetOverlayObjectFlags(bin->missionFlags[1], 1);
 		void * table;
-		if (layout->portals_MAYBE.count > 0) {
-			table = operator new(layout->portals_MAYBE.count * sizeof(*portalsAllocated));
+		if (bin->portals.count > 0) {
+			table = operator new(bin->portals.count * sizeof(*portalsAllocated));
 			portalsAllocated = (Portal * __ptr32 *)table;
-			memset(table, 0, layout->portals_MAYBE.count * sizeof(*portalsAllocated));
-			for (UINT i = 0; i < layout->portals_MAYBE.count; i++) {
-				portalsAllocated[i] = g_PortalManager.AddPortal(&((RaceSectionSource *)layout->portals_MAYBE.offset.p)[i],
-					&((RaceSectionSource *)layout->portals_MAYBE.offset.p)[i].position);
+			memset(table, 0, bin->portals.count * sizeof(*portalsAllocated));
+			for (UINT i = 0; i < bin->portals.count; i++) {
+				portalsAllocated[i] = g_PortalManager.AddPortal(&((RaceSectionSource *)bin->portals.offset.p)[i],
+					&((RaceSectionSource *)bin->portals.offset.p)[i].position);
 			}
 		}
-		if (layout->planeRegions.count > 0) {
-			table = operator new(layout->planeRegions.count * sizeof(*planeRegionsAllocated));
+		if (bin->planeRegions.count > 0) {
+			table = operator new(bin->planeRegions.count * sizeof(*planeRegionsAllocated));
 			planeRegionsAllocated = (PlaneRegion * __ptr32 *)table;
-			memset(table, 0, layout->planeRegions.count * sizeof(*planeRegionsAllocated));
+			memset(table, 0, bin->planeRegions.count * sizeof(*planeRegionsAllocated));
 		}
-		if (layout->boxRegionLists.count > 0) {
-			table = operator new(layout->boxRegionLists.count * sizeof(*boxRegionListsAllocated));
+		if (bin->boxRegionLists.count > 0) {
+			table = operator new(bin->boxRegionLists.count * sizeof(*boxRegionListsAllocated));
 			boxRegionListsAllocated = (BoxArea * __ptr32 *)table;
-			memset(table, 0, layout->boxRegionLists.count * sizeof(*boxRegionListsAllocated));
+			memset(table, 0, bin->boxRegionLists.count * sizeof(*boxRegionListsAllocated));
 		}
-		if (layout->exitNameRegions.count > 0) {
-			table = operator new(layout->exitNameRegions.count * sizeof(*exitNameRegionsAllocated));
+		if (bin->exitNameRegions.count > 0) {
+			table = operator new(bin->exitNameRegions.count * sizeof(*exitNameRegionsAllocated));
 			exitNameRegionsAllocated = (void * __ptr32 *)table;
-			memset(table, 0, layout->exitNameRegions.count * sizeof(*exitNameRegionsAllocated));
+			memset(table, 0, bin->exitNameRegions.count * sizeof(*exitNameRegionsAllocated));
 		}
-		if (layout->racePathLists.count > 0) {
-			table = operator new(layout->racePathLists.count * sizeof(*racePathListsAllocated));
+		if (bin->racePathLists.count > 0) {
+			table = operator new(bin->racePathLists.count * sizeof(*racePathListsAllocated));
 			racePathListsAllocated = (RacePath * __ptr32 *)table;
-			memset(table, 0, layout->racePathLists.count * sizeof(*racePathListsAllocated));
+			memset(table, 0, bin->racePathLists.count * sizeof(*racePathListsAllocated));
 		}
-		if (layout->cameraRegions.count > 0) {
-			table = operator new(layout->cameraRegions.count * sizeof(*cameraRegionsAllocated));
+		if (bin->cameraRegions.count > 0) {
+			table = operator new(bin->cameraRegions.count * sizeof(*cameraRegionsAllocated));
 			cameraRegionsAllocated = (CameraRegion * __ptr32 *)table;
-			memset(table, 0, layout->cameraRegions.count * sizeof(*cameraRegionsAllocated));
+			memset(table, 0, bin->cameraRegions.count * sizeof(*cameraRegionsAllocated));
 		}
-		if (layout->deathWarps.count > 0) {
-			table = operator new(layout->deathWarps.count * sizeof(*deathWarpsAllocated));
+		if (bin->deathWarps.count > 0) {
+			table = operator new(bin->deathWarps.count * sizeof(*deathWarpsAllocated));
 			deathWarpsAllocated = (DeathWarp * __ptr32 *)table;
-			memset(table, 0, layout->deathWarps.count * sizeof(*deathWarpsAllocated));
+			memset(table, 0, bin->deathWarps.count * sizeof(*deathWarpsAllocated));
 		}
-		if (layout->teleporters.count > 0) {
-			table = operator new(layout->teleporters.count * sizeof(*teleportersAllocated));
+		if (bin->teleporters.count > 0) {
+			table = operator new(bin->teleporters.count * sizeof(*teleportersAllocated));
 			teleportersAllocated = (Teleporter * __ptr32 *)table;
-			memset(table, 0, layout->teleporters.count * sizeof(*teleportersAllocated));
+			memset(table, 0, bin->teleporters.count * sizeof(*teleportersAllocated));
 		}
-		if (layout->challengeRegionLists.count != 0) {
-			table = operator new(layout->challengeRegionLists.count * sizeof(*challengeRegionListsAllocated));
+		if (bin->challengeRegionLists.count != 0) {
+			table = operator new(bin->challengeRegionLists.count * sizeof(*challengeRegionListsAllocated));
 			challengeRegionListsAllocated = (ChallengeRegion * __ptr32 *)table;
-			memset(table, 0, layout->challengeRegionLists.count * sizeof(*challengeRegionListsAllocated));
+			memset(table, 0, bin->challengeRegionLists.count * sizeof(*challengeRegionListsAllocated));
 		}
-		if (layout->enemyGroupLists_MAYBE.count != 0) {
-			table = operator new(layout->enemyGroupLists_MAYBE.count * sizeof(ActIdList));
+		if (bin->enemyGroupLists.count != 0) {
+			table = operator new(bin->enemyGroupLists.count * sizeof(ActIdList));
 			enemyGroupListsAllocated = (ActIdList *)table;
-			memset(table, 0, layout->enemyGroupLists_MAYBE.count * sizeof(ActIdList));
+			memset(table, 0, bin->enemyGroupLists.count * sizeof(ActIdList));
 		}
-		if (layout->objectLists.count != 0) {
-			table = operator new(layout->objectLists.count * sizeof(ActIdList));
+		if (bin->objectLists.count != 0) {
+			table = operator new(bin->objectLists.count * sizeof(ActIdList));
 			objectListsAllocated = (ActIdList *)table;
-			memset(table, 0, layout->objectLists.count * sizeof(ActIdList));
+			memset(table, 0, bin->objectLists.count * sizeof(ActIdList));
 		}
-		if (layout->stationaryCarsLists.count != 0) {
-			table = operator new(layout->stationaryCarsLists.count * sizeof(ActIdList));
+		if (bin->stationaryCarsLists.count != 0) {
+			table = operator new(bin->stationaryCarsLists.count * sizeof(ActIdList));
 			stationaryCarsListsAllocated = (ActIdList *)table;
-			memset(table, 0, layout->stationaryCarsLists.count * sizeof(ActIdList));
+			memset(table, 0, bin->stationaryCarsLists.count * sizeof(ActIdList));
 		}
-		if (layout->pickupLists.count != 0) {
-			table = operator new(layout->pickupLists.count * sizeof(DWORD));
+		if (bin->pickupLists.count != 0) {
+			table = operator new(bin->pickupLists.count * sizeof(DWORD));
 			pickupListsAllocated = (DWORD *)table;
-			memset(table, 0, layout->pickupLists.count * sizeof(DWORD));
+			memset(table, 0, bin->pickupLists.count * sizeof(DWORD));
 		}
-		if (layout->graffitiSouls.count != 0) {
-			table = operator new(layout->graffitiSouls.count * sizeof(DWORD));
+		if (bin->graffitiSouls.count != 0) {
+			table = operator new(bin->graffitiSouls.count * sizeof(DWORD));
 			graffitiSoulsAllocated = (DWORD *)table;
-			memset(table, 0, layout->graffitiSouls.count * sizeof(DWORD));
+			memset(table, 0, bin->graffitiSouls.count * sizeof(DWORD));
 		}
-		if (layout->tagLists.count != 0) {
-			table = operator new(layout->tagLists.count * sizeof(eACTID));
+		if (bin->tagLists.count != 0) {
+			table = operator new(bin->tagLists.count * sizeof(eACTID));
 			tagListActIDs = (eACTID *)table;
-			memset(table, 0, layout->tagLists.count * sizeof(eACTID));
+			memset(table, 0, bin->tagLists.count * sizeof(eACTID));
 		}
-		if (layout->talkCharacters.count != 0) {
-			table = operator new(layout->talkCharacters.count * sizeof(eACTID));
+		if (bin->talkCharacters.count != 0) {
+			table = operator new(bin->talkCharacters.count * sizeof(eACTID));
 			talkCharactersAllocated = (eACTID *)table;
-			memset(table, 0, layout->talkCharacters.count * sizeof(eACTID));
+			memset(table, 0, bin->talkCharacters.count * sizeof(eACTID));
 		}
-		if (layout->pedestrianLists.count != 0) {
-			table = operator new(layout->pedestrianLists.count * sizeof(DWORD));
+		if (bin->pedestrianLists.count != 0) {
+			table = operator new(bin->pedestrianLists.count * sizeof(DWORD));
 			pedestrianListsAllocated = (DWORD *)table;
-			memset(table, 0, layout->pedestrianLists.count * sizeof(DWORD));
+			memset(table, 0, bin->pedestrianLists.count * sizeof(DWORD));
 		}
-		if (layout->mysteryTapes.count != 0) {
-			table = operator new(layout->mysteryTapes.count * sizeof(DWORD));
+		if (bin->mysteryTapes.count != 0) {
+			table = operator new(bin->mysteryTapes.count * sizeof(DWORD));
 			mysteryTapesAllocated = (DWORD *)table;
-			memset(table, 0, layout->mysteryTapes.count * sizeof(DWORD));
+			memset(table, 0, bin->mysteryTapes.count * sizeof(DWORD));
 		}
-		g_lpActMan->SetGlobal((eGLOBAL)0x19F, layout->global19FValue_MAYBE);
-		g_lpActMan->SetGlobal(eGLOBAL_EXITMISSION_MAYBE, 0);
-		((StageBin *)stageFile)->SetExtraTextures();
+		g_lpActMan->SetGlobal((eGLOBAL)0x19F, bin->pickupRespawnSeconds);
+		g_lpActMan->SetGlobal(eGLOBAL_RESTARTMISSION, 0);
+		((StageBin *)stageFile)->SetKeyHandles();
 		g_CarriedBall.Reset();
 		new CStageObjectManager(this, eACTID_STAGEOBJECTMANAGER, (eACTFLAG)0, -1);
 		UINT * dst = profKModeSettings;
-		dst[0] = g_profKModeSettings[layout->professorKMode][0];
-		dst[1] = g_profKModeSettings[layout->professorKMode][1];
-		dst[2] = g_profKModeSettings[layout->professorKMode][2];
-		dst[3] = g_profKModeSettings[layout->professorKMode][3];
-		charIdsInPlayCnt = 0;
-		TearDown();
+		dst[0] = g_profKModeSettings[bin->professorKMode][0];
+		dst[1] = g_profKModeSettings[bin->professorKMode][1];
+		dst[2] = g_profKModeSettings[bin->professorKMode][2];
+		dst[3] = g_profKModeSettings[bin->professorKMode][3];
+		winningTeamCount = 0;
+		CreateStage();
 		SetFadeEndColour(0, (1.0f / 60.0f));
 		g_lpActMan->SetGlobal((eGLOBAL)10, 0);
 	}
@@ -1322,27 +1322,27 @@ UINT CMission::setupFromBin(BOOL loadBin) {
 // Address: 0x00051FC0
 // Runs the current state, then draws the texts
 void CMission::Exec0Default() {
-	playerFieldsSet = 0;
-	if (playerFieldsFrames > 0) {
-		setManyPlayerStateFieldsToOne();
-		playerFieldsFrames--;
+	inputsSkipped = 0;
+	if (inputSkipFrames > 0) {
+		SkipPlayerInputs();
+		inputSkipFrames--;
 	}
 	if (nextSwitcherFunction < 0x77) {
 		SwitcherMethod method = fMissionDefaultMethods[nextSwitcherFunction];
 		if (method != NULL) {
 			(this->*method)();
 		}
-		DrawTextForFrame();
+		UpdateScriptTexts();
 	}
 }
 
 // Address: 0x00052010
 // Runs the current state without drawing the texts
 void CMission::Exec0Event() {
-	playerFieldsSet = 0;
-	if (playerFieldsFrames > 0) {
-		setManyPlayerStateFieldsToOne();
-		playerFieldsFrames--;
+	inputsSkipped = 0;
+	if (inputSkipFrames > 0) {
+		SkipPlayerInputs();
+		inputSkipFrames--;
 	}
 	if (nextSwitcherFunction < 0x77) {
 		SwitcherMethod method = fMissionEventMethods[nextSwitcherFunction];
@@ -1354,10 +1354,10 @@ void CMission::Exec0Event() {
 
 // Address: 0x00052050
 void CMission::Exec0CoveredPause() {
-	playerFieldsSet = 0;
-	if (playerFieldsFrames > 0) {
-		setManyPlayerStateFieldsToOne();
-		playerFieldsFrames--;
+	inputsSkipped = 0;
+	if (inputSkipFrames > 0) {
+		SkipPlayerInputs();
+		inputSkipFrames--;
 	}
 	if (nextSwitcherFunction < 0x77) {
 		SwitcherMethod method = fMissionCoveredPauseMethods[nextSwitcherFunction];
@@ -1369,10 +1369,10 @@ void CMission::Exec0CoveredPause() {
 
 // Address: 0x00052090
 void CMission::Exec0UncoveredPause() {
-	playerFieldsSet = 0;
-	if (playerFieldsFrames > 0) {
-		setManyPlayerStateFieldsToOne();
-		playerFieldsFrames--;
+	inputsSkipped = 0;
+	if (inputSkipFrames > 0) {
+		SkipPlayerInputs();
+		inputSkipFrames--;
 	}
 	if (nextSwitcherFunction < 0x77) {
 		SwitcherMethod method = fMissionUncoveredPauseMethods[nextSwitcherFunction];
@@ -1383,16 +1383,16 @@ void CMission::Exec0UncoveredPause() {
 }
 
 // Address: 0x000520D0
-// State 1: once the mission bin is loaded, registers it and goes to state 3, or 2 if someCtorArg is set
+// State 1: once the mission bin is loaded, registers it and goes to state 3, or 2 if loadOnly is set
 void CMission::WaitMssnBin() {
 	if (FileCheck(eFILETYPE_MISSIONBIN, missionId)) {
-		g_ResourceManager.CreateResource((eRESTYPE)0, missionId);
-		layout = (MissionBin *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
-		HostMissionFile(this, layout, missionId);
-		NetDoorsMission(layout, missionId);
-		stageId = layout->stageId;
+		g_ResourceManager.RegisterResource((eRESTYPE)0, missionId);
+		bin = (MissionBin *)FileGet(eFILETYPE_MISSIONBIN, missionId, 0, 0);
+		HostMissionFile(this, bin, missionId);
+		NetDoorsMission(bin, missionId);
+		stageId = bin->stageId;
 		setupProgress = 1;
-		nextSwitcherFunction = (someCtorArg != 0) ? 2 : 3;
+		nextSwitcherFunction = (loadOnly != 0) ? 2 : 3;
 	}
 }
 
@@ -1400,7 +1400,7 @@ void CMission::WaitMssnBin() {
 // State 4: registers the mission data once it's loaded
 void CMission::WaitMssnDat() {
 	if (FileCheck(eFILETYPE_MISSIONDAT, missionId)) {
-		g_ResourceManager.CreateResource((eRESTYPE)0x1D, missionId);
+		g_ResourceManager.RegisterResource((eRESTYPE)0x1D, missionId);
 		nextSwitcherFunction = 5;
 	}
 }
@@ -1408,31 +1408,31 @@ void CMission::WaitMssnDat() {
 // Address: 0x000521B0
 // State 7: lists the bin's resources, as setupFromBin does, for the resource manager
 void CMission::ReadResourceList() {
-	resources = (Resource *)operator new((layout->resources.count + 9) * sizeof(Resource));
+	resources = (Resource *)operator new((bin->resources.count + 9) * sizeof(Resource));
 	resourceCnt = 0;
-	for (UINT i = 0; i < layout->resources.count; i++) {
-		Resource * res = (Resource *)layout->resources.offset.p + i;
-		if (g_SaveData.CheckFlagConditions((DWORD *)res->conditions.offset.p, ((Resource *)layout->resources.offset.p)[i].conditions.count)) {
-			res = (Resource *)layout->resources.offset.p + i;
+	for (UINT i = 0; i < bin->resources.count; i++) {
+		Resource * res = (Resource *)bin->resources.offset.p + i;
+		if (g_SaveData.CheckFlagConditions((DWORD *)res->conditions.offset.p, ((Resource *)bin->resources.offset.p)[i].conditions.count)) {
+			res = (Resource *)bin->resources.offset.p + i;
 			BOOL unlocked = TRUE;
 			if (res->resType == 2 && (res->dwResId & 0x80000000) != 0 && res->dwResId != 0xFFFFFFFF) {
 				unlocked = g_SaveData.IsCharacterUnlocked((ePLAYERCHARID)(res->dwResId & 0xFF));
 			}
 			if (unlocked) {
-				if (((Resource *)layout->resources.offset.p)[i].resType == 2 && ((Resource *)layout->resources.offset.p)[i].dwResId == 0xFFFFFFFF) {
+				if (((Resource *)bin->resources.offset.p)[i].resType == 2 && ((Resource *)bin->resources.offset.p)[i].dwResId == 0xFFFFFFFF) {
 					ePLAYERCHARID chars[9];
-					UINT n = populateSomeCharIdArray(chars);
+					UINT n = CollectNearbyCharacters(chars);
 					for (UINT k = 0; k < n; k++) {
 						resources[resourceCnt].resType = (eRESTYPE)2;
 						resources[resourceCnt].dwResId = chars[k];
 						resourceCnt++;
 					}
 				} else {
-					resources[resourceCnt].resType = ((Resource *)layout->resources.offset.p)[i].resType;
-					resources[resourceCnt].dwResId = ((Resource *)layout->resources.offset.p + i)->dwResId & 0xFFFF;
+					resources[resourceCnt].resType = ((Resource *)bin->resources.offset.p)[i].resType;
+					resources[resourceCnt].dwResId = ((Resource *)bin->resources.offset.p + i)->dwResId & 0xFFFF;
 					resourceCnt++;
 				}
-				Resource * done = (Resource *)layout->resources.offset.p + i;
+				Resource * done = (Resource *)bin->resources.offset.p + i;
 				g_SaveData.WriteStateFlags((DWORD *)done->writes.offset.p, done->writes.count);
 			}
 		}
@@ -1451,7 +1451,7 @@ void CMission::LoadResources() {
 		if (FileCheck((eFILETYPE)resources[resourcePendingIndex].resType, resources[resourcePendingIndex].dwResId)) {
 			DWORD id = resources[resourcePendingIndex].dwResId;
 			eRESTYPE type = resources[resourcePendingIndex].resType;
-			g_ResourceManager.CreateResource(type, id);
+			g_ResourceManager.RegisterResource(type, id);
 			resourcePendingIndex++;
 			resourceLoading = 0;
 		}
@@ -1487,9 +1487,9 @@ void CMission::LoadResources() {
 // Address: 0x00052460
 // State 10: registers the stage file once it's loaded
 void CMission::WaitStage1() {
-	if (FileCheck(eFILETYPE_STAGE1, layout->stageId)) {
-		g_ResourceManager.CreateResource((eRESTYPE)3, layout->stageId);
-		stageFile = FileGet(eFILETYPE_STAGE1, layout->stageId, 0, 0);
+	if (FileCheck(eFILETYPE_STAGE1, bin->stageId)) {
+		g_ResourceManager.RegisterResource((eRESTYPE)3, bin->stageId);
+		stageFile = FileGet(eFILETYPE_STAGE1, bin->stageId, 0, 0);
 		NetDoorsStage((StageBin *)stageFile, missionId);
 		nextSwitcherFunction = 0xB;
 	}
@@ -1497,88 +1497,88 @@ void CMission::WaitStage1() {
 
 // Address: 0x000524E0
 // Plays the command's event (id 0x1DDB) and waits for it in state 0x13
-void CMission::playEvent_1() {
+void CMission::StartEvent() {
 	new Event(this, eACTID_EVENT, (eACTFLAG)0x20, currentBlockingCmd->args[0].i);
-	setManyPlayerStateFieldsToOne();
+	SkipPlayerInputs();
 	nextSwitcherFunction = 0x13;
 }
 
 // Address: 0x00052560
 // The event is over: writes the command's flags, frees the event file and returns to the saved state
-void CMission::playEvent_2() {
+void CMission::EndEvent() {
 	g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p, currentBlockingCmd->header.writes.count);
 	g_ResourceManager.FreeResource((eRESTYPE)9, currentBlockingCmd->args[0].i);
-	setManyPlayerStateFieldsToOne();
+	SkipPlayerInputs();
 	nextSwitcherFunction = returnSwitcherFunction;
 }
 
 // Address: 0x000525B0
 // Game over screen: hands the timer to the player, shows the overlay and drops the mission's actions (state 0x17)
-void CMission::gameOverIfDeadOrLost_3() {
+void CMission::ShowGameOverMenu() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 		if (player != NULL) {
-			player->m_dwSomeOnscreenTimerTimestamp_MAYBE = m_dwOnscreenTimerFrames;
+			player->finishTime = m_dwOnscreenTimerFrames;
 		}
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			ShowWindowMenu(camera->textOverlayID_MAYBE, currentBlockingCmd->args[1].i);
+			ShowWindowMenu(camera->windowID, currentBlockingCmd->args[1].i);
 		}
 	}
 	FreeBinData();
 	EndAllEffects();
-	setDeleteSomePlayerStates();
+	DeleteOtherPlayers();
 	nextSwitcherFunction = 0x17;
 }
 
 // Address: 0x00052640
 // Victory dance, last step: gives the player the destination in argument 1 and the onscreen timer, and shows the
 // overlay
-void CMission::victoryDance_5() {
+void CMission::StartVictoryDance() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
 		int coordIndex = currentBlockingCmd->args[1].i;
 		int slot = currentBlockingCmd->args[0].i;
-		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &includesPosAndAngles + slot;
+		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &victoryStarts[slot];
 		*member = child->perPlayer[slot];
 		if (coordIndex >= 0) {
-			Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+			Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 			member->state = 0xA;
-			vCopy(&member->startPosMaybe, &coord->startPos);
+			vCopy(&member->startPosition, &coord->startPos);
 			vCopy(&member->startAngleX, coord->startAngles);
 		}
-		g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
+		g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 		if (player != NULL) {
-			player->m_dwSomeOnscreenTimerTimestamp_MAYBE = m_dwOnscreenTimerFrames;
+			player->finishTime = m_dwOnscreenTimerFrames;
 		}
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			Clear(camera->textOverlayID_MAYBE, currentBlockingCmd->args[2].i);
+			ShowWindowClearScreen(camera->windowID, currentBlockingCmd->args[2].i);
 		}
 	}
 	EndAllEffects();
-	setDeleteSomePlayerStates();
+	DeleteOtherPlayers();
 	nextSwitcherFunction = 0x1d;
 }
 
 // Address: 0x00052780
 // Talk event, step 1: resets globals 0x193-0x197, turns the first player and the talk character to each other and
 // starts the event (id 0x1DDE). Waits in state 0x1F.
-void CMission::playTalkEvent_1() {
+void CMission::StartTalkEvent() {
 	ClearGameFlags();
-	SetManagerKinds(0xFFFFFFFF, 0);
+	SetOverlayObjectFlags(0xFFFFFFFF, 0);
 	g_lpActMan->SetGlobal((eGLOBAL)0x193, 0xFFFFFFFF);
 	g_lpActMan->SetGlobal((eGLOBAL)0x194, 0xFFFFFFFF);
 	g_lpActMan->SetGlobal((eGLOBAL)0x195, 0xFFFFFFFF);
 	g_lpActMan->SetGlobal((eGLOBAL)0x196, 0xFFFFFFFF);
 	g_lpActMan->SetGlobal((eGLOBAL)0x197, 0);
-	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 	if (state != NULL) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 		if (player != NULL) {
@@ -1590,27 +1590,27 @@ void CMission::playTalkEvent_1() {
 		}
 		D3DVECTOR translation;
 		PushMatrix();
-		LoadMatrix((float *)((TalkCharacter *)layout->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].matrix);
+		LoadMatrix((float *)((TalkCharacter *)bin->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].matrix);
 		TransformVertex(&translation.x, NULL);
 		PopMatrix();
 		state->TurnTowards(&translation, 7, 0);
 	}
 	new CTalkEvent(this, eACTID_TALKEVENT, (eACTFLAG)0x10, currentBlockingCmd->args[0].i,
-		((TalkCharacter *)layout->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].event,
-		(float *)((TalkCharacter *)layout->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].matrix,
+		((TalkCharacter *)bin->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].event,
+		(float *)((TalkCharacter *)bin->talkCharacters.offset.p)[currentBlockingCmd->args[1].i].matrix,
 		yesNoResponses);
 	OpenBars(0);
-	setManyPlayerStateFieldsToOne();
-	playerFieldsFrames = 2;
+	SkipPlayerInputs();
+	inputSkipFrames = 2;
 	nextSwitcherFunction = 0x1F;
 }
 
 // Address: 0x00052950
 // Talk event, step 2: goes to state 0x20 if a player's pad is gone, or ends the talk once the event is gone
-void CMission::playTalkEvent_2() {
+void CMission::WaitTalkEvent() {
 	UINT controller;
-	if (getSomeController_MAYBE(&controller) && playerFieldsSet == 0) {
-		g_activeController_MAYBE = controller;
+	if (FindUnpluggedController(&controller) && inputsSkipped == 0) {
+		g_activeController = controller;
 		nextSwitcherFunction = 0x20;
 		return;
 	}
@@ -1622,15 +1622,15 @@ void CMission::playTalkEvent_2() {
 		if (talk != NULL) {
 			talk->StopTalk();
 		}
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 		if (state != NULL) {
 			state->ResetState();
 		}
 		SetGameFlags();
-		SetManagerKinds(~layout->missionFlags[1], 0);
-		SetManagerKinds(layout->missionFlags[1], 1);
-		setManyPlayerStateFieldsToOne();
-		playerFieldsFrames = 1;
+		SetOverlayObjectFlags(~bin->missionFlags[1], 0);
+		SetOverlayObjectFlags(bin->missionFlags[1], 1);
+		SkipPlayerInputs();
+		inputSkipFrames = 1;
 		CloseBars(0);
 	}
 }
@@ -1638,8 +1638,8 @@ void CMission::playTalkEvent_2() {
 // Address: 0x00052A50
 // Results, step 1: players whose team is in play get the destination in argument 0 and the win overlay. The others go
 // to state 0xC and their overlay is answered.
-void CMission::ResultsStep1() {
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+void CMission::ShowRaceResults() {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1650,33 +1650,33 @@ void CMission::ResultsStep1() {
 		}
 		if (state->state == 0xB) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
-			if (camera != NULL && MenuSelection_MAYBE(camera->textOverlayID_MAYBE) >= 0) {
-				ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+			if (camera != NULL && WindowMenuSelection(camera->windowID) >= 0) {
+				ShowWindowMenu(camera->windowID, 8);
 			}
 		} else {
-			if (charInPlay((UINT)player->team)) {
+			if (IsWinningTeam((UINT)player->team)) {
 				int coordIndex = currentBlockingCmd->args[0].i;
 				int slot = state->controllerIndex;
-				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-				SomePerPlayerObjMember * member = &includesPosAndAngles + slot;
+				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+				PlayerStart * member = &victoryStarts[slot];
 				*member = child->perPlayer[slot];
 				if (coordIndex >= 0) {
-					Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
-					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startPosition, &coord->startPos);
 					vCopy(&member->startAngleX, coord->startAngles);
 				}
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
-					Clear(camera->textOverlayID_MAYBE, 0xE);
+					ShowWindowClearScreen(camera->windowID, 0xE);
 				}
 			} else {
 				state->state = 0xC;
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
-					ShowWindowMenu(camera->textOverlayID_MAYBE, 9);
+					ShowWindowMenu(camera->windowID, 9);
 				}
 			}
 		}
@@ -1687,9 +1687,9 @@ void CMission::ResultsStep1() {
 
 // Address: 0x00052C50
 // Waits for the action in copSpawnViewActID to end, then ends the command
-void CMission::WaitForAction() {
+void CMission::WaitCopSpawnView() {
 	if (g_lpActMan->GetAction((eACTID)copSpawnViewActID) == NULL) {
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p, currentBlockingCmd->header.writes.count);
 		nextSwitcherFunction = returnSwitcherFunction;
 	}
@@ -1697,7 +1697,7 @@ void CMission::WaitForAction() {
 
 // Address: 0x00052CA0
 // Pause options, step 1: argument 8 is the pause type and picks the window colour. Types above 0xC do nothing.
-void CMission::setPauseOpts_1() {
+void CMission::OpenMissionStartWindow() {
 	switch (currentBlockingCmd->args[8].i) {
 	case 0:
 	case 2:
@@ -1711,28 +1711,28 @@ void CMission::setPauseOpts_1() {
 	case 10:
 	case 11:
 	case 12:
-		MakePauseWindow(0);
+		MakeMissionStartWindow(0);
 		g_lpActMan->setUncoveredPauseNextFrame(1);
 		nextSwitcherFunction = 0x3D;
 		break;
 	case 1:
-		MakePauseWindow(0x80000000);
+		MakeMissionStartWindow(0x80000000);
 		g_lpActMan->setUncoveredPauseNextFrame(1);
 		nextSwitcherFunction = 0x3D;
 		break;
 	}
-	setManyPlayerStateFieldsToOne();
+	SkipPlayerInputs();
 }
 
 // Address: 0x00052D10
 // Results, step 2: like step 1, but each player in play takes the next coordinates entry from argument 1 on, and the
 // overlays depend on whether every player is on a different team. Original bug kept: the list of teams stores
 // positions instead of teams.
-void CMission::ResultsStep2() {
+void CMission::ShowFlagResults() {
 	UINT withChild = 0;
 	UINT distinct = 0;
 	UINT list[4];
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1755,7 +1755,7 @@ void CMission::ResultsStep2() {
 		distinct++;
 	}
 	int next = 0;
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1766,31 +1766,31 @@ void CMission::ResultsStep2() {
 		}
 		if (state->state == 0xB) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
-			if (camera != NULL && MenuSelection_MAYBE(camera->textOverlayID_MAYBE) >= 0) {
-				ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+			if (camera != NULL && WindowMenuSelection(camera->windowID) >= 0) {
+				ShowWindowMenu(camera->windowID, 8);
 			}
 		} else {
-			if (charInPlay((UINT)player->team)) {
+			if (IsWinningTeam((UINT)player->team)) {
 				int slot = state->controllerIndex;
 				int coordIndex = currentBlockingCmd->args[1].i + next;
 				next++;
-				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-				SomePerPlayerObjMember * member = &includesPosAndAngles + slot;
+				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+				PlayerStart * member = &victoryStarts[slot];
 				*member = child->perPlayer[slot];
 				if (coordIndex >= 0) {
-					Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
-					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startPosition, &coord->startPos);
 					vCopy(&member->startAngleX, coord->startAngles);
 				}
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
 					if (withChild == distinct) {
-						Clear(camera->textOverlayID_MAYBE, 0xE);
+						ShowWindowClearScreen(camera->windowID, 0xE);
 					} else {
-						Clear(camera->textOverlayID_MAYBE, 0x14);
+						ShowWindowClearScreen(camera->windowID, 0x14);
 					}
 				}
 			} else {
@@ -1798,9 +1798,9 @@ void CMission::ResultsStep2() {
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
 					if (withChild == distinct) {
-						ShowWindowMenu(camera->textOverlayID_MAYBE, 9);
+						ShowWindowMenu(camera->windowID, 9);
 					} else {
-						ShowWindowMenu(camera->textOverlayID_MAYBE, 0xB);
+						ShowWindowMenu(camera->windowID, 0xB);
 					}
 				}
 			}
@@ -1813,7 +1813,7 @@ void CMission::ResultsStep2() {
 // Address: 0x00052FC0
 // Results, wait: once a player's overlay is answered, writes the command's flags and goes to state 0x69
 void CMission::WaitForOverlayAnswer() {
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1826,15 +1826,15 @@ void CMission::WaitForOverlayAnswer() {
 		if (camera == NULL) {
 			continue;
 		}
-		if (charInPlay((UINT)player->team)) {
-			if (IsWindowClearScreenGone(camera->textOverlayID_MAYBE)) {
+		if (IsWinningTeam((UINT)player->team)) {
+			if (IsWindowClearScreenGone(camera->windowID)) {
 				Cmd * cmd = currentBlockingCmd;
 				g_SaveData.WriteStateFlags((DWORD *)cmd->header.writes.offset.p, cmd->header.writes.count);
 				nextSwitcherFunction = 0x69;
 				return;
 			}
 		} else {
-			if (MenuSelection_MAYBE(camera->textOverlayID_MAYBE) >= 0) {
+			if (WindowMenuSelection(camera->windowID) >= 0) {
 				Cmd * cmd = currentBlockingCmd;
 				g_SaveData.WriteStateFlags((DWORD *)cmd->header.writes.offset.p, cmd->header.writes.count);
 				nextSwitcherFunction = 0x69;
@@ -1848,7 +1848,7 @@ void CMission::WaitForOverlayAnswer() {
 // Sends each player in state 0 along the command's path (argument 2) and shows the overlay for those in play
 void CMission::SendPlayersAlongPath() {
 	UINT playerCount = 0;
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			if (g_lpActMan->GetAction(state->childActID) != NULL) {
@@ -1856,7 +1856,7 @@ void CMission::SendPlayersAlongPath() {
 			}
 		}
 	}
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL || state->state != 0) {
 			continue;
@@ -1866,23 +1866,23 @@ void CMission::SendPlayersAlongPath() {
 			continue;
 		}
 		UINT slot = state->controllerIndex;
-		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &perPlayer[slot];
+		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
-		void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
+		void * path = &((BinPlayerPath *)bin->playerPaths.offset.p)[currentBlockingCmd->args[2].i];
 		member->state = 4;
 		member->inputRecord = NULL;
 		member->path = path;
 		child->perPlayer[slot] = *member;
-		g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
+		g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 		g_lpActMan->SetGlobal((eGLOBAL)(205 + slot), 1);
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			if (charInPlay((UINT)player->team)) {
+			if (IsWinningTeam((UINT)player->team)) {
 				if (playerCount > 2) {
-					Clear(camera->textOverlayID_MAYBE, 0x15);
+					ShowWindowClearScreen(camera->windowID, 0x15);
 				} else {
-					Clear(camera->textOverlayID_MAYBE, 0x15);
+					ShowWindowClearScreen(camera->windowID, 0x15);
 				}
 			}
 		}
@@ -1892,10 +1892,10 @@ void CMission::SendPlayersAlongPath() {
 }
 
 // Address: 0x00053270
-// Like ResultsStep2 without the counts. Players in play get overlay 0x14, the others are answered with 0xB.
-void CMission::PlaceResultPlayers() {
+// Like ShowFlagResults without the counts. Players in play get overlay 0x14, the others are answered with 0xB.
+void CMission::ShowBallResults() {
 	int next = 0;
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1906,34 +1906,34 @@ void CMission::PlaceResultPlayers() {
 		}
 		if (state->state == 0xB) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
-			if (camera != NULL && MenuSelection_MAYBE(camera->textOverlayID_MAYBE) >= 0) {
-				ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+			if (camera != NULL && WindowMenuSelection(camera->windowID) >= 0) {
+				ShowWindowMenu(camera->windowID, 8);
 			}
 		} else {
-			if (charInPlay((UINT)player->team)) {
+			if (IsWinningTeam((UINT)player->team)) {
 				int slot = state->controllerIndex;
 				int coordIndex = currentBlockingCmd->args[1].i + next;
 				next++;
-				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-				SomePerPlayerObjMember * member = &includesPosAndAngles + slot;
+				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+				PlayerStart * member = &victoryStarts[slot];
 				*member = child->perPlayer[slot];
 				if (coordIndex >= 0) {
-					Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
-					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startPosition, &coord->startPos);
 					vCopy(&member->startAngleX, coord->startAngles);
 				}
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
-					Clear(camera->textOverlayID_MAYBE, 0x14);
+					ShowWindowClearScreen(camera->windowID, 0x14);
 				}
 			} else {
 				state->state = 0xC;
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
-					ShowWindowMenu(camera->textOverlayID_MAYBE, 0xB);
+					ShowWindowMenu(camera->windowID, 0xB);
 				}
 			}
 		}
@@ -1943,16 +1943,16 @@ void CMission::PlaceResultPlayers() {
 }
 
 // Address: 0x00053480
-// Results, step 3: like PlaceResultPlayers. The first loop has no effect.
-void CMission::ResultsStep3() {
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+// Results, step 3: like ShowBallResults. The first loop has no effect.
+void CMission::ShowBackTagResults() {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			g_lpActMan->GetAction(state->childActID);
 		}
 	}
 	int next = 0;
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1964,39 +1964,39 @@ void CMission::ResultsStep3() {
 		if (state->state == 0xB) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 			CSysTagManagerChild * tag;
-			if (camera != NULL && MenuSelection_MAYBE(camera->textOverlayID_MAYBE) >= 0
+			if (camera != NULL && WindowMenuSelection(camera->windowID) >= 0
 				&& (tag = g_lpTagManager.FindTag(player->backTagId)) != NULL) {
 				if (tag->stamina > 0.0f) {
-					ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+					ShowWindowMenu(camera->windowID, 8);
 				} else {
-					ShowWindowMenu(camera->textOverlayID_MAYBE, 0xB);
+					ShowWindowMenu(camera->windowID, 0xB);
 				}
 			}
 		} else {
-			if (charInPlay((UINT)player->team)) {
+			if (IsWinningTeam((UINT)player->team)) {
 				int slot = state->controllerIndex;
 				int coordIndex = currentBlockingCmd->args[1].i + next;
 				next++;
-				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-				SomePerPlayerObjMember * member = &includesPosAndAngles + slot;
+				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+				PlayerStart * member = &victoryStarts[slot];
 				*member = child->perPlayer[slot];
 				if (coordIndex >= 0) {
-					Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
-					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startPosition, &coord->startPos);
 					vCopy(&member->startAngleX, coord->startAngles);
 				}
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
-					Clear(camera->textOverlayID_MAYBE, 0x14);
+					ShowWindowClearScreen(camera->windowID, 0x14);
 				}
 			} else {
 				state->state = 0xC;
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
-					ShowWindowMenu(camera->textOverlayID_MAYBE, 0xB);
+					ShowWindowMenu(camera->windowID, 0xB);
 				}
 			}
 		}
@@ -2006,12 +2006,12 @@ void CMission::ResultsStep3() {
 }
 
 // Address: 0x00053700
-// Results, step 4: like ResultsStep2, then state 0x57
-void CMission::ResultsStep4() {
+// Results, step 4: like ShowFlagResults, then state 0x57
+void CMission::ShowTagResults() {
 	UINT withChild = 0;
 	UINT distinct = 0;
 	UINT list[4];
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -2034,7 +2034,7 @@ void CMission::ResultsStep4() {
 		distinct++;
 	}
 	int next = 0;
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -2045,31 +2045,31 @@ void CMission::ResultsStep4() {
 		}
 		if (state->state == 0xB) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
-			if (camera != NULL && MenuSelection_MAYBE(camera->textOverlayID_MAYBE) >= 0) {
-				ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+			if (camera != NULL && WindowMenuSelection(camera->windowID) >= 0) {
+				ShowWindowMenu(camera->windowID, 8);
 			}
 		} else {
-			if (charInPlay((UINT)player->team)) {
+			if (IsWinningTeam((UINT)player->team)) {
 				int slot = state->controllerIndex;
 				int coordIndex = currentBlockingCmd->args[1].i + next;
 				next++;
-				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-				SomePerPlayerObjMember * member = &includesPosAndAngles + slot;
+				CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+				PlayerStart * member = &victoryStarts[slot];
 				*member = child->perPlayer[slot];
 				if (coordIndex >= 0) {
-					Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 					member->state = 0xA;
-					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startPosition, &coord->startPos);
 					vCopy(&member->startAngleX, coord->startAngles);
 				}
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 				g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_ENDPOS + slot), 0);
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
 					if (withChild == distinct) {
-						Clear(camera->textOverlayID_MAYBE, 0xE);
+						ShowWindowClearScreen(camera->windowID, 0xE);
 					} else {
-						Clear(camera->textOverlayID_MAYBE, 0x14);
+						ShowWindowClearScreen(camera->windowID, 0x14);
 					}
 				}
 			} else {
@@ -2077,9 +2077,9 @@ void CMission::ResultsStep4() {
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 				if (camera != NULL) {
 					if (withChild == distinct) {
-						ShowWindowMenu(camera->textOverlayID_MAYBE, 9);
+						ShowWindowMenu(camera->windowID, 9);
 					} else {
-						ShowWindowMenu(camera->textOverlayID_MAYBE, 0xB);
+						ShowWindowMenu(camera->windowID, 0xB);
 					}
 				}
 			}
@@ -2091,16 +2091,16 @@ void CMission::ResultsStep4() {
 
 // Address: 0x000539B0
 // Instant exit, step 1: starts the next mission and fades from black
-void CMission::exitInstant_1() {
-	createMission(chapter, nextIdDigits34, TRUE);
+void CMission::StartInstantExit() {
+	createNextMission(chapter, nextIdDigits34, TRUE);
 	SetFadeStartColour(0xFF000000);
 	nextSwitcherFunction = 0x5E;
 }
 
 // Address: 0x000539E0
 // Instant exit, step 2: once the next mission is loading, tells the manager and ends this one
-void CMission::exitInstant_2() {
-	setManyPlayerStateFieldsToOne();
+void CMission::EndInstantExit() {
+	SkipPlayerInputs();
 	CMission * next = nextMission();
 	if (next != NULL && next->setupProgress >= 1) {
 		g_lpActMan->SetGlobal((eGLOBAL)10, 1);
@@ -2113,24 +2113,24 @@ void CMission::exitInstant_2() {
 
 // Address: 0x00053A30
 // Fade exit, step 1: starts the fade to black and the next mission
-void CMission::exitFadeToLoad_1() {
+void CMission::StartFadeExit() {
 	SetFadeEndColour(0xFF000000, 1.0f / 60.0f);
-	createMission(chapter, nextIdDigits34, TRUE);
+	createNextMission(chapter, nextIdDigits34, TRUE);
 	nextSwitcherFunction = 0x60;
 }
 
 // Address: 0x00053A60
 // Cut exit, step 1: covers the screen and starts the next mission
-void CMission::exitCutToLoad_1() {
+void CMission::StartCutExit() {
 	g_lpActMan->setCoveredPauseNextFrame(TRUE);
-	createMission(chapter, nextIdDigits34, TRUE);
-	setManyPlayerStateFieldsToOne();
+	createNextMission(chapter, nextIdDigits34, TRUE);
+	SkipPlayerInputs();
 	nextSwitcherFunction = 0x62;
 }
 
 // Address: 0x00053AA0
 // Cut exit, step 2: ends this mission once the next one is loading
-void CMission::exitCutToLoad_2() {
+void CMission::EndCutExit() {
 	CMission * next = nextMission();
 	if (next != NULL && next->setupProgress >= 1) {
 		g_lpActMan->SetGlobal((eGLOBAL)10, 0);
@@ -2143,15 +2143,15 @@ void CMission::exitCutToLoad_2() {
 }
 
 // Address: 0x00053AF0
-void CMission::exitNoNewMission_1() {
-	setManyPlayerStateFieldsToOne();
+void CMission::StartQuitExit() {
+	SkipPlayerInputs();
 	nextSwitcherFunction = 100;
 }
 
 // Address: 0x00053B10
 // Exit without a next mission, step 2: ends this one
-void CMission::exitNoNewMission_2() {
-	setManyPlayerStateFieldsToOne();
+void CMission::EndQuitExit() {
+	SkipPlayerInputs();
 	g_lpActMan->SetGlobal(eGLOBAL_NEXTMISSIONDIGITS34, 0xFFFFFFFF);
 	if (this != NULL) {
 		SetDelete(this);
@@ -2165,7 +2165,7 @@ void CMission::exitNoNewMission_2() {
 void CMission::exitNextChapter() {
 	g_SaveData.IncreaseChapter();
 	g_SaveData.ClearStateFlags(1);
-	g_SaveData.ResetTimer(eTIMER_CLUTCH);
+	g_SaveData.ResetTimer(eTIMER_CHAPTER);
 	if (g_SaveData.GetReturnChapterNo() == 9) {
 		SetFadeEndColour(0xFF000000, 1.0f / 60.0f);
 		g_lpActMan->SetGlobal(eGLOBAL_NEXTMISSIONDIGITS34, 0xFFFFFFFF);
@@ -2179,21 +2179,21 @@ void CMission::exitNextChapter() {
 		SetDelete(this);
 		SetDeleteChild(m_lpChild);
 	}
-	setManyPlayerStateFieldsToOne();
+	SkipPlayerInputs();
 }
 
 // Address: 0x00053C00
 // Fades out and starts the mission chosen in the menu
-void CMission::exitToMenuSelectedMission_1() {
+void CMission::StartMenuMissionExit() {
 	SetFadeEndColour(0xFF000000, 1.0f / 60.0f);
-	createMission(chapter, g_lpActMan->GetGlobal(eGLOBAL_MENUSELECTEDMISSIONDIGITS34), TRUE);
+	createNextMission(chapter, g_lpActMan->GetGlobal(eGLOBAL_MENUSELECTEDMISSIONDIGITS34), TRUE);
 	nextSwitcherFunction = 0x68;
 }
 
 // Address: 0x00053C40
 // Fade exit, step 2: ends this mission once the fade is over and the next one is loading
-void CMission::exitFadeToLoad_2() {
-	if (getSomeUnknownAllocated_0x6Field()) {
+void CMission::EndFadeExit() {
+	if (IsFadeOver()) {
 		CMission * next = nextMission();
 		if (next != NULL && next->setupProgress >= 1) {
 			g_lpActMan->SetGlobal((eGLOBAL)10, 0);
@@ -2207,21 +2207,21 @@ void CMission::exitFadeToLoad_2() {
 
 // Address: 0x00053C90
 // Covers the screen and starts mission idDigits34 of this chapter
-void CMission::CreateNextMission() {
+void CMission::RestartMission() {
 	g_lpActMan->setCoveredPauseNextFrame(TRUE);
-	createMission(chapter, idDigits34, FALSE);
-	setManyPlayerStateFieldsToOne();
+	createNextMission(chapter, idDigits34, FALSE);
+	SkipPlayerInputs();
 	nextSwitcherFunction = 0x6C;
 }
 
 // Address: 0x00053CD0
 // Once the next mission has loaded (setupProgress 2), has the manager reset the globals and ends this one
-void CMission::WaitNextMission() {
+void CMission::WaitRestart() {
 	CMission * next = nextMission();
 	if (next != NULL && next->setupProgress >= 2) {
 		g_lpActMan->SetGlobal((eGLOBAL)10, 1);
 		CMissionManager * mgr = (CMissionManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
-		mgr->needsToResetSomeGlobals = 1;
+		mgr->resetPlayerGlobals = 1;
 		g_lpActMan->setCoveredPauseNextFrame(FALSE);
 		if (this != NULL) {
 			SetDelete(this);
@@ -2230,25 +2230,25 @@ void CMission::WaitNextMission() {
 	}
 }
 
-// The spawn position for a character change, saved when the menu opens (RunCmdsNoBlocking). The game's global goes
-// back to -1 when the player leaves the save point, and indexing with that crashes in CPlayerHolder. Falls back to
+// The spawn position for a character change, saved when the menu opens (OpenPauseMenu). The game's global goes
+// back to -1 when the player leaves the save point, and indexing with that crashes in CPlayerStandIn. Falls back to
 // the global, then to the first position.
 static DWORD s_menuSpawn = (DWORD)-1;
 static DWORD MenuSpawn(DWORD count) {
 	DWORD spawn = s_menuSpawn;
-	if (spawn >= count) spawn = g_lpActMan->GetGlobal(eGLOBAL_SPAWNPOSINDEXALSO_MAYBE);
+	if (spawn >= count) spawn = g_lpActMan->GetGlobal(eGLOBAL_TAGSPAWNPOSINDEX);
 	if (spawn >= count) spawn = 0;
 	return spawn;
 }
 
 // Address: 0x00053D40
 // Makes the child that places the player at the spawn position, then state 0x70
-void CMission::MakeSpawnChild() {
+void CMission::StartCanThrow() {
 	g_lpActMan->setCoveredPauseNextFrame(FALSE);
 	g_lpActMan->setEventNextFrame(TRUE);
 	childActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONCHILD_MIN, eACTID_MISSIONCHILD_MAX);
-	DWORD spawn = MenuSpawn(layout->coordinates.count);
-	new CMissionChild1(this, childActID, eFLAGLIST_MISSION, &((Coordinates *)layout->coordinates.offset.p)[spawn].startPos, ((Coordinates *)layout->coordinates.offset.p)[spawn].startAngles);
+	DWORD spawn = MenuSpawn(bin->coordinates.count);
+	new CCanThrow(this, childActID, eFLAGLIST_MISSION, &((Coordinates *)bin->coordinates.offset.p)[spawn].startPos, ((Coordinates *)bin->coordinates.offset.p)[spawn].startAngles);
 	g_lpActMan->SetGlobal(eGLOBAL_SPAWNPOSINDEX_BASE, spawn);
 	nextSwitcherFunction = 0x70;
 }
@@ -2256,9 +2256,9 @@ void CMission::MakeSpawnChild() {
 // Address: 0x00053E20
 // Waits for the child to end. A button press (bits 1 or 4) ends it early. Then frees the player resource and sets
 // player 1's character.
-void CMission::WaitDestructChild1() {
+void CMission::WaitCanThrow() {
 	BOOL pressed = FALSE;
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 5) {
+	if (g_activeControllerInput.pressedButtonMask & 5) {
 		pressed = TRUE;
 	}
 	CActBase * child = g_lpActMan->GetAction(childActID);
@@ -2269,7 +2269,7 @@ void CMission::WaitDestructChild1() {
 		}
 	} else {
 		g_ResourceManager.FreeResource((eRESTYPE)1, 0);
-		g_lpActMan->SetGlobal(eGLOBAL_CHARID_P1, g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID));
+		g_lpActMan->SetGlobal(eGLOBAL_CHARID_P1, g_lpActMan->GetGlobal(eGLOBAL_SELECTEDCHARID));
 		nextSwitcherFunction = 0x71;
 	}
 }
@@ -2278,7 +2278,7 @@ void CMission::WaitDestructChild1() {
 // Registers the current player file once it's loaded, ends the child and goes to state 0x73
 void CMission::RegisterPlayerFile() {
 	if (FileCheck((eFILETYPE)1, 0)) {
-		g_ResourceManager.CreateResource((eRESTYPE)1, 0);
+		g_ResourceManager.RegisterResource((eRESTYPE)1, 0);
 		CActBase * child = g_lpActMan->GetAction(childActID);
 		if (child != NULL) {
 			child->SetDelete(child);
@@ -2290,10 +2290,10 @@ void CMission::RegisterPlayerFile() {
 
 // Address: 0x00053F20
 // Covers the screen, leaves the event state and starts mission idDigits34 of this chapter
-void CMission::CreateEventCoveredPause() {
+void CMission::RestartWithNewPlayer() {
 	g_lpActMan->setCoveredPauseNextFrame(TRUE);
 	g_lpActMan->setEventNextFrame(FALSE);
-	createMission(chapter, idDigits34, FALSE);
+	createNextMission(chapter, idDigits34, FALSE);
 	nextSwitcherFunction = 0x76;
 }
 
@@ -2314,13 +2314,13 @@ void CMission::DeleteWhenNextMssnReady() {
 // Address: 0x000564C0
 // Victory dance, exit: once the camera's overlay is finished, writes the command's flags and leaves through the exit
 // in argument 3
-void CMission::victoryDance_6() {
+void CMission::EndVictoryDance() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(
-		(eACTID)(currentBlockingCmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		(eACTID)(currentBlockingCmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 	if (state != NULL) {
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			if (IsWindowClearScreenGone(camera->textOverlayID_MAYBE)) {
+			if (IsWindowClearScreenGone(camera->windowID)) {
 				g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p,
 					currentBlockingCmd->header.writes.count);
 				handleMssnExit(currentBlockingCmd->args[3].i);
@@ -2332,7 +2332,7 @@ void CMission::victoryDance_6() {
 // Address: 0x00056540
 // Leaves through the exit in argument 0 once the fade is over
 void CMission::LeaveAfterFade() {
-	if (getSomeUnknownAllocated_0x6Field()) {
+	if (IsFadeOver()) {
 		g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p,
 			currentBlockingCmd->header.writes.count);
 		handleMssnExit(currentBlockingCmd->args[0].i);
@@ -2357,7 +2357,7 @@ void CMission::EndCharacterSelect() {
 	if (select != NULL) {
 		select->PlaceSelectedPlayer(currentBlockingCmd->args[0].i);
 	}
-	setManyPlayerStateFieldsToOne();
+	SkipPlayerInputs();
 	selectButtonPressed = 0;
 	selectFadeStarted = 0;
 	nextSwitcherFunction = 0x3F;
@@ -2366,14 +2366,14 @@ void CMission::EndCharacterSelect() {
 // Address: 0x00056620
 // Character select: a button press (bits 1 or 4) or a finished selection starts the fade out, then the mission leaves
 // through the exit in argument 1
-void CMission::WaitCharacterSelect() {
-	if (selectButtonPressed == 0 && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
+void CMission::LeaveCharacterSelect() {
+	if (selectButtonPressed == 0 && (g_activeControllerInput.pressedButtonMask & 5)) {
 		selectButtonPressed = 1;
 	}
 	CCharacterSelect * select = (CCharacterSelect *)g_lpActMan->GetAction(eACTID_CHARACTERSELECT);
 	if (select != NULL) {
 		if (selectFadeStarted != 0) {
-			if (getSomeUnknownAllocated_0x6Field()) {
+			if (IsFadeOver()) {
 				g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p,
 					currentBlockingCmd->header.writes.count);
 				handleMssnExit(currentBlockingCmd->args[1].i);
@@ -2418,13 +2418,13 @@ void CMission::LeaveByRoboyExit() {
 }
 
 // Address: 0x000567C0
-// End of the test run: like victoryDance_6, for player 0
-void CMission::endTestRun_4() {
-	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+// End of the test run: like EndVictoryDance, for player 0
+void CMission::EndTestRun() {
+	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 	if (state != NULL) {
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 		if (camera != NULL) {
-			if (IsWindowClearScreenGone(camera->textOverlayID_MAYBE)) {
+			if (IsWindowClearScreenGone(camera->windowID)) {
 				g_SaveData.WriteStateFlags((DWORD *)currentBlockingCmd->header.writes.offset.p,
 					currentBlockingCmd->header.writes.count);
 				handleMssnExit(currentBlockingCmd->args[3].i);
@@ -2434,27 +2434,27 @@ void CMission::endTestRun_4() {
 }
 
 // Address: 0x00056830
-// Once the current player file is loaded, makes the child that places the player (CMissionChild2) and goes to state
+// Once the current player file is loaded, makes the child that places the player (CCanFlight) and goes to state
 // 0x72
-void CMission::SpawnWhenLoaded() {
+void CMission::StartCanFlight() {
 	if (!IsReadPending() && FileQueue(eFILETYPE_CURRENT_PLAYER, 0)) {
 		childActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONCHILD_MIN, eACTID_MISSIONCHILD_MAX);
-		DWORD spawn = MenuSpawn(layout->coordinates.count);
-		new CMissionChild2(this, childActID, eFLAGLIST_MISSION,
-			&((Coordinates *)layout->coordinates.offset.p)[spawn].startPos,
-			((Coordinates *)layout->coordinates.offset.p)[spawn].startAngles);
+		DWORD spawn = MenuSpawn(bin->coordinates.count);
+		new CCanFlight(this, childActID, eFLAGLIST_MISSION,
+			&((Coordinates *)bin->coordinates.offset.p)[spawn].startPos,
+			((Coordinates *)bin->coordinates.offset.p)[spawn].startAngles);
 		nextSwitcherFunction = 0x72;
 	}
 }
 
 // Address: 0x000568F0
-// Makes the child that places the player (CMissionChild3) and goes to state 0x74
-void CMission::SpawnPlayer() {
+// Makes the child that places the player (CCanCatch) and goes to state 0x74
+void CMission::StartCanCatch() {
 	childActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONCHILD_MIN, eACTID_MISSIONCHILD_MAX);
-	DWORD spawn = MenuSpawn(layout->coordinates.count);
-	new CMissionChild3(this, childActID, eACTFLAG_NONE,
-		&((Coordinates *)layout->coordinates.offset.p)[spawn].startPos,
-		((Coordinates *)layout->coordinates.offset.p)[spawn].startAngles);
+	DWORD spawn = MenuSpawn(bin->coordinates.count);
+	new CCanCatch(this, childActID, eACTFLAG_NONE,
+		&((Coordinates *)bin->coordinates.offset.p)[spawn].startPos,
+		((Coordinates *)bin->coordinates.offset.p)[spawn].startAngles);
 	nextSwitcherFunction = 0x74;
 }
 
@@ -2463,7 +2463,7 @@ BOOL AllFlagsTaken();
 // Address: 0x00056990
 // Runs the listener commands whose flag conditions hold. Each tests the game (a timer, a score, the enemies, the
 // tags, the regions, the players' moves) and writes its flags if the test passes. Opcode 0x2A works out who won a
-// points, tag, ball or race game (charIdsInPlay), 0x2B ranks a race. Comparisons with arguments are unsigned.
+// points, tag, ball or race game (winningTeams), 0x2B ranks a race. Comparisons with arguments are unsigned.
 void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 	for (UINT i = 0; i < count; i++) {
 		Cmd * cmd = listeners + i;
@@ -2486,7 +2486,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 						// Nobody can leave the stage of a Tagger's Tag. Turn the player back as the game does at a
 						// closed exit (teleporters in CPlayerInput::Exec0Default), with the camera held where it was.
 						if (HostNetTagHolds()) {
-							CPlayerInput * input = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+							CPlayerInput * input = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 							CPlayer * player = input != NULL ? (CPlayer *)P64(g_lpActMan->GetAction(input->childActID)) : NULL;
 							if (player != NULL && player->teleported == 0 && input->state == 0) {
 								float x = player->position.x - player->lastPosition.x, z = player->position.z - player->lastPosition.z;
@@ -2496,11 +2496,11 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 									input->autoskateTarget.x = player->position.x - x * 30.0f;
 									input->autoskateTarget.y = player->position.y;
 									input->autoskateTarget.z = player->position.z - z * 30.0f;
-									input->playerMember->startPosMaybe.x = player->position.x - x * 3.0f;
-									input->playerMember->startPosMaybe.y = player->position.y;
-									input->playerMember->startPosMaybe.z = player->position.z - z * 3.0f;
+									input->playerMember->startPosition.x = player->position.x - x * 3.0f;
+									input->playerMember->startPosition.y = player->position.y;
+									input->playerMember->startPosition.z = player->position.z - z * 3.0f;
 									input->playerMember->startAngleX = 0;
-									input->playerMember->startAngleMaybe = xyToAngle(-x, -z);
+									input->playerMember->startAngleY = xyToAngle(-x, -z);
 									input->playerMember->startAngleZ = 0;
 									PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(input->cameraActID);
 									player->ResetAtStart(input->playerMember, input->willPlayVictoryDance);
@@ -2520,7 +2520,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case CMD_LISTENPLAYERTAGGED: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state == NULL) {
 				break;
 			}
@@ -2534,7 +2534,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case CMD_LISTENCOMBOSCORE: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state == NULL) {
 				break;
 			}
@@ -2555,7 +2555,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			}
 			break;
 		case CMD_LISTENCOMBOLENGTH: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state == NULL) {
 				break;
 			}
@@ -2575,12 +2575,12 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				WriteListenerFlags(cmd);
 			}
 			break;
-		case CMD_LISTENENEMIESTAGGED_MAYBE: {
+		case CMD_LISTENENEMIESBEATEN: {
 			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL && enemyGroupListsAllocated[cmd->args[1].i].items != NULL) {
 				UINT j = 0;
 				while (j < enemyGroupListsAllocated[cmd->args[1].i].count) {
-					if (!manager->IsTagged_MAYBE(enemyGroupListsAllocated[cmd->args[1].i].items[j])) {
+					if (!manager->IsBeaten(enemyGroupListsAllocated[cmd->args[1].i].items[j])) {
 						break;
 					}
 					j++;
@@ -2595,11 +2595,11 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL) {
 				UINT group;
-				for (group = 0; group < layout->enemyGroupLists_MAYBE.count; group++) {
+				for (group = 0; group < bin->enemyGroupLists.count; group++) {
 					if (enemyGroupListsAllocated[group].items != NULL) {
 						UINT j = 0;
 						while (j < enemyGroupListsAllocated[group].count) {
-							if (!manager->IsTagged_MAYBE(enemyGroupListsAllocated[group].items[j])) {
+							if (!manager->IsBeaten(enemyGroupListsAllocated[group].items[j])) {
 								break;
 							}
 							j++;
@@ -2609,7 +2609,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 						}
 					}
 				}
-				if (group >= layout->enemyGroupLists_MAYBE.count) {
+				if (group >= bin->enemyGroupLists.count) {
 					WriteListenerFlags(cmd);
 				}
 			}
@@ -2643,11 +2643,11 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			}
 			break;
 		}
-		case CMD_LISTENSPECIALCHALLENGE: {
+		case CMD_LISTENALLENEMIESDEFEATED: {
 			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL) {
 				UINT group;
-				for (group = 0; group < layout->enemyGroupLists_MAYBE.count; group++) {
+				for (group = 0; group < bin->enemyGroupLists.count; group++) {
 					if (enemyGroupListsAllocated[group].items != NULL) {
 						UINT j = 0;
 						while (j < enemyGroupListsAllocated[group].count) {
@@ -2661,7 +2661,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 						}
 					}
 				}
-				if (group >= layout->enemyGroupLists_MAYBE.count) {
+				if (group >= bin->enemyGroupLists.count) {
 					WriteListenerFlags(cmd);
 				}
 			}
@@ -2672,7 +2672,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			if (manager != NULL && enemyGroupListsAllocated[cmd->args[1].i].items != NULL) {
 				UINT j = 0;
 				while (j < enemyGroupListsAllocated[cmd->args[1].i].count) {
-					if (manager->IsKnockedOverOrGone_MAYBE(enemyGroupListsAllocated[cmd->args[1].i].items[j])) {
+					if (manager->IsPaintedOrGone(enemyGroupListsAllocated[cmd->args[1].i].items[j])) {
 						break;
 					}
 					j++;
@@ -2684,7 +2684,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 16: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state == NULL) {
 				break;
 			}
@@ -2707,7 +2707,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			}
 			break;
 		case 19: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state == NULL) {
 				break;
 			}
@@ -2718,7 +2718,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 20:
-			if (EveryoneLostOrDead_MAYBE()) {
+			if (EveryoneLostOrDead()) {
 				WriteListenerFlags(cmd);
 			}
 			break;
@@ -2763,17 +2763,17 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 26: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state != NULL) {
-				if ((state->state != 0 && state->state != 6) || state->cutsceneActive_MAYBE != 0) {
+				if ((state->state != 0 && state->state != 6) || state->cutsceneActive != 0) {
 					WriteListenerFlags(cmd);
 				}
 			}
 			break;
 		}
 		case 27: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
-			if (state != NULL && (state->state == 0 || state->state == 6) && state->cutsceneActive_MAYBE == 0) {
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
+			if (state != NULL && (state->state == 0 || state->state == 6) && state->cutsceneActive == 0) {
 				WriteListenerFlags(cmd);
 			}
 			break;
@@ -2789,16 +2789,16 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case CMD_LISTENSOULCOUNT:
-			if (g_SaveData.GetSoulCount() >= (UINT)cmd->args[0].i) {
+			if (g_SaveData.GetHeldSoulCount() >= (UINT)cmd->args[0].i) {
 				WriteListenerFlags(cmd);
 			}
 			break;
-		case CMD_LISTENENEMIESKNOCKEDOVER_MAYBE: {
+		case CMD_LISTENENEMIESPAINTED: {
 			CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 			if (manager != NULL && enemyGroupListsAllocated[cmd->args[1].i].items != NULL) {
 				UINT j = 0;
 				while (j < enemyGroupListsAllocated[cmd->args[1].i].count) {
-					if (manager->IsKnockedOver_MAYBE(enemyGroupListsAllocated[cmd->args[1].i].items[j])) {
+					if (manager->IsPainted(enemyGroupListsAllocated[cmd->args[1].i].items[j])) {
 						break;
 					}
 					j++;
@@ -2810,7 +2810,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 31:
-			if (g_SaveData.CountMiscObjectives() >= (UINT)cmd->args[0].i) {
+			if (g_SaveData.CountNoiseTanksDone() >= (UINT)cmd->args[0].i) {
 				WriteListenerFlags(cmd);
 			}
 			break;
@@ -2823,7 +2823,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			}
 			break;
 		case CMD_LISTENPLAYERACTION: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state == NULL) {
 				break;
 			}
@@ -2848,12 +2848,12 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				}
 				break;
 			case 3: // Boost dash
-				if (player->boostDashCount_MAYBE == 0) {
+				if (player->boostDashDone == 0) {
 					continue;
 				}
 				break;
 			case 4: // Turn
-				if ((UINT)player->turnCount_MAYBE < (UINT)(int)cmd->args[2].f) {
+				if ((UINT)player->turnCount < (UINT)(int)cmd->args[2].f) {
 					continue;
 				}
 				break;
@@ -2873,17 +2873,17 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				}
 				break;
 			case 8: // Lock dash
-				if (player->lockDashCount_MAYBE == 0) {
+				if (player->lockDashDone == 0) {
 					continue;
 				}
 				break;
 			case 9: // Shuffle
-				if (player->shuffleCount_MAYBE == 0) {
+				if (player->shuffleDone == 0) {
 					continue;
 				}
 				break;
 			case 10: // Braking while grinding
-				if (player->grindBrakeCount_MAYBE == 0) {
+				if (player->grindBrakeDone == 0) {
 					continue;
 				}
 				break;
@@ -2906,12 +2906,12 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				}
 				break;
 			case 14: // Handplant
-				if ((UINT)player->handplantCount_MAYBE < (UINT)(int)cmd->args[2].f) {
+				if ((UINT)player->handplantCount < (UINT)(int)cmd->args[2].f) {
 					continue;
 				}
 				break;
 			case 15: // Backflip off pole (only when facing forwards)
-				if ((UINT)player->backflipCount_MAYBE < (UINT)(int)cmd->args[2].f) {
+				if ((UINT)player->backflipCount < (UINT)(int)cmd->args[2].f) {
 					continue;
 				}
 				break;
@@ -2950,7 +2950,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case CMD_LISTENNCANSORFEWER: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state == NULL) {
 				break;
 			}
@@ -2961,7 +2961,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 36: {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 			if (state == NULL) {
 				break;
 			}
@@ -2974,7 +2974,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 		case 37: {
 			UINT j;
 			for (j = 0; j < 4; j++) {
-				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_PLAYERINPUT_MIN));
 				CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 				if (player != NULL && player->team == cmd->args[0].i && player->hasBackTag != 0) {
 					CSysTagManagerChild * tag = g_lpTagManager.FindTag(player->backTagId);
@@ -2992,7 +2992,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			float sumCC = 0.0f;
 			float sumC8 = 0.0f;
 			for (UINT j = 0; j < 4; j++) {
-				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_PLAYERINPUT_MIN));
 				CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 				if (player != NULL && player->team == cmd->args[0].i && player->hasBackTag != 0) {
 					CSysTagManagerChild * tag = g_lpTagManager.FindTag(player->backTagId);
@@ -3008,7 +3008,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 			break;
 		}
 		case 39:
-			g_SaveData.SetUnusedPerStageBitmask(stageId, cmd->args[0].i);
+			g_SaveData.SetTrialBit(stageId, cmd->args[0].i);
 			break;
 		case CMD_LISTENFLAGSCLEARED:
 			switch (cmd->args[0].i) {
@@ -3046,7 +3046,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 						totals[n] = 0;
 					}
 					for (UINT j = 0; j < 4; j++) {
-						CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+						CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_PLAYERINPUT_MIN));
 						CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 						if (player != NULL && player->movementState != MOVESTATE_DEAD) {
 							totals[player->team] += PlayerFlagCount(player->controllerIndex);
@@ -3065,27 +3065,27 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 					if (best < totals[3]) {
 						best = totals[3];
 					}
-					charIdsInPlayCnt = 0;
+					winningTeamCount = 0;
 					if (totals[0] == best) {
-						charIdsInPlay[charIdsInPlayCnt] = 0;
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = 0;
+						winningTeamCount++;
 					}
 					if (totals[1] == best) {
-						charIdsInPlay[charIdsInPlayCnt] = 1;
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = 1;
+						winningTeamCount++;
 					}
 					if (totals[2] == best) {
-						charIdsInPlay[charIdsInPlayCnt] = 2;
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = 2;
+						winningTeamCount++;
 					}
 					if (totals[3] == best) {
-						charIdsInPlay[charIdsInPlayCnt] = 3;
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = 3;
+						winningTeamCount++;
 					}
 					PlayVictoryDances();
 					WriteListenerFlags(cmd);
-				} else if (CountCharacters() <= 1) {
-					CollectCharacters();
+				} else if (CountTeams() <= 1) {
+					CollectTeams();
 					PlayVictoryDances();
 					WriteListenerFlags(cmd);
 				}
@@ -3094,13 +3094,13 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				int controller;
 				int team;
 				if (g_CarriedBall.GetCarrierAfterLap(&controller, &team)) {
-					charIdsInPlayCnt = 0;
-					charIdsInPlay[charIdsInPlayCnt] = team;
-					charIdsInPlayCnt++;
+					winningTeamCount = 0;
+					winningTeams[winningTeamCount] = team;
+					winningTeamCount++;
 					PlayVictoryDances();
 					WriteListenerFlags(cmd);
-				} else if (CountCharacters() <= 1) {
-					CollectCharacters();
+				} else if (CountTeams() <= 1) {
+					CollectTeams();
 					PlayVictoryDances();
 					WriteListenerFlags(cmd);
 				}
@@ -3113,7 +3113,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 						totals[n] = 0;
 					}
 					for (UINT j = 0; j < 4; j++) {
-						CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+						CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_PLAYERINPUT_MIN));
 						CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 						if (player != NULL && player->movementState != MOVESTATE_DEAD) {
 							totals[player->team] += g_lpTagManager.countTagsByPlayer(player->controllerIndex, 0);
@@ -3132,27 +3132,27 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 					if (best < totals[3]) {
 						best = totals[3];
 					}
-					charIdsInPlayCnt = 0;
+					winningTeamCount = 0;
 					if (totals[0] == best) {
-						charIdsInPlay[charIdsInPlayCnt] = 0;
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = 0;
+						winningTeamCount++;
 					}
 					if (totals[1] == best) {
-						charIdsInPlay[charIdsInPlayCnt] = 1;
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = 1;
+						winningTeamCount++;
 					}
 					if (totals[2] == best) {
-						charIdsInPlay[charIdsInPlayCnt] = 2;
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = 2;
+						winningTeamCount++;
 					}
 					if (totals[3] == best) {
-						charIdsInPlay[charIdsInPlayCnt] = 3;
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = 3;
+						winningTeamCount++;
 					}
 					PlayVictoryDances();
 					WriteListenerFlags(cmd);
-				} else if (CountCharacters() <= 1) {
-					CollectCharacters();
+				} else if (CountTeams() <= 1) {
+					CollectTeams();
 					PlayVictoryDances();
 					WriteListenerFlags(cmd);
 				}
@@ -3161,7 +3161,7 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				UINT distinct[4];
 				UINT distinctCount = 0;
 				for (UINT j = 0; j < 4; j++) {
-					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_PLAYERINPUT_MIN));
 					CPlayer * player = state != NULL ? (CPlayer *)g_lpActMan->GetAction(state->childActID) : NULL;
 					if (player != NULL && player->movementState != MOVESTATE_DEAD) {
 						UINT k;
@@ -3177,16 +3177,16 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 					}
 				}
 				if (distinctCount <= 1) {
-					charIdsInPlayCnt = 0;
+					winningTeamCount = 0;
 					for (UINT k = 0; k < distinctCount; k++) {
-						charIdsInPlay[charIdsInPlayCnt] = distinct[k];
-						charIdsInPlayCnt++;
+						winningTeams[winningTeamCount] = distinct[k];
+						winningTeamCount++;
 					}
 					PlayVictoryDances();
 					WriteListenerFlags(cmd);
 				}
 				for (UINT j = 0; j < 4; j++) {
-					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_SOMEPLAYERSTATE_MIN));
+					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(j + eACTID_PLAYERINPUT_MIN));
 					if (state == NULL) {
 						continue;
 					}
@@ -3197,9 +3197,9 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 							CSysTagManagerChild * tag = g_lpTagManager.FindTag(player->backTagId);
 							if (tag != NULL) {
 								if (tag->stamina > 0.0f) {
-									ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+									ShowWindowMenu(camera->windowID, 8);
 								} else {
-									ShowWindowMenu(camera->textOverlayID_MAYBE, 0xB);
+									ShowWindowMenu(camera->windowID, 0xB);
 								}
 							}
 						}
@@ -3212,31 +3212,31 @@ void CMission::runListenerCmds(Cmd * listeners, UINT count) {
 				int controller;
 				int team;
 				if (g_CarriedBall.GetCarrierAfterLap(&controller, &team)) {
-					charIdsInPlayCnt = 0;
-					charIdsInPlay[charIdsInPlayCnt] = team;
-					charIdsInPlayCnt++;
+					winningTeamCount = 0;
+					winningTeams[winningTeamCount] = team;
+					winningTeamCount++;
 					PlayVictoryDances();
 					WriteListenerFlags(cmd);
 				} else {
-					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 					if (state != NULL) {
 						CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 						if (player != NULL && player->movementState == MOVESTATE_DEAD) {
 							if (player->rank >= 0) {
 								PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 								if (camera != NULL) {
-									ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+									ShowWindowMenu(camera->windowID, 8);
 								}
 								player->rank = -1;
 							}
-							charIdsInPlayCnt = 0;
+							winningTeamCount = 0;
 							PlayVictoryDances();
 							WriteListenerFlags(cmd);
 							break;
 						}
 					}
-					if (CountCharacters() <= 1) {
-						CollectCharacters();
+					if (CountTeams() <= 1) {
+						CollectTeams();
 						PlayVictoryDances();
 						WriteListenerFlags(cmd);
 					}
@@ -3264,8 +3264,8 @@ int CMission::startBlockingCall() {
 		nextSwitcherFunction = 0x5F;
 		return -1;
 	}
-	Cmd * calls = (Cmd *)layout->blockingCmds.offset.p;
-	for (UINT i = 0; i < layout->blockingCmds.count; i++) {
+	Cmd * calls = (Cmd *)bin->blockingCmds.offset.p;
+	for (UINT i = 0; i < bin->blockingCmds.count; i++) {
 		// No game over in the online world: the player respawns (NetRace.cpp)
 		if (calls[i].header.opcode == CMD_GAMEOVERIFDEADORLOST && NetDoorsRespawns(missionId)) continue;
 		if (g_SaveData.CheckFlagConditions((DWORD *)calls[i].header.conditions.offset.p, calls[i].header.conditions.count)) {
@@ -3297,12 +3297,12 @@ int CMission::startBlockingCall() {
 			}
 			case 0xF9:
 				// Tests, or holding start, can skip the event (host/start.cpp)
-				if (HostSkipEvent(g_activeControllerInput_MAYBE.heldButtonMask & 1) || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {
+				if (HostSkipEvent(g_activeControllerInput.heldButtonMask & 1) || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput.pressedButtonMask & 5)) {
 					CmdArg args[16];
 					args[0].i = 0;
 					args[1].i = 1;
 					args[2].i = 0;
-					ScriptFade(args, 0);
+					SetScreenElement(args, 0);
 					g_SaveData.WriteStateFlags((DWORD *)calls[i].header.writes.offset.p, calls[i].header.writes.count);
 					handleMssnExit(calls[i].args[1].i);
 				}
@@ -3314,7 +3314,7 @@ int CMission::startBlockingCall() {
 }
 
 // Address: 0x00057F90
-// Sets the state that runs a blocking command. Some commands first mark the players (setManyPlayerStateFieldsToOne).
+// Sets the state that runs a blocking command. Some commands first mark the players (SkipPlayerInputs).
 // The victory dance tells player 0 to dance and picks its state by the music (10). 0xE6 leaves at once through the
 // exit in argument 0.
 void CMission::setNextSwitchFuncFromCmdID(int opcode) {
@@ -3323,14 +3323,14 @@ void CMission::setNextSwitchFuncFromCmdID(int opcode) {
 		nextSwitcherFunction = 0x10;
 		break;
 	case 0xE3:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextSwitcherFunction = 0x12;
 		break;
 	case 0xE4:
 		nextSwitcherFunction = 0x14;
 		break;
 	case 0xE5: {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
@@ -3346,7 +3346,7 @@ void CMission::setNextSwitchFuncFromCmdID(int opcode) {
 		handleMssnExit(currentBlockingCmd->args[0].i);
 		break;
 	case 0xE7:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextSwitcherFunction = 0x1E;
 		break;
 	case 0xE8:
@@ -3365,14 +3365,14 @@ void CMission::setNextSwitchFuncFromCmdID(int opcode) {
 		nextSwitcherFunction = 0x32;
 		break;
 	case 0xED:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextSwitcherFunction = 0x38;
 		break;
 	case 0xEE:
 		nextSwitcherFunction = 0x3A;
 		break;
 	case 0xEF:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextSwitcherFunction = 0x3C;
 		break;
 	case 0xF2:
@@ -3394,7 +3394,7 @@ void CMission::setNextSwitchFuncFromCmdID(int opcode) {
 		nextSwitcherFunction = 0x58;
 		break;
 	case 0xF8:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextSwitcherFunction = 0x40;
 		break;
 	case 0x7E:
@@ -3408,10 +3408,10 @@ void CMission::setNextSwitchFuncFromCmdID(int opcode) {
 // or menu selection (0x67). The first three also set the next mission and the spawn position. Type 256 does nothing.
 void CMission::handleMssnExit(UINT exitIndex) {
 	if (HostNetTagHolds()) return;   // nobody can leave the stage of a Tagger's Tag
-	MissionExit * exit = &((MissionExit *)layout->missionExits.offset.p)[exitIndex];
+	MissionExit * exit = &((MissionExit *)bin->missionExits.offset.p)[exitIndex];
 	switch (exit->opcode) {
 	case 251:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextIdDigits34 = exit->args[0].i;
 		g_lpActMan->SetGlobal(eGLOBAL_SPAWNPOSINDEX_BASE, exit->args[1].i);
 		nextSwitcherFunction = 0x5D;
@@ -3422,17 +3422,17 @@ void CMission::handleMssnExit(UINT exitIndex) {
 		nextSwitcherFunction = 0x5F;
 		return;
 	case 253:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextIdDigits34 = exit->args[0].i;
 		g_lpActMan->SetGlobal(eGLOBAL_SPAWNPOSINDEX_BASE, exit->args[1].i);
 		nextSwitcherFunction = 0x61;
 		return;
 	case 254:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextSwitcherFunction = 0x63;
 		return;
 	case 255:
-		setManyPlayerStateFieldsToOne();
+		SkipPlayerInputs();
 		nextSwitcherFunction = 0x65;
 		return;
 	case 257:
@@ -3441,29 +3441,25 @@ void CMission::handleMssnExit(UINT exitIndex) {
 }
 
 // Address: 0x000540B0
-// Finds or makes the action list entry for the key and passes the four values to its cars (action 0xEB)
-void CMission::SetListEntry(int key, DWORD carCount, DWORD carKind, DWORD spacingX_MAYBE, DWORD spacingZ_MAYBE) {
-	MissionManagerChildEB * manager = actionManager();
+// Status: matching
+// Finds (or has the stage object manager make) the car set with the given key and adds a car to it.
+void CMission::AddCarToSet(int key, UINT flags, UINT carId, float startDistance, float speed) {
+	CStageObjectManager * manager = stageObjectManager();
 	if (manager != NULL) {
-		MissionActNode * node = actNodes;
+		MissionCarSet * node = carSets;
 		while (node != NULL && node->key != key) {
 			node = node->next;
 		}
 		if (node == NULL) {
-			node = (MissionActNode *)operator new(sizeof(MissionActNode));
-			node->actID = (eACTID)((CStageObjectManager *)manager)->AddCarSet(key, 0);
+			node = (MissionCarSet *)operator new(sizeof(MissionCarSet));
+			node->actID = (eACTID)manager->AddCarSet(key, 0);
 			node->key = key;
 			node->next = NULL;
-			*actNodesTail = node;
-			node->ptrToNextOfPrev = actNodesTail;
-			actNodesTail = &node->next;
+			*carSetsTail = node;
+			node->ptrToNextOfPrev = carSetsTail;
+			carSetsTail = &node->next;
 		}
-		// The last two arguments are the bits of floats. Convert them: ARM64 and System V pass floats and ints in
-		// different registers.
-		float startDistance, speed;
-		memcpy(&startDistance, &spacingX_MAYBE, 4);
-		memcpy(&speed, &spacingZ_MAYBE, 4);
-		((CStageObjectManager *)manager)->AddCarToGroup(node->actID, carCount, carKind, startDistance, speed);
+		manager->AddCarToGroup(node->actID, flags, carId, startDistance, speed);
 	}
 }
 
@@ -3473,7 +3469,7 @@ void CMission::SetListEntry(int key, DWORD carCount, DWORD carKind, DWORD spacin
 // is decided.
 BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 	UINT playerCount = 0;
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -3487,7 +3483,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 					if (player->lap == lapCount - 1) {
 						PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 						if (camera != NULL) {
-							MakeWindowCounter(camera->textOverlayID_MAYBE, 2, 0, 0, 0);
+							MakeWindowCounter(camera->windowID, 2, 0, 0, 0);
 						}
 					}
 				}
@@ -3496,7 +3492,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 		}
 	}
 	UINT finished = 0;
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		if (finished >= playerCount) {
 			break;
 		}
@@ -3517,7 +3513,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 		int bestSub = -1000;
 		float bestFrac = 10000.0f;
 		int bestId = -1;
-		for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+		for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 			if (state != NULL) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -3526,7 +3522,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 						if (player->rank >= 0) {
 							PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 							if (camera != NULL) {
-								ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+								ShowWindowMenu(camera->windowID, 8);
 							}
 							player->rank = -1;
 						}
@@ -3566,7 +3562,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 	}
 	UINT done = 0;
 	for (UINT i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_SOMEPLAYERSTATE_MIN + i));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(eACTID_PLAYERINPUT_MIN + i));
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
@@ -3574,27 +3570,27 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 					if (player->racePathMember->lap >= lapCount) {
 						done++;
 						if (player->rank == 1) {
-							charIdsInPlay[0] = player->team;
-							charIdsInPlayCnt = 1;
+							winningTeams[0] = player->team;
+							winningTeamCount = 1;
 						}
 						player->finished = 1;
-						CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-						SomePerPlayerObjMember * member = &perPlayer[i];
+						CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+						PlayerStart * member = &perPlayer[i];
 						*member = child->perPlayer[i];
-						void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[dwPathIndex];
+						void * path = &((BinPlayerPath *)bin->playerPaths.offset.p)[dwPathIndex];
 						member->state = 4;
 						member->inputRecord = NULL;
 						member->path = path;
 						child->perPlayer[i] = *member;
-						g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + i), member);
-						g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + 0x60 + i), 1);
-						player->m_dwSomeOnscreenTimerTimestamp_MAYBE = m_dwOnscreenTimerFrames;
+						g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + i), member);
+						g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + 0x60 + i), 1);
+						player->finishTime = m_dwOnscreenTimerFrames;
 						PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 						if (camera != NULL) {
 							if (playerCount > 2) {
-								Clear(camera->textOverlayID_MAYBE, 0xD);
+								ShowWindowClearScreen(camera->windowID, 0xD);
 							} else {
-								Clear(camera->textOverlayID_MAYBE, 0xD);
+								ShowWindowClearScreen(camera->windowID, 0xD);
 							}
 						}
 					}
@@ -3605,35 +3601,35 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 		}
 	}
 	if (done >= playerCount - 1) {
-		for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+		for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 			if (state != NULL && state->state == 0) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 				if (player != NULL && player->finished == 0) {
 					UINT slot = state->controllerIndex;
-					CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-					SomePerPlayerObjMember * member = &perPlayer[slot];
+					CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+					PlayerStart * member = &perPlayer[slot];
 					*member = child->perPlayer[slot];
-					void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[dwPathIndex];
+					void * path = &((BinPlayerPath *)bin->playerPaths.offset.p)[dwPathIndex];
 					member->state = 4;
 					member->inputRecord = NULL;
 					member->path = path;
 					child->perPlayer[slot] = *member;
-					g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
-					g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + 0x60 + slot), 1);
-					player->m_dwSomeOnscreenTimerTimestamp_MAYBE = 0;
+					g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
+					g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + 0x60 + slot), 1);
+					player->finishTime = 0;
 					player->finished = 1;
 					if (g_lpActMan->GetAction(state->cameraActID) != NULL && player->rank == 1) {
-						charIdsInPlay[0] = player->team;
-						charIdsInPlayCnt = 1;
+						winningTeams[0] = player->team;
+						winningTeamCount = 1;
 					}
 				}
 			}
 		}
 		return TRUE;
 	}
-	if (CountCharacters() <= 1) {
-		CollectCharacters();
+	if (CountTeams() <= 1) {
+		CollectTeams();
 		return TRUE;
 	}
 	return FALSE;
@@ -3645,7 +3641,7 @@ int FlagTaker(UINT index);
 
 // The player in slot 0-3, or NULL
 static __inline CPlayer * SlotPlayer(UINT slot) {
-	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(slot + eACTID_SOMEPLAYERSTATE_MIN));
+	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(slot + eACTID_PLAYERINPUT_MIN));
 	if (state == NULL) {
 		return NULL;
 	}
@@ -3655,39 +3651,39 @@ static __inline CPlayer * SlotPlayer(UINT slot) {
 // Laps times the lap length, plus the section
 static __inline int RaceProgress(CPlayer * player) {
 	CSysRacePathManagerMember * progress = player->racePathMember;
-	return g_RacePathManager.getLapLength_MAYBE() * progress->lap + progress->section;
+	return g_RacePathManager.getLapLength() * progress->lap + progress->section;
 }
 
 // Address: 0x00054750
-// Professor K's commentary, once a frame: team changes, the ball's team, new players (seatedPlayers), and tag, race
+// Professor K's commentary, once a frame: team changes, the ball's team, new players (deadPlayers), and tag, race
 // and graffiti milestones. profKModeSettings[0] and [3] say which clips are on for the two tracks, and
 // profKClipsPlayed[0] and [3] which were played. Original bug kept: the fewest-tags test (bit 0x200) compares the
 // team read at the start instead of the score it just fetched.
 void CMission::UpdateProfKCommentary() {
 	int ballTeam;
-	UINT team = FlagsLeft();
+	UINT flagsLeft = FlagsLeft();
 	UINT i1;
-	UINT seated;
-	int previousTeam = lastFlagTeam;
-	if (previousTeam != team) {
-		lastFlagTeam = team;
-		if (previousTeam != -1) {
+	UINT dead;
+	int previousFlagsLeft = lastFlagsLeft;
+	if (previousFlagsLeft != flagsLeft) {
+		lastFlagsLeft = flagsLeft;
+		if (previousFlagsLeft != -1) {
 			UINT clipPlayer = FlagTaker(FlagsTaken() - 1);
 			if ((transmissionActive == 0 && (profKModeSettings[0] & 1)) || (transmissionActive == 0 && (profKModeSettings[3] & 1))) {
-				switch (team) {
+				switch (flagsLeft) {
 				case 1:
-					playProfKClipForPlayer_MAYBE(0xA6, clipPlayer, 1);
+					playProfKClipForPlayer(0xA6, clipPlayer, 1);
 					break;
 				case 2:
-					playProfKClipForPlayer_MAYBE(0xA6, clipPlayer, 2);
+					playProfKClipForPlayer(0xA6, clipPlayer, 2);
 					break;
 				default:
-					playProfKClipForPlayer_MAYBE(0xA6, clipPlayer, team);
+					playProfKClipForPlayer(0xA6, clipPlayer, flagsLeft);
 				}
 			}
 		}
 	}
-	if (g_CarriedBall.GetFirstDWORDMember() != 0) {
+	if (g_CarriedBall.IsActive() != 0) {
 		int ballPlayer;
 		int newTeam = -1;
 		if (g_CarriedBall.GetCarrier(&ballPlayer, &ballTeam)) {
@@ -3695,55 +3691,55 @@ void CMission::UpdateProfKCommentary() {
 		}
 		if (lastBallTeam != newTeam) {
 			if (newTeam == -1) {
-				if (g_CarriedBall.GetSecondDWORDMember() == 0
-					&& (IsPlayerSettingOn(0, 4) || IsPlayerSettingOn(3, 4))) {
-					playProfKClipForPlayer_MAYBE(0xAC, 0, 0);
+				if (g_CarriedBall.GetState() == 0
+					&& (IsProfKSettingOn(0, 4) || IsProfKSettingOn(3, 4))) {
+					playProfKClipForPlayer(0xAC, 0, 0);
 				}
 			} else {
 				if (transmissionActive == 0 && (profKModeSettings[0] & 2) && ballTeam == 0) {
-					playProfKClipForPlayer_MAYBE(4, ballPlayer, 0);
+					playProfKClipForPlayer(4, ballPlayer, 0);
 				}
 				if (transmissionActive == 0 && (profKModeSettings[3] & 2)) {
-					playProfKClipForPlayer_MAYBE(0xA7, ballPlayer, 0);
+					playProfKClipForPlayer(0xA7, ballPlayer, 0);
 				}
 			}
 		}
-		ballState_MAYBE = g_CarriedBall.GetSecondDWORDMember();
-		if (ballState_MAYBE != 1) {
+		ballState = g_CarriedBall.GetState();
+		if (ballState != 1) {
 			lastBallTeam = newTeam;
 		}
 	}
 
 	// Players who joined since the last pass
 	i1 = 0;
-	seated = seatedCount;
+	dead = deadCount;
 	for (UINT i = 0; i < 4; i++) {
 		CPlayer * player = SlotPlayer(i);
 		if (player != NULL) {
 			if (player->movementState == 0x15) {
 				UINT j;
-				for (j = 0; j < seated; j++) {
-					if (seatedPlayers[j] == i) {
+				for (j = 0; j < dead; j++) {
+					if (deadPlayers[j] == i) {
 						break;
 					}
 				}
-				if (j >= seated) {
-					seatedPlayers[seated] = i;
-					seated++;
+				if (j >= dead) {
+					deadPlayers[dead] = i;
+					dead++;
 				}
 			} else {
 				i1++;
 			}
 		}
 	}
-	if (seatedCount != seated) {
+	if (deadCount != dead) {
 		if (i1 > 2) {
 			if (transmissionActive == 0) {
-				if ((profKModeSettings[0] & 8) && seatedPlayers[seatedCount] > 0) {
-					playProfKClipForPlayer_MAYBE(0xD, seatedPlayers[seatedCount], 0);
+				if ((profKModeSettings[0] & 8) && deadPlayers[deadCount] > 0) {
+					playProfKClipForPlayer(0xD, deadPlayers[deadCount], 0);
 				}
-				if (transmissionActive == 0 && (profKModeSettings[3] & 8) && seatedPlayers[seatedCount] != -1) {
-					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(seatedPlayers[seatedCount] + eACTID_SOMEPLAYERSTATE_MIN));
+				if (transmissionActive == 0 && (profKModeSettings[3] & 8) && deadPlayers[deadCount] != -1) {
+					CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(deadPlayers[deadCount] + eACTID_PLAYERINPUT_MIN));
 					if (state != NULL) {
 						CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 						if (player != NULL) {
@@ -3758,8 +3754,8 @@ void CMission::UpdateProfKCommentary() {
 				if (player != NULL) {
 					playProfKClip(0x18, player->charID, 0);
 				}
-			} else if (transmissionActive == 0 && (profKModeSettings[0] & 8) && seatedPlayers[seatedCount] > 0) {
-				playProfKClipForPlayer_MAYBE(0xD, seatedPlayers[seatedCount], 0);
+			} else if (transmissionActive == 0 && (profKModeSettings[0] & 8) && deadPlayers[deadCount] > 0) {
+				playProfKClipForPlayer(0xD, deadPlayers[deadCount], 0);
 			}
 			if (transmissionActive == 0 && (profKModeSettings[3] & 0x10)) {
 				CPlayer * player = SlotPlayer(0);
@@ -3767,10 +3763,10 @@ void CMission::UpdateProfKCommentary() {
 					playProfKClip(0x18, player->charID, 0);
 				}
 			} else if (transmissionActive == 0 && (profKModeSettings[3] & 8)) {
-				playProfKClipForPlayer_MAYBE(0xD, seatedPlayers[seatedCount], 0);
+				playProfKClipForPlayer(0xD, deadPlayers[deadCount], 0);
 			}
 		}
-		seatedCount = seated;
+		deadCount = dead;
 	}
 
 	// First track: tag counts (TeamFlagCount)
@@ -3886,7 +3882,7 @@ void CMission::UpdateProfKCommentary() {
 				}
 			}
 			if (best >= second + 10) {
-				playProfKClipForMatchingPlayer(0xF, bestPlayer, 0);
+				playProfKClipForTeam(0xF, bestPlayer, 0);
 				profKClipsPlayed[3] |= 0x240;
 			}
 		}
@@ -3896,8 +3892,8 @@ void CMission::UpdateProfKCommentary() {
 				int lowestPlayer = -1;
 				for (UINT i = 0; i < 4; i++) {
 					g_lpTagManager.getGraffitiWarsScore(i);
-					if (lowest > team) {
-						lowest = team;
+					if (lowest > flagsLeft) {
+						lowest = flagsLeft;
 						lowestPlayer = i;
 					}
 				}
@@ -3909,7 +3905,7 @@ void CMission::UpdateProfKCommentary() {
 					}
 				}
 				if (second >= lowest + 5) {
-					playProfKClipForMatchingPlayer(0x10, lowestPlayer, 0);
+					playProfKClipForTeam(0x10, lowestPlayer, 0);
 					profKClipsPlayed[3] |= 0x240;
 				}
 			}
@@ -3933,7 +3929,7 @@ void CMission::UpdateProfKCommentary() {
 						}
 					}
 					if (best >= second + 2) {
-						playProfKClipForMatchingPlayer(0xF, bestPlayer, 0);
+						playProfKClipForTeam(0xF, bestPlayer, 0);
 						profKClipsPlayed[3] |= 0x480;
 					}
 				}
@@ -3958,7 +3954,7 @@ void CMission::UpdateProfKCommentary() {
 			}
 		}
 		if (second >= lowest + 2) {
-			playProfKClipForMatchingPlayer(0x10, lowestPlayer, 0);
+			playProfKClipForTeam(0x10, lowestPlayer, 0);
 			profKClipsPlayed[3] |= 0x480;
 		}
 	}
@@ -4040,7 +4036,7 @@ void CMission::UpdateProfKCommentary() {
 				}
 			}
 			if (bestPlayer != -1) {
-				playProfKClipForMatchingPlayer(0xE, bestPlayer, 0);
+				playProfKClipForTeam(0xE, bestPlayer, 0);
 			}
 			profKClipsPlayed[3] |= 0x20;
 		}
@@ -4104,12 +4100,12 @@ inline CMission * nextMission() {
 	return (CMission *)g_lpActMan->GetAction(eACTID_NEXTMISSION);
 }
 
-// Whether the team is in charIdsInPlay (CollectCharacters)
-inline BOOL CMission::charInPlay(UINT charId) {
-	UINT n = charIdsInPlayCnt;
+// Whether the team is in winningTeams (CollectTeams)
+inline BOOL CMission::IsWinningTeam(UINT team) {
+	UINT n = winningTeamCount;
 	UINT k;
-	for (k = 0; k < charIdsInPlayCnt; k++) {
-		if (charIdsInPlay[k] == charId) {
+	for (k = 0; k < winningTeamCount; k++) {
+		if (winningTeams[k] == team) {
 			break;
 		}
 	}
@@ -4117,15 +4113,15 @@ inline BOOL CMission::charInPlay(UINT charId) {
 }
 
 // The manager of the actions that missions make by key
-inline MissionManagerChildEB * actionManager() {
-	return (MissionManagerChildEB *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
+inline CStageObjectManager * stageObjectManager() {
+	return (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 }
 
 // Address: 0x0004C1A0
 // Waits for a button press (bits 1 or 4), deletes the child and goes on once it's gone
-void CMission::WaitDestructChild3() {
+void CMission::WaitCanCatch() {
 	BOOL pressed = FALSE;
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 5) {
+	if (g_activeControllerInput.pressedButtonMask & 5) {
 		pressed = TRUE;
 	}
 	CActBase * child = g_lpActMan->GetAction(childActID);
@@ -4141,13 +4137,13 @@ void CMission::WaitDestructChild3() {
 
 // Address: 0x0004C200
 // Cleans up child 0x12B1 of the mission manager, makes the stage object and frees the resource list
-void CMission::TearDown() {
+void CMission::CreateStage() {
 	CMissionObjectManager * child = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 	if (child != NULL) {
 		child->InitSingletons();
 	}
 	CStage * stage = new CStage(this, (eACTID)-1, (eACTFLAG)0, (StageBin *)stageFile);
-	g_SaveData.ResetTimer((eTIMER)0);
+	g_SaveData.ResetTimer(eTIMER_MISSION);
 	if (resources != NULL) {
 		delete resources;
 		resources = NULL;
@@ -4156,12 +4152,12 @@ void CMission::TearDown() {
 
 // Address: 0x0004C2A0
 // Drops the entry's cars, deletes its action and unlinks it
-void CMission::RemoveListEntry(eACTID key) {
-	CActBase * manager = g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
+void CMission::RemoveCarSet(eACTID key) {
+	CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
 	if (manager != NULL) {
-		for (MissionActNode * node = actNodes; node != NULL; node = node->next) {
+		for (MissionCarSet * node = carSets; node != NULL; node = node->next) {
 			if (node->key == (int)key) {
-				((CStageObjectManager *)manager)->DeleteCarGroupCars(node->actID);
+				manager->DeleteCarGroupCars(node->actID);
 				CActBase * act = g_lpActMan->GetAction(node->actID);
 				if (act != NULL) {
 					act->SetDelete(act);
@@ -4171,7 +4167,7 @@ void CMission::RemoveListEntry(eACTID key) {
 				if (node->next != NULL) {
 					node->next->ptrToNextOfPrev = node->ptrToNextOfPrev;
 				} else {
-					actNodesTail = node->ptrToNextOfPrev;
+					carSetsTail = node->ptrToNextOfPrev;
 				}
 				delete node;
 				return;
@@ -4182,14 +4178,14 @@ void CMission::RemoveListEntry(eACTID key) {
 
 // Address: 0x0004C350
 // Drops the cars, the action and the node of every entry in the action list
-void CMission::ClearList() {
-	CActBase * manager = g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
-	MissionActNode * node = actNodes;
+void CMission::RemoveAllCarSets() {
+	CStageObjectManager * manager = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
+	MissionCarSet * node = carSets;
 	if (node != NULL) {
 		do {
-			MissionActNode * next = node->next;
+			MissionCarSet * next = node->next;
 			if (manager != NULL) {
-				((CStageObjectManager *)manager)->DeleteCarGroupCars(node->actID);
+				manager->DeleteCarGroupCars(node->actID);
 			}
 			CActBase * act = g_lpActMan->GetAction(node->actID);
 			if (act != NULL) {
@@ -4199,11 +4195,11 @@ void CMission::ClearList() {
 			delete node;
 			node = next;
 		} while (node != NULL);
-		actNodes = node;
-		actNodesTail = &actNodes;
+		carSets = node;
+		carSetsTail = &carSets;
 	} else {
-		actNodesTail = &actNodes;
-		actNodes = NULL;
+		carSetsTail = &carSets;
+		carSets = NULL;
 	}
 }
 
@@ -4211,7 +4207,7 @@ void CMission::ClearList() {
 // Steps the three text slots: 0 transmissions, 1 the blocking command's text, 2 the show text list. When a text ends,
 // its sequencing mode decides: 0 stops, 1 goes to the next command, 2 writes the flags and goes on, 3 writes the
 // flags and stops. A following command of type 4 ends the list.
-void CMission::DrawTextForFrame() {
+void CMission::UpdateScriptTexts() {
 	if (showText1Ended != 0) {
 		if (showText1Delay > 0) {
 			showText1Delay--;
@@ -4224,9 +4220,9 @@ void CMission::DrawTextForFrame() {
 				currentShowText1 = currentShowText1 + 1;
 				if (currentShowText1->args[11].i != 4) {
 					if (g_Language.Get() == eLANGUAGE_JA) {
-						setShowText(1, currentShowText1->args[7].i, currentShowText1->args[8].i, currentShowText1->args[g_Language.Get()].s, 0);
+						ShowTextMessage(1, currentShowText1->args[7].i, currentShowText1->args[8].i, currentShowText1->args[g_Language.Get()].s, 0);
 					} else {
-						setShowText(1, currentShowText1->args[7].i, currentShowText1->args[10].i, currentShowText1->args[g_Language.Get()].s, 0);
+						ShowTextMessage(1, currentShowText1->args[7].i, currentShowText1->args[10].i, currentShowText1->args[g_Language.Get()].s, 0);
 					}
 					Cmd * cmd = currentShowText1;
 					showText1Active = 1;
@@ -4272,9 +4268,15 @@ void CMission::DrawTextForFrame() {
 	}
 
 	if (transmissionEnded != 0) {
+		static int s_voiceWait = 180;   // the next message lets the voice finish, for three seconds at most
 		if (transmissionDelay > 0) {
 			transmissionDelay--;
+			s_voiceWait = 180;
+		} else if ((transmissionSequencing == 1 || transmissionSequencing == 2) && currentShowTransmission[1].args[11].i != 4 &&
+		           currentShowTransmission[1].args[13].i > 0 && VoiceLinePlaying() && s_voiceWait > 0) {
+			s_voiceWait--;
 		} else {
+			s_voiceWait = 180;
 			switch (transmissionSequencing) {
 			case 2:
 				g_SaveData.WriteStateFlags((DWORD *)currentShowTransmission->header.writes.offset.p,
@@ -4283,9 +4285,9 @@ void CMission::DrawTextForFrame() {
 				currentShowTransmission = currentShowTransmission + 1;
 				if (currentShowTransmission->args[11].i != 4) {
 					if (g_Language.Get() == eLANGUAGE_JA) {
-						setShowText(0, currentShowTransmission->args[7].i, currentShowTransmission->args[8].i, currentShowTransmission->args[g_Language.Get()].s, 0);
+						ShowTextMessage(0, currentShowTransmission->args[7].i, currentShowTransmission->args[8].i, currentShowTransmission->args[g_Language.Get()].s, 0);
 					} else {
-						setShowText(0, currentShowTransmission->args[7].i, currentShowTransmission->args[10].i, currentShowTransmission->args[g_Language.Get()].s, 0);
+						ShowTextMessage(0, currentShowTransmission->args[7].i, currentShowTransmission->args[10].i, currentShowTransmission->args[g_Language.Get()].s, 0);
 					}
 					Cmd * cmd = currentShowTransmission;
 					transmissionActive = 1;
@@ -4336,11 +4338,11 @@ void CMission::DrawTextForFrame() {
 	}
 
 	if (showTextEnded != 0) {
-		if (showTextSequencingDelay > 0) {
-			showTextSequencingDelay--;
+		if (showTextDelay > 0) {
+			showTextDelay--;
 			return;
 		}
-		switch (sequencingMode) {
+		switch (showTextSequencing) {
 		case 2:
 			g_SaveData.WriteStateFlags((DWORD *)currentShowText->header.writes.offset.p,
 			                           currentShowText->header.writes.count);
@@ -4348,15 +4350,15 @@ void CMission::DrawTextForFrame() {
 			currentShowText = currentShowText + 1;
 			if (currentShowText->args[10].i != 4) {
 				if (g_Language.Get() == eLANGUAGE_JA) {
-					setShowText(2, 0, currentShowText->args[7].i, currentShowText->args[g_Language.Get()].s, 0);
+					ShowTextMessage(2, 0, currentShowText->args[7].i, currentShowText->args[g_Language.Get()].s, 0);
 				} else {
-					setShowText(2, 0, currentShowText->args[9].i, currentShowText->args[g_Language.Get()].s, 0);
+					ShowTextMessage(2, 0, currentShowText->args[9].i, currentShowText->args[g_Language.Get()].s, 0);
 				}
 				Cmd * cmd = currentShowText;
 				showTextActive = 1;
 				showTextPageCountdown = showTextPageFrames = cmd->args[8].i;
-				sequencingMode = cmd->args[10].i;
-				showTextSequencingDelay = cmd->args[11].i;
+				showTextSequencing = cmd->args[10].i;
+				showTextDelay = cmd->args[11].i;
 				showTextEnded = 0;
 				return;
 			}
@@ -4396,30 +4398,30 @@ void CMission::DrawTextForFrame() {
 }
 
 // Address: 0x0004C8E0
-void CMission::SetOverlay0Flag(Cmd * cmd) {
-	SetPlayerOverlayFlag(cmd->args, 1);
+void CMission::ShowOverlay0(Cmd * cmd) {
+	SetPlayerOverlay0(cmd->args, 1);
 }
 
 // Address: 0x0004C900
-void CMission::ClearOverlay0Flag(Cmd * cmd) {
-	SetPlayerOverlayFlag(cmd->args, 0);
+void CMission::HideOverlay0(Cmd * cmd) {
+	SetPlayerOverlay0(cmd->args, 0);
 }
 
 // Address: 0x0004C920
-void CMission::ScriptFadeOn(Cmd * cmd) {
-	ScriptFade(cmd->args, 1);
+void CMission::ShowScreenElement(Cmd * cmd) {
+	SetScreenElement(cmd->args, 1);
 }
 
 // Address: 0x0004C940
-void CMission::ScriptFadeOff(Cmd * cmd) {
-	ScriptFade(cmd->args, 0);
+void CMission::HideScreenElement(Cmd * cmd) {
+	SetScreenElement(cmd->args, 0);
 }
 
 // Address: 0x0004C960
 // Sets the mission's flags on the game and refreshes every player camera
 void CMission::SetGameFlags() {
-	g_lpActMan->SetGlobal(eGLOBAL_MISSIONFLAGS1, layout->missionFlags[0]);
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	g_lpActMan->SetGlobal(eGLOBAL_MISSIONFLAGS1, bin->missionFlags[0]);
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
@@ -4434,7 +4436,7 @@ void CMission::SetGameFlags() {
 // SetGameFlags with the mission flags cleared
 void __cdecl ClearGameFlags() {
 	g_lpActMan->SetGlobal(eGLOBAL_MISSIONFLAGS1, 0);
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
@@ -4449,14 +4451,14 @@ void __cdecl ClearGameFlags() {
 // Takes the pause screen options from the command (intro flag, marquee text, game type) and the map objects from the
 // bin
 void CMission::setPauseOptions(Cmd * args) {
-	pauseOptions.showPauseIntro = args->args[8].i;
+	pauseOptions.missionKind = args->args[8].i;
 	pauseOptions.pauseMarquee = args->args[g_Language.Get()].s;
-	pauseOptions.pauseGameType = args->args[9].i;
-	pauseOptions.pauseOption6_MAYBE = args->args[10].i;
-	pauseOptions.pauseOption7_MAYBE = args->args[11].i;
-	if (layout->mapObjects.offset.p != NULL) {
-		pauseOptions.mapObjects = (MapObject *)layout->mapObjects.offset.p;
-		pauseOptions.mapObjectCnt = layout->mapObjects.count;
+	pauseOptions.lapCount = args->args[9].i;
+	pauseOptions.unused_0x14 = args->args[10].i;
+	pauseOptions.unused_0x18 = args->args[11].i;
+	if (bin->mapObjects.offset.p != NULL) {
+		pauseOptions.mapObjects = (MapObject *)bin->mapObjects.offset.p;
+		pauseOptions.mapObjectCnt = bin->mapObjects.count;
 	}
 }
 
@@ -4465,7 +4467,7 @@ void CMission::setPauseOptions(Cmd * args) {
 // last living player's rank.
 void CMission::RankRace() {
 	UINT count = 0;
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -4488,7 +4490,7 @@ void CMission::RankRace() {
 		int best44 = -100;
 		float best48 = 10000.0f;
 		int bestId = -1;
-		for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+		for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 			if (state != NULL) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -4525,7 +4527,7 @@ void CMission::RankRace() {
 			}
 		}
 	}
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -4538,8 +4540,8 @@ void CMission::RankRace() {
 
 // Address: 0x0004CC80
 // TRUE when every player present has lost or is dead. Also stamps the onscreen timer into each player.
-UINT CMission::EveryoneLostOrDead_MAYBE() {
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+UINT CMission::EveryoneLostOrDead() {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			if (state->controller != -1 && state->state != 0xB && state->state != 0xC) {
@@ -4547,7 +4549,7 @@ UINT CMission::EveryoneLostOrDead_MAYBE() {
 			}
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
-				player->m_dwSomeOnscreenTimerTimestamp_MAYBE = m_dwOnscreenTimerFrames;
+				player->finishTime = m_dwOnscreenTimerFrames;
 			}
 		}
 	}
@@ -4556,11 +4558,11 @@ UINT CMission::EveryoneLostOrDead_MAYBE() {
 
 // Address: 0x0004CCF0
 // Counts the distinct teams of the living players. A dead player loses its rank and sees the menu overlay.
-UINT CMission::CountCharacters() {
+UINT CMission::CountTeams() {
 	int seen[4];
 	UINT count = 0;
 	for (UINT i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
@@ -4568,7 +4570,7 @@ UINT CMission::CountCharacters() {
 					if (player->rank >= 0) {
 						PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
 						if (camera != NULL) {
-							ShowWindowMenu(camera->textOverlayID_MAYBE, 8);
+							ShowWindowMenu(camera->windowID, 8);
 						}
 						player->rank = -1;
 					}
@@ -4591,24 +4593,24 @@ UINT CMission::CountCharacters() {
 }
 
 // Address: 0x0004CDC0
-// Collects the distinct teams of the living players into charIdsInPlay
-void CMission::CollectCharacters() {
-	charIdsInPlayCnt = 0;
+// Collects the distinct teams of the living players into winningTeams
+void CMission::CollectTeams() {
+	winningTeamCount = 0;
 	for (UINT i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL && state->state != 0xB) {
-				UINT n = charIdsInPlayCnt;
+				UINT n = winningTeamCount;
 				UINT k;
-				for (k = 0; k < charIdsInPlayCnt; k++) {
-					if (charIdsInPlay[k] == player->team) {
+				for (k = 0; k < winningTeamCount; k++) {
+					if (winningTeams[k] == player->team) {
 						break;
 					}
 				}
 				if (k >= n) {
-					charIdsInPlay[n] = player->team;
-					charIdsInPlayCnt++;
+					winningTeams[n] = player->team;
+					winningTeamCount++;
 				}
 			}
 		}
@@ -4619,7 +4621,7 @@ void CMission::CollectCharacters() {
 // Makes every living player dance
 void CMission::PlayVictoryDances() {
 	for (UINT i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL && state->state != 0xB) {
@@ -4634,7 +4636,7 @@ void CMission::PlayVictoryDances() {
 // car lists, show text slots and the action list
 void CMission::FreeBinData() {
 	if (portalsAllocated != NULL) {
-		for (UINT i = 0; i < layout->portals_MAYBE.count; i++) {
+		for (UINT i = 0; i < bin->portals.count; i++) {
 			if (portalsAllocated[i] != 0) {
 				g_PortalManager.freePortal(portalsAllocated[i]);
 			}
@@ -4643,7 +4645,7 @@ void CMission::FreeBinData() {
 		portalsAllocated = NULL;
 	}
 	if (planeRegionsAllocated != NULL) {
-		for (UINT i = 0; i < layout->planeRegions.count; i++) {
+		for (UINT i = 0; i < bin->planeRegions.count; i++) {
 			if (planeRegionsAllocated[i] != 0) {
 				g_PlaneRegionManager.freePlaneRegion(planeRegionsAllocated[i]);
 			}
@@ -4652,7 +4654,7 @@ void CMission::FreeBinData() {
 		planeRegionsAllocated = NULL;
 	}
 	if (boxRegionListsAllocated != NULL) {
-		for (UINT i = 0; i < layout->boxRegionLists.count; i++) {
+		for (UINT i = 0; i < bin->boxRegionLists.count; i++) {
 			if (boxRegionListsAllocated[i] != 0) {
 				g_BoxRegionManager.freeBoxRegion((unsigned *)boxRegionListsAllocated[i]);
 			}
@@ -4661,7 +4663,7 @@ void CMission::FreeBinData() {
 		boxRegionListsAllocated = NULL;
 	}
 	if (exitNameRegionsAllocated != NULL) {
-		for (UINT i = 0; i < layout->exitNameRegions.count; i++) {
+		for (UINT i = 0; i < bin->exitNameRegions.count; i++) {
 			if (exitNameRegionsAllocated[i] != 0) {
 				g_ExitNameRegionManager.freeExitNameRegion(exitNameRegionsAllocated[i]);
 			}
@@ -4670,7 +4672,7 @@ void CMission::FreeBinData() {
 		exitNameRegionsAllocated = NULL;
 	}
 	if (racePathListsAllocated != NULL) {
-		for (UINT i = 0; i < layout->racePathLists.count; i++) {
+		for (UINT i = 0; i < bin->racePathLists.count; i++) {
 			if (racePathListsAllocated[i] != 0) {
 				g_RacePathManager.freeRacePath(racePathListsAllocated[i]);
 			}
@@ -4679,7 +4681,7 @@ void CMission::FreeBinData() {
 		racePathListsAllocated = NULL;
 	}
 	if (cameraRegionsAllocated != NULL) {
-		for (UINT i = 0; i < layout->cameraRegions.count; i++) {
+		for (UINT i = 0; i < bin->cameraRegions.count; i++) {
 			if (cameraRegionsAllocated[i] != 0) {
 				g_CameraRegionManager.freeCameraRegion(cameraRegionsAllocated[i]);
 			}
@@ -4688,7 +4690,7 @@ void CMission::FreeBinData() {
 		cameraRegionsAllocated = NULL;
 	}
 	if (deathWarpsAllocated != NULL) {
-		for (UINT i = 0; i < layout->deathWarps.count; i++) {
+		for (UINT i = 0; i < bin->deathWarps.count; i++) {
 			if (deathWarpsAllocated[i] != 0) {
 				g_DeathWarpManager.freeDeathWarp(deathWarpsAllocated[i]);
 			}
@@ -4697,7 +4699,7 @@ void CMission::FreeBinData() {
 		deathWarpsAllocated = NULL;
 	}
 	if (teleportersAllocated != NULL) {
-		for (UINT i = 0; i < layout->teleporters.count; i++) {
+		for (UINT i = 0; i < bin->teleporters.count; i++) {
 			if (teleportersAllocated[i] != 0) {
 				g_TeleporterManager.freeTeleporter(teleportersAllocated[i]);
 			}
@@ -4706,7 +4708,7 @@ void CMission::FreeBinData() {
 		teleportersAllocated = NULL;
 	}
 	if (challengeRegionListsAllocated != NULL) {
-		for (UINT i = 0; i < layout->challengeRegionLists.count; i++) {
+		for (UINT i = 0; i < bin->challengeRegionLists.count; i++) {
 			if (challengeRegionListsAllocated[i] != 0) {
 				g_ChallengeRegionManager.freeChallengeRegion(challengeRegionListsAllocated[i]);
 			}
@@ -4715,7 +4717,7 @@ void CMission::FreeBinData() {
 		challengeRegionListsAllocated = NULL;
 	}
 	if (enemyGroupListsAllocated != NULL) {
-		for (UINT i = 0; i < layout->enemyGroupLists_MAYBE.count; i++) {
+		for (UINT i = 0; i < bin->enemyGroupLists.count; i++) {
 			if (enemyGroupListsAllocated[i].items != NULL) {
 				delete enemyGroupListsAllocated[i].items;
 			}
@@ -4724,7 +4726,7 @@ void CMission::FreeBinData() {
 		enemyGroupListsAllocated = NULL;
 	}
 	if (objectListsAllocated != NULL) {
-		for (UINT i = 0; i < layout->objectLists.count; i++) {
+		for (UINT i = 0; i < bin->objectLists.count; i++) {
 			UINT k = 0;
 			if (objectListsAllocated[i].items != NULL) {
 				for (; k < objectListsAllocated[i].count; k++) {
@@ -4741,7 +4743,7 @@ void CMission::FreeBinData() {
 		objectListsAllocated = NULL;
 	}
 	if (stationaryCarsListsAllocated != NULL) {
-		for (UINT i = 0; i < layout->stationaryCarsLists.count; i++) {
+		for (UINT i = 0; i < bin->stationaryCarsLists.count; i++) {
 			UINT k = 0;
 			if (stationaryCarsListsAllocated[i].items != NULL) {
 				for (; k < stationaryCarsListsAllocated[i].count; k++) {
@@ -4790,7 +4792,7 @@ void CMission::FreeBinData() {
 	if (showTextActive != 0) {
 		EndWindow(2);
 	}
-	ClearList();
+	RemoveAllCarSets();
 }
 
 // Address: 0x0004D460
@@ -4802,12 +4804,12 @@ void CMission::FillMissionStats(MissionStats * out) {
 		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
 			manager->GetCounts(&out->objectsDefeated, &out->objectsTotal);
-			out->extraCount_MAYBE = 0;
+			out->extraDefeated = 0;
 		}
 		for (UINT i = 0; i < 4; i++) {
 			for (UINT j = 0; j < 8; j++) {
-				out->itemWeightsWithCamera[i][j] = layout->playerItemWeights[i * 8 + j];
-				out->itemWeightsWithoutCamera[i][j] = layout->playerItemWeights[0x20 + i * 8 + j];
+				out->itemWeightsWithCamera[i][j] = bin->playerItemWeights[i * 8 + j];
+				out->itemWeightsWithoutCamera[i][j] = bin->playerItemWeights[0x20 + i * 8 + j];
 			}
 		}
 		out->pauseOptions = &pauseOptions;
@@ -4817,7 +4819,7 @@ void CMission::FillMissionStats(MissionStats * out) {
 // Address: 0x0004D5F0
 // Fills buf with unlocked characters in charIds order: five going up from the first player's character, then the four
 // before it going down. Returns how many distinct ones.
-UINT CMission::populateSomeCharIdArray(ePLAYERCHARID * buf) {
+UINT CMission::CollectNearbyCharacters(ePLAYERCHARID * buf) {
 	UINT count = 0;
 	ePLAYERCHARID current = (ePLAYERCHARID)g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);
 	UINT start;
@@ -4863,9 +4865,9 @@ UINT CMission::populateSomeCharIdArray(ePLAYERCHARID * buf) {
 
 // Address: 0x0004D740
 // Deletes the player states of controllers 2 to 4 and their children
-void CMission::setDeleteSomePlayerStates() {
+void CMission::DeleteOtherPlayers() {
 	for (UINT i = 1; i < 4; i++) {
-		CActBase * state = g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+		CActBase * state = g_lpActMan->GetAction((eACTID)(i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			state->SetDelete(state);
 			state->SetDeleteChild(state->m_lpChild);
@@ -4875,7 +4877,7 @@ void CMission::setDeleteSomePlayerStates() {
 
 // Address: 0x0004D790
 // Whether any bit of mask is set in the player's setting. FALSE during a transmission.
-int CMission::IsPlayerSettingOn(int index, UINT mask) {
+int CMission::IsProfKSettingOn(int index, UINT mask) {
 	if (transmissionActive == 0 && (profKModeSettings[index] & mask) != 0) {
 		return 1;
 	}
@@ -4884,27 +4886,27 @@ int CMission::IsPlayerSettingOn(int index, UINT mask) {
 
 // Address: 0x0004D7C0
 // Plays a ProfK clip as the character of the controller's player
-void CMission::playProfKClipForPlayer_MAYBE(UINT clipID, UINT playerID, UINT flags_MAYBE) {
+void CMission::playProfKClipForPlayer(UINT clipID, UINT playerID, UINT flagsLeft) {
 	if (playerID != 0xFFFFFFFF) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(playerID + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(playerID + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
-				playProfKClip(clipID, player->charID, flags_MAYBE);
+				playProfKClip(clipID, player->charID, flagsLeft);
 			}
 		}
 	}
 }
 
 // Address: 0x0004D810
-// Plays a ProfK clip as the character of the first player on team matchOn
-void CMission::playProfKClipForMatchingPlayer(UINT clipID, int matchOn, UINT flags_MAYBE) {
+// Plays a ProfK clip as the character of the first player on team team
+void CMission::playProfKClipForTeam(UINT clipID, int team, UINT flagsLeft) {
 	for (UINT i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
-			if (player != NULL && player->team == matchOn) {
-				playProfKClip(clipID, player->charID, flags_MAYBE);
+			if (player != NULL && player->team == team) {
+				playProfKClip(clipID, player->charID, flagsLeft);
 				return;
 			}
 		}
@@ -4912,15 +4914,15 @@ void CMission::playProfKClipForMatchingPlayer(UINT clipID, int matchOn, UINT fla
 }
 
 // Address: 0x0004D880
-void CMission::setManyPlayerStateFieldsToOne() {
+void CMission::SkipPlayerInputs() {
 	g_lpActMan->DrawSkip();
-	for (int id = eACTID_SOMEPLAYERSTATE_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
-			state->setSomeFieldToOne();
+			state->SkipInput();
 		}
 	}
-	playerFieldsSet = 1;
+	inputsSkipped = 1;
 }
 
 inline CResourceManager::CResourceManager() {
@@ -4933,7 +4935,7 @@ inline CResourceManager::~CResourceManager() {
 }
 
 // Address: 0x0004D8C0
-inline void CResourceManager::CreateResource(eRESTYPE resType, DWORD dwResId) {
+inline void CResourceManager::RegisterResource(eRESTYPE resType, DWORD dwResId) {
 	ResourceNode * node = new ResourceNode;
 	node->resType = resType;
 	node->dwResId = dwResId;
@@ -5044,7 +5046,7 @@ void CResourceManager::FreeAllResources() {
 
 // Address: 0x0004DAE0
 // Frees the loaded characters that aren't in keepIds
-void CResourceManager::FreeCharacter_MAYBE(UINT * keepIds, UINT idCount) {
+void CResourceManager::FreeOtherCharacters(UINT * keepIds, UINT idCount) {
 	ResourceNode * node = m_lpFront;
 	while (node != NULL) {
 		ResourceNode * next = node->lpNext;
@@ -5065,27 +5067,27 @@ void CResourceManager::FreeCharacter_MAYBE(UINT * keepIds, UINT idCount) {
 
 // Address: 0x0004E930
 // Creates the mission (action 9) under the mission manager and stores its id there
-void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL alwaysFalse) {
+void __cdecl MissionCreate(UINT chapter, UINT idDigits34, BOOL loadOnly) {
 	CMissionManager * mgr = (CMissionManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
 	if (mgr != NULL) {
-		new CMission(mgr, eACTID_MISSION, (eACTFLAG)0, chapter, idDigits34, alwaysFalse);
+		new CMission(mgr, eACTID_MISSION, (eACTFLAG)0, chapter, idDigits34, loadOnly);
 		mgr->missionActID = eACTID_MISSION;
 	}
 }
 
 // Address: 0x0004E9B0
 // MissionCreate for the next mission (action 0xA)
-void __cdecl createMission(UINT chapter, UINT mssnDigits34, BOOL alwaysFalse) {
+void __cdecl createNextMission(UINT chapter, UINT mssnDigits34, BOOL loadOnly) {
 	CMissionManager * mgr = (CMissionManager *)g_lpActMan->GetAction(eACTID_MISSIONMANAGER);
 	if (mgr != NULL) {
-		new CMission(mgr, eACTID_NEXTMISSION, (eACTFLAG)0, chapter, mssnDigits34, alwaysFalse);
+		new CMission(mgr, eACTID_NEXTMISSION, (eACTFLAG)0, chapter, mssnDigits34, loadOnly);
 		mgr->missionActID = eACTID_NEXTMISSION;
 	}
 }
 
 // Address: 0x0004EA30
 // Whether the first two setup steps are done
-BOOL IsMissionSetUp() {
+BOOL IsMissionLoaded() {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
 		return TRUE;
@@ -5107,7 +5109,7 @@ UINT getMissionFlags5Inverted() {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	UINT flags = 0xFFFFFFFF;
 	if (mission != NULL) {
-		flags = ~mission->layout->missionFlags[4];
+		flags = ~mission->bin->missionFlags[4];
 	}
 	return flags;
 }
@@ -5125,7 +5127,7 @@ int TextureKeyForKind(int kind) {
 }
 
 // Address: 0x0004EAC0
-void getSmthFromInactiveMssnStg(int animGroup) {
+void SetStageAnimGroup(int animGroup) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->stageFile != NULL) {
 		((StageBin *)mission->stageFile)->SetAnimGroup(animGroup);
@@ -5134,7 +5136,7 @@ void getSmthFromInactiveMssnStg(int animGroup) {
 
 // Address: 0x0004EAF0
 // Resets the per-controller and per-player globals, the stamina globals and the saved can count
-void __cdecl resetSomeGlobals() {
+void __cdecl ResetPlayerGlobals() {
 	for (UINT i = 0; i < 0x20; i++) {
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SPAWNPOSINDEX_BASE + i), i);
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + i), (DWORD)-1);
@@ -5142,16 +5144,16 @@ void __cdecl resetSomeGlobals() {
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x60 + i), 0);
 	}
 	for (UINT i = 0; i < 0x20; i++) {
-		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SOMESTAMINA_BASE + i), (DWORD)-1);
+		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_STAMINA_BASE + i), (DWORD)-1);
 	}
 	g_lpActMan->SetGlobal(eGLOBAL_SAVEDCANCOUNT, 0);
 }
 
 // Address: 0x0004EB80
-// Whether any bit of mask is set in profKModeSettings[byteIndex] (a dword index). FALSE during a transmission.
-BOOL testProfKMode(UINT byteIndex, UINT mask) {
+// Whether any bit of mask is set in profKModeSettings[index] (a dword index). FALSE during a transmission.
+BOOL testProfKMode(UINT index, UINT mask) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
-	if (mission != NULL && mission->transmissionActive == 0 && (mission->profKModeSettings[byteIndex] & mask)) {
+	if (mission != NULL && mission->transmissionActive == 0 && (mission->profKModeSettings[index] & mask)) {
 		return TRUE;
 	}
 	return FALSE;
@@ -5162,12 +5164,12 @@ BOOL testProfKMode(UINT byteIndex, UINT mask) {
 // index
 BOOL FindPressedController(UINT * out) {
 	for (UINT i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL && state->controller != -1 && state->state == 0
 			&& (g_inputs[state->controller].pressedButtonMask & 1) && g_inputs[state->controller].connected != 0) {
 			*out = state->controller;
 			if (*out == 4) {
-				*out = g_activeController_MAYBE;
+				*out = g_activeController;
 			}
 			return TRUE;
 		}
@@ -5178,17 +5180,17 @@ BOOL FindPressedController(UINT * out) {
 // Address: 0x0004EC30
 // Finds the first player whose pad is disconnected in a state the mission can wait in (0, 7, or 0xB if the bin allows
 // several controllers), and stores its controller index
-BOOL __cdecl getSomeController_MAYBE(UINT * out) {
+BOOL __cdecl FindUnpluggedController(UINT * out) {
 	for (UINT i = 0; i < 4; i++) {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL && state->controller != -1) {
 			CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 			if (mission != NULL
-				&& (state->state == 0 || state->state == 7 || (state->state == 0xB && mission->layout->multipleControllers != 0))
+				&& (state->state == 0 || state->state == 7 || (state->state == 0xB && mission->bin->multipleControllers != 0))
 				&& g_inputs[state->controller].connected == 0) {
 				*out = state->controller;
 				if (*out == 4) {
-					*out = g_activeController_MAYBE;
+					*out = g_activeController;
 				}
 				return TRUE;
 			}
@@ -5198,43 +5200,43 @@ BOOL __cdecl getSomeController_MAYBE(UINT * out) {
 }
 
 // The key editor's fields, at offset 0x44 in the manager
-struct MissionKeyEditorFields {
+struct MissionKeyRecorderFields {
 	UINT   execSwitchValue;       // 0x44
 	BOOL   titleFileLoaded;       // 0x48, the destructor frees the title file
-	BOOL   needsToResetSomeGlobals; // 0x4C
+	BOOL   resetPlayerGlobals; // 0x4C
 	DWORD  missionActID;
 	UINT   highlightedPlayer;     // 0x54
 	UINT   decrementHeldFrames;   // 0x58, frames the left/right key has been held
 	UINT   incrementHeldFrames;   // 0x5C
 	UINT   keyStringIndices[4];   // 0x60
-	UINT   keyIntIndices[4];      // 0x70
-	DWORD  keyEditable[4];
+	UINT   keyNumbers[4];      // 0x70
+	DWORD  keyRecorded[4];
 	void * playerBlocks[4];           // per-player allocations
-	UINT   keyDataEnd_MAYBE[4];
+	UINT   keyDataEnd[4];
 };
 
 // Pad input of the key editor (steps 0xB and 0x11): left and right (0x1000, 0x2000) pick the player, 0x4000 and
 // 0x8000 step the key number down and up (0..99), repeating every frame after 15 frames
 static inline void MoveKeyHighlight(CMissionManager * mgr) {
-	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x1000) != 0 && mgr->highlightedPlayer > 0) {
+	if ((g_activeControllerInput.pressedButtonMask & 0x1000) != 0 && mgr->highlightedPlayer > 0) {
 		mgr->decrementHeldFrames = 0;
 		mgr->incrementHeldFrames = 0;
 		mgr->highlightedPlayer = mgr->highlightedPlayer - 1;
 	}
-	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x2000) != 0 && mgr->highlightedPlayer < 3) {
+	if ((g_activeControllerInput.pressedButtonMask & 0x2000) != 0 && mgr->highlightedPlayer < 3) {
 		mgr->decrementHeldFrames = 0;
 		mgr->incrementHeldFrames = 0;
 		mgr->highlightedPlayer = mgr->highlightedPlayer + 1;
 	}
 }
 
-static inline void MoveKeyHighlight(MissionKeyEditorFields * mgr) {
-	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x1000) != 0 && mgr->highlightedPlayer > 0) {
+static inline void MoveKeyHighlight(MissionKeyRecorderFields * mgr) {
+	if ((g_activeControllerInput.pressedButtonMask & 0x1000) != 0 && mgr->highlightedPlayer > 0) {
 		mgr->decrementHeldFrames = 0;
 		mgr->incrementHeldFrames = 0;
 		mgr->highlightedPlayer = mgr->highlightedPlayer - 1;
 	}
-	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 0x2000) != 0 && mgr->highlightedPlayer < 3) {
+	if ((g_activeControllerInput.pressedButtonMask & 0x2000) != 0 && mgr->highlightedPlayer < 3) {
 		mgr->decrementHeldFrames = 0;
 		mgr->incrementHeldFrames = 0;
 		mgr->highlightedPlayer = mgr->highlightedPlayer + 1;
@@ -5243,19 +5245,19 @@ static inline void MoveKeyHighlight(MissionKeyEditorFields * mgr) {
 
 static __forceinline void EditKeyNumber(CMissionManager * mgr, UINT player, BOOL active) {
 	if (active && mgr->highlightedPlayer == player) {
-		if ((g_activeControllerInput_MAYBE.heldButtonMask & 0x4000) != 0) {
-			if ((mgr->decrementHeldFrames > 0xF || (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) != 0)
-				&& mgr->keyIntIndices[player] > 0) {
-				mgr->keyIntIndices[player] = mgr->keyIntIndices[player] - 1;
+		if ((g_activeControllerInput.heldButtonMask & 0x4000) != 0) {
+			if ((mgr->decrementHeldFrames > 0xF || (g_activeControllerInput.pressedButtonMask & 0x4000) != 0)
+				&& mgr->keyNumbers[player] > 0) {
+				mgr->keyNumbers[player] = mgr->keyNumbers[player] - 1;
 			}
 			mgr->decrementHeldFrames = mgr->decrementHeldFrames + 1;
 		} else {
 			mgr->decrementHeldFrames = 0;
 		}
-		if ((g_activeControllerInput_MAYBE.heldButtonMask & 0x8000) != 0) {
-			if ((mgr->incrementHeldFrames > 0xF || (g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) != 0)
-				&& mgr->keyIntIndices[player] < 99) {
-				mgr->keyIntIndices[player] = mgr->keyIntIndices[player] + 1;
+		if ((g_activeControllerInput.heldButtonMask & 0x8000) != 0) {
+			if ((mgr->incrementHeldFrames > 0xF || (g_activeControllerInput.pressedButtonMask & 0x8000) != 0)
+				&& mgr->keyNumbers[player] < 99) {
+				mgr->keyNumbers[player] = mgr->keyNumbers[player] + 1;
 			}
 			mgr->incrementHeldFrames = mgr->incrementHeldFrames + 1;
 		} else {
@@ -5264,21 +5266,21 @@ static __forceinline void EditKeyNumber(CMissionManager * mgr, UINT player, BOOL
 	}
 }
 
-static __forceinline void EditKeyNumber(MissionKeyEditorFields * mgr, UINT player, BOOL active) {
+static __forceinline void EditKeyNumber(MissionKeyRecorderFields * mgr, UINT player, BOOL active) {
 	if (active && mgr->highlightedPlayer == player) {
-		if ((g_activeControllerInput_MAYBE.heldButtonMask & 0x4000) != 0) {
-			if ((mgr->decrementHeldFrames > 0xF || (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) != 0)
-				&& mgr->keyIntIndices[player] > 0) {
-				mgr->keyIntIndices[player] = mgr->keyIntIndices[player] - 1;
+		if ((g_activeControllerInput.heldButtonMask & 0x4000) != 0) {
+			if ((mgr->decrementHeldFrames > 0xF || (g_activeControllerInput.pressedButtonMask & 0x4000) != 0)
+				&& mgr->keyNumbers[player] > 0) {
+				mgr->keyNumbers[player] = mgr->keyNumbers[player] - 1;
 			}
 			mgr->decrementHeldFrames = mgr->decrementHeldFrames + 1;
 		} else {
 			mgr->decrementHeldFrames = 0;
 		}
-		if ((g_activeControllerInput_MAYBE.heldButtonMask & 0x8000) != 0) {
-			if ((mgr->incrementHeldFrames > 0xF || (g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) != 0)
-				&& mgr->keyIntIndices[player] < 99) {
-				mgr->keyIntIndices[player] = mgr->keyIntIndices[player] + 1;
+		if ((g_activeControllerInput.heldButtonMask & 0x8000) != 0) {
+			if ((mgr->incrementHeldFrames > 0xF || (g_activeControllerInput.pressedButtonMask & 0x8000) != 0)
+				&& mgr->keyNumbers[player] < 99) {
+				mgr->keyNumbers[player] = mgr->keyNumbers[player] + 1;
 			}
 			mgr->incrementHeldFrames = mgr->incrementHeldFrames + 1;
 		} else {
@@ -5301,17 +5303,17 @@ static inline void DeleteManager(CMissionManager * self) {
 CMissionManager::CMissionManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag)
 	: CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20000);
-	this->needsToResetSomeGlobals = 0;
-	new CPlayerSlots(this, eACTID_MISSIONMANAGERCHILD_0xB, eFLAGLIST_MISSION);
-	new CLightingAction(this, eACTID_MISSIONMANAGERCHILD_0xE7, (eACTFLAG)0);
+	this->resetPlayerGlobals = 0;
+	new CPlayerSlots(this, eACTID_PLAYERSLOTS, eFLAGLIST_MISSION);
+	new CLightingAction(this, eACTID_LIGHTINGACTION, (eACTFLAG)0);
 	new CEffectManager(this, eACTID_EFFECTMANAGER, (eACTFLAG)0x20, 1);
-	new CMessageWindowManager(this, eACTID_MISSIONMANAGERCHILD_0x1165,
-		(eACTFLAG)(eACTFLAG_NODRAWPHASE2 | eACTFLAG_SKIPDRAWINGSOMETHING | eACTFLAG_CAMERA));
+	new CMessageWindowManager(this, eACTID_MESSAGEWINDOWMANAGER,
+		(eACTFLAG)(eACTFLAG_DRAWLAST | eACTFLAG_NODRAWLIST | eACTFLAG_CAMERA));
 	new CMissionOverlay(this, eACTID_MISSIONOVERLAY,
-		(eACTFLAG)(eACTFLAG_NODRAWPHASE2 | eACTFLAG_SKIPDRAWINGSOMETHING | eACTFLAG_CAMERA));
+		(eACTFLAG)(eACTFLAG_DRAWLAST | eACTFLAG_NODRAWLIST | eACTFLAG_CAMERA));
 	new CMissionObjectManager(this, eACTID_MISSIONOBJECTMANAGER, (eACTFLAG)0);
-	new CVoiceQueue(this, eACTID_MISSIONMANAGERCHILD_0xE9, (eACTFLAG)0);
-	new CSoundSources(this, eACTID_MISSIONMANAGERCHILD_0xEA, (eACTFLAG)0);
+	new CStageSoundQueue(this, eACTID_STAGESOUNDQUEUE, (eACTFLAG)0);
+	new CSoundSources(this, eACTID_SOUNDSOURCES, (eACTFLAG)0);
 	this->missionActID = 9;
 	switch (g_lpActMan->GetGlobal((eGLOBAL)0xB)) {
 	case 0:
@@ -5327,7 +5329,7 @@ CMissionManager::CMissionManager(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	this->titleFileLoaded = 0;
 	for (UINT i = 0; i < 4; i++) {
 		this->playerBlocks[i] = NULL;
-		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SETBYMSSNMGR_BASE + i), 0);
+		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_KEYRECORD_BASE + i), 0);
 	}
 }
 
@@ -5376,9 +5378,9 @@ void __fastcall missionSteps::finishMissionLoad(CMissionManager * manager) {
 	CMissionManager * mgr = manager;
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
-		if (mgr->needsToResetSomeGlobals != 0) {
-			resetSomeGlobals();
-			mgr->needsToResetSomeGlobals = 0;
+		if (mgr->resetPlayerGlobals != 0) {
+			ResetPlayerGlobals();
+			mgr->resetPlayerGlobals = 0;
 		}
 		mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 		if (mission != NULL && mission->setupProgress >= 2) {
@@ -5429,9 +5431,9 @@ void __fastcall missionSteps::waitNextMissionLoad(CMissionManager * manager) {
 void __fastcall missionSteps::swapInNextMission(CMissionManager * manager) {
 	CMissionManager * mgr = manager;
 	g_lpActMan->SwapActID(eACTID_MISSION, eACTID_NEXTMISSION);
-	if (mgr->needsToResetSomeGlobals != 0) {
-		resetSomeGlobals();
-		mgr->needsToResetSomeGlobals = 0;
+	if (mgr->resetPlayerGlobals != 0) {
+		ResetPlayerGlobals();
+		mgr->resetPlayerGlobals = 0;
 	}
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
@@ -5495,16 +5497,16 @@ void __fastcall missionSteps::waitPressorTexture(CMissionManager * manager) {
 
 // Address: 0x0004F1E0
 // Step 0xA (debug key editor, apparently unused): starts on the four players' characters
-void __fastcall missionSteps::startDebugKeyEditor_MAYBE(CMissionManager * manager) {
+void __fastcall missionSteps::startKeyRecorder(CMissionManager * manager) {
 	CMissionManager * mgr = manager;
 	mgr->keyStringIndices[0] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1) + 1;
 	mgr->keyStringIndices[1] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P2) + 1;
 	mgr->keyStringIndices[2] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P3) + 1;
 	mgr->keyStringIndices[3] = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P4) + 1;
-	mgr->keyIntIndices[0] = 0;
-	mgr->keyIntIndices[1] = 0;
-	mgr->keyIntIndices[2] = 0;
-	mgr->keyIntIndices[3] = 0;
+	mgr->keyNumbers[0] = 0;
+	mgr->keyNumbers[1] = 0;
+	mgr->keyNumbers[2] = 0;
+	mgr->keyNumbers[3] = 0;
 	mgr->highlightedPlayer = 0;
 	mgr->decrementHeldFrames = 0;
 	mgr->incrementHeldFrames = 0;
@@ -5515,20 +5517,20 @@ void __fastcall missionSteps::startDebugKeyEditor_MAYBE(CMissionManager * manage
 // Step 0xB (debug key editor, apparently unused): the pad picks a player and the number of its key file
 // (D:\KeyNN.dat). The third button loads the four files into the globals and goes to step 0xC. If one is missing,
 // frees them all and stays here.
-void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager) {
+void __fastcall missionSteps::runKeyRecorderMenu(CMissionManager * manager) {
 	CMissionManager * mgr = manager;
 	MoveKeyHighlight(mgr);
 	EditKeyNumber(mgr, 0, mgr->keyStringIndices[0] > 0);
 	EditKeyNumber(mgr, 1, mgr->keyStringIndices[1] > 0);
 	EditKeyNumber(mgr, 2, mgr->keyStringIndices[2] > 0);
 	EditKeyNumber(mgr, 3, mgr->keyStringIndices[3] > 0);
-	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 4) != 0) {
+	if ((g_activeControllerInput.pressedButtonMask & 4) != 0) {
 		BOOL failed = FALSE;
 		for (UINT i = 0; i < 4; i++) {
 			if (mgr->keyStringIndices[i] > 0) {
-				if (mgr->keyIntIndices[i] > 0) {
+				if (mgr->keyNumbers[i] > 0) {
 					char path[260];
-					wsprintf(path, "D:\\Key%02d.dat", mgr->keyIntIndices[i]);
+					wsprintf(path, "D:\\Key%02d.dat", mgr->keyNumbers[i]);
 					HANDLE file = CreateFile(path, 0x80000000, 0, NULL, 3, 0x80, NULL);
 					if (file != (HANDLE)0xFFFFFFFF) {
 						DWORD sizeHigh;
@@ -5536,7 +5538,7 @@ void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager)
 						// The file is a PlayerRecordDisc followed by its input stream. In memory the stream follows
 						// the converted record.
 						UINT streamSize = size > sizeof(PlayerRecordDisc) ? size - sizeof(PlayerRecordDisc) : 0;
-						SomePerPlayerObjMember * block = (SomePerPlayerObjMember *)VirtualAlloc(NULL, sizeof(SomePerPlayerObjMember) + streamSize, 0x3000, 4);
+						PlayerStart * block = (PlayerStart *)VirtualAlloc(NULL, sizeof(PlayerStart) + streamSize, 0x3000, 4);
 						mgr->playerBlocks[i] = block;
 						PlayerRecordDisc disc;
 						memset(&disc, 0, sizeof(disc));
@@ -5549,9 +5551,9 @@ void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager)
 					} else {
 						failed = TRUE;
 					}
-					g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SETBYMSSNMGR_BASE + i), mgr->playerBlocks[i]);
+					g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_KEYRECORD_BASE + i), mgr->playerBlocks[i]);
 				} else {
-					g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SETBYMSSNMGR_BASE + i), 0);
+					g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_KEYRECORD_BASE + i), 0);
 				}
 			}
 		}
@@ -5570,20 +5572,20 @@ void __fastcall missionSteps::runDebugKeyEditor_MAYBE(CMissionManager * manager)
 
 // Address: 0x0004F570
 // Step 0xC: creates the mission once the key files are in.
-void __fastcall missionSteps::createKeyEditorMission_MAYBE(CMissionManager * manager) {
+void __fastcall missionSteps::createKeyRecorderMission(CMissionManager * manager) {
 	MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34), FALSE);
 	manager->execSwitchValue = 0xD;
 }
 
 // Address: 0x00055670
 // Step 0xD
-void __fastcall missionSteps::finishKeyEditorMission_MAYBE(CMissionManager * manager) {
+void __fastcall missionSteps::finishKeyRecorderMission(CMissionManager * manager) {
 	CMissionManager * mgr = manager;
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL && mission->setupProgress >= 2) {
-		if (mgr->needsToResetSomeGlobals != 0) {
-			resetSomeGlobals();
-			mgr->needsToResetSomeGlobals = 0;
+		if (mgr->resetPlayerGlobals != 0) {
+			ResetPlayerGlobals();
+			mgr->resetPlayerGlobals = 0;
 		}
 		mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 		if (mission != NULL && mission->setupProgress >= 2) {
@@ -5596,19 +5598,19 @@ void __fastcall missionSteps::finishKeyEditorMission_MAYBE(CMissionManager * man
 
 // Address: 0x000556D0
 // Step 0xE: if no mission exists, copies each active player's block into the globals and creates the mission
-void __fastcall missionSteps::startKeyEditorMission_MAYBE(CMissionManager * manager) {
+void __fastcall missionSteps::startKeyRecorderMission(CMissionManager * manager) {
 	CMissionManager * mgr = manager;
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
 		for (UINT i = 0; i < 4; i++) {
 			g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SPAWNPOSINDEX_BASE + i), 0xFFFFFFFF);
 		}
 		CPlayerSlots * child =
-			(CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
+			(CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
 		for (UINT i = 0; i < 4; i++) {
 			if (mgr->keyStringIndices[i] > 0) {
-				if (mgr->keyIntIndices[i] == 0) {
-					SomePerPlayerObjMember * block =
-						(SomePerPlayerObjMember *)VirtualAlloc(NULL, sizeof(SomePerPlayerObjMember) + 0x20000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+				if (mgr->keyNumbers[i] == 0) {
+					PlayerStart * block =
+						(PlayerStart *)VirtualAlloc(NULL, sizeof(PlayerStart) + 0x20000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 					mgr->playerBlocks[i] = block;
 					*block = child->perPlayer[i];
 					block->state = 2;
@@ -5616,7 +5618,7 @@ void __fastcall missionSteps::startKeyEditorMission_MAYBE(CMissionManager * mana
 					block->inputRecord = PlayerRecordStream(block);
 					block->path = NULL;
 				}
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SETBYMSSNMGR_BASE + i), mgr->playerBlocks[i]);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_KEYRECORD_BASE + i), mgr->playerBlocks[i]);
 			}
 		}
 		g_lpActMan->SetGlobal((eGLOBAL)11, 3);
@@ -5631,7 +5633,7 @@ void __fastcall missionSteps::startKeyEditorMission_MAYBE(CMissionManager * mana
 
 // Address: 0x0004F5B0
 // Step 0xF: waits for the mission to end.
-void __fastcall missionSteps::waitKeyEditorMissionEnd_MAYBE(CMissionManager * manager) {
+void __fastcall missionSteps::waitKeyRecorderMissionEnd(CMissionManager * manager) {
 	if (g_lpActMan->GetAction(eACTID_MISSION) == NULL) {
 		manager->execSwitchValue = 0x10;
 	}
@@ -5641,25 +5643,25 @@ void __fastcall missionSteps::waitKeyEditorMissionEnd_MAYBE(CMissionManager * ma
 // Step 0x10: once the mission is gone, marks the players that can be saved (a character set and no key file loaded),
 // points their saved range at child 0xB's block, restarts the block (state 1, offset 0x34) and removes the manager's
 // first child
-void __fastcall missionSteps::prepareKeySave_MAYBE(CMissionManager * manager) {
+void __fastcall missionSteps::prepareKeySave(CMissionManager * manager) {
 	CMissionManager * mgr = manager;
 	for (UINT i = 0; i < 4; i++) {
-		if (mgr->keyStringIndices[i] <= 0 || mgr->keyIntIndices[i] != 0) {
-			mgr->keyEditable[i] = 0;
+		if (mgr->keyStringIndices[i] <= 0 || mgr->keyNumbers[i] != 0) {
+			mgr->keyRecorded[i] = 0;
 		} else {
-			mgr->keyEditable[i] = 1;
+			mgr->keyRecorded[i] = 1;
 		}
 	}
-	CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
+	CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
 	for (UINT i = 0; i < 4; i++) {
-		if (mgr->keyEditable[i] != 0) {
-			mgr->keyDataEnd_MAYBE[i] = child->perPlayer[i].recordOffset + 0x10;
-			SomePerPlayerObjMember * block = (SomePerPlayerObjMember *)mgr->playerBlocks[i];
+		if (mgr->keyRecorded[i] != 0) {
+			mgr->keyDataEnd[i] = child->perPlayer[i].recordOffset + 0x10;
+			PlayerStart * block = (PlayerStart *)mgr->playerBlocks[i];
 			block->state = 1;
 			block->recordOffset = 0;
 			block->inputRecord = NULL;
 		} else {
-			mgr->keyDataEnd_MAYBE[i] = 0;
+			mgr->keyDataEnd[i] = 0;
 		}
 	}
 	CActBase * first = mgr->m_lpChild;
@@ -5673,26 +5675,26 @@ void __fastcall missionSteps::prepareKeySave_MAYBE(CMissionManager * manager) {
 // Address: 0x0004F670
 // Step 0x11: the key editor again, for the players marked in step 0x10. The third button writes each one's data to
 // D:\KeyNN.dat and ends the manager.
-void __fastcall missionSteps::runKeySave_MAYBE(CMissionManager * manager) {
-	MissionKeyEditorFields * mgr = (MissionKeyEditorFields *)((BYTE *)manager + sizeof(CActBase));
+void __fastcall missionSteps::runKeySave(CMissionManager * manager) {
+	MissionKeyRecorderFields * mgr = (MissionKeyRecorderFields *)((BYTE *)manager + sizeof(CActBase));
 	MoveKeyHighlight(mgr);
-	EditKeyNumber(mgr, 0, mgr->keyEditable[0] != 0);
-	EditKeyNumber(mgr, 1, mgr->keyEditable[1] != 0);
-	EditKeyNumber(mgr, 2, mgr->keyEditable[2] != 0);
-	EditKeyNumber(mgr, 3, mgr->keyEditable[3] != 0);
-	if ((g_activeControllerInput_MAYBE.pressedButtonMask & 4) != 0) {
+	EditKeyNumber(mgr, 0, mgr->keyRecorded[0] != 0);
+	EditKeyNumber(mgr, 1, mgr->keyRecorded[1] != 0);
+	EditKeyNumber(mgr, 2, mgr->keyRecorded[2] != 0);
+	EditKeyNumber(mgr, 3, mgr->keyRecorded[3] != 0);
+	if ((g_activeControllerInput.pressedButtonMask & 4) != 0) {
 		for (UINT i = 0; i < 4; i++) {
-			if (mgr->keyEditable[i] != 0 && mgr->keyIntIndices[i] > 0) {
+			if (mgr->keyRecorded[i] != 0 && mgr->keyNumbers[i] > 0) {
 				char path[260];
-				wsprintf(path, "D:\\Key%02d.dat", mgr->keyIntIndices[i]);
+				wsprintf(path, "D:\\Key%02d.dat", mgr->keyNumbers[i]);
 				HANDLE file = CreateFile(path, 0x40000000, 0, NULL, 2, 0x80, NULL);
 				if (file != (HANDLE)0xFFFFFFFF) {
 					DWORD bytesWritten;
 					// The file is a PlayerRecordDisc, then the stream
 					PlayerRecordDisc disc;
-					WidePlayerRecordDisc(&disc, (SomePerPlayerObjMember *)mgr->playerBlocks[i]);
+					WidePlayerRecordDisc(&disc, (PlayerStart *)mgr->playerBlocks[i]);
 					WriteFile(file, &disc, sizeof(disc), &bytesWritten, NULL);
-					WriteFile(file, PlayerRecordStream((SomePerPlayerObjMember *)mgr->playerBlocks[i]), mgr->keyDataEnd_MAYBE[i], &bytesWritten, NULL);
+					WriteFile(file, PlayerRecordStream((PlayerStart *)mgr->playerBlocks[i]), mgr->keyDataEnd[i], &bytesWritten, NULL);
 					CloseHandle(file);
 				}
 			}
@@ -5716,7 +5718,7 @@ void __fastcall missionSteps::startTitleDemo(CMissionManager * manager) {
 	CMissionManager * mgr = manager;
 	if (FileCheck(eFILETYPE_TITLE, 0)) {
 		mgr->titleFileLoaded = 1;
-		new DemoInitializer(manager, eACTID_DEMOINITIALIZER, (eACTFLAG)0, 0);
+		new CPlayDemo(manager, eACTID_PLAYDEMO, (eACTFLAG)0, 0);
 		mgr->execSwitchValue = 0x14;
 	}
 }
@@ -5724,7 +5726,7 @@ void __fastcall missionSteps::startTitleDemo(CMissionManager * manager) {
 // Address: 0x0004F970
 // Step 0x14: ends the manager when the demo is over.
 void __fastcall missionSteps::endTitleDemo(CMissionManager * manager) {
-	if (g_lpActMan->GetAction(eACTID_DEMOINITIALIZER) == NULL && manager != NULL) {
+	if (g_lpActMan->GetAction(eACTID_PLAYDEMO) == NULL && manager != NULL) {
 		manager->SetDelete(manager);
 		manager->SetDeleteChild(manager->m_lpChild);
 	}
@@ -5740,17 +5742,17 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 		UINT player = 0;
 		UINT y = 0x78;
 		do {
-			g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
+			g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
 			wsprintf(buf, "Player %d", player);
 			g_lpTimesNewRoman->drawFormat(0xA0, y, buf);
 			if (mgr->highlightedPlayer == player) {
-				g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFF00);
+				g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFF00);
 			} else {
-				g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
+				g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
 			}
-			if (mgr->keyEditable[player] != 0) {
-				if (mgr->keyIntIndices[player] != 0) {
-					wsprintf(buf, "Key%02d", mgr->keyIntIndices[player]);
+			if (mgr->keyRecorded[player] != 0) {
+				if (mgr->keyNumbers[player] != 0) {
+					wsprintf(buf, "Key%02d", mgr->keyNumbers[player]);
 				} else {
 					wsprintf(buf, "Cancel");
 				}
@@ -5761,24 +5763,24 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 			y += 0x14;
 			player++;
 		} while (y < 200);
-		g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
+		g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
 		break;
 	}
 	case 0xB: {
 		UINT player = 0;
 		UINT y = 0x78;
 		do {
-			g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
+			g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
 			wsprintf(buf, "Player %d", player);
 			g_lpTimesNewRoman->drawFormat(0xA0, y, buf);
 			if (mgr->highlightedPlayer == player) {
-				g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFF00);
+				g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFF00);
 			} else {
-				g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
+				g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
 			}
 			if (mgr->keyStringIndices[player] > 0) {
-				if (mgr->keyIntIndices[player] != 0) {
-					wsprintf(buf, "Key Data(%s) %d", keyStrings[mgr->keyStringIndices[player]], mgr->keyIntIndices[player]);
+				if (mgr->keyNumbers[player] != 0) {
+					wsprintf(buf, "Key Data(%s) %d", keyStrings[mgr->keyStringIndices[player]], mgr->keyNumbers[player]);
 				} else {
 					wsprintf(buf, "Get Key Data(%s)", keyStrings[mgr->keyStringIndices[player]]);
 				}
@@ -5789,7 +5791,7 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 			y += 0x14;
 			player++;
 		} while (y < 200);
-		g_lpTimesNewRoman->setSomeThings(0x14, 0xFFFFFFFF);
+		g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
 		break;
 	}
 	}
@@ -5812,33 +5814,33 @@ inline CCharacterSelect::CCharacterSelect(CActBase * lpParent, eACTID ActID, eAC
 			charCount++;
 		}
 	}
-	someIndices = (UINT *)operator new(charCount * sizeof(UINT));
+	previewIndices = (UINT *)operator new(charCount * sizeof(UINT));
 	UINT n = 0;
 	for (i = 0; i < charPreviews->count; i++) {
 		if (g_SaveData.IsCharacterUnlocked((ePLAYERCHARID)((CharPreview *)charPreviews->offset.p)[i].charId)) {
-			someIndices[n++] = i;
+			previewIndices[n++] = i;
 		}
 	}
-	initializedToAllNegOne1 = (int *)operator new(charCount * sizeof(int));
+	pathIndices = (int *)operator new(charCount * sizeof(int));
 	for (i = 0; i < charCount; i++) {
-		initializedToAllNegOne1[i] = -1;
+		pathIndices[i] = -1;
 	}
-	initializedToAllNegOne2 = (int *)operator new(charCount * sizeof(int));
-	initializedToAllNegOne3 = (int *)operator new(charCount * sizeof(int));
+	playerSlots = (int *)operator new(charCount * sizeof(int));
+	nextPlayerSlots = (int *)operator new(charCount * sizeof(int));
 	for (i = 0; i < charCount; i++) {
-		initializedToAllNegOne2[i] = -1;
-		initializedToAllNegOne3[i] = -1;
+		playerSlots[i] = -1;
+		nextPlayerSlots[i] = -1;
 	}
 	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);
-	for (someCounter = 0; someCounter < charCount; someCounter++) {
-		if (((CharPreview *)charPreviews->offset.p)[someIndices[someCounter]].charId == charId) {
+	for (highlightedSlot = 0; highlightedSlot < charCount; highlightedSlot++) {
+		if (((CharPreview *)charPreviews->offset.p)[previewIndices[highlightedSlot]].charId == charId) {
 			break;
 		}
 	}
-	if (someCounter >= charCount) {
-		someCounter = 0;
+	if (highlightedSlot >= charCount) {
+		highlightedSlot = 0;
 	}
-	RebuildSlotTables(someCounter);
+	RebuildSlotTables(highlightedSlot);
 	g_lpActMan->SetGlobal((eGLOBAL)0x1AD, 0);
 	loadStep = 0;
 }
@@ -5846,10 +5848,10 @@ inline CCharacterSelect::CCharacterSelect(CActBase * lpParent, eACTID ActID, eAC
 // Address: 0x0004FBC0
 // Frees the selection tables.
 CCharacterSelect::~CCharacterSelect() {
-	delete someIndices;
-	delete initializedToAllNegOne2;
-	delete initializedToAllNegOne3;
-	delete initializedToAllNegOne1;
+	delete previewIndices;
+	delete playerSlots;
+	delete nextPlayerSlots;
+	delete pathIndices;
 }
 
 // Address: 0x00058480
@@ -5859,10 +5861,10 @@ void CCharacterSelect::Exec0Default() {
 	switch (loadStep) {
 	case 0: {
 		UINT selected = FindSelectedSlot();
-		if (someCounter != selected) {
-			someCounter = selected;
+		if (highlightedSlot != selected) {
+			highlightedSlot = selected;
 			RebuildSlotTables(selected);
-			if (!IsCharResourcesLoaded(someCounter)) {
+			if (!IsCharResourcesLoaded(highlightedSlot)) {
 				loadStep = 1;
 				g_lpActMan->SetGlobal((eGLOBAL)0x1AD, 1);
 			}
@@ -5870,8 +5872,8 @@ void CCharacterSelect::Exec0Default() {
 		break;
 	}
 	case 1:
-		FreeCharsOutsideWindow(someCounter);
-		pendingCount = CollectPendingChars(someCounter);
+		FreeCharsOutsideWindow(highlightedSlot);
+		pendingCount = CollectPendingChars(highlightedSlot);
 		pendingIndex = 0;
 		loadStep = 2;
 		break;
@@ -5887,7 +5889,7 @@ void CCharacterSelect::Exec0Default() {
 		break;
 	case 3:
 		if (FileCheck(eFILETYPE_PLAYER, pendingChars[pendingIndex])) {
-			g_ResourceManager.CreateResource(eRESTYPE_CHARACTER, pendingChars[pendingIndex]);
+			g_ResourceManager.RegisterResource(eRESTYPE_CHARACTER, pendingChars[pendingIndex]);
 			pendingIndex++;
 			loadStep = 2;
 		}
@@ -5897,76 +5899,76 @@ void CCharacterSelect::Exec0Default() {
 
 // Address: 0x00055820
 // Rebuilds the slot tables around a slot: gives it and its two neighbours (wrapping) an entry in
-// initializedToAllNegOne1/3 and deletes the players of the others
+// pathIndices/3 and deletes the players of the others
 void CCharacterSelect::RebuildSlotTables(int slot) {
 	UINT i;
 	int value;
 	for (i = 0; i < charCount; i++) {
-		initializedToAllNegOne3[i] = -1;
+		nextPlayerSlots[i] = -1;
 	}
-	value = initializedToAllNegOne1[slot];
+	value = pathIndices[slot];
 	if (value < 0) {
 		value = 0;
-		initializedToAllNegOne1[slot] = 0;
+		pathIndices[slot] = 0;
 	}
 	if (slot == (int)charCount - 1) {
-		if (initializedToAllNegOne1[0] < 0) {
-			initializedToAllNegOne1[0] = (value + 4) % 3;
+		if (pathIndices[0] < 0) {
+			pathIndices[0] = (value + 4) % 3;
 		}
-	} else if (initializedToAllNegOne1[slot + 1] < 0) {
-		initializedToAllNegOne1[slot + 1] = (value + 4) % 3;
+	} else if (pathIndices[slot + 1] < 0) {
+		pathIndices[slot + 1] = (value + 4) % 3;
 	}
 	if (slot == 0) {
-		if (initializedToAllNegOne1[charCount - 1] < 0) {
-			initializedToAllNegOne1[charCount - 1] = (value + 2) % 3;
+		if (pathIndices[charCount - 1] < 0) {
+			pathIndices[charCount - 1] = (value + 2) % 3;
 		}
-	} else if (initializedToAllNegOne1[slot - 1] < 0) {
-		initializedToAllNegOne1[slot - 1] = (value + 2) % 3;
+	} else if (pathIndices[slot - 1] < 0) {
+		pathIndices[slot - 1] = (value + 2) % 3;
 	}
-	if (initializedToAllNegOne2[slot] < 0) {
+	if (playerSlots[slot] < 0) {
 		value = AssignFreeSlot(slot);
-		initializedToAllNegOne3[slot] = value;
+		nextPlayerSlots[slot] = value;
 	} else {
-		initializedToAllNegOne3[slot] = initializedToAllNegOne2[slot];
+		nextPlayerSlots[slot] = playerSlots[slot];
 	}
 	if (slot == (int)charCount - 1) {
-		if (initializedToAllNegOne2[0] < 0 && initializedToAllNegOne3[0] < 0) {
+		if (playerSlots[0] < 0 && nextPlayerSlots[0] < 0) {
 			value = AssignFreeSlot(0);
-			initializedToAllNegOne3[0] = value;
+			nextPlayerSlots[0] = value;
 		} else {
-			initializedToAllNegOne3[0] = initializedToAllNegOne2[0];
+			nextPlayerSlots[0] = playerSlots[0];
 		}
-	} else if (initializedToAllNegOne2[slot + 1] < 0 && initializedToAllNegOne3[slot + 1] < 0) {
+	} else if (playerSlots[slot + 1] < 0 && nextPlayerSlots[slot + 1] < 0) {
 		value = AssignFreeSlot(slot + 1);
-		initializedToAllNegOne3[slot + 1] = value;
+		nextPlayerSlots[slot + 1] = value;
 	} else {
-		initializedToAllNegOne3[slot + 1] = initializedToAllNegOne2[slot + 1];
+		nextPlayerSlots[slot + 1] = playerSlots[slot + 1];
 	}
 	if (slot == 0) {
 		i = charCount;
-		if (initializedToAllNegOne2[i - 1] < 0 && initializedToAllNegOne3[i - 1] < 0) {
+		if (playerSlots[i - 1] < 0 && nextPlayerSlots[i - 1] < 0) {
 			value = AssignFreeSlot(i - 1);
-			initializedToAllNegOne3[charCount - 1] = value;
+			nextPlayerSlots[charCount - 1] = value;
 		} else {
-			initializedToAllNegOne3[i - 1] = initializedToAllNegOne2[i - 1];
+			nextPlayerSlots[i - 1] = playerSlots[i - 1];
 		}
-	} else if (initializedToAllNegOne2[slot - 1] < 0 && initializedToAllNegOne3[slot - 1] < 0) {
+	} else if (playerSlots[slot - 1] < 0 && nextPlayerSlots[slot - 1] < 0) {
 		value = AssignFreeSlot(slot - 1);
-		initializedToAllNegOne3[slot - 1] = value;
+		nextPlayerSlots[slot - 1] = value;
 	} else {
-		initializedToAllNegOne3[slot - 1] = initializedToAllNegOne2[slot - 1];
+		nextPlayerSlots[slot - 1] = playerSlots[slot - 1];
 	}
 	for (i = 0; i < charCount; i++) {
-		if (initializedToAllNegOne2[i] >= 0 && initializedToAllNegOne3[i] < 0) {
-			CActBase * player = g_lpActMan->GetAction((eACTID)(initializedToAllNegOne2[i] + eACTID_SOMEPLAYERSTATE_MIN));
+		if (playerSlots[i] >= 0 && nextPlayerSlots[i] < 0) {
+			CActBase * player = g_lpActMan->GetAction((eACTID)(playerSlots[i] + eACTID_PLAYERINPUT_MIN));
 			if (player != NULL) {
 				player->SetDelete(player);
 				player->SetDeleteChild(player->m_lpChild);
 			}
-			initializedToAllNegOne2[i] = -1;
-			initializedToAllNegOne1[i] = -1;
+			playerSlots[i] = -1;
+			pathIndices[i] = -1;
 		}
-		initializedToAllNegOne2[i] = initializedToAllNegOne3[i];
+		playerSlots[i] = nextPlayerSlots[i];
 	}
 }
 
@@ -5977,28 +5979,28 @@ void CCharacterSelect::PlaceSelectedPlayer(int entry) {
 	UINT i;
 	UINT selected = FindSelectedSlot();
 	for (i = 0; i < charCount; i++) {
-		if (initializedToAllNegOne2[i] < 0) {
+		if (playerSlots[i] < 0) {
 			continue;
 		}
-		CActBase * player = g_lpActMan->GetAction((eACTID)(initializedToAllNegOne2[i] + eACTID_SOMEPLAYERSTATE_MIN));
+		CActBase * player = g_lpActMan->GetAction((eACTID)(playerSlots[i] + eACTID_PLAYERINPUT_MIN));
 		if (player == NULL) {
 			continue;
 		}
 		if (i == selected) {
-			int slot = initializedToAllNegOne2[i];
+			int slot = playerSlots[i];
 			CPlayerSlots * child =
-				(CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-			SomePerPlayerObjMember * member = &perPlayer[slot];
+				(CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+			PlayerStart * member = &perPlayer[slot];
 			*member = child->perPlayer[slot];
 			member->state = 0xA;
-			member->startFlags_MAYBE = 0;
+			member->startFlags = 0;
 			member->startSpeed = 0;
 			Coordinates * coord = &coords[entry];
 			D3DVECTOR * endPos = NULL;
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startPosition, &coord->startPos);
 				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
@@ -6010,7 +6012,7 @@ void CCharacterSelect::PlaceSelectedPlayer(int entry) {
 			}
 			member->inputRecord = NULL;
 			member->path = NULL;
-			g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + slot), member);
+			g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_PLAYERSTART_BASE + slot), member);
 			g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_ENDPOS + slot), endPos);
 			CActBase * linked = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 			if (linked != NULL) {
@@ -6021,15 +6023,15 @@ void CCharacterSelect::PlaceSelectedPlayer(int entry) {
 			player->SetDeleteChild(player->m_lpChild);
 		}
 	}
-	new CCharacterSelect_child(this, eACTID_NOTINDEXED, eACTFLAG_CAMERA);
+	new CSelectedCharCamera(this, eACTID_NOTINDEXED, eACTFLAG_CAMERA);
 }
 
 // Address: 0x0004FC40
 // Index in the selection list of the character in global SOMECHARID, or 0 if it's not there
 inline UINT CCharacterSelect::FindSelectedSlot() {
-	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID);
+	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SELECTEDCHARID);
 	for (UINT i = 0; i < charCount; i++) {
-		if (someIndices[i] == charId) {
+		if (previewIndices[i] == charId) {
 			return i;
 		}
 	}
@@ -6041,29 +6043,29 @@ inline UINT CCharacterSelect::FindSelectedSlot() {
 // preview's bin entry, and sets the slot's globals. Returns the slot, or 0 if none is free.
 int CCharacterSelect::AssignFreeSlot(int preview) {
 	for (int slot = 4; slot < 0x20; slot++) {
-		if (!g_lpActMan->ActionIDAvail((eACTID)(slot + eACTID_SOMEPLAYERSTATE_MIN))) {
+		if (!g_lpActMan->ActionIDAvail((eACTID)(slot + eACTID_PLAYERINPUT_MIN))) {
 			continue;
 		}
-		if (g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER)) != 0) {
+		if (g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE)) != 0) {
 			continue;
 		}
-		UINT index = someIndices[preview];
-		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), ((CharPreview *)charPreviews->offset.p)[index].charId);
+		UINT index = previewIndices[preview];
+		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE), ((CharPreview *)charPreviews->offset.p)[index].charId);
 		CPlayerSlots * child =
-			(CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &perPlayer[slot];
+			(CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
 		int coordIndex = ((CharPreview *)charPreviews->offset.p)[index].coordIndex;
 		D3DVECTOR * endPosition = NULL;
 		member->state = 4;
-		member->startFlags_MAYBE = 0;
+		member->startFlags = 0;
 		member->startSpeed = 0;
 		if (coordIndex >= 0) {
 			Coordinates * coord = &coords[coordIndex];
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startPosition, &coord->startPos);
 				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
@@ -6074,12 +6076,12 @@ int CCharacterSelect::AssignFreeSlot(int preview) {
 				*endPosition = coord->endPos;
 			}
 		}
-		void * path = playerPaths[initializedToAllNegOne1[preview]];
+		void * path = playerPaths[pathIndices[preview]];
 		member->movementState = 0;
 		member->inputRecord = NULL;
 		member->path = path;
 		child->perPlayer[slot] = *member;
-		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), member);
+		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), member);
 		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_ENDPOS), endPosition);
 		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), 0xFFFFFFFF);
 		g_lpActMan->SetGlobal((eGLOBAL)(slot + 0xED), 0xFFFFFFFF);
@@ -6095,7 +6097,7 @@ int CCharacterSelect::AssignFreeSlot(int preview) {
 BOOL CCharacterSelect::IsCharResourcesLoaded(int slot) {
 	UINT i;
 	for (i = 0; i < 5; i++) {
-		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(slot + i) % charCount]].charId;
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[previewIndices[(slot + i) % charCount]].charId;
 		ResourceNode * node;
 		for (node = g_ResourceManager.m_lpFront; node != NULL; node = node->lpNext) {
 			if (node->resType == eRESTYPE_CHARACTER && node->dwResId == resId) {
@@ -6107,7 +6109,7 @@ BOOL CCharacterSelect::IsCharResourcesLoaded(int slot) {
 		}
 	}
 	for (i = 1; i < 5; i++) {
-		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(charCount * 9 - i + slot) % charCount]].charId;
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[previewIndices[(charCount * 9 - i + slot) % charCount]].charId;
 		ResourceNode * node;
 		for (node = g_ResourceManager.m_lpFront; node != NULL; node = node->lpNext) {
 			if (node->resType == eRESTYPE_CHARACTER && node->dwResId == resId) {
@@ -6129,7 +6131,7 @@ UINT CCharacterSelect::CollectPendingChars(int slot) {
 	UINT i = 0;
 	UINT * out = pendingChars;
 	for (; i < 5; i++) {
-		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(slot + i) % charCount]].charId;
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[previewIndices[(slot + i) % charCount]].charId;
 		UINT k;
 		for (k = 0; k < n; k++) {
 			if (pendingChars[k] == resId) {
@@ -6153,7 +6155,7 @@ UINT CCharacterSelect::CollectPendingChars(int slot) {
 		out++;
 	}
 	for (i = 1, out = &pendingChars[n]; i < 5; i++) {
-		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(charCount * 9 - i + slot) % charCount]].charId;
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[previewIndices[(charCount * 9 - i + slot) % charCount]].charId;
 		UINT k;
 		for (k = 0; k < n; k++) {
 			if (pendingChars[k] == resId) {
@@ -6187,7 +6189,7 @@ void CCharacterSelect::FreeCharsOutsideWindow(int slot) {
 	UINT i = 0;
 	UINT * out = pendingChars;
 	for (; i < 5; i++) {
-		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(slot + i) % charCount]].charId;
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[previewIndices[(slot + i) % charCount]].charId;
 		UINT k;
 		for (k = 0; k < n; k++) {
 			if (pendingChars[k] == resId) {
@@ -6202,7 +6204,7 @@ void CCharacterSelect::FreeCharsOutsideWindow(int slot) {
 		out++;
 	}
 	for (i = 1, out = &pendingChars[n]; i < 5; i++) {
-		DWORD resId = ((CharPreview *)charPreviews->offset.p)[someIndices[(charCount * 9 - i + slot) % charCount]].charId;
+		DWORD resId = ((CharPreview *)charPreviews->offset.p)[previewIndices[(charCount * 9 - i + slot) % charCount]].charId;
 		UINT k;
 		for (k = 0; k < n; k++) {
 			if (pendingChars[k] == resId) {
@@ -6216,15 +6218,15 @@ void CCharacterSelect::FreeCharsOutsideWindow(int slot) {
 		n++;
 		out++;
 	}
-	g_ResourceManager.FreeCharacter_MAYBE(pendingChars, n);
+	g_ResourceManager.FreeOtherCharacters(pendingChars, n);
 }
 
 // Address: 0x000500F0
 // Whether the selected character's player has finished its animation. 0 if there is none.
 int CCharacterSelect::IsSelectedAnimationDone() {
 	UINT selected = FindSelectedSlot();
-	if (initializedToAllNegOne2[selected] >= 0) {
-		CActBase * player = g_lpActMan->GetAction((eACTID)(initializedToAllNegOne2[selected] + eACTID_SOMEPLAYERSTATE_MIN));
+	if (playerSlots[selected] >= 0) {
+		CActBase * player = g_lpActMan->GetAction((eACTID)(playerSlots[selected] + eACTID_PLAYERINPUT_MIN));
 		if (player != NULL) {
 			CPlayer * linked = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 			if (linked != NULL) {
@@ -6238,7 +6240,7 @@ int CCharacterSelect::IsSelectedAnimationDone() {
 // Address: 0x00055CA0
 CharPreviewTexture::CharPreviewTexture(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CDrawBase(lpParent, ActID, Flags) {
-	fromActMan = g_lpActMan->m_depthBufferKey0_MAYBE;
+	fromActMan = g_lpActMan->m_renderTargetKey0;
 	lpMiscFile = FileGet(eFILETYPE_MISC, 0, 5, 3);
 	cameraFrame = 0;
 	cameraActive = 0;
@@ -6296,17 +6298,17 @@ CharPreviewView::~CharPreviewView() {
 // Hz frame), or looking down +z if there is no file
 void CharPreviewTexture::Exec0Default() {
 	CCharacterSelect * select = (CCharacterSelect *)g_lpActMan->GetAction(eACTID_CHARACTERSELECT);
-	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID);
+	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SELECTEDCHARID);
 	cameraActive = 0;
 	if (select == NULL) {
 		return;
 	}
 	for (UINT i = 0; i < select->charCount; i++) {
-		if (select->someIndices[i] != charId) {
+		if (select->previewIndices[i] != charId) {
 			continue;
 		}
-		int playerIndex = select->initializedToAllNegOne2[i];
-		CActBase * player = g_lpActMan->GetAction((eACTID)(playerIndex + eACTID_SOMEPLAYERSTATE_MIN));
+		int playerIndex = select->playerSlots[i];
+		CActBase * player = g_lpActMan->GetAction((eACTID)(playerIndex + eACTID_PLAYERINPUT_MIN));
 		if (player == NULL) {
 			continue;
 		}
@@ -6318,7 +6320,7 @@ void CharPreviewTexture::Exec0Default() {
 		CameraBlock in;
 		CameraBlock out;
 		PushIdentityMatrix();
-		SetTranslateTransformedCoord(&subject->position.x);
+		TranslateCoord(&subject->position.x);
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
@@ -6348,17 +6350,17 @@ void CharPreviewTexture::Exec0Default() {
 // Same as CharPreviewTexture::Exec0Default
 void CharPreviewView::Exec0Default() {
 	CCharacterSelect * select = (CCharacterSelect *)g_lpActMan->GetAction(eACTID_CHARACTERSELECT);
-	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID);
+	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SELECTEDCHARID);
 	cameraActive = 0;
 	if (select == NULL) {
 		return;
 	}
 	for (UINT i = 0; i < select->charCount; i++) {
-		if (select->someIndices[i] != charId) {
+		if (select->previewIndices[i] != charId) {
 			continue;
 		}
-		int playerIndex = select->initializedToAllNegOne2[i];
-		CActBase * player = g_lpActMan->GetAction((eACTID)(playerIndex + eACTID_SOMEPLAYERSTATE_MIN));
+		int playerIndex = select->playerSlots[i];
+		CActBase * player = g_lpActMan->GetAction((eACTID)(playerIndex + eACTID_PLAYERINPUT_MIN));
 		if (player == NULL) {
 			continue;
 		}
@@ -6370,7 +6372,7 @@ void CharPreviewView::Exec0Default() {
 		CameraBlock in;
 		CameraBlock out;
 		PushIdentityMatrix();
-		SetTranslateTransformedCoord(&subject->position.x);
+		TranslateCoord(&subject->position.x);
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
@@ -6399,7 +6401,7 @@ void CharPreviewView::Exec0Default() {
 
 // Places the preview camera. The target is 14.0 above the player. cameraRegionMode picks the position: 0 the
 // region's, 1 the target's foot on the region's plane, 2 the player's plus an offset. Original bug kept: any other
-// mode leaves the position uninitialized. Use CPlayer here, not CMissionChild1Subject, whose padding has the Xbox's
+// mode leaves the position uninitialized. Use CPlayer here, not PreviewedPlayer, whose padding has the Xbox's
 // 32-bit offsets.
 __forceinline void PosePreviewCamera(CPlayer * subject, float * eyeOut, float * targetOut) {
 	D3DVECTOR * subjectPos = &subject->position;
@@ -6432,16 +6434,16 @@ __forceinline void PosePreviewCamera(CPlayer * subject, float * eyeOut, float * 
 // Places the preview camera from the selected character's camera region, if it has one
 void CharPreviewView::Exec1Default() {
 	CCharacterSelect * select = (CCharacterSelect *)g_lpActMan->GetAction(eACTID_CHARACTERSELECT);
-	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID);
+	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SELECTEDCHARID);
 	if (select == NULL) {
 		return;
 	}
 	for (UINT i = 0; i < select->charCount; i++) {
-		if (select->someIndices[i] != charId) {
+		if (select->previewIndices[i] != charId) {
 			continue;
 		}
-		int playerIndex = select->initializedToAllNegOne2[i];
-		CActBase * player = g_lpActMan->GetAction((eACTID)(playerIndex + eACTID_SOMEPLAYERSTATE_MIN));
+		int playerIndex = select->playerSlots[i];
+		CActBase * player = g_lpActMan->GetAction((eACTID)(playerIndex + eACTID_PLAYERINPUT_MIN));
 		if (player == NULL) {
 			continue;
 		}
@@ -6509,33 +6511,33 @@ void CharPreviewView::DrawListDefault(unsigned phase) {
 	}
 }
 
-inline CCharacterSelect_child::CCharacterSelect_child(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
+inline CSelectedCharCamera::CSelectedCharCamera(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CDrawBase(lpParent, ActID, Flags) {
 	cameraFrame = 0;
 	cameraActive = 0;
 }
 
 // Address: 0x00050850
-CCharacterSelect_child::~CCharacterSelect_child() {
+CSelectedCharCamera::~CSelectedCharCamera() {
 }
 
 // Address: 0x00050860
-// Like CharPreviewTexture::Exec0Default, but on the player's own camera path (alsoCurrentPlayerFiles[0]), clamped at
+// Like CharPreviewTexture::Exec0Default, but on the player's own camera path (cameraAnimations[0]), clamped at
 // its end. Runs every tick.
-void CCharacterSelect_child::Exec0Default() {
+void CSelectedCharCamera::Exec0Default() {
 	TICK_EVERY(this);
 	CCharacterSelect * select = (CCharacterSelect *)g_lpActMan->GetAction(eACTID_CHARACTERSELECT);
-	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SOMECHARID);
+	DWORD charId = g_lpActMan->GetGlobal(eGLOBAL_SELECTEDCHARID);
 	cameraActive = 0;
 	if (select == NULL) {
 		return;
 	}
 	for (UINT i = 0; i < select->charCount; i++) {
-		if (select->someIndices[i] != charId) {
+		if (select->previewIndices[i] != charId) {
 			continue;
 		}
-		int playerIndex = select->initializedToAllNegOne2[i];
-		CActBase * player = g_lpActMan->GetAction((eACTID)(playerIndex + eACTID_SOMEPLAYERSTATE_MIN));
+		int playerIndex = select->playerSlots[i];
+		CActBase * player = g_lpActMan->GetAction((eACTID)(playerIndex + eACTID_PLAYERINPUT_MIN));
 		if (player == NULL) {
 			continue;
 		}
@@ -6547,11 +6549,11 @@ void CCharacterSelect_child::Exec0Default() {
 		CameraBlock in;
 		CameraBlock out;
 		PushIdentityMatrix();
-		SetTranslateTransformedCoord(&subject->position.x);
-		RotateX(subject->someAngleYZ);
-		RotateZ(subject->someAngleXY);
-		RotateY(subject->someAngleXZ + 0x8000);
-		void * path = subject->alsoCurrentPlayerFiles[0];
+		TranslateCoord(&subject->position.x);
+		RotateX(subject->drawAngleX);
+		RotateZ(subject->drawAngleZ);
+		RotateY(subject->drawAngleY + 0x8000);
+		void * path = subject->cameraAnimations[0];
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
@@ -6579,7 +6581,7 @@ void CCharacterSelect_child::Exec0Default() {
 }
 
 // Address: 0x00050A30
-void CCharacterSelect_child::DrawListDefault(unsigned phase) {
+void CSelectedCharCamera::DrawListDefault(unsigned phase) {
 	if (cameraActive != 0 && phase == 0x13) {
 		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
 		LookAt(cameraPosition, cameraTarget, cameraRoll);
@@ -6591,29 +6593,29 @@ void CCharacterSelect_child::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x00050AB0
-CMissionChild1::CMissionChild1(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, D3DVECTOR * pos, int * rotation)
+CCanThrow::CCanThrow(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, D3DVECTOR * pos, int * rotation)
 	: CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	state = 0;
 	this->pos = pos;
 	this->rotation = rotation;
 	childActID = (eACTID)-1;
-	standIn = new CPlayerHolder(g_lpActMan->GetGlobal((eGLOBAL)0xD), this->pos, this->rotation, 0);
+	standIn = new CPlayerStandIn(g_lpActMan->GetGlobal((eGLOBAL)0xD), this->pos, this->rotation, 0);
 }
 
 // Address: 0x00050B70
-CMissionChild1::~CMissionChild1() {
+CCanThrow::~CCanThrow() {
 	delete standIn;
 }
 
 // Address: 0x00055DD0
 // State 0 starts the effect and creates the draw child, 1 waits for the stand-in's animation and spawns
-// CMissionChild1Child1 at the player, 2 waits for the next animation and deletes itself
-void CMissionChild1::Exec0Event() {
+// CThrownCan at the player, 2 waits for the next animation and deletes itself
+void CCanThrow::Exec0Event() {
 	switch (state) {
 	case 0:
 		standIn->PlayAnimation(0xBF);
 		standIn->SetPartModels(1, 5, 0xC);
-		new CMissionChild1Child2(this, eACTID_NOTINDEXED, eACTFLAG_CAMERA);
+		new CCanThrowCamera(this, eACTID_NOTINDEXED, eACTFLAG_CAMERA);
 		break;
 	case 1:
 		if (standIn->IsAnimationDone()) {
@@ -6630,13 +6632,13 @@ void CMissionChild1::Exec0Event() {
 					position[1] = subject->attachPointsWorld[3].y;
 					position[2] = subject->attachPointsWorld[3].z;
 					PushIdentityMatrix();
-					SetTranslateTransformedCoord(&subject->position.x);
-					RotateX(subject->someAngleYZ);
-					RotateZ(subject->someAngleXY);
-					RotateY(subject->someAngleXZ + 0x8000);
+					TranslateCoord(&subject->position.x);
+					RotateX(subject->drawAngleX);
+					RotateZ(subject->drawAngleZ);
+					RotateY(subject->drawAngleY + 0x8000);
 					TransformNormal(direction, forward);
 					PopMatrix();
-					new CMissionChild1Child1(this, childActID, eACTFLAG_NONE, (D3DVECTOR *)position, direction, &subject->someAngleYZ);   // YZ, XZ and XY angles
+					new CThrownCan(this, childActID, eACTFLAG_NONE, (D3DVECTOR *)position, direction, &subject->drawAngleX);   // YZ, XZ and XY angles
 				}
 			}
 			standIn->PlayAnimation(0xC0);
@@ -6659,7 +6661,7 @@ void CMissionChild1::Exec0Event() {
 }
 
 // Address: 0x00050BD0
-CMissionChild1Child1::CMissionChild1Child1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
+CThrownCan::CThrownCan(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
                                            D3DVECTOR * startPos, float * startDir, int * startAngles)
 	: CActBase(lpParent, ActID, Flags) {
 	m_ActFlag = (eACTFLAG)(m_ActFlag | 4);
@@ -6671,16 +6673,16 @@ CMissionChild1Child1::CMissionChild1Child1(CActBase * lpParent, eACTID ActID, eA
 	angles[0] = startAngles[0];
 	angles[1] = startAngles[1];
 	angles[2] = startAngles[2];
-	effect = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 0);
+	can = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0);
 }
 
 // Address: 0x00050C90
-CMissionChild1Child1::~CMissionChild1Child1() {
+CThrownCan::~CThrownCan() {
 }
 
 // Address: 0x00050CA0
 // Runs every tick and carries fractions of an angle unit over
-void CMissionChild1Child1::Exec0Event() {
+void CThrownCan::Exec0Event() {
 	TICK_EVERY(this);
 	position.x += direction[0] * g_step;
 	position.y += direction[1] * g_step;
@@ -6689,44 +6691,44 @@ void CMissionChild1Child1::Exec0Event() {
 }
 
 // Address: 0x00050CC0
-void CMissionChild1Child1::DrawListEvent(unsigned phase) {
+void CThrownCan::DrawListEvent(unsigned phase) {
 	if (phase == 0) {
 		PushMatrix();
-		SetTranslateTransformedCoord((float *)&position);
+		TranslateCoord((float *)&position);
 		RotateX(angles[0]);
 		RotateZ(angles[2]);
 		RotateY(angles[1]);
 		RotateCoord(spin, 0);
 		TranslateY(-3.0f);
-		effect->Draw(NULL, 0.0f);
+		can->Draw(NULL, 0.0f);
 		PopMatrix();
 	}
 }
 
-inline CMissionChild1Child2::CMissionChild1Child2(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
+inline CCanThrowCamera::CCanThrowCamera(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CDrawBase(lpParent, ActID, Flags) {
 	cameraActive = 0;
 }
 
 // Address: 0x00050D20
-CMissionChild1Child2::~CMissionChild1Child2() {
+CCanThrowCamera::~CCanThrowCamera() {
 }
 
 // Address: 0x00050D30
 // The effect's camera: 18.0 above and 40.0 in front of the linked object, looking at the projectile if there is one,
 // else at the object
-void CMissionChild1Child2::DrawListEvent(unsigned phase) {
+void CCanThrowCamera::DrawListEvent(unsigned phase) {
 	cameraActive = 0;
-	CMissionChild1 * parent = (CMissionChild1 *)getParentAction();
+	CCanThrow * parent = (CCanThrow *)getParentAction();
 	CActBase * player = g_lpActMan->GetAction(parent->standIn->stateID);
 	if (player != NULL) {
 		CPlayer * subject = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject != NULL) {
 			PushIdentityMatrix();
-			SetTranslateTransformedCoord(&subject->position.x);
-			RotateX(subject->someAngleYZ);
-			RotateZ(subject->someAngleXY);
-			RotateY(subject->someAngleXZ + 0x8000);
+			TranslateCoord(&subject->position.x);
+			RotateX(subject->drawAngleX);
+			RotateZ(subject->drawAngleZ);
+			RotateY(subject->drawAngleY + 0x8000);
 			float offset[3] = { 0.0f, 18.0f, 40.0f };
 			TransformVertex(cameraPosition, offset);
 			cameraTarget[0] = subject->attachPointsWorld[3].x;
@@ -6735,7 +6737,7 @@ void CMissionChild1Child2::DrawListEvent(unsigned phase) {
 			cameraFov = 0x2000;
 			cameraRoll = 0xAAA;
 			PopMatrix();
-			CMissionChild1Child1 * projectile = (CMissionChild1Child1 *)g_lpActMan->GetAction(parent->childActID);
+			CThrownCan * projectile = (CThrownCan *)g_lpActMan->GetAction(parent->childActID);
 			if (projectile != NULL) {
 				cameraTarget[0] = projectile->position.x;
 				cameraTarget[1] = projectile->position.y;
@@ -6756,12 +6758,12 @@ void CMissionChild1Child2::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x00056080
-// Places the effect 50.0 above pos, rotated by angles, and starts its camera (CMissionChild2Child)
-CMissionChild2::CMissionChild2(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, D3DVECTOR * pos, int * angles)
+// Places the effect 50.0 above pos, rotated by angles, and starts its camera (CCanFlightCamera)
+CCanFlight::CCanFlight(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, D3DVECTOR * pos, int * angles)
 	: CActBase(lpParent, ActID, (eACTFLAG)Flags) {
 	m_ActFlag = (eACTFLAG)(m_ActFlag | 4);
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord((float *)pos);
+	TranslateCoord((float *)pos);
 	RotateX(angles[0]);
 	RotateY(angles[1]);
 	RotateZ(angles[2]);
@@ -6776,17 +6778,17 @@ CMissionChild2::CMissionChild2(CActBase * lpParent, eACTID ActID, eFLAGLIST Flag
 	spin[0] = 0;
 	spin[1] = 0;
 	spin[2] = 0;
-	effect = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 0);
-	new CMissionChild2Child(this, eACTID_NOTINDEXED, eACTFLAG_CAMERA);
+	can = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0);
+	new CCanFlightCamera(this, eACTID_NOTINDEXED, eACTFLAG_CAMERA);
 }
 
 // Address: 0x00050EC0
-CMissionChild2::~CMissionChild2() {
+CCanFlight::~CCanFlight() {
 }
 
 // Address: 0x00050ED0
 // Raises the effect by a speed that falls each frame, and spins it. Runs every tick.
-void CMissionChild2::Exec0Event() {
+void CCanFlight::Exec0Event() {
 	TICK_EVERY(this);
 	spin[0] += TickWhole(TickRest(this, 0), 0xE38);
 	height += speed * g_step;
@@ -6794,38 +6796,38 @@ void CMissionChild2::Exec0Event() {
 }
 
 // Address: 0x00050F00
-void CMissionChild2::DrawListEvent(unsigned phase) {
+void CCanFlight::DrawListEvent(unsigned phase) {
 	if (phase == 0) {
 		PushMatrix();
-		SetTranslateTransformedCoord((float *)&position);
+		TranslateCoord((float *)&position);
 		RotateCoord(angles, 0);
 		TranslateY(height);
 		RotateCoord(spin, 0);
 		TranslateY(-3.0f);
-		effect->Draw(NULL, 0.0f);
+		can->Draw(NULL, 0.0f);
 		PopMatrix();
 	}
 }
 
 // Address: 0x00050F60
-CMissionChild2Child::CMissionChild2Child(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
+CCanFlightCamera::CCanFlightCamera(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CDrawBase(lpParent, ActID, Flags) {
 	miscFile = FileGet(eFILETYPE_MISC, 0, 5, 4);
 	frame = 0;
 }
 
 // Address: 0x00050FE0
-CMissionChild2Child::~CMissionChild2Child() {
+CCanFlightCamera::~CCanFlightCamera() {
 }
 
 // Address: 0x00050FF0
 // Moves the camera along the misc file's path, looking at the parent's effect. Without a file it looks down +z. Runs
 // every tick.
-void CMissionChild2Child::Exec1Event() {
+void CCanFlightCamera::Exec1Event() {
 	TICK_EVERY(this);
-	CMissionChild2 * parent = (CMissionChild2 *)getParentAction();
+	CCanFlight * parent = (CCanFlight *)getParentAction();
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord((float *)&parent->position);
+	TranslateCoord((float *)&parent->position);
 	RotateCoord(parent->angles, 0);
 	TranslateY(parent->height);
 	RotateCoord(parent->spin, 0);
@@ -6863,7 +6865,7 @@ void CMissionChild2Child::Exec1Event() {
 }
 
 // Address: 0x00051130
-void CMissionChild2Child::DrawListEvent(unsigned phase) {
+void CCanFlightCamera::DrawListEvent(unsigned phase) {
 	if (phase == 0x13) {
 		g_pMGameGLInterface->setViewport(NULL);
 		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
@@ -6876,41 +6878,41 @@ void CMissionChild2Child::DrawListEvent(unsigned phase) {
 }
 
 // Address: 0x000561C0
-// Creates the stand-in player and the effect (CMissionChild3Child1) that flies to it from 52.7778 above pos
-CMissionChild3::CMissionChild3(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * pos, int * rotation)
+// Creates the stand-in player and the effect (CFallingCan) that flies to it from 52.7778 above pos
+CCanCatch::CCanCatch(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * pos, int * rotation)
 	: CActBase(lpParent, ActID, Flags) {
 	state = 0;
 	this->pos = pos;
 	this->rotation = rotation;
 	childActID = (eACTID)-1;
-	standIn = new CPlayerHolder(g_lpActMan->GetGlobal((eGLOBAL)0xD), this->pos, this->rotation, 0);
+	standIn = new CPlayerStandIn(g_lpActMan->GetGlobal((eGLOBAL)0xD), this->pos, this->rotation, 0);
 	childActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONCHILD_MIN, eACTID_MISSIONCHILD_MAX);
 	float flightStart[3] = { 0.0f, 52.77778f, 0.0f };
 	D3DVECTOR world;
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord((float *)this->pos);
+	TranslateCoord((float *)this->pos);
 	RotateX(rotation[0]);
 	RotateY(rotation[1]);
 	RotateZ(rotation[2]);
 	TransformVertex((float *)&world, flightStart);
 	PopMatrix();
-	new CMissionChild3Child1(this, childActID, eACTFLAG_NONE, &world, this->pos, rotation);
+	new CFallingCan(this, childActID, eACTFLAG_NONE, &world, this->pos, rotation);
 }
 
 // Address: 0x000511B0
-CMissionChild3::~CMissionChild3() {
+CCanCatch::~CCanCatch() {
 	delete standIn;
 }
 
 // Address: 0x00056340
 // State 0 starts the effect and creates the draw child, 1 waits for the effect to end, 2 waits for the stand-in and
 // deletes itself
-void CMissionChild3::Exec0Event() {
+void CCanCatch::Exec0Event() {
 	switch (state) {
 	case 0:
 		standIn->PlayAnimation(0xC1);
 		standIn->SetPartModels(1, 5, 9);
-		new CMissionChild3Child2(this, eACTID_NOTINDEXED, eACTFLAG_CAMERA);
+		new CCanCatchCamera(this, eACTID_NOTINDEXED, eACTFLAG_CAMERA);
 		state++;
 		break;
 	case 1:
@@ -6933,7 +6935,7 @@ void CMissionChild3::Exec0Event() {
 }
 
 // Address: 0x00051210
-CMissionChild3Child1::CMissionChild3Child1(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
+CFallingCan::CFallingCan(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
                                            D3DVECTOR * startPos, D3DVECTOR * parentPos, int * rotation)
 	: CActBase(lpParent, ActID, Flags) {
 	m_ActFlag = (eACTFLAG)(m_ActFlag | 4);
@@ -6947,29 +6949,29 @@ CMissionChild3Child1::CMissionChild3Child1(CActBase * lpParent, eACTID ActID, eA
 	angles[0] = rotation[0];
 	angles[1] = rotation[1];
 	angles[2] = rotation[2];
-	effect = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 0);
+	can = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0);
 }
 
 // Address: 0x000512E0
-CMissionChild3Child1::~CMissionChild3Child1() {
+CFallingCan::~CFallingCan() {
 }
 
 // Address: 0x000512F0
 // Moves the effect over duration frames to a point 0.5 beside and 17.0 above the linked object, or to the stored
 // target until the object exists, then deletes itself. Moves every tick but only ends on a 60 Hz frame, so the
 // mission waits equally long at every rate.
-void CMissionChild3Child1::Exec0Event() {
+void CFallingCan::Exec0Event() {
 	TICK_EVERY(this);
-	CMissionChild3 * parent = (CMissionChild3 *)getParentAction();
+	CCanCatch * parent = (CCanCatch *)getParentAction();
 	D3DVECTOR goal = target;
 	CActBase * player = g_lpActMan->GetAction(parent->standIn->stateID);
 	if (player != NULL) {
 		CPlayer * subject = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject != NULL) {
-			SetTranslateTransformedCoord(&subject->position.x);
-			RotateX(subject->someAngleYZ);
-			RotateZ(subject->someAngleXY);
-			RotateY(subject->someAngleXZ + 0x8000);
+			TranslateCoord(&subject->position.x);
+			RotateX(subject->drawAngleX);
+			RotateZ(subject->drawAngleZ);
+			RotateY(subject->drawAngleY + 0x8000);
 			float offset[3] = { 0.5f, 17.0f, 0.0f };
 			TransformVertex((float *)&goal, offset);
 		}
@@ -6988,43 +6990,43 @@ void CMissionChild3Child1::Exec0Event() {
 }
 
 // Address: 0x00051420
-void CMissionChild3Child1::DrawListEvent(unsigned phase) {
+void CFallingCan::DrawListEvent(unsigned phase) {
 	if (phase == 0) {
 		PushMatrix();
-		SetTranslateTransformedCoord((float *)&position);
+		TranslateCoord((float *)&position);
 		RotateCoord(angles, 0);
 		RotateCoord(spin, 0);
 		TranslateY(-3.0f);
-		effect->Draw(NULL, 0.0f);
+		can->Draw(NULL, 0.0f);
 		PopMatrix();
 	}
 }
 
-inline CMissionChild3Child2::CMissionChild3Child2(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
+inline CCanCatchCamera::CCanCatchCamera(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CDrawBase(lpParent, ActID, Flags) {
 	cameraActive = 0;
 }
 
 // Address: 0x00051480
-CMissionChild3Child2::~CMissionChild3Child2() {
+CCanCatchCamera::~CCanCatchCamera() {
 }
 
 // Address: 0x00051490
-// Like CMissionChild1Child2::DrawListEvent, but looks at the CMissionChild3Child1 effect. Runs every tick.
-void CMissionChild3Child2::Exec1Event() {
+// Like CCanThrowCamera::DrawListEvent, but looks at the CFallingCan effect. Runs every tick.
+void CCanCatchCamera::Exec1Event() {
 	TICK_EVERY(this);
 	cameraActive = 0;
-	CMissionChild3 * parent = (CMissionChild3 *)getParentAction();
+	CCanCatch * parent = (CCanCatch *)getParentAction();
 	CActBase * player = g_lpActMan->GetAction(parent->standIn->stateID);
 	if (player != NULL) {
 		CPlayer * subject = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 		if (subject != NULL) {
 			cameraActive = 1;
 			PushIdentityMatrix();
-			SetTranslateTransformedCoord(&subject->position.x);
-			RotateX(subject->someAngleYZ);
-			RotateZ(subject->someAngleXY);
-			RotateY(subject->someAngleXZ + 0x8000);
+			TranslateCoord(&subject->position.x);
+			RotateX(subject->drawAngleX);
+			RotateZ(subject->drawAngleZ);
+			RotateY(subject->drawAngleY + 0x8000);
 			float offset[3] = { 0.0f, 18.0f, 40.0f };
 			TransformVertex(cameraPosition, offset);
 			cameraTarget[0] = subject->attachPointsWorld[3].x;
@@ -7033,7 +7035,7 @@ void CMissionChild3Child2::Exec1Event() {
 			cameraFov = 0x2000;
 			cameraRoll = 0xAAA;
 			PopMatrix();
-			CMissionChild3Child1 * projectile = (CMissionChild3Child1 *)g_lpActMan->GetAction(parent->childActID);
+			CFallingCan * projectile = (CFallingCan *)g_lpActMan->GetAction(parent->childActID);
 			if (projectile != NULL) {
 				cameraTarget[0] = projectile->position.x;
 				cameraTarget[1] = projectile->position.y;
@@ -7044,7 +7046,7 @@ void CMissionChild3Child2::Exec1Event() {
 }
 
 // Address: 0x000515B0
-void CMissionChild3Child2::DrawListEvent(unsigned phase) {
+void CCanCatchCamera::DrawListEvent(unsigned phase) {
 	if (cameraActive != 0 && phase == 0x13) {
 		g_pMGameGLInterface->setViewport(NULL);
 		g_pMGameGLInterface->SetProjection(cameraFov, 1.0f, 5000.0f);
@@ -7098,46 +7100,46 @@ ePLAYERCHARID charIds[32] = {
 
 // Address: 0x001F9888
 CMission::SwitcherMethod CMission::fMissionDefaultMethods[119] = {
-	&CMission::InitMssnBin, &CMission::WaitMssnBin, &CMission::Nop0Arg,
-	&CMission::InitMssnDat, &CMission::WaitMssnDat, &CMission::InitMark,
+	&CMission::QueueMssnBin, &CMission::WaitMssnBin, &CMission::Nop0Arg,
+	&CMission::QueueMssnDat, &CMission::WaitMssnDat, &CMission::QueueMark,
 	&CMission::WaitMark, &CMission::ReadResourceList, &CMission::LoadResources,
-	&CMission::InitStage1, &CMission::WaitStage1, &CMission::InitStage2,
+	&CMission::QueueStage1, &CMission::WaitStage1, &CMission::QueueStage2,
 	&CMission::WaitStage2, &CMission::Nop0Arg, &CMission::RunImmediateCmds,
-	&CMission::RunCmds, &CMission::blockingCmd0xE2_1, &CMission::blockingCmd0xE2_2,
-	&CMission::playEvent_1, &CMission::playEvent_2, &CMission::gameOverIfDeadOrLost_1,
-	&CMission::gameOverIfDeadOrLost_2, &CMission::gameOverIfDeadOrLost_3, &CMission::gameOverIfDeadOrLost_4,
-	&CMission::victoryDance_1, &CMission::victoryDance_2, &CMission::victoryDance_3,
-	&CMission::victoryDance_4, &CMission::victoryDance_5, &CMission::victoryDance_6,
-	&CMission::playTalkEvent_1, &CMission::playTalkEvent_2, &CMission::PauseForReconnect,
-	&CMission::EndReconnectPause, &CMission::ShowCommandText, &CMission::UpdateCommandText,
+	&CMission::RunCmds, &CMission::OpenWindowMenu, &CMission::WaitWindowMenuChoice,
+	&CMission::StartEvent, &CMission::EndEvent, &CMission::StartGameOverMusic,
+	&CMission::WaitGameOverMusic, &CMission::ShowGameOverMenu, &CMission::WaitGameOverChoice,
+	&CMission::SendToVictoryPlace, &CMission::WaitVictoryPlace, &CMission::StartVictoryMusic,
+	&CMission::WaitVictoryMusic, &CMission::StartVictoryDance, &CMission::EndVictoryDance,
+	&CMission::StartTalkEvent, &CMission::WaitTalkEvent, &CMission::PauseForReconnect,
+	&CMission::EndReconnectPause, &CMission::ShowTextWindow1, &CMission::WaitTextWindow1,
 	&CMission::StartYesNoChoice1, &CMission::FinishYesNoChoice1, &CMission::ShowTextWindow0,
 	&CMission::WaitTextWindow0, &CMission::StartYesNoChoice0, &CMission::FinishYesNoChoice0,
 	&CMission::ShowTextWindow2, &CMission::WaitTextWindow2, &CMission::StartYesNoChoice2,
 	&CMission::FinishYesNoChoice2, &CMission::GoToState2F, &CMission::GoToState30,
-	&CMission::EndEffects, &CMission::Nop0Arg, &CMission::StartCountdown,
-	&CMission::WaitCountdown, &CMission::StartMusic, &CMission::WaitForMusic,
-	&CMission::ResultsStep1, &CMission::WaitForOverlayAnswer, &CMission::MakeCopSpawnView,
-	&CMission::WaitForAction, &CMission::FadeToBlack, &CMission::LeaveAfterFade,
-	&CMission::setPauseOpts_1, &CMission::setPauseOpts_2, &CMission::EndCharacterSelect,
-	&CMission::WaitCharacterSelect, &CMission::ShowRoboyMenu, &CMission::LeaveByRoboyExit,
-	&CMission::RankByFlags, &CMission::WaitCountdown2, &CMission::StartMusic2,
-	&CMission::WaitForMusic2, &CMission::ResultsStep2, &CMission::WaitForOverlayAnswer,
-	&CMission::SendPlayersAlongPath, &CMission::WaitCountdown3, &CMission::StartMusic3,
-	&CMission::WaitForMusic3, &CMission::PlaceResultPlayers, &CMission::WaitForOverlayAnswer,
-	&CMission::StartMusic4, &CMission::WaitForMusic4, &CMission::ResultsStep3,
-	&CMission::WaitForOverlayAnswer, &CMission::RankByTags, &CMission::WaitCountdown4,
-	&CMission::StartMusic5, &CMission::WaitForMusic5, &CMission::ResultsStep4,
-	&CMission::WaitForOverlayAnswer, &CMission::endTestRun_1, &CMission::endTestRun_2,
-	&CMission::endTestRun_3, &CMission::endTestRun_4, &CMission::waitForSomePlayerState,
-	&CMission::exitInstant_1, &CMission::exitInstant_2, &CMission::exitFadeToLoad_1,
-	&CMission::exitFadeToLoad_2, &CMission::exitCutToLoad_1, &CMission::exitCutToLoad_2,
-	&CMission::exitNoNewMission_1, &CMission::exitNoNewMission_2, &CMission::exitNextChapter,
-	&CMission::exitNextChapter_chap9, &CMission::exitToMenuSelectedMission_1, &CMission::exitFadeToLoad_2,
-	&CMission::OpenUncoveredPause, &CMission::WaitUncoveredPauseClosed, &CMission::CreateNextMission,
-	&CMission::WaitNextMission, &CMission::RunCmdsNoBlocking, &CMission::RunTransition,
-	&CMission::MakeSpawnChild, &CMission::WaitDestructChild1, &CMission::SpawnWhenLoaded,
-	&CMission::RegisterPlayerFile, &CMission::SpawnPlayer, &CMission::WaitDestructChild3,
-	&CMission::CreateEventCoveredPause, &CMission::DeleteWhenNextMssnReady,
+	&CMission::EndEffects, &CMission::Nop0Arg, &CMission::StartRaceResultsDelay,
+	&CMission::WaitRaceResultsDelay, &CMission::StartRaceResultsMusic, &CMission::WaitRaceResultsMusic,
+	&CMission::ShowRaceResults, &CMission::WaitForOverlayAnswer, &CMission::MakeCopSpawnView,
+	&CMission::WaitCopSpawnView, &CMission::FadeToBlack, &CMission::LeaveAfterFade,
+	&CMission::OpenMissionStartWindow, &CMission::WaitMissionStartWindow, &CMission::EndCharacterSelect,
+	&CMission::LeaveCharacterSelect, &CMission::ShowRoboyMenu, &CMission::LeaveByRoboyExit,
+	&CMission::RankByFlags, &CMission::WaitFlagResultsDelay, &CMission::StartFlagResultsMusic,
+	&CMission::WaitFlagResultsMusic, &CMission::ShowFlagResults, &CMission::WaitForOverlayAnswer,
+	&CMission::SendPlayersAlongPath, &CMission::WaitBallResultsDelay, &CMission::StartBallResultsMusic,
+	&CMission::WaitBallResultsMusic, &CMission::ShowBallResults, &CMission::WaitForOverlayAnswer,
+	&CMission::StartBackTagResultsMusic, &CMission::WaitBackTagResultsMusic, &CMission::ShowBackTagResults,
+	&CMission::WaitForOverlayAnswer, &CMission::RankByTags, &CMission::WaitTagResultsDelay,
+	&CMission::StartTagResultsMusic, &CMission::WaitTagResultsMusic, &CMission::ShowTagResults,
+	&CMission::WaitForOverlayAnswer, &CMission::StartTestRunMusic, &CMission::WaitTestRunMusic,
+	&CMission::ShowTestRunClear, &CMission::EndTestRun, &CMission::WaitPlayerFree,
+	&CMission::StartInstantExit, &CMission::EndInstantExit, &CMission::StartFadeExit,
+	&CMission::EndFadeExit, &CMission::StartCutExit, &CMission::EndCutExit,
+	&CMission::StartQuitExit, &CMission::EndQuitExit, &CMission::exitNextChapter,
+	&CMission::EndFinalChapterExit, &CMission::StartMenuMissionExit, &CMission::EndFadeExit,
+	&CMission::OpenUncoveredPause, &CMission::WaitUncoveredPauseClosed, &CMission::RestartMission,
+	&CMission::WaitRestart, &CMission::OpenPauseMenu, &CMission::WaitPauseMenu,
+	&CMission::StartCanThrow, &CMission::WaitCanThrow, &CMission::StartCanFlight,
+	&CMission::RegisterPlayerFile, &CMission::StartCanCatch, &CMission::WaitCanCatch,
+	&CMission::RestartWithNewPlayer, &CMission::DeleteWhenNextMssnReady,
 };
 
 // Address: 0x001F9A68
@@ -7147,13 +7149,13 @@ CMission::SwitcherMethod CMission::fMissionUncoveredPauseMethods[119] = {
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
-	NULL, &CMission::blockingCmd0xE2_1, &CMission::blockingCmd0xE2_2,
+	NULL, &CMission::OpenWindowMenu, &CMission::WaitWindowMenuChoice,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, &CMission::PauseForReconnect,
-	&CMission::EndReconnectPause, &CMission::ShowCommandText, &CMission::UpdateCommandText,
+	&CMission::EndReconnectPause, &CMission::ShowTextWindow1, &CMission::WaitTextWindow1,
 	&CMission::StartYesNoChoice1, &CMission::FinishYesNoChoice1, &CMission::ShowTextWindow0,
 	&CMission::WaitTextWindow0, &CMission::StartYesNoChoice0, &CMission::FinishYesNoChoice0,
 	&CMission::ShowTextWindow2, &CMission::WaitTextWindow2, &CMission::StartYesNoChoice2,
@@ -7161,8 +7163,8 @@ CMission::SwitcherMethod CMission::fMissionUncoveredPauseMethods[119] = {
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, &CMission::MakeCopSpawnView,
-	&CMission::WaitForAction, &CMission::FadeToBlack, &CMission::LeaveAfterFade,
-	&CMission::setPauseOpts_1, &CMission::setPauseOpts_2, NULL,
+	&CMission::WaitCopSpawnView, &CMission::FadeToBlack, &CMission::LeaveAfterFade,
+	&CMission::OpenMissionStartWindow, &CMission::WaitMissionStartWindow, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
@@ -7186,10 +7188,10 @@ CMission::SwitcherMethod CMission::fMissionUncoveredPauseMethods[119] = {
 
 // Address: 0x001F9C48
 CMission::SwitcherMethod CMission::fMissionCoveredPauseMethods[119] = {
-	&CMission::InitMssnBin, &CMission::WaitMssnBin, &CMission::Nop0Arg,
-	&CMission::InitMssnDat, &CMission::WaitMssnDat, &CMission::InitMark,
+	&CMission::QueueMssnBin, &CMission::WaitMssnBin, &CMission::Nop0Arg,
+	&CMission::QueueMssnDat, &CMission::WaitMssnDat, &CMission::QueueMark,
 	&CMission::WaitMark, &CMission::ReadResourceList, &CMission::LoadResources,
-	&CMission::InitStage1, &CMission::WaitStage1, &CMission::InitStage2,
+	&CMission::QueueStage1, &CMission::WaitStage1, &CMission::QueueStage2,
 	&CMission::WaitStage2, &CMission::Nop0Arg, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
@@ -7218,14 +7220,14 @@ CMission::SwitcherMethod CMission::fMissionCoveredPauseMethods[119] = {
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
-	NULL, &CMission::exitCutToLoad_1, &CMission::exitCutToLoad_2,
-	&CMission::exitNoNewMission_1, &CMission::exitNoNewMission_2, &CMission::exitNextChapter,
-	&CMission::exitNextChapter_chap9, NULL, NULL,
-	&CMission::OpenUncoveredPause, &CMission::WaitUncoveredPauseClosed, &CMission::CreateNextMission,
-	&CMission::WaitNextMission, NULL, NULL,
-	&CMission::MakeSpawnChild, &CMission::WaitDestructChild1, &CMission::SpawnWhenLoaded,
-	&CMission::RegisterPlayerFile, &CMission::SpawnPlayer, &CMission::WaitDestructChild3,
-	&CMission::CreateEventCoveredPause, &CMission::DeleteWhenNextMssnReady,
+	NULL, &CMission::StartCutExit, &CMission::EndCutExit,
+	&CMission::StartQuitExit, &CMission::EndQuitExit, &CMission::exitNextChapter,
+	&CMission::EndFinalChapterExit, NULL, NULL,
+	&CMission::OpenUncoveredPause, &CMission::WaitUncoveredPauseClosed, &CMission::RestartMission,
+	&CMission::WaitRestart, NULL, NULL,
+	&CMission::StartCanThrow, &CMission::WaitCanThrow, &CMission::StartCanFlight,
+	&CMission::RegisterPlayerFile, &CMission::StartCanCatch, &CMission::WaitCanCatch,
+	&CMission::RestartWithNewPlayer, &CMission::DeleteWhenNextMssnReady,
 };
 
 // Address: 0x001F9E28
@@ -7267,9 +7269,9 @@ CMission::SwitcherMethod CMission::fMissionEventMethods[119] = {
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
 	NULL, NULL, NULL,
-	&CMission::MakeSpawnChild, &CMission::WaitDestructChild1, &CMission::SpawnWhenLoaded,
-	&CMission::RegisterPlayerFile, &CMission::SpawnPlayer, &CMission::WaitDestructChild3,
-	&CMission::CreateEventCoveredPause, &CMission::DeleteWhenNextMssnReady,
+	&CMission::StartCanThrow, &CMission::WaitCanThrow, &CMission::StartCanFlight,
+	&CMission::RegisterPlayerFile, &CMission::StartCanCatch, &CMission::WaitCanCatch,
+	&CMission::RestartWithNewPlayer, &CMission::DeleteWhenNextMssnReady,
 };
 
 // Address: 0x001FA008
@@ -7277,9 +7279,9 @@ CMission::SwitcherMethod CMission::fMissionEventMethods[119] = {
 void (__fastcall * stepTable[21])(CMissionManager *) = {
 	missionSteps::loadFirstMission, missionSteps::finishMissionLoad, missionSteps::loadNextMission, missionSteps::finishMissionLoad,
 	missionSteps::waitOldMissionGone, missionSteps::waitNextMissionLoad, missionSteps::swapInNextMission, missionSteps::runMission,
-	missionSteps::queuePressorTexture, missionSteps::waitPressorTexture, missionSteps::startDebugKeyEditor_MAYBE, missionSteps::runDebugKeyEditor_MAYBE,
-	missionSteps::createKeyEditorMission_MAYBE, missionSteps::finishKeyEditorMission_MAYBE, missionSteps::startKeyEditorMission_MAYBE, missionSteps::waitKeyEditorMissionEnd_MAYBE,
-	missionSteps::prepareKeySave_MAYBE, missionSteps::runKeySave_MAYBE, missionSteps::queueTitleFile, missionSteps::startTitleDemo,
+	missionSteps::queuePressorTexture, missionSteps::waitPressorTexture, missionSteps::startKeyRecorder, missionSteps::runKeyRecorderMenu,
+	missionSteps::createKeyRecorderMission, missionSteps::finishKeyRecorderMission, missionSteps::startKeyRecorderMission, missionSteps::waitKeyRecorderMissionEnd,
+	missionSteps::prepareKeySave, missionSteps::runKeySave, missionSteps::queueTitleFile, missionSteps::startTitleDemo,
 	missionSteps::endTitleDemo
 };
 
@@ -7291,8 +7293,8 @@ int  SpawnSoul(CActBase * mssn, GraffitiSoul * soul);
 void SpawnGraffitiSoulView(CActBase * mssn, GraffitiSoul * soul);
 void SpawnFlags(CActBase * mssn, struct OffCnt * lpFlagList);
 void DeleteFlagList();
-void showOverlay1(CmdArg * args);
-void showOverlay2(CmdArg * args);
+void ShowPlayerCountdown(CmdArg * args);
+void ScriptShowOverlay(CmdArg * args);
 
 // Address: 0x000585E0
 // Runs a nonblocking command if its flag conditions hold. Immediate commands that don't block use it too.
@@ -7394,8 +7396,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				pendingNonblockingCmdIndex = index;
 			}
 			break;
-		case CMD_LOADCURRENTCHARICON_MAYBE:
-			if (!IsReadPending() && FileQueue(eFILETYPE_CURRENT_CHARICON_MAYBE, 0)) {
+		case CMD_LOADCURRENTCHARICON:
+			if (!IsReadPending() && FileQueue(eFILETYPE_CURRENT_CHARICON, 0)) {
 				hasPendingLoaderCmd = 1;
 				pendingNonblockingCmdIndex = index;
 			}
@@ -7412,7 +7414,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREEENEMY:
-		g_ResourceManager.FreeResource(eRESTYPE_ENEMY_MAYBE, cmd->args[0].i);
+		g_ResourceManager.FreeResource(eRESTYPE_ENEMY, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_FREESTAGEOBJ:
@@ -7455,7 +7457,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		g_ResourceManager.FreeResource(eRESTYPE_MAP, cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
-	case CMD_FREECURRENTCHARICON_MAYBE:
+	case CMD_FREECURRENTCHARICON:
 		g_ResourceManager.FreeResource((eRESTYPE)0x10, 0);
 		WriteListenerFlags(cmd);
 		break;
@@ -7463,9 +7465,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		UINT mode = g_lpActMan->GetGlobal((eGLOBAL)0xB);
 		slot = cmd->args[0].i;
 		int charId;
-		SomePerPlayerObjMember * preset = (SomePerPlayerObjMember *)g_lpActMan->GetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SETBYMSSNMGR_BASE));
-		child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &perPlayer[slot];
+		PlayerStart * preset = (PlayerStart *)g_lpActMan->GetGlobalPointer((eGLOBAL)(slot + eGLOBAL_KEYRECORD_BASE));
+		child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
 		charId = g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_P1));
 		if (charId == -1) {
@@ -7474,11 +7476,11 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		switch (mode) {
 		case 1:
 			g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_SPAWNPOSINDEX_BASE));
-			member->startFlags_MAYBE = 0;
+			member->startFlags = 0;
 			if (preset != NULL) {
 				member = preset;
-				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), charId);
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), preset);
+				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE), charId);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), preset);
 				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_ENDPOS), 0);
 				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), 0xFFFFFFFF);
 				g_lpActMan->SetGlobal((eGLOBAL)(slot + 0xCD), (UINT)cmd->args[5].i >> 16);
@@ -7490,14 +7492,14 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		case 3: {
 			int spawnIndex = g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_SPAWNPOSINDEX_BASE));
 			D3DVECTOR * endPosition = NULL;
-			member->startFlags_MAYBE = 0;
+			member->startFlags = 0;
 			if (preset != NULL) {
 				member = preset;
 				preset->path = NULL;
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), preset);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), preset);
 				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_ENDPOS), 0);
 				if (preset->state == 2) {
-					if (layout->multipleControllers != 0) {
+					if (bin->multipleControllers != 0) {
 						g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), cmd->args[1].i);
 					} else if (cmd->args[1].i < 0) {
 						g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), cmd->args[1].i);
@@ -7507,17 +7509,17 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				} else {
 					g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), 0xFFFFFFFF);
 				}
-				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), charId);
+				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE), charId);
 				g_lpActMan->SetGlobal((eGLOBAL)(slot + 0x10D), cmd->args[3].i);
 			} else {
 				member->state = 0;
 				member->startSpeed = 0;
 				if (spawnIndex >= 0) {
-					Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[spawnIndex];
+					Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[spawnIndex];
 					switch (coord->type) {
 					case COORDTYPE_START:
 					case COORDTYPE_STARTDEST: {
-						vCopy(&member->startPosMaybe, &coord->startPos);
+						vCopy(&member->startPosition, &coord->startPos);
 						vCopy(&member->startAngleX, coord->startAngles);
 						break;
 					}
@@ -7531,16 +7533,16 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				member->movementState = 0;
 				member->inputRecord = NULL;
 				member->path = NULL;
-				g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), member);
+				g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), member);
 				g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_ENDPOS), endPosition);
-				if (layout->multipleControllers != 0) {
+				if (bin->multipleControllers != 0) {
 					g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), cmd->args[1].i);
 				} else if (cmd->args[1].i < 0) {
 					g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), cmd->args[1].i);
 				} else {
 					g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), cmd->args[1].i + 4);
 				}
-				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), charId);
+				g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE), charId);
 				g_lpActMan->SetGlobal((eGLOBAL)(slot + 0xED), cmd->args[2].i - 1);
 				g_lpActMan->SetGlobal((eGLOBAL)(slot + 0x10D), cmd->args[3].i);
 				g_lpActMan->SetGlobal((eGLOBAL)(slot + 0x12D), (UINT)cmd->args[5].i & 0xFFFF);
@@ -7551,7 +7553,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		}
 		child->perPlayer[slot] = *member;
 		if ((UINT)cmd->args[4].i > 0) {
-			OffCnt * list = &((OffCnt *)layout->characterPreviewLists.offset.p)[cmd->args[4].i - 1];
+			OffCnt * list = &((OffCnt *)bin->characterPreviewLists.offset.p)[cmd->args[4].i - 1];
 			for (UINT i = 0; i < list->count; i++) {
 				CharPreview * preview = &((CharPreview *)list->offset.p)[i];
 				if (!g_SaveData.IsCharacterUnlocked((ePLAYERCHARID)preview->charId)) {
@@ -7563,27 +7565,27 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				switch (preview->kind) {
 				case 1:
 					for (UINT freeSlot = 4; freeSlot < 0x20; freeSlot++) {
-						if (!g_lpActMan->ActionIDAvail((eACTID)(freeSlot + eACTID_SOMEPLAYERSTATE_MIN))) {
+						if (!g_lpActMan->ActionIDAvail((eACTID)(freeSlot + eACTID_PLAYERINPUT_MIN))) {
 							continue;
 						}
-						if (g_lpActMan->GetGlobal((eGLOBAL)(freeSlot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER)) != 0) {
+						if (g_lpActMan->GetGlobal((eGLOBAL)(freeSlot + eGLOBAL_PLAYERSTART_BASE)) != 0) {
 							continue;
 						}
-						g_lpActMan->SetGlobal((eGLOBAL)(freeSlot + eGLOBAL_CHARID_ALSO_MAYBE), preview->charId);
-						CPlayerSlots * freeChild = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-						SomePerPlayerObjMember * freeMember = &perPlayer[freeSlot];
+						g_lpActMan->SetGlobal((eGLOBAL)(freeSlot + eGLOBAL_CHARID_BASE), preview->charId);
+						CPlayerSlots * freeChild = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+						PlayerStart * freeMember = &perPlayer[freeSlot];
 						*freeMember = freeChild->perPlayer[freeSlot];
 						int coordIndex = preview->coordIndex;
 						D3DVECTOR * freeEndPosition = NULL;
 						freeMember->state = 4;
-						freeMember->startFlags_MAYBE = 0;
+						freeMember->startFlags = 0;
 						freeMember->startSpeed = 0;
 						if (coordIndex >= 0) {
-							Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+							Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 							switch (coord->type) {
 							case COORDTYPE_START:
 							case COORDTYPE_STARTDEST: {
-								vCopy(&freeMember->startPosMaybe, &coord->startPos);
+								vCopy(&freeMember->startPosition, &coord->startPos);
 								vCopy(&freeMember->startAngleX, coord->startAngles);
 								break;
 							}
@@ -7596,9 +7598,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 						}
 						freeMember->movementState = 0;
 						freeMember->inputRecord = NULL;
-						freeMember->path = &((BinPlayerPath *)layout->playerPaths.offset.p)[preview->pathIndex];
+						freeMember->path = &((BinPlayerPath *)bin->playerPaths.offset.p)[preview->pathIndex];
 						freeChild->perPlayer[freeSlot] = *freeMember;
-						g_lpActMan->SetGlobalPointer((eGLOBAL)(freeSlot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), freeMember);
+						g_lpActMan->SetGlobalPointer((eGLOBAL)(freeSlot + eGLOBAL_PLAYERSTART_BASE), freeMember);
 						g_lpActMan->SetGlobalPointer((eGLOBAL)(freeSlot + eGLOBAL_ENDPOS), freeEndPosition);
 						g_lpActMan->SetGlobal((eGLOBAL)(freeSlot + eGLOBAL_CONTROLLER_BASE), 0xFFFFFFFF);
 						g_lpActMan->SetGlobal((eGLOBAL)(freeSlot + 0xCD), 1);
@@ -7616,7 +7618,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 						talkCharactersAllocated[preview->talkCharIndex] = (eACTID)0;
 					}
 					talkCharactersAllocated[preview->talkCharIndex] = (eACTID)newTalkCharLive(this,
-						&((TalkCharacter *)layout->talkCharacters.offset.p)[preview->talkCharIndex], preview->talkCharIndex, preview->talkEvent);
+						&((TalkCharacter *)bin->talkCharacters.offset.p)[preview->talkCharIndex], preview->talkCharIndex, preview->talkEvent);
 					break;
 				}
 				}
@@ -7627,21 +7629,21 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	}
 	case CMD_SPAWNPOVPLAYER: {
 		slot = cmd->args[0].i;
-		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), cmd->args[1].i);
-		child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &perPlayer[slot];
+		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE), cmd->args[1].i);
+		child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
 		int coordIndex = cmd->args[2].i;
 		D3DVECTOR * endPosition = NULL;
 		member->state = 0;
-		member->startFlags_MAYBE = 0;
+		member->startFlags = 0;
 		member->startSpeed = 0;
 		if (coordIndex >= 0) {
-			Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+			Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startPosition, &coord->startPos);
 				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
@@ -7656,9 +7658,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		member->inputRecord = NULL;
 		member->path = NULL;
 		child->perPlayer[slot] = *member;
-		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), member);
+		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), member);
 		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_ENDPOS), endPosition);
-		if (layout->multipleControllers != 0) {
+		if (bin->multipleControllers != 0) {
 			g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), cmd->args[3].i);
 		} else if (cmd->args[3].i < 0) {
 			g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), cmd->args[3].i);
@@ -7674,21 +7676,21 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	}
 	case CMD_SPAWNCHARACTER: {
 		UINT slot = cmd->args[0].i;
-		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), cmd->args[1].i);
-		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &perPlayer[slot];
+		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE), cmd->args[1].i);
+		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
 		int coordIndex = cmd->args[2].i;
 		D3DVECTOR * endPosition = NULL;
 		member->state = 0;
-		member->startFlags_MAYBE = 0;
+		member->startFlags = 0;
 		member->startSpeed = 0;
 		if (coordIndex >= 0) {
-			Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+			Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startPosition, &coord->startPos);
 				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
@@ -7703,7 +7705,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		member->inputRecord = NULL;
 		member->path = NULL;
 		child->perPlayer[slot] = *member;
-		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), member);
+		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), member);
 		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_ENDPOS), endPosition);
 		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), 0xFFFFFFFF);
 		g_lpActMan->SetGlobal((eGLOBAL)(slot + 0x10D), cmd->args[3].i);
@@ -7716,21 +7718,21 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		UINT slot = cmd->args[0].i;
 		DWORD charId = g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_P1));
 		if (charId != 0xFFFFFFFF) {
-			g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_ALSO_MAYBE), charId);
-			CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-			SomePerPlayerObjMember * member = &perPlayer[slot];
+			g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CHARID_BASE), charId);
+			CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+			PlayerStart * member = &perPlayer[slot];
 			*member = child->perPlayer[slot];
 			int coordIndex = cmd->args[1].i;
 			D3DVECTOR * endPosition = NULL;
 			member->state = 0;
-			member->startFlags_MAYBE = 0;
+			member->startFlags = 0;
 			member->startSpeed = 0;
 			if (coordIndex >= 0) {
-				Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+				Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 				switch (coord->type) {
 				case COORDTYPE_START:
 				case COORDTYPE_STARTDEST: {
-					vCopy(&member->startPosMaybe, &coord->startPos);
+					vCopy(&member->startPosition, &coord->startPos);
 					vCopy(&member->startAngleX, coord->startAngles);
 					break;
 				}
@@ -7745,7 +7747,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			member->inputRecord = NULL;
 			member->path = NULL;
 			child->perPlayer[slot] = *member;
-			g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), member);
+			g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), member);
 			g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_ENDPOS), endPosition);
 			g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_CONTROLLER_BASE), 0xFFFFFFFF);
 			g_lpActMan->SetGlobal((eGLOBAL)(slot + 0xED), 0xFFFFFFFF);
@@ -7758,21 +7760,21 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	}
 	case CMD_MOVEPLAYER: {
 		UINT slot = cmd->args[0].i;
-		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &perPlayer[slot];
+		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
 		g_lpActMan->SetGlobal((eGLOBAL)(slot + eGLOBAL_SPAWNPOSINDEX_BASE), cmd->args[1].i);
 		int coordIndex = g_lpActMan->GetGlobal((eGLOBAL)(slot + eGLOBAL_SPAWNPOSINDEX_BASE));
 		D3DVECTOR * endPosition = NULL;
 		member->state = 0;
-		member->startFlags_MAYBE = 0;
+		member->startFlags = 0;
 		member->startSpeed = 0;
 		if (coordIndex >= 0) {
-			Coordinates * coord = &((Coordinates *)layout->coordinates.offset.p)[coordIndex];
+			Coordinates * coord = &((Coordinates *)bin->coordinates.offset.p)[coordIndex];
 			switch (coord->type) {
 			case COORDTYPE_START:
 			case COORDTYPE_STARTDEST: {
-				vCopy(&member->startPosMaybe, &coord->startPos);
+				vCopy(&member->startPosition, &coord->startPos);
 				vCopy(&member->startAngleX, coord->startAngles);
 				break;
 			}
@@ -7787,10 +7789,10 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		member->inputRecord = NULL;
 		member->path = NULL;
 		child->perPlayer[slot] = *member;
-		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), member);
+		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), member);
 		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_ENDPOS), endPosition);
-		if (cmd->args[2].i != 0 && IsPlayerSettingOn(1, 0x200) != 0) {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+		if (cmd->args[2].i != 0 && IsProfKSettingOn(1, 0x200) != 0) {
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 			if (state != NULL) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 				if (player != NULL) {
@@ -7807,33 +7809,33 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	}
 	case CMD_SETPLAYERPATH: {
 		UINT slot = calls[index].args[0].i;
-		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &perPlayer[slot];
+		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
-		void * path = &((BinPlayerPath *)layout->playerPaths.offset.p)[calls[index].args[1].i];
+		void * path = &((BinPlayerPath *)bin->playerPaths.offset.p)[calls[index].args[1].i];
 		member->state = 4;
 		member->inputRecord = NULL;
 		member->path = path;
 		child->perPlayer[slot] = *member;
-		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), member);
+		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), member);
 		WriteListenerFlags(cmd);
 		break;
 	}
 	case CMD_SETPLAYERRECORDING: {
 		UINT slot = calls[index].args[0].i;
-		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xB);
-		SomePerPlayerObjMember * member = &perPlayer[slot];
+		CPlayerSlots * child = (CPlayerSlots *)g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
+		PlayerStart * member = &perPlayer[slot];
 		*member = child->perPlayer[slot];
-		SomePerPlayerObjMember * recording = ((SomePerPlayerObjMember * *)layout->recordings.offset.p)[calls[index].args[1].i];
+		PlayerStart * recording = ((PlayerStart * *)bin->recordings.offset.p)[calls[index].args[1].i];
 		*member = *recording;
 		child->perPlayer[slot] = *recording;
-		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER), member);
+		g_lpActMan->SetGlobalPointer((eGLOBAL)(slot + eGLOBAL_PLAYERSTART_BASE), member);
 		WriteListenerFlags(cmd);
 		break;
 	}
 	case 77: {
 		// Removes a player's state action. Writes the flags twice, like the original.
-		CActBase * stateAct = g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		CActBase * stateAct = g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 		if (stateAct != NULL) {
 			stateAct->SetDelete(stateAct);
 			stateAct->SetDeleteChild(stateAct->m_lpChild);
@@ -7843,7 +7845,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case CMD_GAMEOVER: {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			switch (cmd->args[1].i) {
 			case 1:
@@ -7861,7 +7863,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case CMD_RESETACTIONCOUNTERS: {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
@@ -7872,21 +7874,21 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	}
 	case CMD_SETPLAYERQUANTITIES: {
-		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_SOMEPLAYERSTATE_MIN));
+		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(cmd->args[0].i + eACTID_PLAYERINPUT_MIN));
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 			if (player != NULL) {
-				player->setQuantities(cmd->args[1].i, cmd->args[2].i, cmd->args[3].i);
+				player->SetCansStaminaItem(cmd->args[1].i, cmd->args[2].i, cmd->args[3].i);
 			}
 		}
 		WriteListenerFlags(cmd);
 		break;
 	}
-	case CMD_SHOWCHARSELECT_MAYBE: {
+	case CMD_SHOWCHARSELECT: {
 		new CCharacterSelect(this, eACTID_CHARACTERSELECT, (eACTFLAG)0,
-			&((OffCnt *)layout->characterPreviewLists.offset.p)[cmd->args[0].i],
-			(Coordinates *)layout->coordinates.offset.p,
-			&((BinPlayerPath *)layout->playerPaths.offset.p)[cmd->args[1].i], &((BinPlayerPath *)layout->playerPaths.offset.p)[cmd->args[2].i], &((BinPlayerPath *)layout->playerPaths.offset.p)[cmd->args[3].i]);
+			&((OffCnt *)bin->characterPreviewLists.offset.p)[cmd->args[0].i],
+			(Coordinates *)bin->coordinates.offset.p,
+			&((BinPlayerPath *)bin->playerPaths.offset.p)[cmd->args[1].i], &((BinPlayerPath *)bin->playerPaths.offset.p)[cmd->args[2].i], &((BinPlayerPath *)bin->playerPaths.offset.p)[cmd->args[3].i]);
 		WriteListenerFlags(cmd);
 		break;
 	}
@@ -7924,7 +7926,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_PlaneRegionManager.freePlaneRegion(planeRegionsAllocated[cmd->args[0].i]);
 		}
 		planeRegionsAllocated[cmd->args[0].i] = g_PlaneRegionManager.AddPlaneRegion(
-			&((PlaneRegionSource *)layout->planeRegions.offset.p)[cmd->args[0].i]);
+			&((PlaneRegionSource *)bin->planeRegions.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 93:
@@ -7942,7 +7944,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				act->SetDeleteChild(act->m_lpChild);
 			}
 		}
-		pickupListsAllocated[cmd->args[0].i] = spawnPickupList(this, &((OffCnt *)layout->pickupLists.offset.p)[cmd->args[0].i]);
+		pickupListsAllocated[cmd->args[0].i] = spawnPickupList(this, &((OffCnt *)bin->pickupLists.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	}
@@ -7970,10 +7972,10 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 					}
 				}
 			} else {
-				stationaryCarsListsAllocated[cmd->args[0].i].count = ((ActIdList *)layout->stationaryCarsLists.offset.p)[cmd->args[0].i].count;
+				stationaryCarsListsAllocated[cmd->args[0].i].count = ((ActIdList *)bin->stationaryCarsLists.offset.p)[cmd->args[0].i].count;
 				stationaryCarsListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(stationaryCarsListsAllocated[cmd->args[0].i].count * sizeof(eACTID));
 			}
-			StageObjectSpawn * records = (StageObjectSpawn *)((OffCnt *)layout->stationaryCarsLists.offset.p)[cmd->args[0].i].offset.p;
+			StageObjectSpawn * records = (StageObjectSpawn *)((OffCnt *)bin->stationaryCarsLists.offset.p)[cmd->args[0].i].offset.p;
 			for (UINT i = 0; i < stationaryCarsListsAllocated[cmd->args[0].i].count; i++, records++) {
 				stationaryCarsListsAllocated[cmd->args[0].i].items[i] = manager->SpawnFromRecord(records, 0, 0xFFFFFFFF, -1);
 			}
@@ -8016,9 +8018,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				list->count = 1;
 				objectListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(objectListsAllocated[cmd->args[0].i].count * sizeof(eACTID));
 			}
-			StageObjectSpawn * spawns = (StageObjectSpawn *)((OffCnt *)layout->objectLists.offset.p)[cmd->args[0].i].offset.p;
+			StageObjectSpawn * spawns = (StageObjectSpawn *)((OffCnt *)bin->objectLists.offset.p)[cmd->args[0].i].offset.p;
 			for (UINT i = 0; i < objectListsAllocated[cmd->args[0].i].count; i++) {
-				objectListsAllocated[cmd->args[0].i].items[i] = manager->MakeSpawnAction(spawns, ((OffCnt *)layout->objectLists.offset.p)[cmd->args[0].i].count);
+				objectListsAllocated[cmd->args[0].i].items[i] = manager->MakeSpawnAction(spawns, ((OffCnt *)bin->objectLists.offset.p)[cmd->args[0].i].count);
 			}
 		}
 		WriteListenerFlags(cmd);
@@ -8053,7 +8055,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			talkCharactersAllocated[cmd->args[0].i] = (eACTID)0;
 		}
 		talkCharactersAllocated[cmd->args[0].i] = (eACTID)newTalkCharLive(this,
-			&((TalkCharacter *)layout->talkCharacters.offset.p)[cmd->args[0].i], cmd->args[0].i, cmd->args[1].i);
+			&((TalkCharacter *)bin->talkCharacters.offset.p)[cmd->args[0].i], cmd->args[0].i, cmd->args[1].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_REMOVETALKCHARACTER:
@@ -8077,7 +8079,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 					act->SetDeleteChild(act->m_lpChild);
 				}
 			}
-			pedestrianListsAllocated[cmd->args[0].i] = manager->CreateEffectList(this, (BYTE *)((OffCnt *)layout->pedestrianLists.offset.p)[cmd->args[0].i].offset.p);
+			pedestrianListsAllocated[cmd->args[0].i] = manager->CreatePeopleList(this, (BYTE *)((OffCnt *)bin->pedestrianLists.offset.p)[cmd->args[0].i].offset.p);
 		}
 		WriteListenerFlags(cmd);
 		break;
@@ -8098,7 +8100,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_CameraRegionManager.freeCameraRegion(cameraRegionsAllocated[cmd->args[0].i]);
 		}
 		cameraRegionsAllocated[cmd->args[0].i] = g_CameraRegionManager.AddCameraRegion(
-			&((CameraRegionSource *)layout->cameraRegions.offset.p)[cmd->args[0].i]);
+			&((CameraRegionSource *)bin->cameraRegions.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 105:
@@ -8113,7 +8115,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_ChallengeRegionManager.freeChallengeRegion(challengeRegionListsAllocated[cmd->args[0].i]);
 		}
 		challengeRegionListsAllocated[cmd->args[0].i] = g_ChallengeRegionManager.AddRegion(
-			&((ChallengeSteps *)layout->challengeRegionLists.offset.p)[cmd->args[0].i]);
+			&((ChallengeSteps *)bin->challengeRegionLists.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 107:
@@ -8128,7 +8130,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_DeathWarpManager.freeDeathWarp(deathWarpsAllocated[cmd->args[0].i]);
 		}
 		deathWarpsAllocated[cmd->args[0].i] = g_DeathWarpManager.AddDeathWarp(
-			&((DeathWarpSource *)layout->deathWarps.offset.p)[cmd->args[0].i]);
+			&((DeathWarpSource *)bin->deathWarps.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 109:
@@ -8146,7 +8148,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				act->SetDeleteChild(act->m_lpChild);
 			}
 		}
-		graffitiSoulsAllocated[cmd->args[0].i] = SpawnSoul(this, &((GraffitiSoul *)layout->graffitiSouls.offset.p)[cmd->args[0].i]);
+		graffitiSoulsAllocated[cmd->args[0].i] = SpawnSoul(this, &((GraffitiSoul *)bin->graffitiSouls.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 111:
@@ -8165,7 +8167,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_BoxRegionManager.freeBoxRegion((unsigned *)boxRegionListsAllocated[cmd->args[0].i]);
 		}
 		boxRegionListsAllocated[cmd->args[0].i] = g_BoxRegionManager.AddBoxRegion(
-			&((AreaSource *)layout->boxRegionLists.offset.p)[cmd->args[0].i]);
+			&((AreaSource *)bin->boxRegionLists.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 113:
@@ -8180,7 +8182,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_ExitNameRegionManager.freeExitNameRegion(exitNameRegionsAllocated[cmd->args[0].i]);
 		}
 		exitNameRegionsAllocated[cmd->args[0].i] = g_ExitNameRegionManager.AddRegion(
-			&((ExitNameRegionSource *)layout->exitNameRegions.offset.p)[cmd->args[0].i]);
+			&((ExitNameRegionSource *)bin->exitNameRegions.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 115:
@@ -8195,7 +8197,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_RacePathManager.freeRacePath(racePathListsAllocated[cmd->args[0].i]);
 		}
 		racePathListsAllocated[cmd->args[0].i] = g_RacePathManager.AddRacePath(
-			&((RacePathSource *)layout->racePathLists.offset.p)[cmd->args[0].i], cmd->args[1].i);
+			&((RacePathSource *)bin->racePathLists.offset.p)[cmd->args[0].i], cmd->args[1].i);
 		WriteListenerFlags(cmd);
 		break;
 	case 117:
@@ -8213,7 +8215,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				act->SetDeleteChild(act->m_lpChild);
 			}
 		}
-		mysteryTapesAllocated[cmd->args[0].i] = SpawnMysteryTape(this, &((MysteryTapePlacement *)layout->mysteryTapes.offset.p)[cmd->args[0].i]);
+		mysteryTapesAllocated[cmd->args[0].i] = SpawnMysteryTape(this, &((MysteryTapePlacement *)bin->mysteryTapes.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 119:
@@ -8228,7 +8230,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_SPAWNFLAGS:
-		SpawnFlags(this, &((OffCnt *)layout->flagLists.offset.p)[calls[index].args[0].i]);
+		SpawnFlags(this, &((OffCnt *)bin->flagLists.offset.p)[calls[index].args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 121:
@@ -8237,7 +8239,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	case 122:
 		g_CarriedBall.Activate();
-		g_CarriedBall.SetPosition(&((BinDeathBall *)layout->deathBalls.offset.p)[calls[index].args[0].i].position);
+		g_CarriedBall.SetPosition(&((BinDeathBall *)bin->deathBalls.offset.p)[calls[index].args[0].i].position);
 		WriteListenerFlags(cmd);
 		break;
 	case 124:
@@ -8245,7 +8247,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			g_TeleporterManager.freeTeleporter(teleportersAllocated[cmd->args[0].i]);
 		}
 		teleportersAllocated[cmd->args[0].i] = g_TeleporterManager.AddTeleporter(
-			&((TeleporterSource *)layout->teleporters.offset.p)[cmd->args[0].i]);
+			&((TeleporterSource *)bin->teleporters.offset.p)[cmd->args[0].i]);
 		WriteListenerFlags(cmd);
 		break;
 	case 125:
@@ -8258,25 +8260,25 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 	case CMD_SPAWNTAGS:
 		if (tagListActIDs[cmd->args[0].i] <= 0 || g_lpActMan->GetAction(tagListActIDs[cmd->args[0].i]) == NULL) {
 			tagListActIDs[cmd->args[0].i] = spawnTags(this, missionId, stageId,
-				&((OffCnt *)layout->tagLists.offset.p)[cmd->args[0].i]);
+				&((OffCnt *)bin->tagLists.offset.p)[cmd->args[0].i]);
 		}
-		setFieldForAllTagsInList(tagListActIDs[cmd->args[0].i], 1);
+		SetTagListMode(tagListActIDs[cmd->args[0].i], 1);
 		WriteListenerFlags(cmd);
 		break;
 	case 133:
 		if (tagListActIDs[cmd->args[0].i] <= 0 || g_lpActMan->GetAction(tagListActIDs[cmd->args[0].i]) == NULL) {
 			tagListActIDs[cmd->args[0].i] = spawnTags(this, missionId, stageId,
-				&((OffCnt *)layout->tagLists.offset.p)[cmd->args[0].i]);
+				&((OffCnt *)bin->tagLists.offset.p)[cmd->args[0].i]);
 		}
-		setFieldForAllTagsInList(tagListActIDs[cmd->args[0].i], 0);
+		SetTagListMode(tagListActIDs[cmd->args[0].i], 0);
 		WriteListenerFlags(cmd);
 		break;
 	case 134:
 		if (tagListActIDs[cmd->args[0].i] <= 0 || g_lpActMan->GetAction(tagListActIDs[cmd->args[0].i]) == NULL) {
 			tagListActIDs[cmd->args[0].i] = spawnTags(this, missionId, stageId,
-				&((OffCnt *)layout->tagLists.offset.p)[cmd->args[0].i]);
+				&((OffCnt *)bin->tagLists.offset.p)[cmd->args[0].i]);
 		}
-		setFieldForAllTagsInList(tagListActIDs[cmd->args[0].i], 2);
+		SetTagListMode(tagListActIDs[cmd->args[0].i], 2);
 		WriteListenerFlags(cmd);
 		break;
 	case 135:
@@ -8291,15 +8293,15 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case 136: {
-		for (UINT i = 0; i < ((BinTagList *)layout->tagLists.offset.p)[cmd->args[0].i].count; i++) {
-			g_SaveData.SetTagCovered(stageId, ((BinTagList *)layout->tagLists.offset.p)[cmd->args[0].i].entries[i].tagID_MAYBE, cmd->args[1].i, 7);
+		for (UINT i = 0; i < ((BinTagList *)bin->tagLists.offset.p)[cmd->args[0].i].count; i++) {
+			g_SaveData.SetTagCovered(stageId, ((BinTagList *)bin->tagLists.offset.p)[cmd->args[0].i].entries[i].tagIndex, cmd->args[1].i, 7);
 		}
 		WriteListenerFlags(cmd);
 		break;
 	}
 	case 137: {
-		for (UINT i = 0; i < ((BinTagList *)layout->tagLists.offset.p)[cmd->args[0].i].count; i++) {
-			g_SaveData.SetTagCovered(stageId, ((BinTagList *)layout->tagLists.offset.p)[cmd->args[0].i].entries[i].tagID_MAYBE, cmd->args[1].i, cmd->args[2].i);
+		for (UINT i = 0; i < ((BinTagList *)bin->tagLists.offset.p)[cmd->args[0].i].count; i++) {
+			g_SaveData.SetTagCovered(stageId, ((BinTagList *)bin->tagLists.offset.p)[cmd->args[0].i].entries[i].tagIndex, cmd->args[1].i, cmd->args[2].i);
 		}
 		WriteListenerFlags(cmd);
 		break;
@@ -8314,16 +8316,16 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		break;
 	case CMD_SPAWNGRAFFITISOUL:
 		// Spawns the soul once. Writes no flags if it was already spawned.
-		if (!g_SaveData.GetSoulSpawned(((GraffitiSoul *)layout->graffitiSouls.offset.p)[cmd->args[0].i].soulId_MAYBE)) {
-			g_SaveData.SetSoulSpawned(((GraffitiSoul *)layout->graffitiSouls.offset.p)[cmd->args[0].i].soulId_MAYBE);
+		if (!g_SaveData.GetSoulSpawned(((GraffitiSoul *)bin->graffitiSouls.offset.p)[cmd->args[0].i].soulId)) {
+			g_SaveData.SetSoulSpawned(((GraffitiSoul *)bin->graffitiSouls.offset.p)[cmd->args[0].i].soulId);
 			WriteListenerFlags(cmd);
-			SpawnGraffitiSoulView(this, &((GraffitiSoul *)layout->graffitiSouls.offset.p)[cmd->args[0].i]);
+			SpawnGraffitiSoulView(this, &((GraffitiSoul *)bin->graffitiSouls.offset.p)[cmd->args[0].i]);
 		}
 		return;
 	case 160: {
 		CMissionObjectManager * manager = (CMissionObjectManager *)g_lpActMan->GetAction(eACTID_MISSIONOBJECTMANAGER);
 		if (manager != NULL) {
-			manager->SetGraph(&((BoxGraph *)layout->enemyPaths_MAYBE.offset.p)[calls[index].args[0].i]);
+			manager->SetGraph(&((BoxGraph *)bin->enemyGraphs.offset.p)[calls[index].args[0].i]);
 		}
 		WriteListenerFlags(cmd);
 		break;
@@ -8349,17 +8351,17 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 					}
 				}
 			} else {
-				list->count = ((ActIdList *)layout->enemyGroupLists_MAYBE.offset.p)[cmd->args[0].i].count;
+				list->count = ((ActIdList *)bin->enemyGroupLists.offset.p)[cmd->args[0].i].count;
 				enemyGroupListsAllocated[cmd->args[0].i].items = (eACTID *)operator new(enemyGroupListsAllocated[cmd->args[0].i].count * sizeof(eACTID));
 			}
-			OffCnt * group = &((OffCnt *)layout->enemyGroupLists_MAYBE.offset.p)[cmd->args[0].i];
+			OffCnt * group = &((OffCnt *)bin->enemyGroupLists.offset.p)[cmd->args[0].i];
 			for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
 				if (cmd->args[1].i != 0) {
 					enemyGroupListsAllocated[cmd->args[0].i].items[i] = (eACTID)manager->SpawnMissionObject(this,
-						&((MissionRecord *)layout->enemies.offset.p)[((int *)group->offset.p)[i]], 1);
+						&((MissionRecord *)bin->enemies.offset.p)[((int *)group->offset.p)[i]], 1);
 				} else {
 					enemyGroupListsAllocated[cmd->args[0].i].items[i] = (eACTID)manager->SpawnMissionObject(this,
-						&((MissionRecord *)layout->enemies.offset.p)[((int *)group->offset.p)[i]], 0);
+						&((MissionRecord *)bin->enemies.offset.p)[((int *)group->offset.p)[i]], 0);
 				}
 			}
 		}
@@ -8383,7 +8385,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		if (manager != NULL) {
 			if (enemyGroupListsAllocated[cmd->args[0].i].items != NULL) {
 				for (UINT i = 0; i < enemyGroupListsAllocated[cmd->args[0].i].count; i++) {
-					manager->StopRoute_MAYBE(enemyGroupListsAllocated[cmd->args[0].i].items[i]);
+					manager->SendAway(enemyGroupListsAllocated[cmd->args[0].i].items[i]);
 				}
 			}
 		}
@@ -8406,7 +8408,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case 165:
-		for (UINT group = 0; group < layout->enemyGroupLists_MAYBE.count; group++) {
+		for (UINT group = 0; group < bin->enemyGroupLists.count; group++) {
 			if (enemyGroupListsAllocated[group].items != NULL) {
 				for (UINT i = 0; i < enemyGroupListsAllocated[group].count; i++) {
 					CActBase * act = g_lpActMan->GetAction(enemyGroupListsAllocated[group].items[i]);
@@ -8423,11 +8425,11 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case 166:
-		SetListEntry(cmd->args[0].i, 0, cmd->args[3].i, cmd->args[2].i, cmd->args[1].i);
+		AddCarToSet(cmd->args[0].i, 0, cmd->args[3].i, cmd->args[2].f, cmd->args[1].f);
 		WriteListenerFlags(cmd);
 		break;
 	case 167:
-		RemoveListEntry((eACTID)cmd->args[0].i);
+		RemoveCarSet((eACTID)cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case 190:
@@ -8435,9 +8437,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			return;
 		}
 		if (g_Language.Get() == eLANGUAGE_JA) {
-			setShowText(1, cmd->args[7].i, cmd->args[8].i, calls[index].args[g_Language.Get()].s, 0);
+			ShowTextMessage(1, cmd->args[7].i, cmd->args[8].i, calls[index].args[g_Language.Get()].s, 0);
 		} else {
-			setShowText(1, cmd->args[7].i, cmd->args[10].i, calls[index].args[g_Language.Get()].s, 0);
+			ShowTextMessage(1, cmd->args[7].i, cmd->args[10].i, calls[index].args[g_Language.Get()].s, 0);
 		}
 		showText1Active = 1;
 		showText1Ended = 0;
@@ -8452,9 +8454,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			return;
 		}
 		if (g_Language.Get() == eLANGUAGE_JA) {
-			setShowText(0, cmd->args[7].i, cmd->args[8].i, calls[index].args[g_Language.Get()].s, 0);
+			ShowTextMessage(0, cmd->args[7].i, cmd->args[8].i, calls[index].args[g_Language.Get()].s, 0);
 		} else {
-			setShowText(0, cmd->args[7].i, cmd->args[10].i, calls[index].args[g_Language.Get()].s, 0);
+			ShowTextMessage(0, cmd->args[7].i, cmd->args[10].i, calls[index].args[g_Language.Get()].s, 0);
 		}
 		transmissionActive = 1;
 		transmissionPageCountdown = transmissionPageFrames = cmd->args[9].i;
@@ -8471,19 +8473,19 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 			return;
 		}
 		if (g_Language.Get() == eLANGUAGE_JA) {
-			setShowText(2, 0, cmd->args[7].i, calls[index].args[g_Language.Get()].s, 0);
+			ShowTextMessage(2, 0, cmd->args[7].i, calls[index].args[g_Language.Get()].s, 0);
 		} else {
-			setShowText(2, 0, cmd->args[9].i, calls[index].args[g_Language.Get()].s, 0);
+			ShowTextMessage(2, 0, cmd->args[9].i, calls[index].args[g_Language.Get()].s, 0);
 		}
 		showTextActive = 1;
 		showTextPageCountdown = showTextPageFrames = cmd->args[8].i;
 		currentShowText = cmd;
-		sequencingMode = cmd->args[10].i;
-		showTextSequencingDelay = cmd->args[11].i;
+		showTextSequencing = cmd->args[10].i;
+		showTextDelay = cmd->args[11].i;
 		WriteListenerFlags(cmd);
 		break;
 	case 193:
-		setShowText(1, cmd->args[7].i, cmd->args[8].i, calls[index].args[g_Language.Get()].s, 0);
+		ShowTextMessage(1, cmd->args[7].i, cmd->args[8].i, calls[index].args[g_Language.Get()].s, 0);
 		showText1Active = 1;
 		showText1Ended = 0;
 		showText1PageCountdown = showText1PageFrames = cmd->args[9].i;
@@ -8492,7 +8494,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case 194:
-		setShowText(0, cmd->args[7].i, cmd->args[8].i, calls[index].args[g_Language.Get()].s, 0);
+		ShowTextMessage(0, cmd->args[7].i, cmd->args[8].i, calls[index].args[g_Language.Get()].s, 0);
 		transmissionActive = 1;
 		transmissionEnded = 0;
 		transmissionPageCountdown = transmissionPageFrames = cmd->args[9].i;
@@ -8501,12 +8503,12 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case 195:
-		setShowText(2, 0, cmd->args[7].i, calls[index].args[g_Language.Get()].s, 0);
+		ShowTextMessage(2, 0, cmd->args[7].i, calls[index].args[g_Language.Get()].s, 0);
 		showTextActive = 1;
 		showTextEnded = 0;
 		showTextPageCountdown = showTextPageFrames = cmd->args[8].i;
-		sequencingMode = 0;
-		showTextSequencingDelay = 0;
+		showTextSequencing = 0;
+		showTextDelay = 0;
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_PLAYVOICELINE:
@@ -8522,31 +8524,31 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case 200:
-		g_SaveData.SetUnusedBitfield(cmd->args[0].i);
+		g_SaveData.SetBgmEnabled(cmd->args[0].i);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_SHOWOVERLAY1:
-		showOverlay1(cmd->args);
+		ShowPlayerCountdown(cmd->args);
 		WriteListenerFlags(cmd);
 		break;
 	case CMD_SHOWOVERLAY2:
-		showOverlay2(cmd->args);
+		ScriptShowOverlay(cmd->args);
 		WriteListenerFlags(cmd);
 		break;
 	case 204:
-		SetOverlay0Flag(cmd);
+		ShowOverlay0(cmd);
 		WriteListenerFlags(cmd);
 		break;
 	case 205:
-		ClearOverlay0Flag(cmd);
+		HideOverlay0(cmd);
 		WriteListenerFlags(cmd);
 		break;
 	case 206:
-		ScriptFadeOn(cmd);
+		ShowScreenElement(cmd);
 		WriteListenerFlags(cmd);
 		break;
 	case 207:
-		ScriptFadeOff(cmd);
+		HideScreenElement(cmd);
 		WriteListenerFlags(cmd);
 		break;
 	case 208:
@@ -8563,8 +8565,8 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 		WriteListenerFlags(cmd);
 		break;
 	case 211:
-		if (IsPlayerSettingOn(0, 0x200) != 0) {
-			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+		if (IsProfKSettingOn(0, 0x200) != 0) {
+			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 			if (state != NULL) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 				if (player != NULL) {
@@ -8593,9 +8595,9 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 // Runs the immediate commands from nextImmediateCmdIndex whose conditions hold. One that blocks (0x7E, 0x7F, 0xE2,
 // 0xE3, 0xE8, 0xE9, 0xEA, 0xED, and 0xEF if argument 7 is set) becomes the current one, and its opcode is returned
 // with the index past it. Returns -1 when the list is done.
-int CMission::RunImmediateCmdsSub() {
-	Cmd * calls = (Cmd *)layout->immediateCmds.offset.p;
-	while (nextImmediateCmdIndex < layout->immediateCmds.count) {
+int CMission::RunUntilBlockingCmd() {
+	Cmd * calls = (Cmd *)bin->immediateCmds.offset.p;
+	while (nextImmediateCmdIndex < bin->immediateCmds.count) {
 		if (g_SaveData.CheckFlagConditions((DWORD *)calls[nextImmediateCmdIndex].header.conditions.offset.p,
 				calls[nextImmediateCmdIndex].header.conditions.count)) {
 			UINT index = nextImmediateCmdIndex;
@@ -8630,7 +8632,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x2C:
 			if (FileCheck(eFILETYPE_CURRENT_PLAYER, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_CURRENTPLAYER, 0);
+				g_ResourceManager.RegisterResource(eRESTYPE_CURRENTPLAYER, 0);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8638,7 +8640,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x2D:
 			if (FileCheck(eFILETYPE_PLAYER, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_CHARACTER, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_CHARACTER, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8646,7 +8648,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x2E:
 			if (FileCheck(eFILETYPE_ENEMY, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_ENEMY_MAYBE, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_ENEMY, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8654,7 +8656,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x2F:
 			if (FileCheck(eFILETYPE_STAGEOBJ, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_STAGEOBJECT, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_STAGEOBJECT, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8662,7 +8664,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x30:
 			if (FileCheck(eFILETYPE_CAROBJ, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource((eRESTYPE)7, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource((eRESTYPE)7, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8670,7 +8672,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x31:
 			if (FileCheck(eFILETYPE_TALKEVENT, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_TALKEVENT, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_TALKEVENT, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8678,7 +8680,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x32:
 			if (FileCheck(eFILETYPE_EVENT, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_EVENT, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_EVENT, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8686,7 +8688,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x33:
 			if (FileCheck(eFILETYPE_SPRNORM, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_DISPSPRNORM1, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_DISPSPRNORM1, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8694,7 +8696,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x34:
 			if (FileCheck(eFILETYPE_MISC, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_MISC, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_MISC, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8702,7 +8704,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x35:
 			if (FileCheck(eFILETYPE_PEOPLE, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_PEOPLE, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_PEOPLE, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8710,7 +8712,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x36:
 			if (FileCheck(eFILETYPE_CHARICON, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_CHARICON, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_CHARICON, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8718,7 +8720,7 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x37:
 			if (FileCheck(eFILETYPE_EFFECT, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_PARTICLEANDSOUNDFX, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_PARTICLEANDSOUNDFX, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8726,15 +8728,15 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 		case 0x38:
 			if (FileCheck(eFILETYPE_MAP, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource(eRESTYPE_MAP, calls[pendingNonblockingCmdIndex].args[0].i);
+				g_ResourceManager.RegisterResource(eRESTYPE_MAP, calls[pendingNonblockingCmdIndex].args[0].i);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
 			break;
 		case 0x39:
-			if (FileCheck(eFILETYPE_CURRENT_CHARICON_MAYBE, calls[pendingNonblockingCmdIndex].args[0].i)) {
+			if (FileCheck(eFILETYPE_CURRENT_CHARICON, calls[pendingNonblockingCmdIndex].args[0].i)) {
 				g_SaveData.WriteStateFlags((DWORD *)calls[pendingNonblockingCmdIndex].header.writes.offset.p, calls[pendingNonblockingCmdIndex].header.writes.count);
-				g_ResourceManager.CreateResource((eRESTYPE)0x10, 0);
+				g_ResourceManager.RegisterResource((eRESTYPE)0x10, 0);
 				hasPendingLoaderCmd = 0;
 				pendingNonblockingCmdIndex = 0;
 			}
@@ -8751,14 +8753,14 @@ void CMission::runNonblockingCmds(Cmd * calls, UINT count) {
 // state 0xF, and marks the players if the last command was 0xE3.
 void CMission::RunImmediateCmds() {
 	UINT index = nextImmediateCmdIndex;
-	int opcode = RunImmediateCmdsSub();
+	int opcode = RunUntilBlockingCmd();
 	if (opcode >= 0) {
 		returnSwitcherFunction = 0xE;
 		setNextSwitchFuncFromCmdID(opcode);
 		return;
 	}
-	if (index > 0 && ((Cmd *)layout->immediateCmds.offset.p)[index - 1].header.opcode == 0xE3) {
-		setManyPlayerStateFieldsToOne();
+	if (index > 0 && ((Cmd *)bin->immediateCmds.offset.p)[index - 1].header.opcode == 0xE3) {
+		SkipPlayerInputs();
 	}
 	nextSwitcherFunction = 0xF;
 }
@@ -8776,7 +8778,7 @@ void CMission::runNonblockingCmdsWithWait() {
 			pendingWaitCmd = NULL;
 		}
 	}
-	runNonblockingCmds((Cmd *)layout->nonblockingCmds.offset.p, layout->nonblockingCmds.count);
+	runNonblockingCmds((Cmd *)bin->nonblockingCmds.offset.p, bin->nonblockingCmds.count);
 }
 
 // Address: 0x0005BAD0
@@ -8784,20 +8786,20 @@ void CMission::runNonblockingCmdsWithWait() {
 // starts the next blocking one (return state 0xF). Goes to state 0x6D when a pad is missing and the bin asks to pause
 // then.
 void CMission::RunCmds() {
-	if (g_lpActMan->GetGlobal(eGLOBAL_EXITMISSION_MAYBE) != 0) {
+	if (g_lpActMan->GetGlobal(eGLOBAL_RESTARTMISSION) != 0) {
 		nextSwitcherFunction = 0x6B;
 		return;
 	}
-	runListenerCmds((Cmd *)layout->listenerCmds.offset.p, layout->listenerCmds.count);
+	runListenerCmds((Cmd *)bin->listenerCmds.offset.p, bin->listenerCmds.count);
 	runNonblockingCmdsWithWait();
 	// For tests: JSRF_BLOCKING=N starts blocking command N as soon as the mission can, whatever its conditions. Logs
 	// all of the mission's blocking commands to choose from.
 	static int s_forcedBlocking = getenv("JSRF_BLOCKING") ? atoi(getenv("JSRF_BLOCKING")) : -1;
 	static bool s_listed;
 	if (s_forcedBlocking >= 0) {
-		Cmd * calls = (Cmd *)layout->blockingCmds.offset.p;
+		Cmd * calls = (Cmd *)bin->blockingCmds.offset.p;
 		if (!s_listed)
-			for (UINT i = 0; i < layout->blockingCmds.count; i++)
+			for (UINT i = 0; i < bin->blockingCmds.count; i++)
 				HostLog("blocking command %u: opcode %x, args %d %d %d", i, calls[i].header.opcode, calls[i].args[0].i,
 				        calls[i].args[1].i, calls[i].args[2].i);
 		s_listed = true;
@@ -8809,8 +8811,8 @@ void CMission::RunCmds() {
 		static UINT s_talkNext;
 		static bool s_talkQueued;
 		bool ready = true;
-		while (s_talkNext < layout->blockingCmds.count && calls[s_talkNext].header.opcode != 0xE7) s_talkNext++;
-		if (s_talkNext < layout->blockingCmds.count) {
+		while (s_talkNext < bin->blockingCmds.count && calls[s_talkNext].header.opcode != 0xE7) s_talkNext++;
+		if (s_talkNext < bin->blockingCmds.count) {
 			int id = calls[s_talkNext].args[0].i;
 			ready = false;
 			if (!s_talkQueued) {
@@ -8825,9 +8827,9 @@ void CMission::RunCmds() {
 		static int s_loadWait;
 		if (ready && s_loadWait < 600) {
 			bool loading = hasPendingLoaderCmd != 0 || IsReadPending();
-			Cmd * nb = (Cmd *)layout->nonblockingCmds.offset.p;
-			for (UINT i = 0; i < layout->nonblockingCmds.count && !loading; i++)
-				loading = nb[i].header.opcode >= CMD_LOADCURRENTPLAYER && nb[i].header.opcode <= CMD_LOADCURRENTCHARICON_MAYBE &&
+			Cmd * nb = (Cmd *)bin->nonblockingCmds.offset.p;
+			for (UINT i = 0; i < bin->nonblockingCmds.count && !loading; i++)
+				loading = nb[i].header.opcode >= CMD_LOADCURRENTPLAYER && nb[i].header.opcode <= CMD_LOADCURRENTCHARICON &&
 				          g_SaveData.CheckFlagConditions((DWORD *)nb[i].header.conditions.offset.p, nb[i].header.conditions.count);
 			if (loading) {
 				s_loadWait++;
@@ -8836,8 +8838,8 @@ void CMission::RunCmds() {
 		}
 		// Don't force an ending (E6) to a mission that isn't on the disc (2,10 to 2,25 and 6,35 to 6,50). Reading it
 		// fails until the game stops.
-		if (ready && forced < layout->blockingCmds.count && calls[forced].header.opcode == 0xE6) {
-			MissionExit * exit = &((MissionExit *)layout->missionExits.offset.p)[calls[forced].args[0].i];
+		if (ready && forced < bin->blockingCmds.count && calls[forced].header.opcode == 0xE6) {
+			MissionExit * exit = &((MissionExit *)bin->missionExits.offset.p)[calls[forced].args[0].i];
 			if (exit->opcode >= 251 && exit->opcode <= 253) {
 					char path[64];
 				// The name FileManager::readMissionBin makes, one digit each: 925 is mission 25
@@ -8850,7 +8852,7 @@ void CMission::RunCmds() {
 			}
 		}
 		if (!ready) s_forcedBlocking = (int)forced;
-		else if (forced < layout->blockingCmds.count && calls[forced].header.opcode != 0xF6 && calls[forced].header.opcode != 0xF9) {
+		else if (forced < bin->blockingCmds.count && calls[forced].header.opcode != 0xF6 && calls[forced].header.opcode != 0xF9) {
 			HostLog("blocking command %u forced (JSRF_BLOCKING)", forced);
 			// Clear the overlay, as CMissionWindow does when a scene opens (case 16). A race's markers would keep
 			// drawing opponents the scene has freed.
@@ -8868,8 +8870,8 @@ void CMission::RunCmds() {
 		setNextSwitchFuncFromCmdID(opcode);
 		return;
 	}
-	if (getSomeController_MAYBE(&activeController) || FindPressedController(&activeController)) {
-		if ((layout->missionFlags[1] & 0x38000000) && playerFieldsSet == 0) {
+	if (FindUnpluggedController(&activeController) || FindPressedController(&activeController)) {
+		if ((bin->missionFlags[1] & 0x38000000) && inputsSkipped == 0) {
 			if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL) {
 				nextSwitcherFunction = 0x6D;
 			}
@@ -8881,15 +8883,15 @@ void CMission::RunCmds() {
 // Address: 0x0005BB90
 // Runs the listener and nonblocking commands without the blocking ones. If the spawn menu opens, saves the return
 // mission and spawn position and goes to state 0x6E, else to 0xF.
-void CMission::RunCmdsNoBlocking() {
-	runListenerCmds((Cmd *)layout->listenerCmds.offset.p, layout->listenerCmds.count);
+void CMission::OpenPauseMenu() {
+	runListenerCmds((Cmd *)bin->listenerCmds.offset.p, bin->listenerCmds.count);
 	runNonblockingCmdsWithWait();
 	if (SpawnMenuFromFlags(this, missionId)) {
 		g_SaveData.SetReturnMissionNo(idDigits34);
-		s_menuSpawn = g_lpActMan->GetGlobal(eGLOBAL_SPAWNPOSINDEXALSO_MAYBE);   // for MenuSpawn
+		s_menuSpawn = g_lpActMan->GetGlobal(eGLOBAL_TAGSPAWNPOSINDEX);   // for MenuSpawn
 		g_SaveData.SetSpawnPosIndex(s_menuSpawn);
 		g_lpTagManager.updateSaveDataTagState();
-		g_activeController_MAYBE = activeController;
+		g_activeController = activeController;
 		nextSwitcherFunction = 0x6E;
 		return;
 	}
@@ -8900,8 +8902,8 @@ void CMission::RunCmdsNoBlocking() {
 // Runs the listener and nonblocking commands during a transition (global 0x1A1). Global 0x1AE goes to state 0x6F,
 // 0x19C to director function 0x38 through state 0x63. Otherwise ends in state 0x6B if global 0x19B (exit) is set, or
 // 0xF.
-void CMission::RunTransition() {
-	runListenerCmds((Cmd *)layout->listenerCmds.offset.p, layout->listenerCmds.count);
+void CMission::WaitPauseMenu() {
+	runListenerCmds((Cmd *)bin->listenerCmds.offset.p, bin->listenerCmds.count);
 	runNonblockingCmdsWithWait();
 	if (g_lpActMan->GetGlobal((eGLOBAL)0x1A1) != 0) {
 		if (g_lpActMan->GetGlobal((eGLOBAL)0x1AE) != 0) {
@@ -8921,7 +8923,7 @@ void CMission::RunTransition() {
 			nextSwitcherFunction = 0x63;
 			return;
 		}
-		if (g_lpActMan->GetGlobal(eGLOBAL_EXITMISSION_MAYBE) != 0) {
+		if (g_lpActMan->GetGlobal(eGLOBAL_RESTARTMISSION) != 0) {
 			g_lpActMan->setCoveredPauseNextFrame(FALSE);
 			nextSwitcherFunction = 0x6B;
 			return;
@@ -8931,6 +8933,6 @@ void CMission::RunTransition() {
 	}
 }
 
-extern UINT g_activeController_MAYBE;
+extern UINT g_activeController;
 
 extern CProgress * g_lpProgress;

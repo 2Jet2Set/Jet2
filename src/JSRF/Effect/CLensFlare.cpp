@@ -19,20 +19,20 @@ Progress and drawing helpers */
 float __fastcall Cos(int x);
 float FSqrt(float x);
 UINT  getMissionFlags5Inverted();
-void getSmthFromInactiveMssnStg(int animGroup);
+void SetStageAnimGroup(int animGroup);
 void * AllocVirtual(DWORD size);
 void   virtualFree(void * ptr);
-void __stdcall ReleaseGLHandle(UINT handle);
+void __stdcall ReleaseMaterial(UINT handle);
 void __stdcall FreeAligned16(void * block);
-int __stdcall CreateGLHandle(void * material);
+int __stdcall CreateMaterial(void * material);
 void * __stdcall AllocAligned16(UINT size);
-BOOL IsMeshVisible(DWORD flags, ProgressMesh * mesh);
+BOOL IsMeshVisible(DWORD flags, ModelMesh * mesh);
 void __fastcall vProd(D3DVECTOR * out, D3DVECTOR * v, float a);
 extern const DWORD g_materialTextureOps[];
 extern const DWORD g_materialBlendFactors[][2];
 extern const DWORD g_materialAnimPeriods[];
-extern DWORD g_progressLayouts[];
-void DrawAnimated(struct Progress * progress, struct ProgressMesh * meshes, struct Motion * anim, float time, int kind);
+extern DWORD g_modelLayouts[];
+void DrawAnimated(struct CModel * model, struct ModelMesh * meshes, struct Motion * anim, float time, int kind);
 extern UINT g_objectCount;
 
 extern BOOL g_fogEnable;
@@ -66,10 +66,10 @@ extern char g_saveFileName[];
 extern WCHAR g_jsrfSaveGameName[];
 
 // Unused by any code
-struct UnusedObject_MAYBE {
+struct UnusedObject {
 	BYTE bytes[0x10];
 
-	~UnusedObject_MAYBE() { }
+	~UnusedObject() { }
 };
 
 extern void HostLog(const char * format, ...);
@@ -77,14 +77,14 @@ extern void HostLog(const char * format, ...);
 // Address: 0x0018ADC0
 // Address: 0x0018C9E0
 // Address: 0x00251DB0
-UnusedObject_MAYBE g_unusedObject_MAYBE;
+UnusedObject g_unusedObject;
 
 // Address: 0x00044940
 CLensFlare::CLensFlare(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD stageId,
                            int settingsIndex, D3DVECTOR * sunPosition, DWORD layers, BOOL fixedView) :
 	CActBase(lpParent, ActID, ActFlag) {
 	g_lpActMan->GetAction(eACTID_FILEMANAGER);
-	memset(&this->flags_MAYBE, 0, sizeof *this - sizeof(CActBase));
+	memset(&this->unused_0x44, 0, sizeof *this - sizeof(CActBase));
 	this->stageId  = stageId;
 	this->fixedView = fixedView;
 	this->layers = layers;
@@ -203,7 +203,7 @@ void CLensFlare::UpdateSunPosition() {
 		this->cameraPosition.y = camera->y;
 		this->cameraPosition.z = camera->z;
 	}
-	if (g_lpActMan->GetAction(eACTID_MISSIONMANAGERCHILD_0xE7) != NULL) {
+	if (g_lpActMan->GetAction(eACTID_LIGHTINGACTION) != NULL) {
 		D3DVECTOR dir;
 		if (!this->sunGiven) {
 			LightSettings light;
@@ -483,7 +483,7 @@ void CLensFlare::DrawPointSprites() {
 	if (!this->fixedView) {
 		IdentityMatrix();
 		ComputeFlareColours(&colour1, &colour2);
-		g_pMGameGLInterface->UnprojectHomogeneous(&position.x, this->projected, 10.0f);
+		g_pMGameGLInterface->UnprojectFromScreen(&position.x, this->projected, 10.0f);
 		if ((this->layers & 1) && (this->state == 4 || this->state == 3 || this->state == 1)) {
 			DrawPoint(0, &position, colour1, 9.0f, 0);
 			if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->layer1Texture)) {
@@ -503,9 +503,9 @@ void CLensFlare::DrawPointSprites() {
 	} else {
 		PlayerCamera * camera = (PlayerCamera *)this->getParentAction();
 		position = this->sunPosition;
-		position.x += camera->trackingCameraPos.x;
-		position.y += camera->trackingCameraPos.y;
-		position.z += camera->trackingCameraPos.z;
+		position.x += camera->finalEye.x;
+		position.y += camera->finalEye.y;
+		position.z += camera->finalEye.z;
 		DrawPoint(0, &position, 0xFFFFFFFF, this->settings.size, 0);
 		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->layer1Texture)) {
 			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->layer1Texture);
@@ -545,7 +545,7 @@ void CLensFlare::DrawBillboardQuads() {
 	axes[3].z = g_squareCorners[3].x * m[2] + g_squareCorners[3].y * m[6] + g_squareCorners[3].z * m[10];
 	screen = g_squareCorners[3];
 	ComputeFlareColours(&colour1, &colour2);
-	g_pMGameGLInterface->UnprojectHomogeneous(&screen.x, this->projected, 10.0f);
+	g_pMGameGLInterface->UnprojectFromScreen(&screen.x, this->projected, 10.0f);
 	PushMatrix();
 	LoadMatrix(m);
 	TransformVertex(&center.x, &screen.x);
@@ -616,7 +616,7 @@ void CLensFlare::DrawSunModel() {
 	this->sunModel->flags &= ~8;
 	g_pMGameGLInterface->SetMaterialPart(this->sunModel->meshes->parts->texture, 1, colour1);
 	g_pMGameGLInterface->SetMaterialPart(this->sunModel->meshes->parts->texture, 1, colour2);
-	g_pMGameGLInterface->UnprojectHomogeneous(&screen.x, this->projected, 10.0f);
+	g_pMGameGLInterface->UnprojectFromScreen(&screen.x, this->projected, 10.0f);
 	PushMatrix();
 	LoadMatrix(view);
 	TransformVertex(&center.x, &screen.x);
@@ -626,7 +626,7 @@ void CLensFlare::DrawSunModel() {
 	float dy = this->sunPosition.y - this->cameraPosition.y;
 	float dz = this->sunPosition.z - this->cameraPosition.z;
 	FSqrt(dx * dx + dy * dy + dz * dz);
-	SetTranslateTransformedCoord(&this->modelPosition.x);
+	TranslateCoord(&this->modelPosition.x);
 	MultiMatrix(rotation);
 	ScaleCoord(&scale.x);
 	if (this->state == 4 || this->state == 3 || this->state == 1) {
@@ -656,7 +656,7 @@ void CLensFlare::DrawElements() {
 		D3DVECTOR position;
 		screen[0] = this->elements[i].scale * this->screenOffsetX + 320.0f;
 		screen[1] = this->elements[i].scale * this->screenOffsetY + 240.0f;
-		g_pMGameGLInterface->UnprojectHomogeneous(&position.x, screen, 10.0f);
+		g_pMGameGLInterface->UnprojectFromScreen(&position.x, screen, 10.0f);
 		float t = (1.0f - this->viewCos) / (1.0f - this->cosFadeStart);
 		if (t > 1.0f) {
 			t = 1.0f;
@@ -690,7 +690,7 @@ void CLensFlare::DrawListDefault(unsigned drawPass) {
 	}
 	if (!this->fixedView) {
 		PushIdentityMatrix();
-		LookAt(&camera->trackingCameraPos.x, &camera->fpCameraPos.x, camera->finalRoll);
+		LookAt(&camera->finalEye.x, &camera->finalTarget.x, camera->finalRoll);
 		StoreMatrix(this->viewMatrix);
 		PopMatrix();
 		if (this->state == 0) {
@@ -700,7 +700,7 @@ void CLensFlare::DrawListDefault(unsigned drawPass) {
 		LoadMatrix(this->viewMatrix);
 		TransformVertex(&this->sunInView.x, &this->sunPosition.x);
 		PopMatrix();
-		g_pMGameGLInterface->projectHomogeneous(this->projected, &this->sunInView);
+		g_pMGameGLInterface->ProjectToScreen(this->projected, &this->sunInView);
 		this->screenOffsetX = this->projected[0] - 320.0f;
 		this->screenOffsetY = this->projected[1] - 240.0f;
 	}
@@ -750,7 +750,7 @@ void CLensFlare::DrawListEvent(unsigned drawPass) {
 	}
 	if (!this->fixedView) {
 		PushIdentityMatrix();
-		LookAt(&camera->from.x, &camera->to.x, camera->angle);
+		LookAt(&camera->from.x, &camera->to.x, camera->roll);
 		StoreMatrix(this->viewMatrix);
 		PopMatrix();
 		if (this->state == 0) {
@@ -760,7 +760,7 @@ void CLensFlare::DrawListEvent(unsigned drawPass) {
 		LoadMatrix(this->viewMatrix);
 		TransformVertex(&this->sunInView.x, &this->sunPosition.x);
 		PopMatrix();
-		g_pMGameGLInterface->projectHomogeneous(this->projected, &this->sunInView);
+		g_pMGameGLInterface->ProjectToScreen(this->projected, &this->sunInView);
 		this->screenOffsetX = this->projected[0] - 320.0f;
 		this->screenOffsetY = this->projected[1] - 240.0f;
 		if (g_alphaBlendEnabled != TRUE) {

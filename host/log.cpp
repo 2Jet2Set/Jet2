@@ -336,10 +336,13 @@ extern "C" void HostLogLine(const char * line) {
 }
 
 void HostFatal(const char * format, ...) {
+	char why[512];
 	va_list args;
 	va_start(args, format);
-	Print(format, args);
+	vsnprintf(why, sizeof why, format, args);
 	va_end(args);
+	HostLog("%s", why);
+	HostErrorBox(why);
 	ExitProcess(1);
 }
 
