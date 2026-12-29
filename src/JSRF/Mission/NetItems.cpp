@@ -23,6 +23,7 @@ enum { ADMIN_DROP = 0, ADMIN_BOMB = 8, ADMIN_MINE, ADMIN_SLAP, ADMIN_POWER, ADMI
 extern "C" int HostPlayerPlace(const float * at, int angleY);   // Player/CPlayer.cpp
 void NetRaceMove(int stage, const float at[3]);   // NetRace.cpp
 BOOL NetRaceWatching();
+BOOL NetRaceApart();
 extern "C" void HostNetItemTaken(int list, int item);   // host/online.cpp, like the rest
 extern "C" void HostNetItemAt(int kind, const float at[3], int ghost);
 extern "C" int  HostNetItemNext(int * a, int * b, float at[3], int * mine);
@@ -106,7 +107,7 @@ static BOOL s_rammed;
 BOOL NetItemRammed(CPlayer * player) {
 	if (!s_rammed || player != (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN)) return FALSE;
 	s_rammed = FALSE;
-	return TRUE;
+	return !NetRaceApart();   // not from before the race
 }
 
 // An admin command (netwire.h ADMIN_). mine: whether it targets our player.

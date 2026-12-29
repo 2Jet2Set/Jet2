@@ -76,16 +76,25 @@ static void Fresh(CPlayer * me, int cans) {
 	}
 }
 
-// The start line has four places, so any more racers overlap. Players don't collide on the line or for the first five
-// seconds (CPlayer::SetupSphereQuery, NetGhostMeet).
-BOOL NetRaceApart() { return s_apart && HostNetState() == 3 && HostGameSeconds() - s_apartAt < 0.5; }
-
 // Seconds since the event started, the same on every machine (HostNetEventClock). Negative before the start, -1000
 // while unknown.
 static double Since() {
 	double since;
 	return HostNetEventClock(&since) ? since : -1000.0;
 }
+
+// Whether this player is in a race that hasn't started. Asked as the pad is read, because the mission doesn't tick
+// while the pause screen opens and closes.
+BOOL NetRaceHeld() {
+	int track, racers, mine;
+	float left;
+	if (!s_back.away || s_quit || HostNetState() != 3 || HostNetEventKind() != 0) return FALSE;
+	int phase = HostNetEvent(&track, &left, &racers, &mine);
+	return mine >= 0 && (phase == TRAVEL || phase == COUNT || (phase == PLAY && Since() < 0.0));
+}
+// The start line has four places, so any more racers overlap. Players don't collide on the line or for the first five
+// seconds (CPlayer::SetupSphereQuery, NetGhostMeet).
+BOOL NetRaceApart() { return NetRaceHeld() || (s_apart && HostNetState() == 3 && HostGameSeconds() - s_apartAt < 0.5); }
 
 // Moves the player to the start position nearest to from, after a death
 static void NearestStart(const float from[3]) {
@@ -476,7 +485,6 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 		s_time = 0;
 		HostNetEventRun(0, 0, 0);
 		Fresh(me, 0);   // start with no cans
-		if (input != NULL) input->setSomeFieldToOne();   // held, ignores the pad this tick
 	} else if (phase == PLAY && s_time == 0 && path != NULL) {
 		static int lap = -1;
 		TestRacer((CMission *)g_lpActMan->GetAction(eACTID_MISSION), input, me);
@@ -484,6 +492,8 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 		if (path->lap != lap) HostLog("race: lap %d, section %d, %.3f s in", lap = path->lap, path->section, since);
 		if (path->lap >= HostNetEventLaps()) s_time = (unsigned)(since * 1000.0) + 1;
 		HostNetEventRun(path->lap, path->section, s_time);
+	} else if (s_time != 0 && !me->dead && me->stamina < me->staminaMax) {
+		me->setQuantities(-1, 100, -1);   // nobody is knocked out of a race they have finished
 	}
 	if (phase >= COUNT && path != NULL) {   // for the versus HUD: place, lap and number of laps
 		CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);

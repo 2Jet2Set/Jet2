@@ -15,6 +15,7 @@ inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 
 extern int g_searchNodeCount;
 extern "C" int HostFreeCam(void);   // host/input.cpp
+BOOL NetRaceHeld();   // Mission/NetRace.cpp
 
 // Address: 0x000A6980
 CPlayerInput::CPlayerInput(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, PlayerSetup * slot) :
@@ -390,6 +391,7 @@ void CPlayerInput::Exec0Default() {
 	// Between 60 Hz frames only the pad of a player in play is read again. A frame whose input is skipped is skipped
 	// on all its ticks, or the stick would flick on and off.
 	CPlayer * skipper = (CPlayer *)g_lpActMan->GetAction(this->childActID);
+	if (this->m_ActID == eACTID_SOMEPLAYERSTATE_MIN && NetRaceHeld()) this->inputSkipped_MAYBE = TRUE;
 	if (g_tick60 && skipper != NULL) {
 		PlayerTickOf(skipper)->inputSkipped = this->inputSkipped_MAYBE;
 	}
