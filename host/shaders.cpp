@@ -371,8 +371,11 @@ std::string FixedVertexSource(const uint32_t fixed[4], uint16_t attributes) {
 	float4 position = float4(v0.xyz, 1);
 	float4 clip = mul(position, worldViewProjection);
 	float3 eyePosition = mul(position, worldView).xyz;
-	float3 eyeNormal = mul(v2.xyz, (float3x3)normalMatrix);   // only normalized with NORMALIZENORMALS, like Direct3D
-	// the guest viewport in the target, then the widescreen scale around its centre
+)";
+		// the pause map's soul panel is lit and has no normals: it faces the player
+		s += attributes & 4 ? "\tfloat3 eyeNormal = mul(v2.xyz, (float3x3)normalMatrix);   // only normalized with NORMALIZENORMALS, like Direct3D\n"
+		                    : "\tfloat3 eyeNormal = float3(0, 0, -1);\n";
+		s += R"(	// the guest viewport in the target, then the widescreen scale around its centre
 	float sx = clip.x * screenView.z * 0.5 + clip.w * (screenView.x + screenView.z * 0.5);
 	float sy = -clip.y * screenView.w * 0.5 + clip.w * (screenView.y + screenView.w * 0.5);
 	float cx = sx * screen.x - clip.w;
