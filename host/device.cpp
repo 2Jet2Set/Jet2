@@ -817,7 +817,10 @@ static const int s_fastTimes = 0;
 
 double HostGameSeconds() { return s_ticks / (double)g_options.logic; }
 unsigned long HostTicks() { return s_ticks; }   // game logic ticks so far
-extern "C" unsigned long HostFrameNumber(void) { return (unsigned long)s_swapCount; }
+// The number of the frame being drawn. Frames drawn unseen count too, or an overlay that draws once a frame takes the
+// next one for the same.
+static unsigned long s_drawings;
+extern "C" unsigned long HostFrameNumber(void) { return s_drawings; }
 
 static double s_next;   // when the next game frame is due on screen, one logic tick after the last
 
@@ -1579,6 +1582,7 @@ static void ShowAtRenderScale() {
 
 static void Present() {
 	s_lastPresent = GetTickCount();
+	s_drawings++;
 	if (s_unseen) {
 		s_unseen = s_ticked = false;
 		s_next += 1.0 / (REFRESH * g_options.logic / 60);
