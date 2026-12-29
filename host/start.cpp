@@ -113,6 +113,23 @@ static const char * StartAsked() {
 	return text;
 }
 
+// The chapter flags the story has set on the way into a mission. Without them nobody comes to a fight or a race, and
+// the stage around it begins again afterwards.
+static const struct { int chapter, mission; short flags[7]; } s_wayIn[] = {
+	{ 1, 10, { 2 } }, { 1, 11, { 5 } }, { 1, 12, { 8 } }, { 1, 13, { 10 } },
+	{ 1, 21, { 11, 20, 21, 22, 23, 123 } }, { 1, 22, { 11, 20, 21, 22, 33 } }, { 1, 23, { 11, 20, 21, 22, 31 } },
+	{ 2, 31, { 10, 12 } }, { 2, 32, { 10, 14, 200 } }, { 2, 41, { 20, 22, 101 } }, { 2, 42, { 10, 16, 200, 20, 22, 23 } },
+	{ 2, 43, { 20, 22, 400 } }, { 2, 51, { 30, 32, 150 } }, { 2, 52, { 30, 32 } },
+	{ 3, 41, { 400 } }, { 3, 61, { 1, 3 } }, { 3, 71, { 1, 11, 12 } },
+	{ 4, 26, { 400 } }, { 4, 51, { 10, 12, 103 } }, { 4, 52, { 10, 12, 101 } }, { 4, 61, { 20, 22, 150, 151, 152, 153 } },
+	{ 4, 62, { 20, 23, 24 } }, { 4, 63, { 20, 23, 24 } }, { 4, 71, { 30, 32, 200 } }, { 4, 72, { 30, 33, 34 } }, { 4, 81, { 50, 51 } },
+	{ 5, 11, { 1 } }, { 5, 12, { 2 } }, { 5, 13, { 3 } },
+	{ 6, 31, { 400 } }, { 6, 61, { 52 } },
+	{ 7, 31, { 400 } }, { 7, 51, { 51, 54 } }, { 7, 52, { 51, 54 } },
+	{ 8, 12, { 60 } }, { 8, 31, { 400 } }, { 8, 32, { 1, 220 } },
+	{ 9, 31, { 400 } },
+};
+
 void HostSkipToMission() {
 	static const char * value = StartAsked();
 	static int step = 0, chapter = 1, mission = 0, character = 6;
@@ -265,6 +282,9 @@ void HostSkipToMission() {
 		int list, index;
 		if (const char * flag = getenv("JSRF_FLAG"); flag && sscanf(flag, "%d,%d", &list, &index) == 2) HostStoryFlag(list, index);
 		HostStoryChapter(chapter);
+		for (auto & way : s_wayIn)
+			if (way.chapter == chapter && way.mission == mission)
+				for (int flag : way.flags) if (flag) HostStoryFlag(1, flag);
 		g_lpActMan->SetGlobal((eGLOBAL)GLOBAL_CHAPTER, chapter);
 		g_lpActMan->SetGlobal((eGLOBAL)GLOBAL_MISSION, mission);
 		g_lpActMan->SetGlobal((eGLOBAL)GLOBAL_CHARID_P1, character);
