@@ -122,6 +122,7 @@ void  __cdecl SetPlayerOverlayFlag(CmdArg * args, int flag);
 void  __cdecl ScriptFade(CmdArg * args, int flag);
 void  EndWindow(int kind);
 void  playVoiceLine(UINT voiceLineId);
+BOOL  VoiceLinePlaying();
 void  playProfKClip(UINT clipID, UINT charID_MAYBE, UINT secondRow);
 extern ePLAYERCHARID charIds[32];
 // Writes the flags a command sets when its condition holds
@@ -4272,9 +4273,15 @@ void CMission::DrawTextForFrame() {
 	}
 
 	if (transmissionEnded != 0) {
+		static int s_voiceWait = 180;   // the next message lets the voice finish, for three seconds at most
 		if (transmissionDelay > 0) {
 			transmissionDelay--;
+			s_voiceWait = 180;
+		} else if ((transmissionSequencing == 1 || transmissionSequencing == 2) && currentShowTransmission[1].args[11].i != 4 &&
+		           currentShowTransmission[1].args[13].i > 0 && VoiceLinePlaying() && s_voiceWait > 0) {
+			s_voiceWait--;
 		} else {
+			s_voiceWait = 180;
 			switch (transmissionSequencing) {
 			case 2:
 				g_SaveData.WriteStateFlags((DWORD *)currentShowTransmission->header.writes.offset.p,

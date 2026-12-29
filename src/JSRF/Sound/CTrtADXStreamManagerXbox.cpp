@@ -1205,6 +1205,12 @@ void StartJingle(int id, UINT frames) {
 	}
 }
 
+BOOL VoiceLinePlaying() {
+	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
+	int state = mgr != NULL ? ADXT_GetStat(mgr->handles[2]) : 0;
+	return state == 3 || state == 4;   // playing, or its last bit
+}
+
 // Address: 0x00117140
 void playVoiceLine(UINT voiceLineId) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
