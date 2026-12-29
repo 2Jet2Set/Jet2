@@ -497,6 +497,12 @@ inline uint32_t RacePrize(int place, bool alone, int laps) {
 	if (alone && lap > 15) lap = 15;   // or second place would pay more than first
 	return lap * (uint32_t)laps;
 }
+// A race's handicaps: seconds a lap held on the line after the others go, and what a top three prize is times then, in
+// quarters. From the finish times of 230 races: the fastest three gain by it, most others don't.
+struct Handicap { int seconds, quarters; };
+const Handicap HANDICAPS[] = { { 0, 4 }, { 5, 5 }, { 10, 7 }, { 15, 9 } };
+const int HANDICAP_COUNT = sizeof HANDICAPS / sizeof *HANDICAPS;
+enum { WISH_IN = 1, WISH_OUT, WISH_HANDICAP };   // STATUS, from WISH_HANDICAP on: in, with HANDICAPS[wish - WISH_HANDICAP]
 const int TAG_LAPS = 2;   // Tagger's Tag pays like a race of this many laps
 inline int RaceOfMission(int mission) {   // from a mission in chapter 9, or -1
 	for (int i = 0; i < RACE_COUNT; i++)
