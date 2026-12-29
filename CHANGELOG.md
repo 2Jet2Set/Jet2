@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.10.7 (2026-12-29)
+
+**New**
+
+- Races: pick a handicap once you are in, with K, D-pad right or HCAP on a phone. You start 5, 10 or 15 seconds a lap after the others, and a top three prize is worth 1.25, 1.75 or 2.25 times as much.
+
+**Changed**
+
+- Android: JOIN is in the top row, out of the way, and BACK is gone, since B does the same.
+
+**Fixed**
+
+- Tagger's Tag: if you were tagged out last time, you can play the next one from GO.
+
 ## v0.10.6 (2026-12-29)
 
 **New**
