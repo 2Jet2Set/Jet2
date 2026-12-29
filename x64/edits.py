@@ -419,6 +419,12 @@ EDITS = {
         ('	MaterialSlot * slot = &g_materialSlots[index];', '	MaterialSlot * slot = Slot(index);'),
         ('	D3DMATERIAL8 * m = &g_materialSlots[index].material;', '	D3DMATERIAL8 * m = &Slot(index)->material;'),
     ],
+    # Clutch's ear was drawn with the other class's pixel shader, which lays the graffiti sheet over it
+    'JSRF/Mission/CWeightedProgress_MAYBE.cpp': [
+        ('		if (vertex->SelectShader() >= 0) {\n			if (!constantsSet) {\n				D3DVECTOR4 extra;',
+         '		if (pixel == g_lpMusashi->pixelShaders[5]) pixel = g_lpMusashi->pixelShaders[1];\n'
+         '		if (vertex->SelectShader() >= 0) {\n			if (!constantsSet) {\n				D3DVECTOR4 extra;'),
+    ],
     # the map shows R from the menu sheet, not a PlayStation R2 (host/textures.cpp)
     'JSRF/Hud/SoulCounters.cpp': [
         ('#include "../Files/Files.hpp"\n', '#include "../Files/Files.hpp"\nextern "C" void HostPlainSheet(int plain);\n'),
