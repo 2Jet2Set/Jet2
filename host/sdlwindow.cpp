@@ -361,6 +361,9 @@ void HostPumpMessages() {
 		case SDL_EVENT_TEXT_INPUT:
 			Text(event.text.text);
 			break;
+		case SDL_EVENT_SCREEN_KEYBOARD_HIDDEN:   // closed by the player: the line is dropped
+			if (HostNetTyping()) HostNetKey(WM_KEYDOWN, VK_ESCAPE);
+			break;
 		}
 	}
 #ifdef __ANDROID__
