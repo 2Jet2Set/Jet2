@@ -338,7 +338,7 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		bin->missionFlags[3] = 0;
 		// No lens flare. The race's file lacks the sun's textures, so it drew as a white box across Chuo Street.
 		bin->missionFlags[4] = 0x400;
-		bin->global19FValue_MAYBE = 0x80000000 | 30;   // cans on a track are back in half a second (CanHideFrames)
+		bin->global19FValue_MAYBE = 0x80000000 | 12;   // cans on a track are back in a fifth of a second (CanHideFrames)
 		bin->multipleControllers = FALSE;
 		bin->professorKMode = 1;
 		memset(bin->pad_0x24, 0, sizeof bin->pad_0x24);
