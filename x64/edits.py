@@ -997,6 +997,8 @@ HOOKS = {
          '\t\tif (!g_SaveData.GetCustomTagSelected(this->tagGangOrPlayer, (eTAGTYPE)this->tagSize, this->multiplayer)) VirtualFree(this->tagFile, 0, MEM_RELEASE), this->tagFile = NULL;\n'
          '\t\treturn;\n\t}\n'
          '\tif (!g_SaveData.GetCustomTagSelected(this->tagGangOrPlayer, (eTAGTYPE)this->tagSize, this->multiplayer)) {\n\t\tfor (UINT row = y * 32;'),
+        # a new game copies the disc's finished sheet of graffiti, which can't have the player's pictures in it
+        ('\tdefault:\n\t\tthis->multiplayer = FALSE;\n\t\tthis->tagReadState = 0;\n', '\tdefault:\n\t\tthis->multiplayer = FALSE;\n\t\tthis->tagReadState = HostModGraffitiAny() ? 4 : 0;\n'),
         # the graffiti file was freed after each picture and again at the end
         ('\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\treturn TRUE;\n}\n\n// Address: 0x0002D950',
          '\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\tthis->tagFile = NULL;\n\treturn TRUE;\n}\n\n// Address: 0x0002D950'),
@@ -1005,7 +1007,7 @@ HOOKS = {
         ('\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\treturn TRUE;\n}\n\n// Address: 0x0002DA70',
          '\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\tthis->tagFile = NULL;\n\treturn TRUE;\n}\n\n// Address: 0x0002DA70'),
         ('\t\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\t\treturn;\n\t}\n', '\t\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\t\tthis->tagFile = NULL;\n\t\treturn;\n\t}\n'),
-        ('#include "Language.hpp"\n', '#include "Language.hpp"\nvoid NetDoorsPath(char * path, UINT missionId);\nextern "C" int HostModGraffiti(int size, void * out);\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
+        ('#include "Language.hpp"\n', '#include "Language.hpp"\nvoid NetDoorsPath(char * path, UINT missionId);\nextern "C" int HostModGraffiti(int size, void * out);\nextern "C" int HostModGraffitiAny(void);\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     # names of the online doors (src/JSRF/Mission/NetDoors.cpp)
     'JSRF/Mission/MissionWindowInterface.cpp': [('\t\t\tif (entry < 0x17) {', '\t\t\tif (entry < 0x17 || entry >= 0x100) {')],
     'JSRF/Graffiti/GraffitiTagSave.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],

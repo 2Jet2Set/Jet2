@@ -387,6 +387,11 @@ extern "C" int HostModGraffiti(int size, void * out) {
 	return 1;
 }
 
+extern "C" int HostModGraffitiAny(void) {
+	for (int size = 0; size < 5; size++) if (HostModGraffiti(size, nullptr)) return 1;
+	return 0;
+}
+
 // BGRA to DXT3 (alpha) or DXT1, for skins sent online
 void HostEncodeBlocks(const std::vector<uint32_t> & pixels, UINT wide, UINT high, bool alpha, uint8_t * out) {
 	ModEncode(pixels, wide, high, out, alpha);
