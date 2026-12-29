@@ -18,16 +18,18 @@ float HudDy(int end);
 float HudWindowDx(int side);   // Event/HostGlue.cpp
 // For parts at the bottom right: HudDx or HudWindowDx of that side, or left of the touch controls' buttons
 float HudClearOfTouch(float dx);   // Event/HostGlue.cpp
+// How far down the score goes, to be under the touch controls' top row
+float HudUnderTouch();   // Event/HostGlue.cpp
 // For parts that can be on either side: picks the side from x
 inline float HudDxAt(float x) { return HudDx(x < 320.0f ? -1 : 1); }
 inline float HudDyAt(float y) { return HudDy(y < 240.0f ? -1 : 1); }
 
 // Writes a quad moved by dx, and by HudDy of the end it is at. mode is CQuadBatch::WriteQuad's: 0 four corners, 1 two,
 // 2 three.
-inline HRESULT HudWriteQuad(CQuadBatch * quad, const MenuVertex * source, UINT mode, float dx) {
+inline HRESULT HudWriteQuad(CQuadBatch * quad, const MenuVertex * source, UINT mode, float dx, float down = 0.0f) {
 	MenuVertex moved[4];
 	int count = mode == 0 ? 4 : mode == 1 ? 2 : 3;
-	float dy = HudDyAt(source[0].y);
+	float dy = HudDyAt(source[0].y) + down;
 	for (int i = 0; i < count; i++) {
 		moved[i] = source[i];
 		moved[i].x += dx;

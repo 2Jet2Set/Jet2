@@ -3654,6 +3654,8 @@ extern "C" float HostHudAway(void) { return !s_menu && HostHudHidden() ? 8000.0f
 #ifdef __ANDROID__
 #include <jni.h>
 extern "C" JNIEXPORT jboolean JNICALL Java_org_jet2set_jet2_TouchPad_nativeMenu(JNIEnv *, jclass) { return s_menu; }
+extern "C" int HostNetJoinable(void);   // host/online.cpp
+extern "C" JNIEXPORT jint JNICALL Java_org_jet2set_jet2_TouchPad_nativeJoin(JNIEnv *, jclass) { return s_menu ? 0 : HostNetJoinable(); }
 #endif
 
 // Room for the touch controls (TouchPad.java) and the phone's keyboard. They are placed in heights of the screen, on

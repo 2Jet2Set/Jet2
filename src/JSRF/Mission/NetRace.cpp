@@ -36,6 +36,7 @@ extern "C" int  HostNetTrack(int mission);
 extern "C" void HostNetEventTitle(char * text, int size);
 extern "C" int  HostNetEventRacer(int index, char * name, int size, int * lap, unsigned * time);
 extern "C" void HostNetEventJoin(void);
+extern "C" int  HostTouchShown(void);          // host/pads.cpp
 extern "C" void HostNetEventRun(int lap, int section, unsigned time);
 extern "C" int  HostNetEventClock(double * since);
 extern "C" int  HostNetEventRank(int lap, int section, float gate);
@@ -578,7 +579,7 @@ void NetRaceHud() {
 		int seconds = (int)left + 1;
 		HostNetEventTitle(text, sizeof text);
 		Centred(132.0f, 0.55f, WHITE, text);
-		if (mine < 0) sprintf(text, "Press J or D-pad down to join   %d:%02d", seconds / 60, seconds % 60);
+		if (mine < 0) sprintf(text, HostTouchShown() ? "Tap JOIN to join   %d:%02d" : "Press J or D-pad down to join   %d:%02d", seconds / 60, seconds % 60);
 		else sprintf(text, tag ? "You're in! %d player%s   %d:%02d" : "You're in! %d racer%s   %d:%02d", racers, racers == 1 ? "" : "s", seconds / 60, seconds % 60);
 		Centred(150.0f, 0.65f, YELLOW, text);
 		// The bet, typed in the chat. The stake goes from green at $10 through yellow at $100 to red at $1000, and

@@ -68,7 +68,7 @@ The [modding guide](https://github.com/2Jet2Set/Jet2/blob/main/docs/MODDING.md) 
 
 **Online** on the title screen. **T** opens the chat.
 
-- **/race** or **/race highway**: a race. **/tag**: a Tagger's Tag where you stand. **J** or **D-pad down** joins.
+- **/race** or **/race highway**: a race. **/tag**: a Tagger's Tag where you stand. **J**, **D-pad down** or **JOIN** on a phone's screen joins.
 - **/bet AMOUNT** before an event starts (any amount you have), **/bet** to match. Best bettor takes the pot.
 - Cash buys characters and graffiti.
 - **Discord** shows your friends the stage you are in. **Join** on your profile brings a friend who is online to you, or to watch the event you are in.

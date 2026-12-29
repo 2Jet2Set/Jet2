@@ -1857,6 +1857,9 @@ void HostNetEventJoin(void) {
 	s_eventWishId = s_event.id;
 }
 
+// For the touch controls: 1 if there's an event to join, 2 if this player is in it and can still leave
+int HostNetJoinable(void) { return !Connected() || PhaseNow() != EVENT_GATHER ? 0 : s_event.me < 0 ? 1 : 2; }
+
 // Leaves a running event after dying in it (Mission/NetRace.cpp)
 void HostNetEventLeave(void) {
 	if (s_event.phase < EVENT_TRAVEL || s_event.me < 0) return;
