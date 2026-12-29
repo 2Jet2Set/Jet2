@@ -1084,6 +1084,8 @@ void Receive(double now) {
 			for (int n = r.u8(); n > 0 && r.ok; n--) {
 				Racer one;
 				one.slot = r.u8(), one.flags = r.u8(), one.lap = r.u8(), one.section = r.u16(), one.time = r.u32();
+				// Nobody is out before play. Until then a server may still send how the last Tag ended.
+				if (kind == EVENT_TAG && phase < EVENT_PLAY) one.flags &= ~RACER_OUT, one.lap = 0, one.section = 1000;
 				if (one.slot == s_slot) me = (int)racers.size();
 				racers.push_back(one);
 			}
