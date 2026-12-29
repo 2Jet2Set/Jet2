@@ -91,11 +91,11 @@ void CPlacedEnemy::UpdateAnimation() {
 		this->lastAnimState = animation;
 		this->blendFrom = NULL;
 		this->turnAnim = NULL;
-		this->blendingFromSecond = 1;
+		this->useSecondPose = 1;
 	}
 	(this->*g_placedEnemyAnimationTable[animation])();
 	Motion * pose;
-	if (this->blendingFromSecond) {
+	if (this->useSecondPose) {
 		pose = this->secondPose;
 	} else {
 		pose = this->currentPose;
@@ -109,7 +109,7 @@ void CPlacedEnemy::UpdateAnimation() {
 	if (this->turnAnim != NULL) {
 		PoseTreeOverlaid(this->model->meshes, pose, 0, pose, 0, this->turnAnim, this->turnPoseTime);
 	}
-	if (this->blendingFromSecond) {
+	if (this->useSecondPose) {
 		PoseTreeBlend(this->model->meshes, this->currentPose, 0, this->currentPose, 0.0f, this->secondPose, 0.0f, TickApproach(0.33f));
 	}
 }

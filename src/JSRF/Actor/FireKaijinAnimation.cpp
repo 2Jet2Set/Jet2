@@ -34,7 +34,7 @@ void CFireKaijin::UpdateAnimation() {
 		this->blend = NULL;
 		this->overlay1 = NULL;
 		this->overlay2 = NULL;
-		this->weight_overlay2 = 0;
+		this->frame_overlay2 = 0;
 	}
 	(this->*g_fireKaijinAnimationStates[state])();
 	if (this->blend != NULL) {
@@ -43,10 +43,10 @@ void CFireKaijin::UpdateAnimation() {
 		PoseTreeAtTime(this->models[0]->meshes, this->pose2, 0, this->animation, this->frame_animation);
 	}
 	if (this->overlay1 != NULL) {
-		PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay1, this->weight_overlay1);
+		PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay1, this->frame_overlay1);
 	}
 	if (this->overlay2 != NULL) {
-		PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay2, this->weight_overlay2);
+		PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay2, this->frame_overlay2);
 	}
 	PoseTreeBlend(this->models[0]->meshes, this->pose1, 0, this->pose1, 0.0f, this->pose2, 0.0f, TickApproach(0.25f));
 }
@@ -86,7 +86,7 @@ void CFireKaijin::SetTurnOverlay() {
 		} else {
 			this->overlay1 = this->file->entries[14];
 		}
-		this->weight_overlay1 = this->frame_walk;
+		this->frame_overlay1 = this->frame_walk;
 		AdvanceMotionFrame(this->overlay1, &this->frame_walk, 0.5f * g_step, FALSE);
 		return;
 	}
@@ -167,17 +167,17 @@ void CFireKaijin::PlayRaise() {
 		if (pitch < 0) {
 			this->overlay2 = this->file->entries[10];
 			pitch = -pitch;
-			float weight = (float)pitch * 0.00012207031f;
-			this->weight_overlay2 = weight;
-			if (weight > 1.0f) {
-				this->weight_overlay2 = 1.0f;
+			float pitchFrame = (float)pitch * 0.00012207031f;
+			this->frame_overlay2 = pitchFrame;
+			if (pitchFrame > 1.0f) {
+				this->frame_overlay2 = 1.0f;
 			}
 		} else if (pitch > 0) {
 			this->overlay2 = this->file->entries[13];
-			float weight = (float)pitch * 6.1035156e-05f;
-			this->weight_overlay2 = weight;
-			if (weight > 1.0f) {
-				this->weight_overlay2 = 1.0f;
+			float pitchFrame = (float)pitch * 6.1035156e-05f;
+			this->frame_overlay2 = pitchFrame;
+			if (pitchFrame > 1.0f) {
+				this->frame_overlay2 = 1.0f;
 			}
 		}
 		return;
@@ -200,17 +200,17 @@ void CFireKaijin::PlaySpray() {
 		if (pitch < 0) {
 			this->overlay2 = this->file->entries[10];
 			pitch = -pitch;
-			float weight = (float)pitch * 0.00012207031f;
-			this->weight_overlay2 = weight;
-			if (weight > 1.0f) {
-				this->weight_overlay2 = 1.0f;
+			float pitchFrame = (float)pitch * 0.00012207031f;
+			this->frame_overlay2 = pitchFrame;
+			if (pitchFrame > 1.0f) {
+				this->frame_overlay2 = 1.0f;
 			}
 		} else if (pitch > 0) {
 			this->overlay2 = this->file->entries[13];
-			float weight = (float)pitch * 6.1035156e-05f;
-			this->weight_overlay2 = weight;
-			if (weight > 1.0f) {
-				this->weight_overlay2 = 1.0f;
+			float pitchFrame = (float)pitch * 6.1035156e-05f;
+			this->frame_overlay2 = pitchFrame;
+			if (pitchFrame > 1.0f) {
+				this->frame_overlay2 = 1.0f;
 			}
 		}
 		return;

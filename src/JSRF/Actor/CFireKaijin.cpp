@@ -76,20 +76,20 @@ static D3DVECTOR g_trailStartOffset = { 0.17f, -6.5f, -1.07f };
 // Sound callback for the owner's events. Events 9, 10, 12, 14 and 16 pick one of a few sounds at random.
 int __cdecl PlayFireKaijinSound(int event, D3DVECTOR * soundPosition) {
 	D3DVECTOR * position = soundPosition;
-	int sound = g_missionGeometry->GetSoundGroup(10);
+	int group = g_missionGeometry->GetSoundGroup(10);
 	int kind;
 	switch (event) {
 	case 0:
-		sound = 0x22;
+		group = 0x22;
 	case 8:
 		kind = 0;
 		break;
 	case 1:
-		sound = 0x22;
+		group = 0x22;
 		kind = 1;
 		break;
 	case 2:
-		sound = 0x22;
+		group = 0x22;
 		kind = 2;
 		break;
 	case 10:
@@ -124,7 +124,7 @@ int __cdecl PlayFireKaijinSound(int event, D3DVECTOR * soundPosition) {
 		break;
 	}
 	if (kind != -1) {
-		return g_missionPlayer->RequestSound(sound, kind, position);
+		return g_missionPlayer->RequestSound(group, kind, position);
 	}
 	return -1;
 }
@@ -461,13 +461,13 @@ CFireKaijin::CFireKaijin(CMissionObject * owner) {
 	this->animationPhase = 0;
 	this->frame_walk = 0;
 	this->frame_animation = 0;
-	this->weight_overlay1 = 0;
+	this->frame_overlay1 = 0;
 	this->frame_blend = 0;
 	this->animation = this->file->entries[0x10];
 	this->overlay1 = 0;
 	this->blend = 0;
 	this->overlay2 = 0;
-	this->weight_overlay2 = 0;
+	this->frame_overlay2 = 0;
 	this->flameAction = -1;
 	this->pose1 = NewAnimation(this->file->entries[0], 1);
 	this->pose2 = NewAnimation(this->file->entries[0], 1);

@@ -12,7 +12,7 @@ CLastStage::CLastStage(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_LASTSTAGE, 0, 0);
 	this->models = file->models;
-	this->animations = (Motion **)file->animation;
+	this->animations = file->animations;
 	for (int i = 0; i < 4; i++) {
 		this->frames[i] = 0.0f;
 	}

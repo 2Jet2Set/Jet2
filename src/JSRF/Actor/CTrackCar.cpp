@@ -365,7 +365,7 @@ void CTrackCar::DrawListDefault(unsigned phase) {
 			RotateCoord(this->prevAngles, 0);
 			ScaleCoord(this->scale);
 			StoreMatrix(this->matrix);
-			this->visibility = TestModelVisible(this->model, &this->depth);
+			this->visibility = GetModelVisibility(this->model, &this->depth);
 			PopMatrix();
 			this->m_fZ = this->depth;
 			break;

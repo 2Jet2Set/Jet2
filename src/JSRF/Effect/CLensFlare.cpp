@@ -10,6 +10,7 @@ Progress and drawing helpers */
 #include "../Stage/CStageRegions.hpp"
 #include "../Core/CTextureSlots.hpp"
 #include "../Files/Files.hpp"
+#include "../Files/MotionFile.hpp"
 #include "../../MUSASHI/CDrawFactory.hpp"
 #include "../../MUSASHI/CMGameGL.hpp"
 #include "../Event/PlayerCamera.hpp"
@@ -22,10 +23,6 @@ UINT  getMissionFlags5Inverted();
 void SetStageAnimGroup(int animGroup);
 void * AllocVirtual(DWORD size);
 void   virtualFree(void * ptr);
-void __stdcall ReleaseMaterial(UINT handle);
-void __stdcall FreeAligned16(void * block);
-int __stdcall CreateMaterial(void * material);
-void * __stdcall AllocAligned16(UINT size);
 BOOL IsMeshVisible(DWORD flags, ModelMesh * mesh);
 void __fastcall vProd(D3DVECTOR * out, D3DVECTOR * v, float a);
 extern const DWORD g_materialTextureOps[];
@@ -698,9 +695,9 @@ void CLensFlare::DrawListDefault(unsigned drawPass) {
 		}
 		PushMatrix();
 		LoadMatrix(this->viewMatrix);
-		TransformVertex(&this->sunInView.x, &this->sunPosition.x);
+		TransformVertex(&this->sunViewPosition.x, &this->sunPosition.x);
 		PopMatrix();
-		g_pMGameGLInterface->ProjectToScreen(this->projected, &this->sunInView);
+		g_pMGameGLInterface->ProjectToScreen(this->projected, &this->sunViewPosition);
 		this->screenOffsetX = this->projected[0] - 320.0f;
 		this->screenOffsetY = this->projected[1] - 240.0f;
 	}
@@ -758,9 +755,9 @@ void CLensFlare::DrawListEvent(unsigned drawPass) {
 		}
 		PushMatrix();
 		LoadMatrix(this->viewMatrix);
-		TransformVertex(&this->sunInView.x, &this->sunPosition.x);
+		TransformVertex(&this->sunViewPosition.x, &this->sunPosition.x);
 		PopMatrix();
-		g_pMGameGLInterface->ProjectToScreen(this->projected, &this->sunInView);
+		g_pMGameGLInterface->ProjectToScreen(this->projected, &this->sunViewPosition);
 		this->screenOffsetX = this->projected[0] - 320.0f;
 		this->screenOffsetY = this->projected[1] - 240.0f;
 		if (g_alphaBlendEnabled != TRUE) {

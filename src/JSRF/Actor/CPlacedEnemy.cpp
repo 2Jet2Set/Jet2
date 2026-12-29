@@ -6,7 +6,7 @@ PlacedEnemyAnimations.cpp. */
 
 #include "../Mission/StageFlagRecord.hpp"
 #include "../Files/Files.hpp"
-#include "../Files/FileManager.hpp" // PeopleRecord
+#include "../Files/FileManager.hpp" // EnemyFile
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
@@ -20,7 +20,7 @@ extern PlacedEnemyDelays g_placedEnemyDelays;
 // Address: 0x000F4C80
 // Sound callback for the owner's events. Events 10 and 16 pick one of a few sounds at random.
 int __cdecl PlayPlacedEnemySound(int event, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(3);
+	int group = g_missionGeometry->GetSoundGroup(3);
 	int id;
 	switch (event) {
 	case 8:
@@ -42,11 +42,11 @@ int __cdecl PlayPlacedEnemySound(int event, D3DVECTOR * position) {
 		id = 0x19;
 		break;
 	case 4:
-		sound = 0x22;
+		group = 0x22;
 		id = 4;
 		break;
 	case 5:
-		sound = 0x22;
+		group = 0x22;
 		id = 5;
 		break;
 	default:
@@ -55,7 +55,7 @@ int __cdecl PlayPlacedEnemySound(int event, D3DVECTOR * position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, position);
+	return g_missionPlayer->RequestSound(group, id, position);
 }
 
 // Address: 0x000F5E70
@@ -65,13 +65,13 @@ CPlacedEnemy::CPlacedEnemy(CMissionObject * lpParent, eACTID ActID, eACTFLAG Fla
 	case eMISSIONKIND_PLACEDZAKO: {
 		EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ZAKO, 0, 0);
 		this->model = (EnemyModel *)file->models[1];
-		this->file = (PlacedEnemyAnims *)file->animation;
+		this->file = (PlacedEnemyAnims *)file->animations;
 		break;
 	}
 	case eMISSIONKIND_PLACEDKIGURUMI: {
 		EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_KIGURUMI, 0, 0);
 		this->model = (EnemyModel *)file->models[2];
-		this->file = (PlacedEnemyAnims *)file->animation;
+		this->file = (PlacedEnemyAnims *)file->animations;
 		break;
 	}
 	}
@@ -106,7 +106,7 @@ CPlacedEnemy::CPlacedEnemy(CMissionObject * lpParent, eACTID ActID, eACTFLAG Fla
 	if (this->point != -1) {
 		g_pointRegistry.SetPointEnabled(this->point, FALSE);
 	}
-	PeopleRecord * file = (PeopleRecord *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
 	if (file != NULL) {
 		this->shadowModel = (EnemyModel *)file->models[0];
 	} else {
@@ -209,7 +209,7 @@ void CPlacedEnemy::DrawListDefault(unsigned phase) {
 		PushMatrix();
 		RotateY(this->angles.y + 0x8000);
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
-			this->config->fadeStart, this->config->fadeEnd, this->config->hideDistance);
+			this->config->nearLimit, this->config->fadeDistance, this->config->hideDistance);
 		if (this->visibility == 0) {
 			this->flags |= 0x40000;
 			PopMatrix();
@@ -262,7 +262,7 @@ void CPlacedEnemy::DrawListFreezeCam(unsigned phase) {
 		PushMatrix();
 		RotateY(this->angles.y + 0x8000);
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
-			this->config->fadeStart, this->config->fadeEnd, this->config->hideDistance);
+			this->config->nearLimit, this->config->fadeDistance, this->config->hideDistance);
 		if (this->visibility == 0) {
 			PopMatrix();
 			return;

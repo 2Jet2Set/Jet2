@@ -90,7 +90,7 @@ static int g_heliEffectIds[2] = { 0x2D, 0x2E };
 // Sound callback for the owner's events
 int __cdecl PlayHeliSound(int event, D3DVECTOR * soundPosition) {
 	D3DVECTOR * position = soundPosition;
-	int sound = g_missionGeometry->GetSoundGroup(6);
+	int group = g_missionGeometry->GetSoundGroup(6);
 	int kind;
 	switch (event) {
 	case 35:
@@ -103,14 +103,14 @@ int __cdecl PlayHeliSound(int event, D3DVECTOR * soundPosition) {
 		kind = 2;
 		break;
 	case 3:
-		sound = 0x22;
+		group = 0x22;
 	case 5:
 		kind = 3;
 		break;
 	default:
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, kind, position);
+	return g_missionPlayer->RequestSound(group, kind, position);
 }
 
 // Address: 0x000E0440
@@ -231,7 +231,7 @@ void CHeli::DrawFreezeCam(unsigned phase) {
 	case 0: {
 		EnemyModel * model = this->models[0];
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->visibility == 1 || this->visibility == 2;
 		if (shown) {
 			model->flags |= 0x10;

@@ -616,12 +616,12 @@ void CRobo::Charge() {
 		if (this->round < 5) {
 			this->state = 5;
 			this->counter = 0;
-			D3DVECTOR top = { 0.0f, -1.0f, 0.0f };
+			D3DVECTOR down = { 0.0f, -1.0f, 0.0f };
 			D3DVECTOR place;
 			this->GetChargeCentre(&place);
 			effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
-				effects->CreateEffect(0x40, &place, &top);
+				effects->CreateEffect(0x40, &place, &down);
 				return;
 			}
 		} else {

@@ -48,7 +48,7 @@ void  __fastcall TransformVertex(float * out, float * v);
 void  __fastcall TransformNormal(float * out, float * v);
 void  __cdecl ShowWindowMenu(UINT ActID, int kind);
 int   __cdecl WindowMenuSelection(UINT windowID);
-void setMusic(int id, UINT mode);
+void setMusic(int id, UINT fadeFrames);
 void setGarageMusic(int id);   // custom music may replace it (Sound/CTrtADXStreamManagerXbox.cpp)
 UINT GetMusicState();
 UINT GetJingleState();
@@ -63,7 +63,7 @@ DWORD IsMissionStartWindowClosed();
 void  EndAllEffects();
 extern CCarriedBall g_CarriedBall;
 void SetOverlayObjectFlags(UINT kinds, int on);
-void MakeMissionStartWindow(int kind);
+void MakeMissionStartWindow(int confirmFlags);
 void __cdecl OpenBars(float frames);
 void __cdecl CloseBars(float frames);
 int  __cdecl IsWindowClearScreenGone(UINT ActID);
@@ -6324,9 +6324,9 @@ void CharPreviewTexture::Exec0Default() {
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
-		in.direction.x = 0.0f;
-		in.direction.y = 0.0f;
-		in.direction.z = 1.0f;
+		in.target.x = 0.0f;
+		in.target.y = 0.0f;
+		in.target.z = 1.0f;
 		in.roll    = 0x3555;
 		in.fov    = 0;
 		if (lpMiscFile != NULL) {
@@ -6339,9 +6339,9 @@ void CharPreviewTexture::Exec0Default() {
 		cameraPosition[0] = out.position.x;
 		cameraPosition[1] = out.position.y;
 		cameraPosition[2] = out.position.z;
-		cameraTarget[0] = out.direction.x;
-		cameraTarget[1] = out.direction.y;
-		cameraTarget[2] = out.direction.z;
+		cameraTarget[0] = out.target.x;
+		cameraTarget[1] = out.target.y;
+		cameraTarget[2] = out.target.z;
 		cameraFov    = out.fov;
 		cameraRoll    = out.roll;
 	}
@@ -6376,9 +6376,9 @@ void CharPreviewView::Exec0Default() {
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
-		in.direction.x = 0.0f;
-		in.direction.y = 0.0f;
-		in.direction.z = 1.0f;
+		in.target.x = 0.0f;
+		in.target.y = 0.0f;
+		in.target.z = 1.0f;
 		in.roll    = 0x3555;
 		in.fov    = 0;
 		if (lpMiscFile != NULL) {
@@ -6391,9 +6391,9 @@ void CharPreviewView::Exec0Default() {
 		cameraPosition[0] = out.position.x;
 		cameraPosition[1] = out.position.y;
 		cameraPosition[2] = out.position.z;
-		cameraTarget[0] = out.direction.x;
-		cameraTarget[1] = out.direction.y;
-		cameraTarget[2] = out.direction.z;
+		cameraTarget[0] = out.target.x;
+		cameraTarget[1] = out.target.y;
+		cameraTarget[2] = out.target.z;
 		cameraFov    = out.fov;
 		cameraRoll    = out.roll;
 	}
@@ -6557,9 +6557,9 @@ void CSelectedCharCamera::Exec0Default() {
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
 		in.position.z  = 0.0f;
-		in.direction.x = 0.0f;
-		in.direction.y = 0.0f;
-		in.direction.z = 1.0f;
+		in.target.x = 0.0f;
+		in.target.y = 0.0f;
+		in.target.z = 1.0f;
 		in.roll    = 0x3555;
 		in.fov    = 0;
 		if (path != NULL) {
@@ -6572,9 +6572,9 @@ void CSelectedCharCamera::Exec0Default() {
 		cameraPosition[0] = out.position.x;
 		cameraPosition[1] = out.position.y;
 		cameraPosition[2] = out.position.z;
-		cameraTarget[0] = out.direction.x;
-		cameraTarget[1] = out.direction.y;
-		cameraTarget[2] = out.direction.z;
+		cameraTarget[0] = out.target.x;
+		cameraTarget[1] = out.target.y;
+		cameraTarget[2] = out.target.z;
 		cameraFov    = out.fov;
 		cameraRoll    = out.roll;
 	}
@@ -6622,8 +6622,8 @@ void CCanThrow::Exec0Event() {
 			childActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONCHILD_MIN, eACTID_MISSIONCHILD_MAX);
 			float position[3];
 			*(D3DVECTOR *)position = *pos;
-			float direction[3] = { 0.0f, 1.0f, 1.0f };
-			float forward[3]   = { 0.0f, 1.3888888f, 0.0f };
+			float velocity[3] = { 0.0f, 1.0f, 1.0f };
+			float up[3]   = { 0.0f, 1.3888888f, 0.0f };
 			CActBase * owner = g_lpActMan->GetAction(standIn->stateID);
 			if (owner != NULL) {
 				CPlayer * subject = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)owner)->childActID);
@@ -6636,9 +6636,9 @@ void CCanThrow::Exec0Event() {
 					RotateX(subject->drawAngleX);
 					RotateZ(subject->drawAngleZ);
 					RotateY(subject->drawAngleY + 0x8000);
-					TransformNormal(direction, forward);
+					TransformNormal(velocity, up);
 					PopMatrix();
-					new CThrownCan(this, childActID, eACTFLAG_NONE, (D3DVECTOR *)position, direction, &subject->drawAngleX);   // YZ, XZ and XY angles
+					new CThrownCan(this, childActID, eACTFLAG_NONE, (D3DVECTOR *)position, velocity, &subject->drawAngleX);   // YZ, XZ and XY angles
 				}
 			}
 			standIn->PlayAnimation(0xC0);
@@ -6662,11 +6662,11 @@ void CCanThrow::Exec0Event() {
 
 // Address: 0x00050BD0
 CThrownCan::CThrownCan(CActBase * lpParent, eACTID ActID, eACTFLAG Flags,
-                                           D3DVECTOR * startPos, float * startDir, int * startAngles)
+                                           D3DVECTOR * startPos, float * startVelocity, int * startAngles)
 	: CActBase(lpParent, ActID, Flags) {
 	m_ActFlag = (eACTFLAG)(m_ActFlag | 4);
 	position = *startPos;
-	*(D3DVECTOR *)direction = *(D3DVECTOR *)startDir;
+	*(D3DVECTOR *)velocity = *(D3DVECTOR *)startVelocity;
 	spin[0] = 0;
 	spin[1] = 0;
 	spin[2] = 0;
@@ -6684,9 +6684,9 @@ CThrownCan::~CThrownCan() {
 // Runs every tick and carries fractions of an angle unit over
 void CThrownCan::Exec0Event() {
 	TICK_EVERY(this);
-	position.x += direction[0] * g_step;
-	position.y += direction[1] * g_step;
-	position.z += direction[2] * g_step;
+	position.x += velocity[0] * g_step;
+	position.y += velocity[1] * g_step;
+	position.z += velocity[2] * g_step;
 	spin[0] += TickWhole(TickRest(this, 0), 0xE38);
 }
 
@@ -6839,17 +6839,17 @@ void CCanFlightCamera::Exec1Event() {
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
-	in.direction.x = 0.0f;
-	in.direction.y = 0.0f;
-	in.direction.z = 1.0f;
+	in.target.x = 0.0f;
+	in.target.y = 0.0f;
+	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
 	if (miscFile != NULL) {
 		SampleCameraAnimSmooth(&in, (CameraAnim *)miscFile, frame, &out);
 		AdvanceFrame((CameraAnim *)miscFile, &frame, 1.0f * g_step, 0);
-		out.direction.x = lookAt[0];
-		out.direction.y = lookAt[1];
-		out.direction.z = lookAt[2];
+		out.target.x = lookAt[0];
+		out.target.y = lookAt[1];
+		out.target.z = lookAt[2];
 	} else {
 		out = in;
 	}
@@ -6857,9 +6857,9 @@ void CCanFlightCamera::Exec1Event() {
 	cameraPosition[0] = out.position.x;
 	cameraPosition[1] = out.position.y;
 	cameraPosition[2] = out.position.z;
-	cameraTarget[0] = out.direction.x;
-	cameraTarget[1] = out.direction.y;
-	cameraTarget[2] = out.direction.z;
+	cameraTarget[0] = out.target.x;
+	cameraTarget[1] = out.target.y;
+	cameraTarget[2] = out.target.z;
 	cameraFov    = out.fov;
 	cameraRoll    = out.roll;
 }

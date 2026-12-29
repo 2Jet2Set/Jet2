@@ -4,7 +4,7 @@
 #include "CProjectile.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Stage/CSysTagManager.hpp" // CEffectManager
-#include "../Player/PlayerHelpers.hpp" // PlayerModel
+#include "../Player/PlayerHelpers.hpp"
 #include "../Files/Files.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
 #include "../../MUSASHI/MMath.hpp"
@@ -43,8 +43,8 @@ CProjectile::CProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3
 	this->stageFrames = 0;
 	this->aliveFrames = 0;
 	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0xE);
-	this->gizaModel = (struct PlayerModel *)FileGet(eFILETYPE_MISC, 0, 2, 0);
-	this->shadowModel = (CModel *)FileGet(eFILETYPE_MISC, 0, 3, 0);
+	this->gizaModel = (CGizaModel *)FileGet(eFILETYPE_MISC, 0, 2, 0);
+	this->shadowModel = (CShadowModel *)FileGet(eFILETYPE_MISC, 0, 3, 0);
 	this->radius = 10.0f;
 	memset(&this->stageQuery, 0, sizeof(this->stageQuery));
 	this->stageQuery.mask = 0xF3FF;
@@ -154,9 +154,9 @@ void CProjectile::DrawListDefault(unsigned phase) {
 
 // Address: 0x000866F0
 void CProjectile::DrawGiza(unsigned phase) {
-	PlayerModel * giza = this->gizaModel;
-	TransformNormal(&giza->gizaDirection.x, &this->moveDirection.x);
-	giza->shaderValues[2] = 70.0f;
+	CGizaModel * giza = this->gizaModel;
+	TransformNormal(&giza->direction.x, &this->moveDirection.x);
+	giza->scale = 70.0f;
 	giza->alphaOverride = 1.0f;
 	giza->DrawAt(this->model);
 }

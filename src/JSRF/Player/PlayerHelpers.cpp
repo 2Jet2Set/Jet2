@@ -1030,10 +1030,10 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			if (this->modelVisible) {
 				this->model(this->modelIndex)->alphaOverride = fade;
 				this->SetModelColour(this->model(this->modelIndex)->wholeMesh, this->modelColour);
-				this->model(this->modelIndex)->shaderValues[0] = this->backTagFade;
-				this->model(this->modelIndex)->shaderValues[1] = this->modelShaderValue1;
-				this->model(this->modelIndex)->shaderValues[2] = this->backTagOwner;
-				this->model(this->modelIndex)->shaderValues[3] = this->modelShaderValue3;
+				this->model(this->modelIndex)->layerAlpha[0] = this->backTagFade;
+				this->model(this->modelIndex)->layerAlpha[1] = this->modelShaderValue1;
+				this->model(this->modelIndex)->layerV[0] = this->backTagOwner;
+				this->model(this->modelIndex)->layerV[1] = this->modelShaderValue3;
 				this->model(this->modelIndex)->stage1VOffset = this->lightValue;
 				this->model(this->modelIndex)->Draw(this->pose, 0.0f);
 				this->model(this->modelIndex)->alphaOverride = 1.0f;
@@ -1048,10 +1048,10 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				} else {
 					this->model(this->partModels[0])->alphaOverride = fade;
 					this->SetModelColour(this->model(this->partModels[0])->wholeMesh, this->modelColour);
-					this->model(this->partModels[0])->shaderValues[0] = 0.0f;
-					this->model(this->partModels[0])->shaderValues[1] = 0.0f;
-					this->model(this->partModels[0])->shaderValues[2] = 1.75f;
-					this->model(this->partModels[0])->shaderValues[3] = 1.75f;
+					this->model(this->partModels[0])->layerAlpha[0] = 0.0f;
+					this->model(this->partModels[0])->layerAlpha[1] = 0.0f;
+					this->model(this->partModels[0])->layerV[0] = 1.75f;
+					this->model(this->partModels[0])->layerV[1] = 1.75f;
 					this->model(this->partModels[0])->stage1VOffset = this->lightValue;
 					this->model(this->partModels[0])->DrawAt(this->model(0));
 					this->model(this->partModels[0])->alphaOverride = 1.0f;
@@ -1067,10 +1067,10 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				} else {
 					this->model(this->partModels[1])->alphaOverride = fade;
 					this->SetModelColour(this->model(this->partModels[1])->wholeMesh, this->modelColour);
-					this->model(this->partModels[1])->shaderValues[0] = 0.0f;
-					this->model(this->partModels[1])->shaderValues[1] = 0.0f;
-					this->model(this->partModels[1])->shaderValues[2] = 1.75f;
-					this->model(this->partModels[1])->shaderValues[3] = 1.75f;
+					this->model(this->partModels[1])->layerAlpha[0] = 0.0f;
+					this->model(this->partModels[1])->layerAlpha[1] = 0.0f;
+					this->model(this->partModels[1])->layerV[0] = 1.75f;
+					this->model(this->partModels[1])->layerV[1] = 1.75f;
 					this->model(this->partModels[1])->stage1VOffset = this->lightValue;
 					this->model(this->partModels[1])->DrawAt(this->model(0));
 					this->model(this->partModels[1])->alphaOverride = 1.0f;
@@ -1086,10 +1086,10 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				} else {
 					this->model(this->partModels[2])->alphaOverride = fade;
 					this->SetModelColour(this->model(this->partModels[2])->wholeMesh, this->modelColour);
-					this->model(this->partModels[2])->shaderValues[0] = 0.0f;
-					this->model(this->partModels[2])->shaderValues[1] = 0.0f;
-					this->model(this->partModels[2])->shaderValues[2] = 1.75f;
-					this->model(this->partModels[2])->shaderValues[3] = 1.75f;
+					this->model(this->partModels[2])->layerAlpha[0] = 0.0f;
+					this->model(this->partModels[2])->layerAlpha[1] = 0.0f;
+					this->model(this->partModels[2])->layerV[0] = 1.75f;
+					this->model(this->partModels[2])->layerV[1] = 1.75f;
 					this->model(this->partModels[2])->stage1VOffset = this->lightValue;
 					this->model(this->partModels[2])->DrawAt(this->model(0));
 					this->model(this->partModels[2])->alphaOverride = 1.0f;
@@ -1107,19 +1107,19 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				}
 				for (UINT i = 0; i < 10; i++) {
 					if (this->partObjects[i] != NULL && this->parts[i].shown) {
-						PlayerModel * m = (PlayerModel *)this->partObjects[i]->model;
+						CLayeredModel * m = (CLayeredModel *)this->partObjects[i]->model;
 						m->alphaOverride = fade;
 						this->SetModelColour((ModelMesh *)m->wholeMesh, this->modelColour);
 						if (this->parts[i].lit) {
-							m->shaderValues[0] = this->backTagFade;
-							m->shaderValues[1] = this->modelShaderValue1;
-							m->shaderValues[2] = this->backTagOwner;
-							m->shaderValues[3] = this->modelShaderValue3;
+							m->layerAlpha[0] = this->backTagFade;
+							m->layerAlpha[1] = this->modelShaderValue1;
+							m->layerV[0] = this->backTagOwner;
+							m->layerV[1] = this->modelShaderValue3;
 						} else {
-							m->shaderValues[0] = 0.0f;
-							m->shaderValues[1] = 0.0f;
-							m->shaderValues[2] = 1.75f;
-							m->shaderValues[3] = 1.75f;
+							m->layerAlpha[0] = 0.0f;
+							m->layerAlpha[1] = 0.0f;
+							m->layerV[0] = 1.75f;
+							m->layerV[1] = 1.75f;
 						}
 						m->stage1VOffset = this->lightValue;
 						this->partObjects[i]->DrawModel();
@@ -1177,8 +1177,8 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			}
 			scale = scale * this->streakIntensity * v.z * dist;
 			if (this->modelVisible && scale > 0.0f && (getMissionFlags5Inverted() & 0x200)) {
-				TransformNormal((float *)&this->gizaModel->gizaDirection, (float *)&this->moveVector);
-				this->gizaModel->shaderValues[2] = scale;
+				TransformNormal((float *)&this->gizaModel->direction, (float *)&this->moveVector);
+				this->gizaModel->scale = scale;
 				this->gizaModel->alphaOverride = fade;
 				this->gizaModel->stage1VOffset = this->lightValue;
 				this->SetModelColour(this->gizaModel->wholeMesh, this->modelColour);
@@ -2852,7 +2852,7 @@ void CPlayerStandIn::SetPartModels(int model0, int model1, int model2) {
 }
 
 // Address: 0x000801A0
-void CPlayerStandIn::SetReplacementModels(PlayerModel * model0, PlayerModel * model1, PlayerModel * model2) {
+void CPlayerStandIn::SetReplacementModels(CModel * model0, CModel * model1, CModel * model2) {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);

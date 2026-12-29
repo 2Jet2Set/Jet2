@@ -15,16 +15,16 @@ struct FadingModelFile {
 	UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;
 	Motion **   animations;  // 0x18
 };
-// Must match FileManager's PeopleRecord (getEnemy) member for member
+// Must match FileManager's EnemyFile (getEnemy) member for member
 #include <stddef.h>
 #include "../Files/FileManager.hpp"
-static_assert(offsetof(FadingModelFile, models) == offsetof(PeopleRecord, models), "FadingModelFile::models");
-static_assert(offsetof(FadingModelFile, modelCount) == offsetof(PeopleRecord, modelCount), "FadingModelFile::modelCount");
-static_assert(offsetof(FadingModelFile, partTextures) == offsetof(PeopleRecord, partTextures), "FadingModelFile::partTextures");
-static_assert(offsetof(FadingModelFile, partTexturesCount) == offsetof(PeopleRecord, partTexturesCount), "FadingModelFile::partTexturesCount");
-static_assert(offsetof(FadingModelFile, textureKeys) == offsetof(PeopleRecord, textureKeys), "FadingModelFile::textureKeys");
-static_assert(offsetof(FadingModelFile, textureCount) == offsetof(PeopleRecord, textureCount), "FadingModelFile::textureCount");
-static_assert(offsetof(FadingModelFile, animations) == offsetof(PeopleRecord, animations), "FadingModelFile::animations");
+static_assert(offsetof(FadingModelFile, models) == offsetof(EnemyFile, models), "FadingModelFile::models");
+static_assert(offsetof(FadingModelFile, modelCount) == offsetof(EnemyFile, modelCount), "FadingModelFile::modelCount");
+static_assert(offsetof(FadingModelFile, partTextures) == offsetof(EnemyFile, partTextures), "FadingModelFile::partTextures");
+static_assert(offsetof(FadingModelFile, partTexturesCount) == offsetof(EnemyFile, partTexturesCount), "FadingModelFile::partTexturesCount");
+static_assert(offsetof(FadingModelFile, textureKeys) == offsetof(EnemyFile, textureKeys), "FadingModelFile::textureKeys");
+static_assert(offsetof(FadingModelFile, textureCount) == offsetof(EnemyFile, textureCount), "FadingModelFile::textureCount");
+static_assert(offsetof(FadingModelFile, animations) == offsetof(EnemyFile, animations), "FadingModelFile::animations");
 
 // Address: 0x000C4510
 // Takes the kind's model and animation from the enemy file, and starts its effect if the mission manager (action
@@ -163,7 +163,7 @@ CKigurumiPiece::CKigurumiPiece(CActBase * lpParent, eACTID ActID, eACTFLAG Flags
 	}
 	PushIdentityMatrix();
 	Rotate(&rotation);
-	TransformNormal(&this->velocity.x, &direction->x);
+	TransformNormal(&this->direction.x, &direction->x);
 	PopMatrix();
 	memset(&this->query, 0, sizeof(this->query));
 	this->query.mask = 0xFFFF;
@@ -181,8 +181,8 @@ void CKigurumiPiece::Exec0Default() {
 			this->life = 0.0f;
 		}
 	}
-	this->position.x = this->velocity.x * this->speed * g_step + this->position.x;
-	this->position.z = this->velocity.z * this->speed * g_step + this->position.z;
+	this->position.x = this->direction.x * this->speed * g_step + this->position.x;
+	this->position.z = this->direction.z * this->speed * g_step + this->position.z;
 	this->position.y = this->position.y + this->verticalSpeed * g_step;
 	this->verticalSpeed = this->verticalSpeed - 1.0f / 36.0f * g_step;
 	g_collisionManager.makeAABB(&this->query.bounds, &this->position, 1, 4.0f);
@@ -232,7 +232,7 @@ void CKigurumiPiece::BounceOff(void * hit, BOOL stage) {
 		vAdd(&this->position, &objectHit->offset);
 		normal = &objectHit->normal;
 	}
-	D3DVECTOR direction = this->velocity;
+	D3DVECTOR direction = this->direction;
 	direction.x = direction.x * this->speed;
 	direction.y = this->verticalSpeed;
 	direction.z = direction.z * this->speed;
@@ -242,7 +242,7 @@ void CKigurumiPiece::BounceOff(void * hit, BOOL stage) {
 	vMultNorm(&direction, &direction, length * 0.7f);
 	this->verticalSpeed = direction.y;
 	direction.y = 0.0f;
-	this->speed = vNormalizedEx(&this->velocity, &direction);
+	this->speed = vNormalizedEx(&this->direction, &direction);
 }
 
 // Address: 0x000C4B70

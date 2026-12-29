@@ -221,7 +221,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 		if (s_boostReady != HostOriginalBoost() || player->boostTimer <= 0 || (getMissionFlags5Inverted() & 0x80) == 0 ||
 		    !player->IsInPlay()) {
 			this->boostFrame = 0;
-			this->boostFade = 0.0f;
+			this->boostTextureInset = 0.0f;
 			this->boostAlpha = 0xFF;
 			if (g_texIndex != -1) {
 				g_texIndex = -1;
@@ -290,16 +290,16 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			g_pMGameGLInterface->SetAddressMode(1, 0);
 			this->quadList->FreeEntry(this->quadEntry);
 			if (this->boostAlpha > 0x3C) {
-				this->boostFade = this->boostFade + 0.0018f * g_tickStep;
+				this->boostTextureInset = this->boostTextureInset + 0.0018f * g_tickStep;
 			}
-			g_boostQuadVertices[0].u0 = this->boostFade;
-			g_boostQuadVertices[0].v0 = this->boostFade;
-			g_boostQuadVertices[1].u0 = 1.0f - this->boostFade;
-			g_boostQuadVertices[1].v0 = this->boostFade;
-			g_boostQuadVertices[2].u0 = this->boostFade;
-			g_boostQuadVertices[2].v0 = 1.0f - this->boostFade;
-			g_boostQuadVertices[3].u0 = 1.0f - this->boostFade;
-			g_boostQuadVertices[3].v0 = 1.0f - this->boostFade;
+			g_boostQuadVertices[0].u0 = this->boostTextureInset;
+			g_boostQuadVertices[0].v0 = this->boostTextureInset;
+			g_boostQuadVertices[1].u0 = 1.0f - this->boostTextureInset;
+			g_boostQuadVertices[1].v0 = this->boostTextureInset;
+			g_boostQuadVertices[2].u0 = this->boostTextureInset;
+			g_boostQuadVertices[2].v0 = 1.0f - this->boostTextureInset;
+			g_boostQuadVertices[3].u0 = 1.0f - this->boostTextureInset;
+			g_boostQuadVertices[3].v0 = 1.0f - this->boostTextureInset;
 			this->quadEntry = this->quadList->MakeEntryFromMesh(0x202, &this->quadMesh, 0);
 			PushIdentityMatrix();
 			if (g_lighting != 0) {
@@ -852,9 +852,9 @@ void PlayerCamera::ExecCutscene() {
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
-	in.direction.x = 0.0f;
-	in.direction.y = 0.0f;
-	in.direction.z = 1.0f;
+	in.target.x = 0.0f;
+	in.target.y = 0.0f;
+	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
 	void * file = player->cameraAnimations[this->animationIndex + 2];
@@ -877,9 +877,9 @@ void PlayerCamera::ExecCutscene() {
 	this->finalEye.x = out.position.x;
 	this->finalEye.y = out.position.y;
 	this->finalEye.z = out.position.z;
-	this->finalTarget.x = out.direction.x;
-	this->finalTarget.y = out.direction.y;
-	this->finalTarget.z = out.direction.z;
+	this->finalTarget.x = out.target.x;
+	this->finalTarget.y = out.target.y;
+	this->finalTarget.z = out.target.z;
 	this->finalFov = out.fov;
 	this->finalRoll = out.roll;
 }
@@ -898,9 +898,9 @@ void PlayerCamera::ExecVictory() {
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
-	in.direction.x = 0.0f;
-	in.direction.y = 0.0f;
-	in.direction.z = 1.0f;
+	in.target.x = 0.0f;
+	in.target.y = 0.0f;
+	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
 	void * file = player->cameraAnimations[0];
@@ -915,9 +915,9 @@ void PlayerCamera::ExecVictory() {
 	this->finalEye.x = out.position.x;
 	this->finalEye.y = out.position.y;
 	this->finalEye.z = out.position.z;
-	this->finalTarget.x = out.direction.x;
-	this->finalTarget.y = out.direction.y;
-	this->finalTarget.z = out.direction.z;
+	this->finalTarget.x = out.target.x;
+	this->finalTarget.y = out.target.y;
+	this->finalTarget.z = out.target.z;
 	this->finalFov = out.fov;
 	this->finalRoll = out.roll;
 }
@@ -936,9 +936,9 @@ void PlayerCamera::ExecGameOver() {
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
-	in.direction.x = 0.0f;
-	in.direction.y = 0.0f;
-	in.direction.z = 1.0f;
+	in.target.x = 0.0f;
+	in.target.y = 0.0f;
+	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
 	void * file = player->cameraAnimations[1];
@@ -953,9 +953,9 @@ void PlayerCamera::ExecGameOver() {
 	this->finalEye.x = out.position.x;
 	this->finalEye.y = out.position.y;
 	this->finalEye.z = out.position.z;
-	this->finalTarget.x = out.direction.x;
-	this->finalTarget.y = out.direction.y;
-	this->finalTarget.z = out.direction.z;
+	this->finalTarget.x = out.target.x;
+	this->finalTarget.y = out.target.y;
+	this->finalTarget.z = out.target.z;
 	this->finalFov = out.fov;
 	this->finalRoll = out.roll;
 }
@@ -1027,53 +1027,45 @@ void PlayerCamera::UpdateHalfpipeAir() {
 // UpdateHandplant blends yaw and distance.
 void PlayerCamera::EnterHandplant() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	D3DVECTOR left;
 	D3DVECTOR right;
+	D3DVECTOR left;
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
 	RotateX(player->handplantAngleX);
 	RotateZ(player->handplantAngleZ);
 	PushMatrix();
 	RotateY(player->handplantFacing + 0x3555);
-	TransformVertex(&left.x, &g_handplantEyeOffset.x);
+	TransformVertex(&right.x, &g_handplantEyeOffset.x);
 	PopMatrix();
 	PushMatrix();
 	RotateY(player->handplantFacing - 0x3555);
-	TransformVertex(&right.x, &g_handplantEyeOffset.x);
+	TransformVertex(&left.x, &g_handplantEyeOffset.x);
 	PopMatrix();
 	PopMatrix();
-	D3DVECTOR toLeft;
 	D3DVECTOR toRight;
+	D3DVECTOR toLeft;
 	D3DVECTOR toEye;
-	toLeft.x = left.x - player->position.x;
-	toLeft.y = left.y - player->position.y;
-	toLeft.z = left.z - player->position.z;
 	toRight.x = right.x - player->position.x;
 	toRight.y = right.y - player->position.y;
 	toRight.z = right.z - player->position.z;
+	toLeft.x = left.x - player->position.x;
+	toLeft.y = left.y - player->position.y;
+	toLeft.z = left.z - player->position.z;
 	toEye.x = this->finalEye.x - player->position.x;
 	toEye.y = this->finalEye.y - player->position.y;
 	toEye.z = this->finalEye.z - player->position.z;
-	D3DVECTOR normalLeft;
 	D3DVECTOR normalRight;
-	vVecProd(&normalLeft, &toLeft, &toEye);
+	D3DVECTOR normalLeft;
 	vVecProd(&normalRight, &toRight, &toEye);
-	int pitchLeft = -ATan(-normalLeft.z, normalLeft.y);
-	int rollLeft = ATan(-normalLeft.x, FSqrt(normalLeft.y * normalLeft.y + normalLeft.z * normalLeft.z));
+	vVecProd(&normalLeft, &toLeft, &toEye);
 	int pitchRight = -ATan(-normalRight.z, normalRight.y);
 	int rollRight = ATan(-normalRight.x, FSqrt(normalRight.y * normalRight.y + normalRight.z * normalRight.z));
-	D3DVECTOR eyeLeft;
+	int pitchLeft = -ATan(-normalLeft.z, normalLeft.y);
+	int rollLeft = ATan(-normalLeft.x, FSqrt(normalLeft.y * normalLeft.y + normalLeft.z * normalLeft.z));
 	D3DVECTOR eyeRight;
-	D3DVECTOR leftFlat;
+	D3DVECTOR eyeLeft;
 	D3DVECTOR rightFlat;
-	PushIdentityMatrix();
-	TranslateCoord(&player->position.x);
-	RotateX(pitchLeft);
-	RotateZ(rollLeft);
-	InverseMatrix();
-	TransformVertex(&eyeLeft.x, &this->finalEye.x);
-	TransformVertex(&leftFlat.x, &left.x);
-	PopMatrix();
+	D3DVECTOR leftFlat;
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
 	RotateX(pitchRight);
@@ -1082,27 +1074,35 @@ void PlayerCamera::EnterHandplant() {
 	TransformVertex(&eyeRight.x, &this->finalEye.x);
 	TransformVertex(&rightFlat.x, &right.x);
 	PopMatrix();
-	int eyeYawLeft = ATan(eyeLeft.x, eyeLeft.z);
+	PushIdentityMatrix();
+	TranslateCoord(&player->position.x);
+	RotateX(pitchLeft);
+	RotateZ(rollLeft);
+	InverseMatrix();
+	TransformVertex(&eyeLeft.x, &this->finalEye.x);
+	TransformVertex(&leftFlat.x, &left.x);
+	PopMatrix();
 	int eyeYawRight = ATan(eyeRight.x, eyeRight.z);
+	int eyeYawLeft = ATan(eyeLeft.x, eyeLeft.z);
 	float dist = vDist(&player->position, &this->finalEye);
-	int yawLeft = ATan(leftFlat.x, leftFlat.z);
 	int yawRight = ATan(rightFlat.x, rightFlat.z);
-	int diffLeft = ABS(AngleDiff(eyeYawLeft, yawLeft));
+	int yawLeft = ATan(leftFlat.x, leftFlat.z);
 	int diffRight = ABS(AngleDiff(eyeYawRight, yawRight));
-	if (diffLeft < diffRight) {
-		this->handplantPitch = pitchLeft;
-		this->handplantRoll = rollLeft;
-		this->handplantYawFrom = eyeYawLeft;
-		this->handplantYawTo = yawLeft;
-		this->handplantDistFrom = dist;
-		this->handplantDistTo = vDist(&player->position, &left);
-	} else {
+	int diffLeft = ABS(AngleDiff(eyeYawLeft, yawLeft));
+	if (diffRight < diffLeft) {
 		this->handplantPitch = pitchRight;
 		this->handplantRoll = rollRight;
 		this->handplantYawFrom = eyeYawRight;
-		this->handplantDistFrom = dist;
 		this->handplantYawTo = yawRight;
+		this->handplantDistFrom = dist;
 		this->handplantDistTo = vDist(&player->position, &right);
+	} else {
+		this->handplantPitch = pitchLeft;
+		this->handplantRoll = rollLeft;
+		this->handplantYawFrom = eyeYawLeft;
+		this->handplantDistFrom = dist;
+		this->handplantYawTo = yawLeft;
+		this->handplantDistTo = vDist(&player->position, &left);
 	}
 	this->handplantBlend = 0.0f;
 }

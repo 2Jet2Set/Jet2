@@ -18,7 +18,7 @@
 extern BOOL g_fogEnable;
 extern UINT g_activeController;
 int IsFadeOver();
-void setMusic(int id, UINT mode);
+void setMusic(int id, UINT fadeFrames);
 void setGarageMusic(int id);   // Sound/CTrtADXStreamManagerXbox.cpp
 void OpenTitleSettingsShortcut();
 void DrawTitleSettingsOverlay();

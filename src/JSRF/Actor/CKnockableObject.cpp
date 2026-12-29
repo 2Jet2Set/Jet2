@@ -39,7 +39,7 @@ CKnockableObject::CKnockableObject(CActBase * lpParent, eACTID ActID, eACTFLAG F
 		UINT entry = placement->id - (file << 10);
 		KnockableRecord * table = (KnockableRecord *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 5, 0xE);
 		this->data = table[entry];
-		this->drawn = 0;
+		this->regionVisible = 0;
 		this->visible = 1;
 		this->model = NULL;
 		this->motion = NULL;
@@ -148,7 +148,7 @@ void CKnockableObject::Exec0Default() {
 		this->lightValue = g_stageRegions.GetLightValue(&this->position, this->region);
 		// fall through
 	case 1:
-		if (Seen(this->drawn) && Seen(this->visible)) {
+		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			if (!(this->flags & 0x40000000) && !(this->data.flags & 0x80000000)) {
 				if (!(this->flags & 0x20000000) && this->frame != 0.0f) {
 					this->flags |= 0x20000000;
@@ -306,12 +306,12 @@ void CKnockableObject::Exec1Default() {
 			}
 		}
 		this->lastPosition = this->previous;
-		SeenFrameEnd(&this->drawn);
+		SeenFrameEnd(&this->regionVisible);
 		SeenFrameEnd(&this->visible);
 		return;
 	}
 	case 1:
-		if (Seen(this->drawn) && Seen(this->visible)) {
+		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			if (CharacterHitFromContacts(&this->sphereQuery.results, &hit) == 1 && hit.strength > 0.5f) {
 				if (hit.offCentre < 0.0f) {
 					RotateVectorY(&rotated.x, &hit.direction.x, 0x4000);
@@ -340,7 +340,7 @@ void CKnockableObject::Exec1Default() {
 		}
 		break;
 	}
-	SeenFrameEnd(&this->drawn);
+	SeenFrameEnd(&this->regionVisible);
 	SeenFrameEnd(&this->visible);
 }
 
@@ -348,7 +348,7 @@ void CKnockableObject::Exec1Default() {
 // When in sight, phase 2 stores its matrix and depth and phase 3 draws it
 void CKnockableObject::DrawListDefault(unsigned phase) {
 	if (this->region != -1 && g_stageRegions.IsVisible(this->region) != 0) {
-		this->drawn |= 1;
+		this->regionVisible |= 1;
 		BOOL blend = g_alphaBlendEnabled;
 		switch (phase) {
 		case 3:
@@ -383,7 +383,7 @@ void CKnockableObject::DrawListDefault(unsigned phase) {
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
 			StoreMatrix(this->matrix);
-			this->visibility = TestModelVisible(this->model, &this->depth);
+			this->visibility = GetModelVisibility(this->model, &this->depth);
 			if (this->visibility != 2 && this->visibility != 3) {
 				this->visible |= 1;
 			}

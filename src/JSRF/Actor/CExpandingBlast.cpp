@@ -14,8 +14,8 @@ CExpandingBlast::CExpandingBlast(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_AKUMU, 0, 0);
 	this->model1 = file->models[14];
 	this->model2 = file->models[15];
-	this->data = file->data;
-	this->animation = (Motion *)file->animation->animation;
+	this->textureKeys = file->textureKeys;
+	this->animation = file->animations[25];
 	this->frame = 0.0f;
 	this->position = *position;
 	this->scale = 1.0f;
@@ -56,7 +56,7 @@ void CExpandingBlast::Exec0Default() {
 		this->fade -= (1.0f / 30.0f) * g_step;
 	}
 	// the flicker changes once a frame, the spin turns every tick
-	this->model2->partTextures[1] = this->data->keys[this->index];
+	this->model2->partTextures[1] = this->textureKeys[this->index + 3];
 	if (g_frame) {
 		this->index++;
 		if (this->index >= 8) {

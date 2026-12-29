@@ -218,14 +218,14 @@ void CPointSprite::DrawListDefault(unsigned phase) {
 // animations, 8 four more. The poses are made from animation 0xD8, or 0xDA if the character has none.
 void CPlayer::LoadCharacterFiles(UINT charId) {
 	UINT i = 0;
-	PlayerModel * __ptr32 * file = this->models;   // 32-bit pointers on x64
+	CLayeredModel * __ptr32 * file = this->models;   // 32-bit pointers on x64
 	do {
-		*file = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 0, i);
+		*file = (CLayeredModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 0, i);
 		i++;
 		file++;
 	} while (i < 13);
-	this->gizaModel = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 2, 0);
-	this->shadowModel = (PlayerModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 1, 0);
+	this->gizaModel = (CGizaModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 2, 0);
+	this->shadowModel = (CShadowModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 1, 0);
 	for (UINT part = 0; part < 10; part++) {
 		CModel * model = (CModel *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, 3, part);
 		if (model != NULL) {

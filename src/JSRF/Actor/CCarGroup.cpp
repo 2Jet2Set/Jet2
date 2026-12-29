@@ -2,6 +2,7 @@
 
 #include "CCarGroup.hpp"
 #include "../Files/Files.hpp"
+#include "../Files/MotionFile.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 

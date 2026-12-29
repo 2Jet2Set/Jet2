@@ -37,14 +37,14 @@ extern float g_armKaijinMark[42];
 extern ColliderSphere g_armKaijinBodySphere;
 extern ColliderSphere g_armKaijinFootSphere;
 extern D3DVECTOR4 g_armKaijinOrigin;
-extern D3DVECTOR g_armKaijinUp;
+extern D3DVECTOR g_armKaijinDown;
 extern D3DVECTOR g_armKaijinSide;
 extern D3DVECTOR g_effectPoints[3];
 extern GrindPathNode g_railStartNode;
 // Address: 0x000D1440
 // Events 8 and 10 pick a random sound from a few
 int __cdecl PlayArmKaijinSound(int event, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(0xB);
+	int group = g_missionGeometry->GetSoundGroup(0xB);
 	int id;
 	switch (event) {
 	case 8:
@@ -79,7 +79,7 @@ int __cdecl PlayArmKaijinSound(int event, D3DVECTOR * position) {
 		break;
 	}
 	if (id != -1) {
-		return g_missionPlayer->RequestSound(sound, id, position);
+		return g_missionPlayer->RequestSound(group, id, position);
 	}
 	return -1;
 }
@@ -359,7 +359,7 @@ placed:
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->armBone);
 		TransformVertex(&this->points[0].x, &g_armKaijinOrigin.x);
-		TransformNormal(&this->startDirection.x, &g_armKaijinUp.x);
+		TransformNormal(&this->startDirection.x, &g_armKaijinDown.x);
 		PopMatrix();
 	}
 }
@@ -411,11 +411,11 @@ void CArmKaijin::DrawArm() {
 	int length = this->pointCount - this->walkIndex - 1;
 	MGLROTATE rotation;
 	arm->stage1VOffset = this->light;
-	float dot = vDot(&this->startDirection, &g_armKaijinUp);
+	float dot = vDot(&this->startDirection, &g_armKaijinDown);
 	PushMatrix();
 	TranslateCoord(&this->points[0].x);
 	if (FAbs(dot) < 0.999f) {
-		vVecProd((D3DVECTOR *)rotation.axis, &g_armKaijinUp, &this->startDirection);
+		vVecProd((D3DVECTOR *)rotation.axis, &g_armKaijinDown, &this->startDirection);
 		vNormalized((D3DVECTOR *)rotation.axis, (D3DVECTOR *)rotation.axis);
 		rotation.angle = ACos(dot);
 		Rotate(&rotation);
@@ -444,11 +444,11 @@ void CArmKaijin::DrawArm() {
 				direction.z = this->endDirection.z;
 			}
 			vNormalized(&direction, &direction);
-			dot = vDot(&direction, &g_armKaijinUp);
+			dot = vDot(&direction, &g_armKaijinDown);
 			PushMatrix();
 			TranslateCoord(&this->points[i].x);
 			if (FAbs(dot) < 0.999f) {
-				vVecProd((D3DVECTOR *)rotation.axis, &g_armKaijinUp, &direction);
+				vVecProd((D3DVECTOR *)rotation.axis, &g_armKaijinDown, &direction);
 				vNormalized((D3DVECTOR *)rotation.axis, (D3DVECTOR *)rotation.axis);
 				rotation.angle = ACos(dot);
 				Rotate(&rotation);
@@ -538,7 +538,7 @@ void CArmKaijin::DeleteEffects() {
 CArmKaijin::CArmKaijin(CMissionObject * owner) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ARMKAIJIN, 0, 0);
 	this->models = file->models;
-	this->animations = (Motion * *)file->animation;
+	this->animations = file->animations;
 	this->layerIndex = 6;
 	this->boundSphere = this->models[0]->wholeMesh->sphere;
 	this->state = STATE_PLACE_AT_START;
@@ -599,7 +599,7 @@ CArmKaijin::CArmKaijin(CMissionObject * owner) {
 TagData g_armKaijinTag = { { { { -30.0f, -39.999996f, -30.0f }, { 30.0f, -39.999996f, -30.0f }, { 30.0f, -39.999996f, 30.0f }, { -30.0f, -39.999996f, 30.0f }, { 30.0f, -39.999996f, -30.0f }, { -30.0f, 40.000004f, -30.0f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } } }, { 0.0f, 27.02425f, 0.018336f }, { { g_armKaijinMark }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
 
 // Address: 0x002168E8
-D3DVECTOR g_armKaijinUp = { 0.0f, -1.0f, 0.0f };
+D3DVECTOR g_armKaijinDown = { 0.0f, -1.0f, 0.0f };
 // Address: 0x002168F4
 D3DVECTOR g_armKaijinSide = { 1.0f, 0.0f, 0.0f };
 // Address: 0x00216900
@@ -727,7 +727,7 @@ void CArmKaijin::StartArm() {
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->armBone);
 		TransformVertex(&this->points[0].x, &g_armKaijinOrigin.x);
-		TransformNormal(&this->endDirection.x, &g_armKaijinUp.x);
+		TransformNormal(&this->endDirection.x, &g_armKaijinDown.x);
 		this->CreateEffects();
 		PopMatrix();
 		this->pointCount = 1;
@@ -849,7 +849,7 @@ void CArmKaijin::StartArmAtPlayer() {
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->armBone);
 		TransformVertex(&this->points[0].x, &g_armKaijinOrigin.x);
-		TransformNormal(&this->endDirection.x, &g_armKaijinUp.x);
+		TransformNormal(&this->endDirection.x, &g_armKaijinDown.x);
 		this->CreateEffects();
 		PopMatrix();
 		this->state = STATE_EXTEND_ARM_TO_PLAYER;
@@ -1271,15 +1271,15 @@ void CArmKaijin::FollowArm() {
 	RotateY(this->owner->angles.y + 0x8000);
 	this->models[1]->Animate(this->pose1, 0.0f);
 	this->models[1]->LoadMeshMatrix(this->armBone);
-	D3DVECTOR up;
-	TransformNormal(&up.x, &g_armKaijinUp.x);
+	D3DVECTOR armDirection;
+	TransformNormal(&armDirection.x, &g_armKaijinDown.x);
 	PopMatrix();
 	D3DVECTOR direction;
 	vDiff(&direction, &this->points[this->walkIndex], &this->points[this->walkIndex - 1]);
 	if (vNormalizedEx(&direction, &direction) > 0.0f) {
-		float slope = vDot(&direction, &up);
+		float slope = vDot(&direction, &armDirection);
 		if (FAbs(slope) < 0.999f) {
-			vVecProd((D3DVECTOR *)this->rotation.axis, &up, &direction);
+			vVecProd((D3DVECTOR *)this->rotation.axis, &armDirection, &direction);
 			vNormalized((D3DVECTOR *)this->rotation.axis, (D3DVECTOR *)this->rotation.axis);
 			this->rotation.angle = ACos(slope);
 		}

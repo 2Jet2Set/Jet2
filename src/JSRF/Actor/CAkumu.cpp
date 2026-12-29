@@ -23,7 +23,7 @@ static struct {
 
 // Address: 0x000CD8B0
 int __cdecl PlayAkumuSound(int kind, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(0x13);
+	int group = g_missionGeometry->GetSoundGroup(0x13);
 	int variant = -1;
 	switch (kind) {
 	case 8:
@@ -68,7 +68,7 @@ int __cdecl PlayAkumuSound(int kind, D3DVECTOR * position) {
 		break;
 	}
 	if (variant != -1) {
-		return g_missionPlayer->RequestSound(sound, variant, position);
+		return g_missionPlayer->RequestSound(group, variant, position);
 	}
 	return -1;
 }
@@ -574,7 +574,7 @@ CAkumu::CAkumu(CMissionObject * owner) {
 	this->cloth2->anchorPull = 0.04f;
 	this->cloth2->windStrength = 0;
 	this->cloth2->wobbleStrength = 0;
-	this->animation = (AnimationTable *)file->animation;
+	this->animation = (AnimationTable *)file->animations;
 	this->state = 0;
 	this->previousAnimationState = 0;
 	this->animationState = 0;

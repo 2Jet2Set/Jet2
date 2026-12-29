@@ -12,7 +12,7 @@
 
 // Graffiti of the online world (Graffiti/NetGraffiti.cpp)
 int  NetGraffitiKey(UINT stageID, UINT tagIndex);
-BOOL NetGraffitiPaint(int key, UINT mark, BOOL large, UINT * textureKey, UINT * part);
+BOOL NetGraffitiPaint(int key, UINT mark, BOOL fromHardDisk, UINT * textureKey, UINT * part);
 BOOL NetGraffitiShared();
 BOOL NetGraffitiBare(int key, UINT mark);
 
@@ -762,13 +762,13 @@ void Tag::DrawPaint(UINT phase) {
 						}
 					}
 				} else {
-					UINT painted = 0;
+					UINT unpainted = 0;
 					for (UINT j = 0; j < tag->GMarkCnt; j++) {
 						if (view->marks[j] == 1.0f) {
-							painted++;
+							unpainted++;
 						}
 					}
-					if (painted > 0) {
+					if (unpainted > 0) {
 						PushMatrix();
 						TranslateCoord(&this->binData->position.x);
 						IdentityRotate();

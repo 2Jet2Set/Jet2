@@ -961,11 +961,11 @@ HRESULT StartADX() {
 // Address: 0x00117350
 // Starts music number id: 10 to 19 are jingles, 0x50 to 0x5F pick a random song, 100 and up are stages
 // (altSongFlag picks the song). mode above 1 starts it on the other stream and leaves the playing one.
-void setMusic(int id, UINT mode) {
+void setMusic(int id, UINT fadeFrames) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		if (id >= 10 && id <= 0x13) {
-			StartJingle(id, mode);
+			StartJingle(id, fadeFrames);
 			return;
 		}
 		// online every request is the radio's, and a song picked in the garage is its next song
@@ -1110,7 +1110,7 @@ void setMusic(int id, UINT mode) {
 		s_songRequest = id;
 		MusicSays("song %d for request %d%s", song, id, shuffled ? ", drawn" : "");
 		mgr->musicState = 1;
-		if (mgr->currentSongId != -1 && mode > 1) {
+		if (mgr->currentSongId != -1 && fadeFrames > 1) {
 			SwitchMusic(1);
 			PlaySong(song, 0, 1);
 			mgr->otherMusicStarting = 1;

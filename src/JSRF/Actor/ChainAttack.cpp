@@ -110,7 +110,7 @@ void CChainAttack::StartShots() {
 		this->owner->flags |= 8;
 		this->current = this->owner->firstMember;
 	}
-	this->index = 0;
+	this->turnCounter = 0;
 	this->state = 3;
 }
 
@@ -155,14 +155,14 @@ void CChainAttack::PassTurn() {
 		this->current = owner->firstMember;
 		if (owner->chainPrev == 0) {
 			owner->attacksLeft = this->params->attackCount;
-			this->index = this->params->turnFrames;
+			this->turnCounter = this->params->turnFrames;
 		}
 		return;
 	}
 	if (owner->attacksLeft > 0 && this->current != NULL) {
-		this->index++;
-		if (this->index >= this->params->turnFrames) {
-			this->index = 0;
+		this->turnCounter++;
+		if (this->turnCounter >= this->params->turnFrames) {
+			this->turnCounter = 0;
 			if (this->current->flags & 0x40) {
 				this->current->flags |= 0x80000002;
 				this->owner->attacksLeft--;
@@ -185,7 +185,7 @@ void CChainAttack::PassTurn() {
 // Address: 0x000C44D0
 CChainAttack::CChainAttack() {
 	this->state = 0;
-	this->index = 0;
+	this->turnCounter = 0;
 	this->counter = 0;
 }
 

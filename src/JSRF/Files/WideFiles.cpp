@@ -294,7 +294,7 @@ ModelNodes::ModelNodes(const void * table, const void * models) {
 				parts->texture = p.texture;
 				parts->unused_0x14 = p.unused14;
 				parts->unused_0x18 = p.unused18;
-				parts->partSphere = (p.sphere == 0xFFFFFFFF || p.sphere == 0xCDCDCDCD || p.sphere == 0) ? NULL : (void *)(base + p.sphere);
+				parts->partSphere = (p.sphere == 0xFFFFFFFF || p.sphere == 0xCDCDCDCD || p.sphere == 0) ? NULL : (D3DVECTOR4 *)(base + p.sphere);
 			}
 		}
 		out->pad_0x78[0] = d.pad78[0];

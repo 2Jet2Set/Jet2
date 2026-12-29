@@ -21,11 +21,11 @@ void CHeli::PlayAnimation() {
 		}
 		int hold = this->gunPitch;
 		if (hold > 0) {
-			float weight = (float)hold * 0.0001220703125f;
-			if (weight > 1.0f) {
-				weight = 1.0f;
+			float pitchFrame = (float)hold * 0.0001220703125f;
+			if (pitchFrame > 1.0f) {
+				pitchFrame = 1.0f;
 			}
-			PoseTreeOverlaid(this->models[0]->meshes, this->blend, 0, this->blend, 0, this->animations->gunPitchAnim, weight);
+			PoseTreeOverlaid(this->models[0]->meshes, this->blend, 0, this->blend, 0, this->animations->gunPitchAnim, pitchFrame);
 		}
 	}
 }

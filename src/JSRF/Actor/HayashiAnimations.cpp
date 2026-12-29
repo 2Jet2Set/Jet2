@@ -86,7 +86,7 @@ void CHayashi::UpdateAnimation() {
 			PoseTreeAtTime(this->models[0]->meshes, this->pose2, 0, this->animation, this->frame);
 		}
 		if (this->overlay != NULL) {
-			PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay, this->weightOverlay);
+			PoseTreeOverlaid(this->models[0]->meshes, this->pose2, 0, this->pose2, 0, this->overlay, this->frameOverlay);
 		}
 		PoseTreeBlend(this->models[0]->meshes, this->pose1, 0, this->pose1, 0.0f, this->pose2, 0.0f, TickApproach(0.25f));
 	}
@@ -192,7 +192,7 @@ void CHayashi::PlayIdle() {
 	if (this->animPhase == 0) {
 		this->animation = this->file->entries[19];
 		this->frame = 0.0f;
-		this->weightOverlay = 0.0f;
+		this->frameOverlay = 0.0f;
 		this->animPhase = 1;
 		return;
 	}
@@ -497,7 +497,7 @@ void CHayashi::UpdateWalk() {
 void CHayashi::PlayAim() {
 	if (this->animPhase == 0) {
 		this->overlay = this->file->entries[14];
-		this->weightOverlay = -1.0f;
+		this->frameOverlay = -1.0f;
 		this->animPhase = 1;
 	}
 	if (this->owner->speed != 0.0f) {
@@ -510,7 +510,7 @@ void CHayashi::PlayAim() {
 		this->blend = NULL;
 		AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	}
-	AdvanceMotionFrame(this->overlay, &this->weightOverlay, 0.5f * g_step, TRUE);
+	AdvanceMotionFrame(this->overlay, &this->frameOverlay, 0.5f * g_step, TRUE);
 }
 
 // Address: 0x000E01C0
@@ -518,7 +518,7 @@ void CHayashi::PlayAim() {
 void CHayashi::PlayShoot() {
 	if (this->animPhase == 0) {
 		this->overlay = this->file->entries[16];
-		this->weightOverlay = -1.0f;
+		this->frameOverlay = -1.0f;
 		this->animPhase = 1;
 	}
 	if (this->owner->speed != 0.0f) {
@@ -535,7 +535,7 @@ void CHayashi::PlayShoot() {
 		this->blend = NULL;
 		AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	}
-	AdvanceMotionFrame(this->overlay, &this->weightOverlay, 0.5f * g_step, TRUE);
+	AdvanceMotionFrame(this->overlay, &this->frameOverlay, 0.5f * g_step, TRUE);
 }
 
 // Address: 0x000E02C0
@@ -543,7 +543,7 @@ void CHayashi::PlayShoot() {
 void CHayashi::PlayLower() {
 	if (this->animPhase == 0) {
 		this->overlay = this->file->entries[18];
-		this->weightOverlay = -1.0f;
+		this->frameOverlay = -1.0f;
 		this->animPhase = 1;
 	}
 	if (this->owner->speed != 0.0f) {
@@ -556,7 +556,7 @@ void CHayashi::PlayLower() {
 		this->blend = NULL;
 		AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	}
-	if (AdvanceMotionFrame(this->overlay, &this->weightOverlay, 0.5f * g_step, TRUE)) {
+	if (AdvanceMotionFrame(this->overlay, &this->frameOverlay, 0.5f * g_step, TRUE)) {
 		this->animationState = 1;
 	}
 }

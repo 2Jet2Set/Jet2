@@ -32,7 +32,7 @@ void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float fra
 	SampleCameraAnim(in, anim, whole >= 1.0f ? whole - 1.0f : whole, &before);
 	SampleCameraAnim(in, anim, whole + 2.0f, &after);
 	if (CameraJumps(&from.position, &to.position, &before.position, &after.position)
-		|| CameraJumps(&from.direction, &to.direction, &before.direction, &after.direction)) {
+		|| CameraJumps(&from.target, &to.target, &before.target, &after.target)) {
 		*out = from;
 		return;
 	}

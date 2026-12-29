@@ -37,7 +37,7 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 		StageHitRecord * table = (StageHitRecord *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 5, 6);
 		this->data = table[entry];
 		this->inView = 1;
-		this->drawn = 0;
+		this->regionVisible = 0;
 		this->visible = 1;
 		this->model = NULL;
 		this->model2 = NULL;
@@ -155,7 +155,7 @@ void CStageHitObject::Exec1Default() {
 	} else {
 		this->BreakOnContact();
 	}
-	SeenFrameEnd(&this->drawn);
+	SeenFrameEnd(&this->regionVisible);
 	SeenFrameEnd(&this->inView);
 	SeenFrameEnd(&this->visible);
 }
@@ -214,7 +214,7 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 	if (this->region == -1 || !g_stageRegions.IsVisible(this->region)) {
 		return;
 	}
-	this->drawn |= 1;
+	this->regionVisible |= 1;
 	if (this->state == 7) {
 		return;
 	}
@@ -297,7 +297,7 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 			TransformVertex(&corner[0].x, &corner[0].x);
 			depth = corner[0].z;
 		}
-		this->visibility = TestModelVisible(this->shown, &this->depth);
+		this->visibility = GetModelVisibility(this->shown, &this->depth);
 		if ((this->data.flags & 0x400000) && (this->state != 3 || this->visibility == 0 || this->visibility == 1)) {
 			this->inView |= 1;
 		}
@@ -366,7 +366,7 @@ void CStageHitObject::UpdateKnocked() {
 		this->lightValue = g_stageRegions.GetLightValue(v, this->region);
 	}
 	case 1:
-		if (Seen(this->drawn) && Seen(this->visible)) {
+		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			if (this->data.boxKey == -1) {
 				g_collisionManager.SphereColliderBounds(&this->collider);
 				g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
@@ -563,7 +563,7 @@ void CStageHitObject::UpdateFixed() {
 		this->lightValue = g_stageRegions.GetLightValue(v, this->region);
 	}
 	case 1:
-		if (Seen(this->drawn) && Seen(this->visible)) {
+		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			if (this->data.boxKey == -1) {
 				g_collisionManager.SphereColliderBounds(&this->collider);
 				g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
@@ -617,7 +617,7 @@ void CStageHitObject::ResolveContact() {
 		break;
 	}
 	case 1:
-		if (Seen(this->drawn) && Seen(this->visible)) {
+		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			ColliderResult * hit;
 			if (this->data.boxKey == -1) {
 				hit = this->sphereQuery.results;
@@ -664,7 +664,7 @@ void CStageHitObject::ResolveContact() {
 void CStageHitObject::BreakOnContact() {
 	switch (this->state) {
 	case 1:
-		if (Seen(this->drawn) && Seen(this->visible)) {
+		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			ColliderResult * hit;
 			if (this->data.boxKey == -1) {
 				hit = this->sphereQuery.results;

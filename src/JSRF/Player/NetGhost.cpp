@@ -389,7 +389,7 @@ void NetGhostPlainModels(CPlayer * player) {
 	for (int i = 0; i < GHOSTS; i++) {
 		Ghost & g = s_ghosts[i];
 		if (!g.plain || g.holder) continue;
-		PlayerModel * body = (PlayerModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, 0);
+		CLayeredModel * body = (CLayeredModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, 0);
 		if (body == NULL) continue;
 		if (g.plainPose == NULL) {
 			// a pose of the character's size, from the base skating animation
@@ -411,21 +411,21 @@ void NetGhostPlainModels(CPlayer * player) {
 		body->Animate(g.plainPose, 0.0f);
 		if (body->IsVisible()) {
 			body->alphaOverride = 1.0f;
-			body->shaderValues[0] = 0.0f;
-			body->shaderValues[1] = 0.0f;
-			body->shaderValues[2] = 1.75f;
-			body->shaderValues[3] = 1.75f;
+			body->layerAlpha[0] = 0.0f;
+			body->layerAlpha[1] = 0.0f;
+			body->layerV[0] = 1.75f;
+			body->layerV[1] = 1.75f;
 			body->stage1VOffset = player->lightValue;
 			body->Draw(g.plainPose, 0.0f);
 			static const UINT parts[3] = { 1, 5, 9 };   // as in CPlayer::partModels
 			for (int k = 0; k < 3; k++) {
-				PlayerModel * part = (PlayerModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, parts[k]);
+				CLayeredModel * part = (CLayeredModel *)FileGet(eFILETYPE_PLAYER, g.character, 0, parts[k]);
 				if (part == NULL) continue;
 				part->alphaOverride = 1.0f;
-				part->shaderValues[0] = 0.0f;
-				part->shaderValues[1] = 0.0f;
-				part->shaderValues[2] = 1.75f;
-				part->shaderValues[3] = 1.75f;
+				part->layerAlpha[0] = 0.0f;
+				part->layerAlpha[1] = 0.0f;
+				part->layerV[0] = 1.75f;
+				part->layerV[1] = 1.75f;
 				part->stage1VOffset = player->lightValue;
 				part->DrawAt(body);
 			}

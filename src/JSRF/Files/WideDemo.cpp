@@ -3,6 +3,7 @@
 #include "WideFiles.hpp"
 #include "FileTypeReaders.hpp"
 #include "../Core/KeyframeAnimation.hpp"
+#include "../Menu/CUncoveredPauseMenu.hpp"
 #include "../Mission/CMission.hpp"
 
 void WidePlayerRecord(PlayerStart * out, const PlayerRecordDisc * disc, DWORD * stream) {
@@ -82,14 +83,14 @@ DemoEntry * WideLoadDemo(const DemoFileDisc * file) {
 				camera->flags = disc[t].flags;
 				camera->mode = disc[t].mode;
 				camera->keys = disc[t].keys != 0 ? WideLoadCamera((const CameraDisc *)(base + disc[t].keys)) : NULL;
-				camera->eye.x = disc[t].eye[0];
-				camera->eye.y = disc[t].eye[1];
-				camera->eye.z = disc[t].eye[2];
-				camera->target.x = disc[t].target[0];
-				camera->target.y = disc[t].target[1];
-				camera->target.z = disc[t].target[2];
-				camera->fov = disc[t].fov;
-				camera->roll = disc[t].roll;
+				camera->pose.eye.x = disc[t].eye[0];
+				camera->pose.eye.y = disc[t].eye[1];
+				camera->pose.eye.z = disc[t].eye[2];
+				camera->pose.target.x = disc[t].target[0];
+				camera->pose.target.y = disc[t].target[1];
+				camera->pose.target.z = disc[t].target[2];
+				camera->pose.fov = disc[t].fov;
+				camera->pose.roll = disc[t].roll;
 			}
 		} else {
 			out->cameras = NULL;

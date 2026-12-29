@@ -21,23 +21,23 @@ void CTank::PoseTank() {
 			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations->entries[2], this->frames[1]);
 		}
 		if (this->turretYaw != this->owner->angles.y) {
-			float weight = (float)this->turretYaw * 3.0517578e-05f + 1.0f;
-			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[3], weight);
+			float yawFrame = (float)this->turretYaw * 3.0517578e-05f + 1.0f;
+			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[3], yawFrame);
 		}
 		if (this->turretPitch != 0) {
-			float weight;
+			float pitchFrame;
 			if (this->turretPitch < 0) {
-				weight = (float)this->turretPitch * 0.0014471779f + 1.0f;
-				if (weight < 0.0f) {
-					weight = 0.0f;
+				pitchFrame = (float)this->turretPitch * 0.0014471779f + 1.0f;
+				if (pitchFrame < 0.0f) {
+					pitchFrame = 0.0f;
 				}
 			} else {
-				weight = (float)this->turretPitch * 0.00036630037f + 1.0f;
-				if (weight > 2.0f) {
-					weight = 2.0f;
+				pitchFrame = (float)this->turretPitch * 0.00036630037f + 1.0f;
+				if (pitchFrame > 2.0f) {
+					pitchFrame = 2.0f;
 				}
 			}
-			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[4], weight);
+			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[4], pitchFrame);
 		}
 		if (this->frames[2] >= 0.0f) {
 			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations->entries[1], this->frames[2]);

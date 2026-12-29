@@ -7,7 +7,7 @@
 #include "../Core/TickRate.hpp"
 
 // Address: 0x0021A308
-static TagMarkSource g_tankRightMark = {
+static TagMarkSource g_tankLeftMark = {
 	{ {
 		{ -0.003f, -40.0f, -74.86397f },
 		{ 57.55899f, -40.0f, -74.86397f },
@@ -28,7 +28,7 @@ static TagMarkSource g_tankRightMark = {
 };
 
 // Address: 0x0021A3B0
-static TagData g_tankRightTag = {
+static TagData g_tankLeftTag = {
 	{ {
 		{ -0.003f, -40.0f, -74.86397f },
 		{ 57.55899f, -40.0f, -74.86397f },
@@ -45,12 +45,12 @@ static TagData g_tankRightTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 9.624187f, 31.096062f, 0.0f },
-	{ { &g_tankRightMark }, 1 },
+	{ { &g_tankLeftMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 
 // Address: 0x0021A468
-static TagMarkSource g_tankLeftMark = {
+static TagMarkSource g_tankRightMark = {
 	{ {
 		{ 0.002989f, 55.003155f, -74.86397f },
 		{ -57.559002f, 55.003155f, -74.86396f },
@@ -71,7 +71,7 @@ static TagMarkSource g_tankLeftMark = {
 };
 
 // Address: 0x0021A510
-static TagData g_tankLeftTag = {
+static TagData g_tankRightTag = {
 	{ {
 		{ 0.002989f, 55.003155f, -74.86397f },
 		{ -57.559002f, 55.003155f, -74.86396f },
@@ -88,7 +88,7 @@ static TagData g_tankLeftTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ -9.624187f, 31.096062f, 0.0f },
-	{ { &g_tankLeftMark }, 1 },
+	{ { &g_tankRightMark }, 1 },
 	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
 };
 
@@ -237,7 +237,7 @@ static D3DVECTOR g_tankEffectPlaces[2] = {
 // Address: 0x000EDB00
 // Sound callback for the owner's events. Event 17 picks one of a few sounds at random.
 int __cdecl PlayTankSound(int event, D3DVECTOR * position) {
-	int sound = g_missionGeometry->GetSoundGroup(8);
+	int group = g_missionGeometry->GetSoundGroup(8);
 	int id;
 	switch (event) {
 	case 0:
@@ -253,17 +253,17 @@ int __cdecl PlayTankSound(int event, D3DVECTOR * position) {
 		id = 6 - (int)(g_missionPlayer->random->get() * -3.0f);
 		break;
 	case 3:
-		sound = 0x22;
+		group = 0x22;
 	case 39:
 		id = 3;
 		break;
 	case 4:
-		sound = 0x22;
+		group = 0x22;
 	case 40:
 		id = 4;
 		break;
 	case 5:
-		sound = 0x22;
+		group = 0x22;
 	case 41:
 		id = 5;
 		break;
@@ -273,7 +273,7 @@ int __cdecl PlayTankSound(int event, D3DVECTOR * position) {
 	if (id == -1) {
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, id, position);
+	return g_missionPlayer->RequestSound(group, id, position);
 }
 
 // Address: 0x000EDC30
@@ -309,8 +309,8 @@ CTank::CTank(CMissionObject * owner) {
 	ObjectGrindPathFile rail = { points, 2, 0 };
 	this->rail = g_collisionManager.MakeRail(&rail, -1);
 	if (owner->flags & 0x4000) {
-		this->tags[0] = g_lpTagManager.AddTag(&g_tankRightTag, -1, -1, TRUE, 0.3f, 1, owner->m_ActID, -1);
-		this->tags[1] = g_lpTagManager.AddTag(&g_tankLeftTag, -1, -1, TRUE, 0.3f, 1, owner->m_ActID, -1);
+		this->tags[0] = g_lpTagManager.AddTag(&g_tankLeftTag, -1, -1, TRUE, 0.3f, 1, owner->m_ActID, -1);
+		this->tags[1] = g_lpTagManager.AddTag(&g_tankRightTag, -1, -1, TRUE, 0.3f, 1, owner->m_ActID, -1);
 		this->tags[2] = g_lpTagManager.AddTag(&g_tankBodyTag, -1, -1, TRUE, 0.1f, 1, owner->m_ActID, -1);
 		g_lpTagManager.SetTagActive(this->tags[0], FALSE);
 		g_lpTagManager.SetTagActive(this->tags[1], FALSE);
@@ -357,7 +357,7 @@ void CTank::Draw(unsigned phase) {
 		g_missionGeometry->UpdatePointSprite(this->point);
 		EnemyModel * model = this->models[0];
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		DWORD visible;
 		if (this->visibility == 1) {
 			visible = model->flags | 0x10;
@@ -427,7 +427,7 @@ void CTank::DrawFreezeCam(unsigned phase) {
 		RotateZ(this->owner->angles.z);
 		EnemyModel * model = this->models[0];
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		DWORD visible;
 		if (this->visibility == 1) {
 			visible = model->flags | 0x10;

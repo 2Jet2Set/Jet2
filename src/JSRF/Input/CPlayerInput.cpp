@@ -39,7 +39,7 @@ CPlayerInput::CPlayerInput(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, P
 	this->routeEntry = NULL;
 	this->sectionRegion = NULL;
 	this->pathGraph = -1;
-	this->pathFirstNode = -1;
+	this->pathGoalNode = -1;
 	this->followedPlayer = -1;
 	this->willPlayVictoryDance = slot->willPlayVictoryDance;
 	this->StartMemberState(slot->member);
@@ -91,7 +91,7 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(other->childActID);
 					if (player != NULL && this->pathGraph >= 0) {
 						PathGraph * graph = &target->graphs[this->pathGraph];
-						if (IsInVolume(&player->position, (D3DVECTOR *)&graph->nodes[this->pathFirstNode]) && this->IsOnPath(graph)) {
+						if (IsInVolume(&player->position, (D3DVECTOR *)&graph->nodes[this->pathGoalNode]) && this->IsOnPath(graph)) {
 							this->pathGoal = player->position;
 							return TRUE;
 						}
@@ -108,7 +108,7 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(other->childActID);
 					if (player != NULL) {
 						PathGraph * graph = &target->graphs[this->pathGraph];
-						if (IsInVolume(&player->position, (D3DVECTOR *)&graph->nodes[this->pathFirstNode]) && this->IsOnPath(graph)) {
+						if (IsInVolume(&player->position, (D3DVECTOR *)&graph->nodes[this->pathGoalNode]) && this->IsOnPath(graph)) {
 							this->pathGoal = player->position;
 							return TRUE;
 						}
@@ -121,7 +121,7 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 			D3DVECTOR goal;
 			if (g_CarriedBall.GetPosition(&goal) && this->pathGraph < target->graphCount) {
 				PathGraph * graph = &target->graphs[this->pathGraph];
-				if (IsInVolume(&goal, (D3DVECTOR *)&graph->nodes[this->pathFirstNode]) && this->IsOnPath(graph)) {
+				if (IsInVolume(&goal, (D3DVECTOR *)&graph->nodes[this->pathGoalNode]) && this->IsOnPath(graph)) {
 					this->pathGoal = goal;
 					return TRUE;
 				}
@@ -131,7 +131,7 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 		}
 	}
 	this->pathGraph = -1;
-	this->pathFirstNode = -1;
+	this->pathGoalNode = -1;
 	this->followedPlayer = -1;
 	return FALSE;
 }
@@ -295,7 +295,7 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 		for (int k = 0; k < this->pathNodeCount; k++) {
 			PathNode * node = &graph->nodes[this->pathNodes[k]];
 			if (IsInVolume(&player->position, (D3DVECTOR *)node)) {
-				if (this->pathFirstNode == this->pathNodes[k] && node->kind == 0) {
+				if (this->pathGoalNode == this->pathNodes[k] && node->kind == 0) {
 					input->stickAngle = xyToAngle(this->pathGoal.x - player->position.x, this->pathGoal.z - player->position.z);
 					input->stickMagnitude = (int)(node->stickMagnitude * 65535.0f);
 					this->nodeFlags = node->flags;
@@ -916,7 +916,7 @@ BOOL CPlayerInput::SearchGraph(PathGraph * graph, PathNode * node, D3DVECTOR * f
 				for (UINT i = 0; i < depth; i++) {
 					this->pathNodes[i] = path[i];
 				}
-				this->pathFirstNode = path[0];
+				this->pathGoalNode = path[0];
 				this->bestPathLength = dist;
 				this->pathNodeCount = depth;
 				this->pathGraph = graphIndex;
@@ -975,7 +975,7 @@ BOOL CPlayerInput::SearchGraph(PathGraph * graph, PathNode * node, D3DVECTOR * f
 								for (UINT m2 = 0; m2 < this->pathNodeCount; m2++) {
 									this->pathNodes[m2] = path[m2];
 								}
-								this->pathFirstNode = path[0];
+								this->pathGoalNode = path[0];
 								this->bestPathLength = total;
 								found = TRUE;
 								continue;

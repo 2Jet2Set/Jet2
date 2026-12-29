@@ -2159,7 +2159,7 @@ void __stdcall D3DDevice_SetTexture(DWORD stage, XPixelContainer * texture) {
 	if (stage < 4) s_textures[stage] = texture;
 }
 
-void __stdcall D3DDevice_GetTexture2(DWORD stage, XPixelContainer ** out) {
+void __stdcall D3DDevice_GetTexture(DWORD stage, XPixelContainer ** out) {
 	*out = stage < 4 ? s_textures[stage] : nullptr;
 	if (*out) D3DResource_AddRef(*out);
 }

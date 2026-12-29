@@ -324,6 +324,7 @@ void D3DDevice_SetViewport(const D3DVIEWPORT8 *);
 void D3DDevice_SetMaterial(const D3DMATERIAL8 *);
 HRESULT D3DDevice_SetLight(DWORD, const D3DLIGHT8 *);
 HRESULT D3DDevice_LightEnable(DWORD, BOOL);
+void D3DDevice_GetTexture(DWORD, D3DBaseTexture **);
 void D3DDevice_SetTexture(DWORD, D3DBaseTexture *);
 void D3DDevice_DrawVertices(D3DPRIMITIVETYPE, UINT, UINT);
 void D3DDevice_DrawIndexedVertices(D3DPRIMITIVETYPE, UINT, const WORD *);

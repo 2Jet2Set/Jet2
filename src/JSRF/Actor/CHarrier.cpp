@@ -14,7 +14,7 @@ extern HarrierRecord g_harrierRecord;
 // Sound callback for the owner's events
 int __cdecl PlayHarrierSound(int event, D3DVECTOR * point) {
 	D3DVECTOR * position = point;
-	int sound = g_missionGeometry->GetSoundGroup(7);
+	int group = g_missionGeometry->GetSoundGroup(7);
 	int kind;
 	switch (event) {
 	case 36:
@@ -30,14 +30,14 @@ int __cdecl PlayHarrierSound(int event, D3DVECTOR * point) {
 		kind = 4;
 		break;
 	case 3:
-		sound = 0x22;
+		group = 0x22;
 	case 38:
 		kind = 3;
 		break;
 	default:
 		return -1;
 	}
-	return g_missionPlayer->RequestSound(sound, kind, position);
+	return g_missionPlayer->RequestSound(group, kind, position);
 }
 
 // Address: 0x000DB8F0
@@ -122,7 +122,7 @@ void CHarrier::Draw(unsigned phase) {
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->visibility == 1 || this->visibility == 2;
 		if (shown) {
 			model->flags |= 0x10;
@@ -168,7 +168,7 @@ void CHarrier::DrawFreezeCam(unsigned phase) {
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
-		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->showDistance, params->fadeDistance, params->goneDistance);
+		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->visibility == 1 || this->visibility == 2;
 		if (shown) {
 			model->flags |= 0x10;

@@ -5,7 +5,7 @@
 #include "CSquadEnemy.hpp"
 #include "CRouteWalker.hpp"
 #include "../Files/Files.hpp"
-#include "../Files/FileManager.hpp" // PeopleRecord
+#include "../Files/FileManager.hpp" // EnemyFile
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
@@ -19,7 +19,7 @@ static D3DVECTOR g_footOffsets[3] = { { -3.0f, 0.0f, -8.0f }, { 3.0f, 0.0f, -8.0
 CSquadEnemy::CSquadEnemy(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CActBase(lpParent, ActID, Flags) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x100);
-	PeopleRecord * file = (PeopleRecord *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
 	if (file != NULL) {
 		this->shadowModel = (EnemyModel *)file->models[0];
 	} else {
@@ -184,7 +184,7 @@ void CSquadEnemy::DrawListDefault(unsigned phase) {
 			RotateZ(this->angles.z);
 		}
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
-			this->walker->params->showDistance, this->walker->params->fadeDistance, this->walker->params->goneDistance);
+			this->walker->params->nearLimit, this->walker->params->fadeDistance, this->walker->params->goneDistance);
 		if (this->visibility == 0) {
 			this->flags |= 0x40000;
 			PopMatrix();
@@ -243,7 +243,7 @@ void CSquadEnemy::DrawListFreezeCam(unsigned phase) {
 			RotateZ(this->angles.z);
 		}
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
-			this->walker->params->showDistance, this->walker->params->fadeDistance, this->walker->params->goneDistance);
+			this->walker->params->nearLimit, this->walker->params->fadeDistance, this->walker->params->goneDistance);
 		if (this->visibility == 0) {
 			PopMatrix();
 			return;

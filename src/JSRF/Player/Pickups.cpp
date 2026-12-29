@@ -680,9 +680,9 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
-	in.direction.x = 0.0f;
-	in.direction.y = 0.0f;
-	in.direction.z = 1.0f;
+	in.target.x = 0.0f;
+	in.target.y = 0.0f;
+	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
 	if (file != NULL) {
@@ -699,9 +699,9 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 	this->cameraPosition[0] = out.position.x;
 	this->cameraPosition[1] = out.position.y;
 	this->cameraPosition[2] = out.position.z;
-	this->cameraTarget[0] = out.direction.x;
-	this->cameraTarget[1] = out.direction.y;
-	this->cameraTarget[2] = out.direction.z;
+	this->cameraTarget[0] = out.target.x;
+	this->cameraTarget[1] = out.target.y;
+	this->cameraTarget[2] = out.target.z;
 	this->cameraFov    = out.fov;
 	this->cameraRoll    = out.roll;
 }

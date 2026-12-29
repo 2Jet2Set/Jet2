@@ -49,7 +49,7 @@ CBouncingStageObjects::CBouncingStageObjects(CActBase * lpParent, eACTID ActID, 
 					new CBouncingStageObjects(this, (eACTID)-1, (eACTFLAG)0x200100, &placements[i], 1);
 				} else {
 					this->objects[i].active = 1;
-					this->objects[i].drawn = 0;
+					this->objects[i].regionVisible = 0;
 					this->objects[i].inView = 1;
 					this->objects[i].visible = 1;
 					this->objects[i].model = NULL;
@@ -143,7 +143,7 @@ void CBouncingStageObjects::Exec0Default() {
 				this->objects[i].region = g_stageRegions.FindRegion(&this->objects[i].position, this->objects[i].region);
 				this->objects[i].lightValue = g_stageRegions.GetLightValue(&this->objects[i].position, this->objects[i].region);
 			case 1:
-				if (Seen(this->objects[i].drawn) && Seen(this->objects[i].visible)) {
+				if (Seen(this->objects[i].regionVisible) && Seen(this->objects[i].visible)) {
 					g_collisionManager.SphereColliderBounds(&this->objects[i].collider);
 					g_collisionManager.addColliderSphereQuery(&this->objects[i].sphereQuery);
 				}
@@ -379,7 +379,7 @@ void CBouncingStageObjects::Exec1Default() {
 				break;
 			}
 			case 1:
-				if (Seen(this->objects[i].drawn) && Seen(this->objects[i].visible)) {
+				if (Seen(this->objects[i].regionVisible) && Seen(this->objects[i].visible)) {
 					ColliderResult * hit = this->objects[i].sphereQuery.results;
 					while (hit != NULL) {
 						if (hit->otherType == 0 || hit->otherType == 1) {
@@ -421,7 +421,7 @@ void CBouncingStageObjects::Exec1Default() {
 					this->objects[i].state = 10;
 				}
 			}
-			SeenFrameEnd(&this->objects[i].drawn);
+			SeenFrameEnd(&this->objects[i].regionVisible);
 			SeenFrameEnd(&this->objects[i].inView);
 			SeenFrameEnd(&this->objects[i].visible);
 		}
@@ -434,7 +434,7 @@ void CBouncingStageObjects::Exec1Default() {
 void CBouncingStageObjects::DrawListDefault(unsigned phase) {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->objects[i].active != 0 && this->objects[i].region != -1 && g_stageRegions.IsVisible(this->objects[i].region) != 0) {
-			this->objects[i].drawn |= 1;
+			this->objects[i].regionVisible |= 1;
 			switch (phase) {
 			case 1:
 				if (this->objects[i].state != 5) {
@@ -448,7 +448,7 @@ void CBouncingStageObjects::DrawListDefault(unsigned phase) {
 						RotateCoord(this->objects[i].angles, 0);
 						RotateCoord(this->objects[i].extraAngles, 0);
 						ScaleCoord(this->objects[i].scale);
-						this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+						this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 						if (this->objects[i].state != 5 && (this->objects[i].visibility == 0 || this->objects[i].visibility == 1)) {
 							this->objects[i].inView |= 1;
 						}
@@ -504,7 +504,7 @@ void CBouncingStageObjects::DrawListDefault(unsigned phase) {
 						RotateCoord(this->objects[i].extraAngles, 0);
 						ScaleCoord(this->objects[i].scale);
 						StoreMatrix(this->objects[i].matrix);
-						this->objects[i].visibility = TestModelVisible(this->objects[i].model, &this->objects[i].depth);
+						this->objects[i].visibility = GetModelVisibility(this->objects[i].model, &this->objects[i].depth);
 						if (this->objects[i].state != 5 && (this->objects[i].visibility == 0 || this->objects[i].visibility == 1)) {
 							this->objects[i].inView |= 1;
 						}

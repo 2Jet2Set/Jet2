@@ -11,7 +11,7 @@ a table. */
 float __cdecl fmin(float x, float y);
 float __cdecl fmax(float x, float y);
 
-static BOOL stepToEnd(short * animation, float * frame);
+static BOOL stepToEnd(Motion * animation, float * frame);
 
 // Address: 0x000C2420
 CPeople::CPeople(BYTE * record) {
@@ -33,20 +33,20 @@ CPeople::~CPeople() {
 // Address: 0x000C2FE0
 void CPeople::Draw() {
 	TranslateCoord(&this->position.x);
-	this->visibility = this->GetVisibility(g_peopleShared->sharedObjects[this->kind]);
+	this->visibility = this->GetVisibility(g_peopleShared->models[this->kind]);
 	if (this->visibility != 0 && !(this->flags & 2)) {
 		if (this->visibility == 3) {
-			CModel * object = g_peopleShared->sharedObjects[this->kind];
+			CModel * object = g_peopleShared->models[this->kind];
 			RotateY(this->heading + 0x8000);
 			object->stage1VOffset = this->light;
 			object->alphaOverride = (400.0f * DrawScale() - this->cameraDistance) * (0.01f / DrawScale());
-			object->Draw((Motion *)this->animation, this->frame);
+			object->Draw(this->animation, this->frame);
 		} else if (this->visibility != 1) {
-			CModel * object = g_peopleShared->sharedObjects[this->kind];
+			CModel * object = g_peopleShared->models[this->kind];
 			RotateY(this->heading + 0x8000);
 			object->stage1VOffset = this->light;
 			object->alphaOverride = 1.0f;
-			object->Draw((Motion *)this->animation, this->frame);
+			object->Draw(this->animation, this->frame);
 		}
 	}
 }
@@ -325,8 +325,8 @@ void CPeople::Update() {
 void CPeople::DrawFaded() {
 	TranslateCoord(&this->position.x);
 	RotateY(this->heading + 0x8000);
-	g_peopleShared->sharedObjects[this->kind]->alphaOverride = this->cameraDistance * 0.06666667f;
-	g_peopleShared->sharedObjects[this->kind]->Draw((Motion *)this->animation, this->frame);
+	g_peopleShared->models[this->kind]->alphaOverride = this->cameraDistance * 0.06666667f;
+	g_peopleShared->models[this->kind]->Draw(this->animation, this->frame);
 }
 
 // Address: 0x000C2560
@@ -335,9 +335,9 @@ void CPeople::DrawShadow() {
 		TranslateCoord(&this->position.x);
 		RotateY(g_peopleShared->shadowAngle);
 		if (this->kind < 0x28) {
-			g_peopleShared->sharedObjects[39]->Draw(0, 0);
+			g_peopleShared->models[39]->Draw(0, 0);
 		} else {
-			g_peopleShared->sharedObjects[48]->Draw(0, 0);
+			g_peopleShared->models[48]->Draw(0, 0);
 		}
 	}
 }
@@ -346,8 +346,8 @@ void CPeople::DrawShadow() {
 void CPeople::DrawOutline() {
 	TranslateCoord(&this->position.x);
 	RotateY(this->heading + 0x8000);
-	g_peopleShared->sharedObjects[this->kind]->Animate((Motion *)this->animation, this->frame);
-	g_peopleShared->sharedObjects[this->kind]->DrawOutline();
+	g_peopleShared->models[this->kind]->Animate(this->animation, this->frame);
+	g_peopleShared->models[this->kind]->DrawOutline();
 }
 
 // Address: 0x000C2630
@@ -363,7 +363,7 @@ void CPeople::Place() {
 	this->pathIndex = 1;
 	this->pathStep = 1;
 	this->animation = g_peopleShared->variantAnimations[this->record->variant];
-	this->frame = g_peopleShared->random.get() * ((float)this->animation[1] - 1.0f);
+	this->frame = g_peopleShared->random.get() * ((float)this->animation->frames - 1.0f);
 	this->light = g_lightStack.LightValue(&this->position, -1);
 }
 
@@ -580,17 +580,17 @@ BOOL CPeople::TurnToPathPoint() {
 }
 
 // Address: 0x000C2EF0
-void CPeople::StepFrame(short * animation, float * frame) {
+void CPeople::StepFrame(Motion * animation, float * frame) {
 	float next = *frame + 0.5f * g_step;
 	*frame = next;
-	if (next >= (float)animation[1]) {
+	if (next >= (float)animation->frames) {
 		*frame = 0.0f;
 	}
 }
 
 // Steps the frame up to the animation's last. FALSE once there.
-static inline BOOL stepToEnd(short * animation, float * frame) {
-	if (*frame < (float)animation[1] - 1.0f) {
+static inline BOOL stepToEnd(Motion * animation, float * frame) {
+	if (*frame < (float)animation->frames - 1.0f) {
 		*frame += 0.5f * g_step;
 		return TRUE;
 	}

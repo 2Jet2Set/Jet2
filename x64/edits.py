@@ -139,7 +139,7 @@ EDITS = {
         ('	this->nearZ = nearZ;\n	this->fieldOfView = angle;', '	farZ *= DrawFarScale();\n	this->nearZ = nearZ;\n	this->fieldOfView = angle;'),
     ],
     'JSRF/Files/EventFiles.cpp': [
-        ('	if (info->lookModelCnts[kind] > 0) {\n		CModel ** models;', '	if (info->lookModelCnts[kind] > 0) {\n		CModel * __ptr32 * models;'),
+        ('	if (info->lookModelCounts[kind] > 0) {\n		CModel ** models;', '	if (info->lookModelCounts[kind] > 0) {\n		CModel * __ptr32 * models;'),
     ],
     # The original reuses the last frame's buffer after the last logo (logoIndex 5). Do it on purpose.
     'JSRF/Menu/CLogoScreen.cpp': [
@@ -462,8 +462,8 @@ EDITS = {
          '{ extern float g_drawStep; g_okIconFrame += g_drawStep; }'),
         ('g_backIconFrame += 1.0f;',
          '{ extern float g_drawStep; g_backIconFrame += g_drawStep; }'),
-        ('\tif (g_cursorPulseFalling == FALSE) {',
-         '\textern BOOL g_draw60;\n\tif (!g_draw60) {\n\t} else if (g_cursorPulseFalling == FALSE) {'),
+        ('\tif (g_cursorPulseRising == FALSE) {',
+         '\textern BOOL g_draw60;\n\tif (!g_draw60) {\n\t} else if (g_cursorPulseRising == FALSE) {'),
     ],
     'JSRF/Graffiti/GraffitiMenu.cpp': [
         ('g_wallMotionFrame += 1.0f;',
@@ -478,8 +478,8 @@ EDITS = {
          '\textern BOOL g_draw60;\n\tif (!g_draw60) {\n\t} else if (g_pulseRising == 0) {'),
     ],
     'JSRF/Graffiti/GraffitiTagEdit.cpp': [
-        ('\tif (g_cursorBlinkFalling == 0) {',
-         '\textern BOOL g_draw60;\n\tif (!g_draw60) {\n\t} else if (g_cursorBlinkFalling == 0) {'),
+        ('\tif (g_cursorBlinkRising == 0) {',
+         '\textern BOOL g_draw60;\n\tif (!g_draw60) {\n\t} else if (g_cursorBlinkRising == 0) {'),
         ('\tg_cursorBlinkFrame = (g_cursorBlinkFrame + 1) & 0x3F;',
          '\tg_cursorBlinkFrame = (g_cursorBlinkFrame + (g_draw60 ? 1 : 0)) & 0x3F;'),
     ],
@@ -830,8 +830,8 @@ HOOKS = {
         ('#include "Language.hpp"\n',
          '#include "Language.hpp"\nextern "C" const char * HostTalkEventFile(const char * name);   // host/files.cpp\n'
          'extern "C" int HostTalkEventLanguage(void * file, unsigned size, int language);\n'),
-        ('		strcat(path, filename);\n		if (this->BeginReadFromPath(path, &this->eventFileBuf)) {',
-         '		strcat(path, HostTalkEventFile(filename));\n		if (this->BeginReadFromPath(path, &this->eventFileBuf)) {'),
+        ('		strcat(path, filename);\n		if (this->BeginReadFromPath(path, (void **)&this->eventFileBuf)) {',
+         '		strcat(path, HostTalkEventFile(filename));\n		if (this->BeginReadFromPath(path, (void **)&this->eventFileBuf)) {'),
         ('			parseTalkEvent((UINT *)this->eventFileBuf, *link, (eLANGUAGE)this->eventState.language);',
          '			parseTalkEvent((UINT *)this->eventFileBuf, *link, (eLANGUAGE)HostTalkEventLanguage(this->eventFileBuf, this->fileSize, this->eventState.language));'),
     ],
