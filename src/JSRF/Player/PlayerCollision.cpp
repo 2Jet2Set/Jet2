@@ -167,7 +167,7 @@ void CPlayer::TakeRailSide() {
 		vDiff(&d, &to, &from);
 	}
 	int angle = ATan(d.x, d.z);
-	this->railSide = AngleDiff(angle, this->angleY) < 0;
+	this->railSide = AngleDiff(angle, this->angles[1]) < 0;
 	if (this->railPath->flags & 1) {
 		this->hasPointRailBonus = TRUE;
 	} else {
@@ -192,7 +192,7 @@ void CPlayer::TakeObjectRailSide() {
 		vDiff(&d, &to, &from);
 	}
 	int angle = ATan(d.x, d.z);
-	this->railSide = AngleDiff(angle, this->angleY) < 0;
+	this->railSide = AngleDiff(angle, this->angles[1]) < 0;
 	if (this->railObjectPath->flags & 1) {
 		this->hasPointRailBonus = TRUE;
 	} else {
@@ -993,16 +993,16 @@ void CPlayer::PushOut(D3DVECTOR * out, CollisionContact * contacts, UINT count, 
 void CPlayer::QueueCylinder() {
 	PushMatrix();
 	TranslateCoord(&this->position.x);
-	RotateX(this->drawAngleX);
-	RotateZ(this->drawAngleZ);
-	RotateY(this->drawAngleY + 0x8000);
+	RotateX(this->drawAngles[0]);
+	RotateZ(this->drawAngles[2]);
+	RotateY(this->drawAngles[1] + 0x8000);
 	g_collisionManager.TransformCylinderCollider(this->colliderCylinder1, this->colliderCylinderTemplate);
 	// others read a part's offset as a 60 Hz frame's move (how hard they are hit), so scale up this tick's move
 	if (g_playerStep != 1.0f) {
 		for (UINT i = 0; i < this->colliderCylinder1->partCnt; i++) {
-			this->colliderCylinder1->parts[i].offset.x /= g_playerStep;
-			this->colliderCylinder1->parts[i].offset.y /= g_playerStep;
-			this->colliderCylinder1->parts[i].offset.z /= g_playerStep;
+			this->colliderCylinder1->parts[i].velocity.x /= g_playerStep;
+			this->colliderCylinder1->parts[i].velocity.y /= g_playerStep;
+			this->colliderCylinder1->parts[i].velocity.z /= g_playerStep;
 		}
 	}
 	g_collisionManager.addColliderCylinderQuery(&this->cylinderQuery);
@@ -1137,9 +1137,9 @@ void CPlayer::PlaceBackTag() {
 		offset[2] = 0.0f;
 		PushIdentityMatrix();
 		TranslateCoord(&this->position.x);
-		RotateX(this->angleX);
-		RotateZ(this->angleZ);
-		RotateY(this->angleY + 0x8000);
+		RotateX(this->angles[0]);
+		RotateZ(this->angles[2]);
+		RotateY(this->angles[1] + 0x8000);
 		g_lpTagManager.RefreshTag(this->backTagId);
 		TransformVertex(&point.x, offset);
 		PopMatrix();
@@ -1175,9 +1175,9 @@ int CPlayer::SprayAnimation(D3DVECTOR * target) {
 	D3DVECTOR local;
 	PushMatrix();
 	TranslateCoord(&this->position.x);
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
-	RotateY(this->angleY + 0x8000);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
+	RotateY(this->angles[1] + 0x8000);
 	InverseMatrix();
 	TransformVertex(&local.x, &target->x);
 	PopMatrix();
@@ -1391,17 +1391,17 @@ void CPlayer::SetupSphereQuery() {
 	if (NetRaceApart()) this->sphereQuery.mask2 &= ~1u;
 	PushMatrix();
 	TranslateCoord(&this->position.x);
-	RotateX(this->drawAngleX);
-	RotateZ(this->drawAngleZ);
-	RotateY(this->drawAngleY);
+	RotateX(this->drawAngles[0]);
+	RotateZ(this->drawAngles[2]);
+	RotateY(this->drawAngles[1]);
 	g_collisionManager.TransformSphereCollider(this->colliderSphere1, this->colliderSphereTemplate);
 	// others read a part's offset as a 60 Hz frame's move (a barrel falls above 0.5, a player is rammed above 0.69),
 	// so scale up this tick's move
 	if (g_playerStep != 1.0f) {
 		for (UINT i = 0; i < this->colliderSphere1->partCnt; i++) {
-			this->colliderSphere1->parts[i].offset.x /= g_playerStep;
-			this->colliderSphere1->parts[i].offset.y /= g_playerStep;
-			this->colliderSphere1->parts[i].offset.z /= g_playerStep;
+			this->colliderSphere1->parts[i].velocity.x /= g_playerStep;
+			this->colliderSphere1->parts[i].velocity.y /= g_playerStep;
+			this->colliderSphere1->parts[i].velocity.z /= g_playerStep;
 		}
 	}
 	g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
@@ -1417,9 +1417,9 @@ int CPlayer::PlayerContactSide(ColliderResult * contact) {
 	D3DVECTOR dir;
 	int result;
 	PushIdentityMatrix();
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
-	RotateY(this->angleY);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
+	RotateY(this->angles[1]);
 	forward[0] = 0.0f;
 	forward[1] = 0.0f;
 	forward[2] = 1.0f;
@@ -1488,7 +1488,7 @@ int CPlayer::PlayerContactSide(ColliderResult * contact) {
 		break;
 	case 3:
 	case 4:
-		if (vDot(&dir, &contact->otherOffset) < 0.0f) {
+		if (vDot(&dir, &contact->otherVelocity) < 0.0f) {
 			switch (contact->selfPart) {
 			case 1:
 				result = 0;
@@ -1540,16 +1540,16 @@ int CPlayer::ContactSide(ColliderResult * contact) {
 	D3DVECTOR dir;
 	int result;
 	PushIdentityMatrix();
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
-	RotateY(this->angleY);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
+	RotateY(this->angles[1]);
 	forward[0] = 0.0f;
 	forward[1] = 0.0f;
 	forward[2] = 1.0f;
 	TransformNormal(&dir.x, forward);
 	PopMatrix();
 	if (vDot(&contact->normal, &dir) >= 0.0f) {
-		if (vDot(&contact->selfOffset, &contact->otherOffset) <= 0.0f) {
+		if (vDot(&contact->selfVelocity, &contact->otherVelocity) <= 0.0f) {
 			switch (contact->selfPart) {
 			case 1:
 			case 2:
@@ -1579,7 +1579,7 @@ int CPlayer::ContactSide(ColliderResult * contact) {
 			this->contactAngle = xyToAngle(contact->normal.x, contact->normal.z);
 		}
 	} else {
-		if (vDot(&contact->selfOffset, &contact->otherOffset) <= 0.0f) {
+		if (vDot(&contact->selfVelocity, &contact->otherVelocity) <= 0.0f) {
 			switch (contact->selfPart) {
 			case 1:
 			case 2:
@@ -1669,7 +1669,7 @@ void CPlayer::QueueLockOn() {
 			dir.y = 0.0f;
 			dir.z = 1.0f;
 			PushIdentityMatrix();
-			RotateY(this->angleY);
+			RotateY(this->angles[1]);
 			TransformNormal(&this->lockOnQuery.segmentEnd.x, &dir.x);
 			PopMatrix();
 			this->lockOnQuery.value = this->cameraActID;
@@ -1703,7 +1703,7 @@ void CPlayer::QueueLockOn() {
 			dir.y = 0.0f;
 			dir.z = 1.0f;
 			PushIdentityMatrix();
-			RotateY(this->angleY);
+			RotateY(this->angles[1]);
 			TransformNormal(&this->lockOnQuery.direction.x, &dir.x);
 			TransformNormal(&this->lockOnQuery.segmentEnd.x, &dir.x);
 			PopMatrix();
@@ -2061,7 +2061,7 @@ BOOL CPlayer::FindRailAhead(D3DVECTOR * point, int * angles, D3DVECTOR * from) {
 	D3DVECTOR segment[2];
 	PushIdentityMatrix();
 	TranslateCoord(&from->x);
-	RotateY(this->angleY);
+	RotateY(this->angles[1]);
 	RotateX(-this->pitch);
 	forward[0] = 0.0f;
 	forward[1] = 0.0f;
@@ -2080,7 +2080,7 @@ BOOL CPlayer::FindRailAhead(D3DVECTOR * point, int * angles, D3DVECTOR * from) {
 	PopMatrix();
 	PushIdentityMatrix();
 	TranslateCoord(&point->x);
-	RotateY(this->angleY);
+	RotateY(this->angles[1]);
 	RotateX(-this->pitch);
 	if (this->speedForwards >= 0.0f) {
 		Translate(0.0f, 0.0f, this->stats->move[this->invincible].stepDistance);
@@ -2321,15 +2321,15 @@ BOOL CPlayer::LandOnGrindSurface() {
 			this->groundObjectId = -1;
 		}
 		this->position = point;
-		this->angleX = this->Pitch(&normal);
-		this->angleZ = this->Roll(&normal);
-		this->downHeading = this->angleY = this->DownHeading(&this->angleX);
-		this->slopeAngle = this->SlopeAngle(this->angleY, &normal);
+		this->angles[0] = this->Pitch(&normal);
+		this->angles[2] = this->Roll(&normal);
+		this->downHeading = this->angles[1] = this->DownHeading(&this->angles[0]);
+		this->slopeAngle = this->SlopeAngle(this->angles[1], &normal);
 		this->slideSlopeAngle = 0;
 		this->angleFromUp = this->AngleFromUp(&normal);
 		if (current != NULL && previous != NULL && moved != NULL) {
 			this->MapBetweenTriangles(&this->triangleMove, current, previous, moved);
-			this->triangleTurn = this->TriangleTurn(current, previous, &this->angleX);
+			this->triangleTurn = this->TriangleTurn(current, previous, &this->angles[0]);
 			SurfaceMove(this, current, previous);
 		} else {
 			this->triangleMove.x = 0.0f;
@@ -2364,9 +2364,9 @@ int CPlayer::MoveAlongLip(D3DVECTOR * out) {
 	this->triangleMove.y = 0.0f;
 	this->triangleMove.z = 0.0f;
 	this->triangleTurn = 0;
-	this->stagePushX = 0;
-	this->stagePushY = 0;
-	this->stagePushZ = 0;
+	this->contactPush.x = 0;
+	this->contactPush.y = 0;
+	this->contactPush.z = 0;
 	if (this->lipOnStage) {
 		points = (this->lipPath)->nodes;
 		count = (this->lipPath)->nodeCnt;
@@ -2911,10 +2911,10 @@ void CPlayer::Spray() {
 }
 
 // Address: 0x0008DF80
-// Takes the deepest stage contact: pushes the player out (stagePushX, never down) and gives the animation, the speed
+// Takes the deepest stage contact: pushes the player out (contactPush, never down) and gives the animation, the speed
 // to keep and the surface. Returns 0 to stop, 1 by default, 9 and 10 for the two climbing kinds.
 BOOL NetGhostNoLift(const CPlayer * player);   // NetGhost.cpp
-int CPlayer::TakePlayerContact(int * side, float * speed, float scale) {
+int CPlayer::TakePlayerContact(int * side, float * hitSpeed, float scale) {
 	D3DVECTOR dir;
 	float depth = 0.0f;
 	float push = 0.0f;
@@ -2929,7 +2929,7 @@ int CPlayer::TakePlayerContact(int * side, float * speed, float scale) {
 					dir = contact->normal;
 					best = contact;
 				}
-				float length = vNorm(&contact->otherOffset);
+				float length = vNorm(&contact->otherVelocity);
 				if (length > push) {
 					push = length;
 				}
@@ -2939,11 +2939,11 @@ int CPlayer::TakePlayerContact(int * side, float * speed, float scale) {
 		if (best != NULL) {
 			// scale is a share of the overlap per 60 Hz frame, so compound it over the ticks
 			scale = PlayerApproach(scale);
-			this->stagePushX = -(dir.x * depth * scale);
-			this->stagePushY = -(dir.y * depth * scale);
-			this->stagePushZ = -(dir.z * depth * scale);
-			if (this->stagePushY < 0.0f || NetGhostNoLift(this)) {
-				this->stagePushY = 0;
+			this->contactPush.x = -(dir.x * depth * scale);
+			this->contactPush.y = -(dir.y * depth * scale);
+			this->contactPush.z = -(dir.z * depth * scale);
+			if (this->contactPush.y < 0.0f || NetGhostNoLift(this)) {
+				this->contactPush.y = 0;
 			}
 		}
 	}
@@ -2957,7 +2957,7 @@ int CPlayer::TakePlayerContact(int * side, float * speed, float scale) {
 			result = 0;
 			break;
 		case 2:
-			*speed = 1.6203704f;
+			*hitSpeed = 1.6203704f;
 			break;
 		case 3:
 			switch (best->selfCondition) {
@@ -2968,12 +2968,12 @@ int CPlayer::TakePlayerContact(int * side, float * speed, float scale) {
 				result = 0;
 				break;
 			case 3:
-				*speed = 1.6203704f;
+				*hitSpeed = 1.6203704f;
 				break;
 			}
 			break;
 		default:
-			*speed = vNorm(&best->otherOffset);
+			*hitSpeed = vNorm(&best->otherVelocity);
 			switch (best->selfCondition) {
 			case 2:
 				result = 0;
@@ -2989,10 +2989,13 @@ int CPlayer::TakePlayerContact(int * side, float * speed, float scale) {
 		this->contactTeam = best->otherTeam;
 	} else {
 		*side = 0;
-		*speed = 0;
+		*hitSpeed = 0;
 	}
 	return result;
 }
+
+// Address: 0x0020DAA0
+D3DVECTOR g_bodyPoint6Offset = { 0.0f, 5.0f, 0.0f };
 
 // Address: 0x0020DAAC
 UINT g_sphereColliderPartIds[12] = { 1, 1, 1, 4, 4, 4, 3, 3, 3, 2, 2, 2 };

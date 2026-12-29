@@ -194,7 +194,7 @@ CTalkEvent::~CTalkEvent() {
 // Address: 0x0006CF80
 // Takes the line data and camera animations from the loaded file
 void CTalkEvent::LoadEventFile() {
-	TalkEventNode * file = (TalkEventNode *)FileGet((eFILETYPE)8, this->eventId, 0, 0);
+	TalkEventNode * file = (TalkEventNode *)FileGet(eFILETYPE_TALKEVENT, this->eventId, 0, 0);
 	this->file = file;
 	this->count = file->lineCounts[file->language];
 	if (this->count != 0) {
@@ -420,7 +420,7 @@ void CTalkEvent::Exec0Default() {
 	}
 	switch (this->state) {
 	case 0:
-		if (FileCheck((eFILETYPE)8, this->eventId)) {
+		if (FileCheck(eFILETYPE_TALKEVENT, this->eventId)) {
 			this->LoadEventFile();
 			this->state++;
 		}

@@ -1,27 +1,15 @@
 """Fixes for 32-bit pointer members (tools/x64rewrite.py), by file. Each old line must match exactly once."""
 
 FIXES = {
-    'JSRF/Actor/CHeli.cpp': [
-        ('\tEnemyModel * * models = this->models;',
-         '\tEnemyModel * __ptr32 * models = this->models;'),
-    ],
     'JSRF/Actor/CMissionObject.cpp': [
         ('\t\tMissionObjectNode ** link = &g_missionPlayer->lists[this->kind];',
          '\t\tMissionObjectNode * __ptr32 * link = &g_missionPlayer->lists[this->kind];'),
-    ],
-    'JSRF/Actor/CArmKaijin.cpp': [
-    ],
-    'JSRF/Actor/SquadEnemyMotion.cpp': [
-        ('\t\tMotion ** entry = this->file->entries;',
-         '\t\tMotion * __ptr32 * entry = this->file->entries;'),
     ],
     'JSRF/Actor/ArmKaijinStates.cpp': [
         ('\t\tMotion * * table = this->animations;',
          '\t\tMotion * __ptr32 * table = this->animations;'),
         ('\t\tMotion * * entry = table;',
          '\t\tMotion * __ptr32 * entry = table;'),
-    ],
-    'JSRF/Core/CLastStage.cpp': [
     ],
     # markTex in JSRF/Graffiti/GraffitiMenuPictures.cpp is in x64/wide.py
     'JSRF/Actor/CHomingTrail.cpp': [
@@ -49,8 +37,8 @@ FIXES = {
          '\t\tthis->stageObjPending->boxParts = (void * __ptr32 *)operator new(section->count << 2);'),
         ('\t\tthis->stageObjPending->models = (CModel **)operator new(section->count << 2);',
          '\t\tthis->stageObjPending->models = (CModel * __ptr32 *)operator new(section->count << 2);'),
-        ('\t\tthis->stageObjPending->partTextures = (void **)operator new(section->count << 2);',
-         '\t\tthis->stageObjPending->partTextures = (void * __ptr32 *)operator new(section->count << 2);'),
+        ('\t\tthis->stageObjPending->partTextures = (UINT **)operator new(section->count << 2);',
+         '\t\tthis->stageObjPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);'),
     ],
     'JSRF/Effect/RibbonTrail.cpp': [
         ('\tTrailEntry * * slot = &this->live[index];',
@@ -79,10 +67,10 @@ FIXES = {
          '\t\tSCacheTable * fbuf = this->dmCacheTableBuffer;\n\t\tfbuf->paths = (char * __ptr32 *)((int)fbuf->paths + (int)fbuf);'),
         ('\t\treader.cur->tracks = (void **)operator new(section->count * 4);',
          '\t\treader.cur->tracks = (void * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->partTextures1 = (void **)operator new(section->count * 4);',
-         '\t\treader.cur->partTextures1 = (void * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->partTextures2 = (void **)operator new(section->count * 4);',
-         '\t\treader.cur->partTextures2 = (void * __ptr32 *)operator new(section->count * 4);'),
+        ('\t\treader.cur->partTextures1 = (UINT **)operator new(section->count * 4);',
+         '\t\treader.cur->partTextures1 = (UINT * __ptr32 *)operator new(section->count * 4);'),
+        ('\t\treader.cur->partTextures2 = (UINT **)operator new(section->count * 4);',
+         '\t\treader.cur->partTextures2 = (UINT * __ptr32 *)operator new(section->count * 4);'),
         ('\t\treader.cur->colliders = (CollisionTreeNode **)operator new(section->count * 4);',
          '\t\treader.cur->colliders = (CollisionTreeNode * __ptr32 *)operator new(section->count * 4);'),
         ('\t\treader.cur->tags = (TagData **)operator new(section->count * 4);',
@@ -173,8 +161,8 @@ FIXES = {
          '\t\trecord->models = (CModel * __ptr32 *)operator new(count << 2);'),
     ],
     'JSRF/Files/FontGarageFiles.cpp': [
-        ('\t\treader.cur->partTextures = (void **)operator new(section->count * 4);',
-         '\t\treader.cur->partTextures = (void * __ptr32 *)operator new(section->count * 4);'),
+        ('\t\treader.cur->partTextures = (UINT **)operator new(section->count * 4);',
+         '\t\treader.cur->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);'),
         ('\t\treader.cur->animations = (Motion **)operator new(section->count * 4);',
          '\t\treader.cur->animations = (Motion * __ptr32 *)operator new(section->count * 4);'),
         ('\t\treader.cur->tables = (void **)operator new(section->count * 4);',
@@ -183,16 +171,16 @@ FIXES = {
          '\t\treader.cur->models = (CModel * __ptr32 *)operator new(section->count * 4);'),
     ],
     'JSRF/Files/IconAndSprNormLoaders.cpp': [
-        ('\t\tthis->sprNormPending->partTextures = (void **)operator new(section->count << 2);',
-         '\t\tthis->sprNormPending->partTextures = (void * __ptr32 *)operator new(section->count << 2);'),
+        ('\t\tthis->sprNormPending->partTextures = (UINT **)operator new(section->count << 2);',
+         '\t\tthis->sprNormPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);'),
         ('\t\tthis->sprNormPending->motions = (Motion **)operator new(section->count << 2);',
          '\t\tthis->sprNormPending->motions = (Motion * __ptr32 *)operator new(section->count << 2);'),
         ('\t\tthis->sprNormPending->models = (CModel **)operator new(section->count << 2);',
          '\t\tthis->sprNormPending->models = (CModel * __ptr32 *)operator new(section->count << 2);'),
     ],
     'JSRF/Files/MapStageLoaders.cpp': [
-        ('\t\tthis->mapPending->partTextures = (void **)operator new(section->count * 4);',
-         '\t\tthis->mapPending->partTextures = (void * __ptr32 *)operator new(section->count * 4);'),
+        ('\t\tthis->mapPending->partTextures = (UINT **)operator new(section->count * 4);',
+         '\t\tthis->mapPending->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);'),
         ('\t\tthis->mapPending->motions = (Motion **)operator new(section->count * 4);',
          '\t\tthis->mapPending->motions = (Motion * __ptr32 *)operator new(section->count * 4);'),
         ('\t\tthis->mapPending->tables = (void **)operator new(section->count * 4);',
@@ -211,14 +199,14 @@ FIXES = {
          '\t\t\t\t\trec->variantAnimations = (Motion * __ptr32 *)operator new(rec->variantAnimationCount * 4);'),
     ],
     'JSRF/Files/PlayerFileLoaders.cpp': [
-        ('\t\t\tcase 0:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tvoid ** out;',
-         '\t\t\tcase 0:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tvoid * __ptr32 * out;'),
-        ('\t\t\tcase 2:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tvoid ** out;',
-         '\t\t\tcase 2:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tvoid * __ptr32 * out;'),
-        ('\t\t\tcase 4:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tvoid ** out;',
-         '\t\t\tcase 4:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tvoid * __ptr32 * out;'),
-        ('\t\t\tcase 6:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tvoid ** out;',
-         '\t\t\tcase 6:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tvoid * __ptr32 * out;'),
+        ('\t\t\tcase 0:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT ** out;',
+         '\t\t\tcase 0:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT * __ptr32 * out;'),
+        ('\t\t\tcase 2:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT ** out;',
+         '\t\t\tcase 2:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT * __ptr32 * out;'),
+        ('\t\t\tcase 4:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT ** out;',
+         '\t\t\tcase 4:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT * __ptr32 * out;'),
+        ('\t\t\tcase 6:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT ** out;',
+         '\t\t\tcase 6:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT * __ptr32 * out;'),
     ],
     'JSRF/Files/TalkEventFiles.cpp': [
         ('BOOL FileManager::checkTalkEvent(UINT id) {\n\tTalkEventNode ** link = &this->talkEvents;',
@@ -237,14 +225,6 @@ FIXES = {
          '\tTalkEventNode * __ptr32 * head = &this->talkEvents;'),
         ('\tTalkEventNode ** link = head;',
          '\tTalkEventNode * __ptr32 * link = head;'),
-    ],
-    'JSRF/Files/TitleFiles.cpp': [
-        ('\t\t\t\tthis->titlePartTextures = (void **)operator new(this->titlePartTexturesCount * 4);',
-         '\t\t\t\tthis->titlePartTextures = (void * __ptr32 *)operator new(this->titlePartTexturesCount * 4);'),
-        ('\t\tthis->titleModels = (CModel **)operator new(this->titleModelCount * 4);',
-         '\t\tthis->titleModels = (CModel * __ptr32 *)operator new(this->titleModelCount * 4);'),
-        ('\t\t\t\tthis->titleMotions = (Motion **)operator new(this->titleMotionCount * 4);',
-         '\t\t\t\tthis->titleMotions = (Motion * __ptr32 *)operator new(this->titleMotionCount * 4);'),
     ],
     'JSRF/Menu/CharacterPortraits.cpp': [
         ('\t\t\tCModel ** portrait = &this->portraits[i];',

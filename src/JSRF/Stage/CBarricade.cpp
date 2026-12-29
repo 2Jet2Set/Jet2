@@ -24,7 +24,7 @@ CBarricade::CBarricade(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Placem
 	this->position = placement->position;
 	this->angles = placement->angles;
 	this->counter = 0;
-	BarricadeFile * file = (BarricadeFile *)FileGet(eFILETYPE_ENEMY, eENEMY_BARRICADE, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_BARRICADE, 0, 0);
 	this->model = file->models[0];
 	this->animation = file->animations[0];
 	this->frame = 0.0f;

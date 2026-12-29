@@ -345,14 +345,14 @@ void CTrain::Draw(unsigned phase) {
 	if (phase == 0) {
 		float scale = this->tagFractions[0] + this->tagFractions[0];
 		if (!(this->owner->flags & 0x2000)) {
-			this->model2->tagFraction = scale;
-			this->model2->tagOffsets[0] = this->tagOffsets[0];
-			this->model2->secondTagFraction = this->tagFractions[1] + this->tagFractions[1];
-			this->model2->tagOffsets[1] = this->tagOffsets[1];
-			this->model2->tagOffset = this->tagFractions[2] + this->tagFractions[2];
-			this->model2->tagOffsets[2] = this->tagOffsets[2];
-			this->model2->fourthTagFraction = this->tagFractions[3] + this->tagFractions[3];
-			this->model2->tagOffsets[3] = this->tagOffsets[3];
+			this->model2->paintAmount[0] = scale;
+			this->model2->paintOffset[0] = this->tagOffsets[0];
+			this->model2->paintAmount[1] = this->tagFractions[1] + this->tagFractions[1];
+			this->model2->paintOffset[1] = this->tagOffsets[1];
+			this->model2->paintAmount[2] = this->tagFractions[2] + this->tagFractions[2];
+			this->model2->paintOffset[2] = this->tagOffsets[2];
+			this->model2->paintAmount[3] = this->tagFractions[3] + this->tagFractions[3];
+			this->model2->paintOffset[3] = this->tagOffsets[3];
 			this->model->Draw(this->pose, 0.0f);
 			this->model2->Draw(this->pose2, 0.0f);
 			PushMatrix();
@@ -370,16 +370,16 @@ void CTrain::Draw(unsigned phase) {
 			PopMatrix();
 			return;
 		}
-		this->wreckModel->tagFraction = scale;
-		this->wreckModel->tagOffsets[0] = this->tagOffsets[0];
-		this->wreckModel->secondTagFraction = this->tagFractions[1] + this->tagFractions[1];
-		this->wreckModel->tagOffsets[1] = this->tagOffsets[1];
-		this->wreckModel->tagOffset = this->tagFractions[2] + this->tagFractions[2];
-		this->wreckModel->tagOffsets[2] = this->tagOffsets[2];
-		this->wreckModel->fourthTagFraction = this->tagFractions[3] + this->tagFractions[3];
-		this->wreckModel->tagOffsets[3] = this->tagOffsets[3];
-		this->model->Draw(this->animations->entries[0x14], 0.0f);
-		this->wreckModel->Draw(this->animations->entries[0x15], 0.0f);
+		this->wreckModel->paintAmount[0] = scale;
+		this->wreckModel->paintOffset[0] = this->tagOffsets[0];
+		this->wreckModel->paintAmount[1] = this->tagFractions[1] + this->tagFractions[1];
+		this->wreckModel->paintOffset[1] = this->tagOffsets[1];
+		this->wreckModel->paintAmount[2] = this->tagFractions[2] + this->tagFractions[2];
+		this->wreckModel->paintOffset[2] = this->tagOffsets[2];
+		this->wreckModel->paintAmount[3] = this->tagFractions[3] + this->tagFractions[3];
+		this->wreckModel->paintOffset[3] = this->tagOffsets[3];
+		this->model->Draw(this->animations[0x14], 0.0f);
+		this->wreckModel->Draw(this->animations[0x15], 0.0f);
 	}
 }
 
@@ -389,36 +389,36 @@ void CTrain::DrawFreezeCam(unsigned phase) {
 	if (phase == 0) {
 		float scale = this->tagFractions[0] + this->tagFractions[0];
 		if (!(this->owner->flags & 0x2000)) {
-			this->model2->tagFraction = scale;
-			this->model2->tagOffsets[0] = this->tagOffsets[0];
-			this->model2->secondTagFraction = this->tagFractions[1] + this->tagFractions[1];
-			this->model2->tagOffsets[1] = this->tagOffsets[1];
-			this->model2->tagOffset = this->tagFractions[2] + this->tagFractions[2];
-			this->model2->tagOffsets[2] = this->tagOffsets[2];
-			this->model2->fourthTagFraction = this->tagFractions[3] + this->tagFractions[3];
-			this->model2->tagOffsets[3] = this->tagOffsets[3];
+			this->model2->paintAmount[0] = scale;
+			this->model2->paintOffset[0] = this->tagOffsets[0];
+			this->model2->paintAmount[1] = this->tagFractions[1] + this->tagFractions[1];
+			this->model2->paintOffset[1] = this->tagOffsets[1];
+			this->model2->paintAmount[2] = this->tagFractions[2] + this->tagFractions[2];
+			this->model2->paintOffset[2] = this->tagOffsets[2];
+			this->model2->paintAmount[3] = this->tagFractions[3] + this->tagFractions[3];
+			this->model2->paintOffset[3] = this->tagOffsets[3];
 			this->model->Draw(this->pose, 0.0f);
 			this->model2->Draw(0, 0);
 			return;
 		}
-		this->wreckModel->tagFraction = scale;
-		this->wreckModel->tagOffsets[0] = this->tagOffsets[0];
-		this->wreckModel->secondTagFraction = this->tagFractions[1] + this->tagFractions[1];
-		this->wreckModel->tagOffsets[1] = this->tagOffsets[1];
-		this->wreckModel->tagOffset = this->tagFractions[2] + this->tagFractions[2];
-		this->wreckModel->tagOffsets[2] = this->tagOffsets[2];
-		this->wreckModel->fourthTagFraction = this->tagFractions[3] + this->tagFractions[3];
-		this->wreckModel->tagOffsets[3] = this->tagOffsets[3];
-		this->model->Draw(this->animations->entries[0x14], 0.0f);
-		this->wreckModel->Draw(this->animations->entries[0x15], 0.0f);
+		this->wreckModel->paintAmount[0] = scale;
+		this->wreckModel->paintOffset[0] = this->tagOffsets[0];
+		this->wreckModel->paintAmount[1] = this->tagFractions[1] + this->tagFractions[1];
+		this->wreckModel->paintOffset[1] = this->tagOffsets[1];
+		this->wreckModel->paintAmount[2] = this->tagFractions[2] + this->tagFractions[2];
+		this->wreckModel->paintOffset[2] = this->tagOffsets[2];
+		this->wreckModel->paintAmount[3] = this->tagFractions[3] + this->tagFractions[3];
+		this->wreckModel->paintOffset[3] = this->tagOffsets[3];
+		this->model->Draw(this->animations[0x14], 0.0f);
+		this->wreckModel->Draw(this->animations[0x15], 0.0f);
 	}
 }
 
 // Address: 0x000F12E0
 // Poses both models with their base animations, then adds every clip that's playing
 void CTrain::PoseModels() {
-	PoseTreeAtTime(this->model->meshes, this->pose, 0, this->animations->entries[0], this->baseFrame);
-	PoseTreeAtTime(this->model2->meshes, this->pose2, 0, this->animations->entries[1], this->baseFrame);
+	PoseTreeAtTime(this->model->meshes, this->pose, 0, this->animations[0], this->baseFrame);
+	PoseTreeAtTime(this->model2->meshes, this->pose2, 0, this->animations[1], this->baseFrame);
 	for (int i = 0; i < 4; i++) {
 		if (this->clips[i] != NULL) {
 			PoseTreeOverlaid(this->model->meshes, this->pose, 0, this->pose, 0, this->clips[i], this->frames[i]);
@@ -520,7 +520,7 @@ void CTrain::EaseSpeed() {
 			this->owner->speed = limit;
 		}
 	}
-	AdvanceMotionFrame(this->animations->entries[0], &this->baseFrame, this->owner->speed * 0.36f * g_step, FALSE);
+	AdvanceMotionFrame(this->animations[0], &this->baseFrame, this->owner->speed * 0.36f * g_step, FALSE);
 }
 
 // Address: 0x000F16C0
@@ -528,7 +528,7 @@ void CTrain::EaseSpeed() {
 // and poses the collision
 void CTrain::UpdateWreck() {
 	PushMatrix();
-	this->model->Animate(this->animations->entries[0x14], 0.0f);
+	this->model->Animate(this->animations[0x14], 0.0f);
 	this->model->LoadMeshMatrix(0);
 	PushMatrix();
 	TranslateZ(-250.0f);
@@ -560,27 +560,27 @@ void CTrain::UpdateWreck() {
 		}
 	}
 	PopMatrix();
-	g_collisionManager.MoveObjectCollision(this->entry.collision, this->animations->entries[0x14], 0.0f);
+	g_collisionManager.MoveObjectCollision(this->entry.collision, this->animations[0x14], 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
 }
 
 // Address: 0x000F1820
 CTrain::CTrain(CMissionObject * owner) {
-	TrainFile * file = (TrainFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
 	memset(this->sparkEffects, 0, 3 * sizeof(int));
 	this->sparkEffects[3] = -1;
 	memset(this->trailEffects, 0, sizeof(this->trailEffects));
 	memset(this->tagEffects, 0, sizeof(this->tagEffects));
 	this->trailStopped = 0;
 	this->model = file->models[0];
-	this->model2 = file->models[1];
-	this->wreckModel = file->models[4];
+	this->model2 = (CPaintModel *)file->models[1];
+	this->wreckModel = (CPaintModel *)file->models[4];
 	this->animations = file->animations;
 	memset(this->clips, 0, sizeof(this->clips));
 	memset(this->gunClips, 0, sizeof(this->gunClips));
 	memset(this->secondGunClips, 0, sizeof(this->secondGunClips));
-	this->pose = NewAnimation(this->animations->entries[0], 1);
-	this->pose2 = NewAnimation(this->animations->entries[0], 1);
+	this->pose = NewAnimation(this->animations[0], 1);
+	this->pose2 = NewAnimation(this->animations[0], 1);
 	this->baseFrame = 200.0f;
 	memset(this->frames, 0, sizeof(this->frames));
 	memset(this->gunFrames, 0, sizeof(this->gunFrames));
@@ -594,7 +594,7 @@ CTrain::CTrain(CMissionObject * owner) {
 		this->queries[i + 2].mask2 = 0x400;
 		this->queries[i + 2].results = NULL;
 	}
-	this->entry.collision = g_collisionManager.MakeObject(*file->collisions, owner->m_ActID);
+	this->entry.collision = g_collisionManager.MakeObject(file->collisions[0], owner->m_ActID);
 	this->tags[0] = g_lpTagManager.AddTag(&g_leftTag, -1, -1, TRUE, 2.5f, 2, owner->m_ActID, -1);
 	this->tags[1] = g_lpTagManager.AddTag(&g_rightTag, -1, -1, TRUE, 2.5f, 2, owner->m_ActID, -1);
 	this->tags[2] = g_lpTagManager.AddTag(&g_leftTag2, -1, -1, TRUE, 2.5f, 2, owner->m_ActID, -1);

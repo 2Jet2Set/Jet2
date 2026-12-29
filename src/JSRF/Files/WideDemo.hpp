@@ -25,9 +25,7 @@ struct PlayerRecordDisc {
 	UINT   startFlags;        // 0x04
 	float  startSpeed;        // 0x08
 	float  startPos[3];       // 0x0C
-	UINT   startAngleX;       // 0x18
-	UINT   startAngleY;   // 0x1C
-	UINT   startAngleZ;       // 0x20
+	int    startAngles[3];    // 0x18
 	UINT   movementState;     // 0x24
 	UINT   recordOffset;      // 0x28
 	UINT   inputRecord;       // 0x2C, offset from the start of the record

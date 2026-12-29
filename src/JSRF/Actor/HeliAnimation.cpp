@@ -10,14 +10,14 @@ void CHeli::PlayAnimation() {
 	if (!(this->owner->flags & 0x100)) {
 		float * frame = &this->restFrame;
 		if (this->pointAnimation == NULL) {
-			PoseTreeAtTime(this->models[0]->meshes, this->blend, 0, this->animations->rest, *frame);
+			PoseTreeAtTime(this->models[0]->meshes, this->blend, 0, this->animations[0], *frame);
 		} else {
-			PoseTreeOverlaid(this->models[0]->meshes, this->blend, 0, this->pointAnimation, this->animationFrame, this->animations->rest, *frame);
+			PoseTreeOverlaid(this->models[0]->meshes, this->blend, 0, this->pointAnimation, this->animationFrame, this->animations[0], *frame);
 		}
-		AdvanceMotionFrame(this->animations->rest, frame, 0.5f * g_step, FALSE);
+		AdvanceMotionFrame(this->animations[0], frame, 0.5f * g_step, FALSE);
 		if (this->owner->flags & 0x2000000) {
-			PoseTreeOverlaid(this->models[0]->meshes, this->blend, 0, this->blend, 0, this->animations->fireAnim, this->fireFrame);
-			AdvanceMotionFrame(this->animations->fireAnim, &this->fireFrame, 0.5f * g_step, FALSE);
+			PoseTreeOverlaid(this->models[0]->meshes, this->blend, 0, this->blend, 0, this->animations[1], this->fireFrame);
+			AdvanceMotionFrame(this->animations[1], &this->fireFrame, 0.5f * g_step, FALSE);
 		}
 		int hold = this->gunPitch;
 		if (hold > 0) {
@@ -25,7 +25,7 @@ void CHeli::PlayAnimation() {
 			if (pitchFrame > 1.0f) {
 				pitchFrame = 1.0f;
 			}
-			PoseTreeOverlaid(this->models[0]->meshes, this->blend, 0, this->blend, 0, this->animations->gunPitchAnim, pitchFrame);
+			PoseTreeOverlaid(this->models[0]->meshes, this->blend, 0, this->blend, 0, this->animations[2], pitchFrame);
 		}
 	}
 }

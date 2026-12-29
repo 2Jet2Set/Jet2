@@ -20,9 +20,9 @@ inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 
 #define EASE_OUT(t) (1.0f - (1.0f - (t)) * (1.0f - (t)))
 
-extern __declspec(align(8)) ScreenQuadVertex g_boostBlendVertices[4];
-extern ScreenQuadVertex g_fadeOverlayVertices[3];
-#define g_fadeOverlayQuad (g_fadeOverlayVertices + 1)
+
+extern ScreenVertex g_boostBlendVertices[4];
+extern __declspec(align(32)) ScreenVertex g_fadeOverlayQuad[2];
 extern float g_boostBumpMatrix[];
 
 extern BOOL  g_lighting;
@@ -452,9 +452,9 @@ void PlayerCamera::PlaceBehindPlayer(D3DVECTOR * eye, D3DVECTOR * target) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->angleX);
-	RotateZ(player->angleZ);
-	RotateY(player->angleY);
+	RotateX(player->angles[0]);
+	RotateZ(player->angles[2]);
+	RotateY(player->angles[1]);
 	PushMatrix();
 	Translate(0.0f, 14.0f, 0.0f);
 	TransformVertex(&target->x, NULL);
@@ -641,7 +641,7 @@ static float FreeLookMove(PlayerCamera * camera, const D3DVECTOR * centre, int b
 // For the chase camera, which only trails the player. Returns the tilt.
 static int FreeLookTurn(PlayerCamera * camera, const D3DVECTOR * centre) {
 	int pitch;
-	FreeLookMove(camera, centre, ((CPlayer *)camera->getParentAction())->angleY + 0x8000, &pitch);
+	FreeLookMove(camera, centre, ((CPlayer *)camera->getParentAction())->angles[1] + 0x8000, &pitch);
 	return pitch;
 }
 
@@ -698,8 +698,8 @@ void PlayerCamera::ChaseCameraKeepDistance(D3DVECTOR * eye, D3DVECTOR * target) 
 	offset.z = 0.0f;
 	PushMatrix();
 	Translate(player->position.x, baseY, player->position.z);
-	RotateX(player->angleX);
-	RotateZ(player->angleZ);
+	RotateX(player->angles[0]);
+	RotateZ(player->angles[2]);
 	TransformVertex(&out.x, &offset.x);
 	PopMatrix();
 	eye->x = newEye.x;
@@ -715,8 +715,8 @@ void PlayerCamera::ChaseCameraKeepDistance(D3DVECTOR * eye, D3DVECTOR * target) 
 	offset.z = 0.0f;
 	PushMatrix();
 	Translate(player->position.x, baseY, player->position.z);
-	RotateX(player->angleX);
-	RotateZ(player->angleZ);
+	RotateX(player->angles[0]);
+	RotateZ(player->angles[2]);
 	TransformVertex(&out.x, &offset.x);
 	PopMatrix();
 	target->x = newTarget.x;
@@ -762,9 +762,9 @@ void PlayerCamera::GrindCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 			angle = TurnAngle(angle, to, (int)(0x222 * CameraLead() * pull));
 		}
 	} else {
-		RotateX(player->angleX);
-		RotateZ(player->angleZ);
-		RotateY(player->angleY + 0x8000);
+		RotateX(player->angles[0]);
+		RotateZ(player->angles[2]);
+		RotateY(player->angles[1] + 0x8000);
 		TransformVertex(&behind.x, &g_grindEyeOffset.x);
 		TransformVertex(&target->x, &g_playerTargetOffset.x);
 		pull = FreeLookBehind(this, target, ATan(behind.x - target->x, behind.z - target->z), &pitch);
@@ -802,9 +802,9 @@ void PlayerCamera::WallrideCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	D3DVECTOR behind;
 	PushMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->angleX);
-	RotateZ(player->angleZ);
-	RotateY(player->angleY + 0x8000);
+	RotateX(player->angles[0]);
+	RotateZ(player->angles[2]);
+	RotateY(player->angles[1] + 0x8000);
 	TransformVertex(&behind.x, &offset.x);
 	TransformVertex(&target->x, &g_playerTargetOffset.x);
 	PopMatrix();
@@ -846,9 +846,9 @@ void PlayerCamera::ExecCutscene() {
 	CameraBlock out;
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->drawAngleX);
-	RotateZ(player->drawAngleZ);
-	RotateY(player->drawAngleY + 0x8000);
+	RotateX(player->drawAngles[0]);
+	RotateZ(player->drawAngles[2]);
+	RotateY(player->drawAngles[1] + 0x8000);
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
@@ -857,16 +857,16 @@ void PlayerCamera::ExecCutscene() {
 	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
-	void * file = player->cameraAnimations[this->animationIndex + 2];
+	CameraAnim * file = player->cameraAnimations[this->animationIndex + 2];
 	if (file != NULL) {
 		// At 60 Hz the animation shows whole keys (1.2 keys a frame, rounded down). Above that it's interpolated,
 		// except over cuts (SampleCameraAnimSmooth, CEventCamera.cpp).
 		if (g_tickStep == 1.0f) {
-			SampleCameraAnim(&in, (CameraAnim *)file, (float)floor(this->animationFrame), &out);
+			SampleCameraAnim(&in, file, (float)floor(this->animationFrame), &out);
 		} else {
 			SampleCameraAnimSmooth(&in, (CameraAnim *)file, this->animationFrame, &out);
 		}
-		if (AdvanceFrame((CameraAnim *)file, &this->animationFrame, 1.2f * g_tickStep, 1)) {
+		if (AdvanceFrame(file, &this->animationFrame, 1.2f * g_tickStep, 1)) {
 			player->cameraMode = CAMMODE_DEFAULT;
 		}
 	} else {
@@ -892,9 +892,9 @@ void PlayerCamera::ExecVictory() {
 	CameraBlock out;
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->drawAngleX);
-	RotateZ(player->drawAngleZ);
-	RotateY(player->drawAngleY + 0x8000);
+	RotateX(player->drawAngles[0]);
+	RotateZ(player->drawAngles[2]);
+	RotateY(player->drawAngles[1] + 0x8000);
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
@@ -903,10 +903,10 @@ void PlayerCamera::ExecVictory() {
 	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
-	void * file = player->cameraAnimations[0];
+	CameraAnim * file = player->cameraAnimations[0];
 	if (file != NULL) {
-		SampleCameraAnim(&in, (CameraAnim *)file, this->animationFrame, &out);
-		AdvanceFrame((CameraAnim *)file, &this->animationFrame, 1.0f * g_tickStep, 1);
+		SampleCameraAnim(&in, file, this->animationFrame, &out);
+		AdvanceFrame(file, &this->animationFrame, 1.0f * g_tickStep, 1);
 	} else {
 		out = in;
 		player->cameraMode = CAMMODE_DEFAULT;
@@ -930,9 +930,9 @@ void PlayerCamera::ExecGameOver() {
 	CameraBlock out;
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->drawAngleX);
-	RotateZ(player->drawAngleZ);
-	RotateY(player->drawAngleY + 0x8000);
+	RotateX(player->drawAngles[0]);
+	RotateZ(player->drawAngles[2]);
+	RotateY(player->drawAngles[1] + 0x8000);
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
@@ -941,10 +941,10 @@ void PlayerCamera::ExecGameOver() {
 	in.target.z = 1.0f;
 	in.roll    = 0x3555;
 	in.fov    = 0;
-	void * file = player->cameraAnimations[1];
+	CameraAnim * file = player->cameraAnimations[1];
 	if (file != NULL) {
-		SampleCameraAnim(&in, (CameraAnim *)file, this->animationFrame, &out);
-		AdvanceFrame((CameraAnim *)file, &this->animationFrame, 1.0f * g_tickStep, 1);
+		SampleCameraAnim(&in, file, this->animationFrame, &out);
+		AdvanceFrame(file, &this->animationFrame, 1.0f * g_tickStep, 1);
 	} else {
 		out = in;
 		player->cameraMode = CAMMODE_DEFAULT;
@@ -970,8 +970,8 @@ void PlayerCamera::EnterHalfpipeAir() {
 	D3DVECTOR to;
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->angleX);
-	RotateZ(player->angleZ);
+	RotateX(player->angles[0]);
+	RotateZ(player->angles[2]);
 	RotateY(player->halfpipeAirYaws[1] + 0x8000);
 	TransformVertex(&p.x, &g_halfpipeAirEyeOffset.x);
 	PopMatrix();
@@ -1000,8 +1000,8 @@ void PlayerCamera::UpdateHalfpipeAir() {
 	float height = (this->halfpipeAirHeightTo - this->halfpipeAirHeightFrom) * tHeight + this->halfpipeAirHeightFrom;
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->angleX);
-	RotateZ(player->angleZ);
+	RotateX(player->angles[0]);
+	RotateZ(player->angles[2]);
 	TransformVertex(&this->finalTarget.x, &g_halfpipeAirTargetOffset.x);
 	PopMatrix();
 	D3DVECTOR base;
@@ -1196,9 +1196,9 @@ void PlayerCamera::EnterFirstPerson() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->angleX);
-	RotateZ(player->angleZ);
-	RotateY(player->angleY);
+	RotateX(player->angles[0]);
+	RotateZ(player->angles[2]);
+	RotateY(player->angles[1]);
 	Translate(0.0f, 14.0f, 0.0f);
 	TransformVertex(&this->finalTarget.x, NULL);
 	PopMatrix();
@@ -1326,16 +1326,15 @@ void PlayerCamera::SetFade(UINT colour, float step) {
 
 // Address: 0x000A4CF0
 // Clamps the four channels to 0..1 and packs them as A8R8G8B8
-DWORD PlayerCamera::PackColour(D3DVECTOR4 * v) {
-	float * c = (float *)v;
+DWORD PlayerCamera::PackColour(float * colour) {
 	for (UINT i = 0; i < 4; i++) {
-		c[i] = fmin(c[i], 1.0f);
-		c[i] = fmax(c[i], 0.0f);
+		colour[i] = fmin(colour[i], 1.0f);
+		colour[i] = fmax(colour[i], 0.0f);
 	}
-	DWORD packed = (int)(v->x * 255.0f);
-	packed = (packed << 8) | (int)(v->y * 255.0f);
-	packed = (packed << 8) | (int)(v->z * 255.0f);
-	packed = (packed << 8) | (int)(v->w * 255.0f);
+	DWORD packed = (int)(colour[0] * 255.0f);
+	packed = (packed << 8) | (int)(colour[1] * 255.0f);
+	packed = (packed << 8) | (int)(colour[2] * 255.0f);
+	packed = (packed << 8) | (int)(colour[3] * 255.0f);
 	return packed;
 }
 
@@ -1396,7 +1395,7 @@ BoostQuadVertex g_boostQuadVertices[4] = {
 };
 
 // Address: 0x002154C8
-ScreenQuadVertex g_boostBlendVertices[4] = {
+ScreenVertex g_boostBlendVertices[4] = {
 	{ 0.0f, 0.0f, 0xFFFFFFFF, 0.0f, 0.0f, 64.0f },
 	{ 640.0f, 0.0f, 0xFFFFFFFF, 0.0f, 512.0f, 64.0f },
 	{ 0.0f, 480.0f, 0xFFFFFFFF, 0.0f, 0.0f, 448.0f },
@@ -1473,10 +1472,8 @@ D3DRECT g_viewportsByPlayerCount[5][4] = {
 	{ { 0, 0, 320, 240 }, { 320, 0, 640, 240 }, { 0, 240, 320, 480 }, { 320, 240, 640, 480 } }
 };
 
-// Address: 0x00215728
-// Row 0 is unused. The quad is the next two rows.
-ScreenQuadVertex g_fadeOverlayVertices[3] = {
-	{ 0.0f, 0.0f, 0, 0.0f, 0.0f, 0.0f },
+// Address: 0x00215740
+__declspec(align(32)) ScreenVertex g_fadeOverlayQuad[2] = {
 	{ 0.0f, 0.0f, 0xFFFFFFFF, 0.0f, 0.0f, 0.0f },
 	{ 640.0f, 480.0f, 0xFFFFFFFF, 0.0f, 1.0f, 1.0f }
 };

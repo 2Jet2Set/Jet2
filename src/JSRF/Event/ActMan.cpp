@@ -1235,3 +1235,22 @@ int CActMan::RunMainLoop() {
 		}
 	} else return -1;
 }
+
+// Address: 0x001EB880
+// Layout: stand-in (the flags written as numbers cast to eACTFLAG where the enumerators would stand)
+SDrawFuncArgs drawFuncArgs[14] = {
+	{ (eACTFLAG)4, 0, -1 },
+	{ (eACTFLAG)8, 1, -1 },
+	{ (eACTFLAG)0x10, 2, 3 },
+	{ (eACTFLAG)0x20, 4, -1 },
+	{ (eACTFLAG)0x4000, 0xf, 0x10 },
+	{ (eACTFLAG)0x40, 5, -1 },
+	{ (eACTFLAG)0x80, 6, -1 },
+	{ (eACTFLAG)0x100, 7, 8 },
+	{ (eACTFLAG)0x200, 9, -1 },
+	{ (eACTFLAG)0x8000, 0x11, 0x12 },
+	{ (eACTFLAG)0x400, 0xa, -1 },
+	{ (eACTFLAG)0x800, 0xb, -1 },
+	{ (eACTFLAG)0x1000, 0xc, 0xd },
+	{ (eACTFLAG)0x2000, 0xe, -1 }
+};

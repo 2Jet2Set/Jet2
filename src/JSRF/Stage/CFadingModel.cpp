@@ -9,29 +9,12 @@
 
 struct SegmentHits;
 
-// The fading models' enemy file: models at 0x00, animations at 0x18
-struct FadingModelFile {
-	CModel ** models;      // 0x00
-	UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;
-	Motion **   animations;  // 0x18
-};
-// Must match FileManager's EnemyFile (getEnemy) member for member
-#include <stddef.h>
-#include "../Files/FileManager.hpp"
-static_assert(offsetof(FadingModelFile, models) == offsetof(EnemyFile, models), "FadingModelFile::models");
-static_assert(offsetof(FadingModelFile, modelCount) == offsetof(EnemyFile, modelCount), "FadingModelFile::modelCount");
-static_assert(offsetof(FadingModelFile, partTextures) == offsetof(EnemyFile, partTextures), "FadingModelFile::partTextures");
-static_assert(offsetof(FadingModelFile, partTexturesCount) == offsetof(EnemyFile, partTexturesCount), "FadingModelFile::partTexturesCount");
-static_assert(offsetof(FadingModelFile, textureKeys) == offsetof(EnemyFile, textureKeys), "FadingModelFile::textureKeys");
-static_assert(offsetof(FadingModelFile, textureCount) == offsetof(EnemyFile, textureCount), "FadingModelFile::textureCount");
-static_assert(offsetof(FadingModelFile, animations) == offsetof(EnemyFile, animations), "FadingModelFile::animations");
-
 // Address: 0x000C4510
 // Takes the kind's model and animation from the enemy file, and starts its effect if the mission manager (action
 // 0xE8) exists. Kinds 2 and 3 also start four and two effects that follow the model.
 CFadingModel::CFadingModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UINT kind)
 	: CActBase(lpParent, ActID, Flags) {
-	FadingModelFile * file = (FadingModelFile *)FileGet(eFILETYPE_ENEMY, g_fadingModelFiles[kind], 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, g_fadingModelFiles[kind], 0, 0);
 	this->model = file->models[g_fadingModelModels[kind]];
 	this->animation = file->animations[g_fadingModelAnimations[kind]];
 	this->frame = 0.0f;

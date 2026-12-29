@@ -7,17 +7,17 @@
 
 // Address: 0x00097CB0
 void CPlayer::UpdateGrindState() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	if (g_playerFrame) {
 		TakePickups();
 		Spray();
 		FollowTagStamina();
 	}
-	int kind = FindPriorityContact(&first, &second);
+	int kind = FindPriorityContact(&side, &hitSpeed);
 	int angle = 0;
 	int result = AdvanceGrind(&angle);
-	if (g_grindContactMethods[kind] != NULL && (this->*g_grindContactMethods[kind])(first, *(float *)&second)) {
+	if (g_grindContactMethods[kind] != NULL && (this->*g_grindContactMethods[kind])(side, *(float *)&hitSpeed)) {
 		return;
 	}
 	if (g_grindMoveResultMethods[result] != NULL) {
@@ -273,7 +273,7 @@ int CPlayer::UpdateGrind() {
 		StartHalfpipeSkate(1, 0, 0, 0.0f);
 		return 1;
 	}
-	int turn = AngleDiff(StickAngle(), this->angleY);
+	int turn = AngleDiff(StickAngle(), this->angles[1]);
 	if (turn < 0) {
 		turn = -turn;
 	}
@@ -380,6 +380,22 @@ done:
 	}
 	return 1;
 }
+
+// Address: 0x0020E464
+PlayerContactMethod g_grindContactMethods[12] = {
+	0,
+	&CPlayer::GrindPlayerContact,
+	0,
+	0,
+	0,
+	&CPlayer::AirBarricadeContact,
+	&CPlayer::AirExplosionContact,
+	0,
+	0,
+	&CPlayer::ResetBoost,
+	(PlayerContactMethod)&CPlayer::GrindRammedContact,
+	&CPlayer::AirSlamContact
+};
 
 // Address: 0x0020E494
 PlayerAngleMethod g_grindMoveResultMethods[4] = {

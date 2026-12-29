@@ -16,7 +16,7 @@ static BOOL RollHeading(CTrackCar * child, int * heading) {
 		return FALSE;
 	}
 	float * last = TickRest(child, 8);
-	if (!(child->flags & 0x4000000)) {
+	if (!(child->drive.flags & 0x4000000)) {
 		*heading = (int)*last;
 	}
 	*last = (float)child->angles[1];
@@ -59,8 +59,8 @@ int CCarGroup::IsBlockedByCar(CTrackCar * child) {
 		if (this->cars[i] != 0) {
 			CActBase * car = g_lpActMan->GetAction(this->cars[i]);
 			if (car != NULL && car->m_ActID != child->m_ActID) {
-				float gap = ((CTrackCar *)car)->distance - child->distance;
-				if (gap > 0.0f && gap <= child->lookAhead * 3.5) {
+				float gap = ((CTrackCar *)car)->drive.distance - child->drive.distance;
+				if (gap > 0.0f && gap <= child->drive.lookAhead * 3.5) {
 					return 1;
 				}
 				if (gap == 0.0f && found > i) {
@@ -211,28 +211,28 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 	D3DVECTOR a;
 	D3DVECTOR b;
 	D3DVECTOR d;
-	this->PointOnTrack(child->lane, child->distance, &a);
-	if (child->lookAhead == 0.0f) {
-		child->lookAhead = 1.0f;
+	this->PointOnTrack(child->drive.lane, child->drive.distance, &a);
+	if (child->drive.lookAhead == 0.0f) {
+		child->drive.lookAhead = 1.0f;
 	}
-	this->PointOnTrack(child->lane, readFloat(child->distance) + child->lookAhead, &b);
+	this->PointOnTrack(child->drive.lane, readFloat(child->drive.distance) + child->drive.lookAhead, &b);
 	d.x = b.x - a.x;
 	d.y = b.y - a.y;
 	d.z = b.z - a.z;
 	float length = vNorm(&d);
-	if (length < child->length) {
-		child->lookAhead = child->lookAhead + 0.2f * g_step;
-		this->PointOnTrack(child->lane, child->lookAhead + child->distance, &b);
+	if (length < child->drive.length) {
+		child->drive.lookAhead = child->drive.lookAhead + 0.2f * g_step;
+		this->PointOnTrack(child->drive.lane, child->drive.lookAhead + child->drive.distance, &b);
 		d.x = b.x - a.x;
 		d.y = b.y - a.y;
 		d.z = b.z - a.z;
 		vNorm(&d);
-	} else if (FAbs(length - child->length) >= 1.0f && length > child->length) {
-		child->lookAhead = child->lookAhead - 0.2f * g_step;
-		if (child->lookAhead < 0.0f) {
-			child->lookAhead = 0.0f;
+	} else if (FAbs(length - child->drive.length) >= 1.0f && length > child->drive.length) {
+		child->drive.lookAhead = child->drive.lookAhead - 0.2f * g_step;
+		if (child->drive.lookAhead < 0.0f) {
+			child->drive.lookAhead = 0.0f;
 		}
-		this->PointOnTrack(child->lane, child->lookAhead + readFloat(child->distance), &b);
+		this->PointOnTrack(child->drive.lane, child->drive.lookAhead + readFloat(child->drive.distance), &b);
 		d.x = b.x - a.x;
 		d.y = b.y - a.y;
 		d.z = b.z - a.z;
@@ -244,9 +244,9 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 	child->position.z = (a.z + b.z) * 0.5f;
 	child->angles[1] = ATan((d.x * -1.0f), (d.z * -1.0f));
 	if (b.y != a.y) {
-		child->angles[0] = ATan(b.y - a.y, child->length);
+		child->angles[0] = ATan(b.y - a.y, child->drive.length);
 	}
-	if (child->flags & 0x4000000) {
+	if (child->drive.flags & 0x4000000) {
 		heading = child->angles[1];
 	}
 	if (RollHeading(child, &heading)) {
@@ -268,7 +268,7 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 			child->partAngles[1][2] += (int)(degrees * (child->spec.speed * 0.75f) * 182.04445f);
 		}
 	}
-	this->PointOnTrack(child->lane, child->lookAhead * 3.0f + child->distance, &b);
+	this->PointOnTrack(child->drive.lane, child->drive.lookAhead * 3.0f + child->drive.distance, &b);
 	d.x = b.x - child->position.x;
 	d.y = b.y - child->position.y;
 	d.z = b.z - child->position.z;
@@ -288,8 +288,8 @@ inline void BlendVector(D3DVECTOR * out, D3DVECTOR * from, D3DVECTOR * to, float
 // Address: 0x000B4A70
 // MoveAlongTrack on two lanes, blended by rearBlend here and frontBlend one step ahead
 void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
-	float fade = child->rearBlend;
-	int lane = child->lane;
+	float fade = child->drive.rearBlend;
+	int lane = child->drive.lane;
 	int other = (lane == 0);
 	D3DVECTOR p[2];
 	D3DVECTOR a;
@@ -298,35 +298,35 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 	if (fade >= 1.0f) {
 		fade = 1.0f;
 	}
-	this->PointOnTrack(lane, child->distance, &p[0]);
-	this->PointOnTrack(other, child->distance, &p[1]);
+	this->PointOnTrack(lane, child->drive.distance, &p[0]);
+	this->PointOnTrack(other, child->drive.distance, &p[1]);
 	BlendVector(&a, &p[0], &p[1], fade);
-	fade = child->frontBlend;
+	fade = child->drive.frontBlend;
 	if (fade >= 1.0f) {
 		fade = 1.0f;
 	}
-	this->PointOnTrack(lane, child->lookAhead + child->distance, &p[0]);
-	this->PointOnTrack(other, child->lookAhead + child->distance, &p[1]);
+	this->PointOnTrack(lane, child->drive.lookAhead + child->drive.distance, &p[0]);
+	this->PointOnTrack(other, child->drive.lookAhead + child->drive.distance, &p[1]);
 	BlendVector(&b, &p[0], &p[1], fade);
 	d.x = b.x - a.x;
 	d.y = b.y - a.y;
 	d.z = b.z - a.z;
 	float length = vNorm(&d);
-	if (length < child->length) {
-		child->lookAhead = child->lookAhead + 0.2f * g_step;
-		this->PointOnTrack(lane, child->lookAhead + child->distance, &p[0]);
-		this->PointOnTrack(other, child->lookAhead + child->distance, &p[1]);
+	if (length < child->drive.length) {
+		child->drive.lookAhead = child->drive.lookAhead + 0.2f * g_step;
+		this->PointOnTrack(lane, child->drive.lookAhead + child->drive.distance, &p[0]);
+		this->PointOnTrack(other, child->drive.lookAhead + child->drive.distance, &p[1]);
 		BlendVector(&b, &p[0], &p[1], fade);
 		d.x = b.x - a.x;
 		d.y = b.y - a.y;
 		d.z = b.z - a.z;
-	} else if (FAbs(length - child->length) >= 1.0f && length > child->length) {
-		child->lookAhead = child->lookAhead - 0.2f * g_step;
-		if (child->lookAhead < 0.0f) {
-			child->lookAhead = 0.0f;
+	} else if (FAbs(length - child->drive.length) >= 1.0f && length > child->drive.length) {
+		child->drive.lookAhead = child->drive.lookAhead - 0.2f * g_step;
+		if (child->drive.lookAhead < 0.0f) {
+			child->drive.lookAhead = 0.0f;
 		}
-		this->PointOnTrack(lane, child->lookAhead + child->distance, &p[0]);
-		this->PointOnTrack(other, child->lookAhead + child->distance, &p[1]);
+		this->PointOnTrack(lane, child->drive.lookAhead + child->drive.distance, &p[0]);
+		this->PointOnTrack(other, child->drive.lookAhead + child->drive.distance, &p[1]);
 		b.x = (p[1].x * fade) + (1.0f - fade) * p[0].x;
 		b.y = (p[1].y * fade) + (1.0f - fade) * p[0].y;
 		b.z = (p[1].z * fade) + (1.0f - fade) * p[0].z;
@@ -341,9 +341,9 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 	child->position.z = (a.z + b.z) * 0.5f;
 	child->angles[1] = ATan((d.x * -1.0f), (d.z * -1.0f));
 	if (b.y != a.y) {
-		child->angles[0] = ATan(b.y - a.y, child->length);
+		child->angles[0] = ATan(b.y - a.y, child->drive.length);
 	}
-	if (child->flags & 0x4000000) {
+	if (child->drive.flags & 0x4000000) {
 		heading = child->angles[1];
 	}
 	if (RollHeading(child, &heading)) {
@@ -365,7 +365,7 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 			child->partAngles[1][2] += (int)(degrees * (child->spec.speed * 0.75f) * 182.04445f);
 		}
 	}
-	this->PointOnTrack(child->lane, child->lookAhead * 3.0f + child->distance, &b);
+	this->PointOnTrack(child->drive.lane, child->drive.lookAhead * 3.0f + child->drive.distance, &b);
 	d.x = b.x - child->position.x;
 	d.y = b.y - child->position.y;
 	d.z = b.z - child->position.z;

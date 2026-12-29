@@ -5,6 +5,7 @@
 #include "../Event/CFadeManager.hpp"
 #include "PadHost.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
+#include "../SharedTables.hpp"
 extern "C" int HostNetState(void);   // host/online.cpp
 
 extern "C" void HostCycleResolution(int direction);
@@ -861,15 +862,6 @@ RoboyMenuPage g_roboyMenuPages[17] = {
 	{ 0x10, 2, 0, 0 }
 };
 
-extern int g_iStageIndexToId[24];
-
-extern int g_iJetGraffitiStageIds[13];
-
-extern int g_iJetTechStageIds[13];
-
-extern int g_iJetDashStageIds[13];
-
-extern int g_iJetFlagStageIds[13];
 
 // Address: 0x0020D0D0
 RoboyMenuItem g_roboyMenuRootItems[6] = {

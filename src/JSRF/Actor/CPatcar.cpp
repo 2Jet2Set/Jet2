@@ -121,7 +121,7 @@ extern PointWalkerState g_patcarStates[];
 
 // Address: 0x000E7F50
 CPatcar::CPatcar(CMissionObject * owner) {
-	CarFile * file = (CarFile *)FileGet(eFILETYPE_ENEMY, eENEMY_PATCAR, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_PATCAR, 0, 0);
 	this->models = file->models;
 	this->animations = file->animations;
 	this->models[0]->stage1Key = 0x299D7657;
@@ -194,11 +194,11 @@ void CPatcar::Draw(unsigned phase) {
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
-		EnemyModel * model;
+		CLayeredModel * model;
 		if (!(this->owner->flags & 0x1000000)) {
-			model = (EnemyModel *)this->models[0];
+			model = (CLayeredModel *)this->models[0];
 		} else {
-			model = (EnemyModel *)this->models[3];
+			model = (CLayeredModel *)this->models[3];
 		}
 		if (this->releasePoint != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
@@ -218,8 +218,8 @@ void CPatcar::Draw(unsigned phase) {
 			return;
 		}
 		g_missionGeometry->DrawTagMarker(this->tag);
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->Draw(this->pose, 0.0f);
 		return;
 	}
@@ -255,7 +255,7 @@ void CPatcar::DrawFreezeCam(unsigned phase) {
 	TranslateCoord(&this->owner->position.x);
 	switch (phase) {
 	case 3: {
-		EnemyModel * model = (EnemyModel *)this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
@@ -269,8 +269,8 @@ void CPatcar::DrawFreezeCam(unsigned phase) {
 		} else {
 			return;
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->Draw(0, 0);
 		return;
 	}

@@ -154,7 +154,7 @@ void NetGhostBody(CPlayer * player, int kind) {
 	s_bodyPlayer = player;
 	s_bodyFrame = player->frameCounter;
 	s_bodyKind = kind;
-	s_bodyMove = player->colliderSphere1->parts[0].offset;
+	s_bodyMove = player->colliderSphere1->parts[0].velocity;
 }
 
 // Whether another player's body doesn't lift this one. Each game pushes only its own player, so two on top of each
@@ -210,15 +210,15 @@ void NetGhostMeet(CPlayer * player) {
 		}
 		PushMatrix();
 		TranslateCoord(&player->position.x);
-		RotateX(player->drawAngleX);
-		RotateZ(player->drawAngleZ);
-		RotateY(player->drawAngleY);
+		RotateX(player->drawAngles[0]);
+		RotateZ(player->drawAngles[2]);
+		RotateY(player->drawAngles[1]);
 		g_collisionManager.TransformSphereCollider(player->colliderSphere1, player->colliderSphereTemplate);
 		// the move their game sent, not the stand-in's move between ticks
 		for (UINT part = 0; part < player->colliderSphere1->partCnt; part++) {
-			player->colliderSphere1->parts[part].offset.x = g.state.move[0];
-			player->colliderSphere1->parts[part].offset.y = g.state.move[1];
-			player->colliderSphere1->parts[part].offset.z = g.state.move[2];
+			player->colliderSphere1->parts[part].velocity.x = g.state.move[0];
+			player->colliderSphere1->parts[part].velocity.y = g.state.move[1];
+			player->colliderSphere1->parts[part].velocity.z = g.state.move[2];
 		}
 		g_collisionManager.addColliderSphereQuery(&player->sphereQuery);
 		PopMatrix();
@@ -262,8 +262,8 @@ void NetGhostPose(CPlayer * player) {
 		player->position.y = g.state.position[1];
 		player->position.z = g.state.position[2];
 		for (int a = 0; a < 3; a++) {
-			(&player->angleX)[a] = g.state.angles[a];
-			(&player->drawAngleX)[a] = g.state.angles[a];
+			player->angles[a] = g.state.angles[a];
+			player->drawAngles[a] = g.state.angles[a];
 		}
 		player->speedForwards = 0.0f;
 		player->animationSpeed = 1.0f;
@@ -662,7 +662,7 @@ void NetGhostsTick() {
 		mine.position[0] = me->position.x;
 		mine.position[1] = me->position.y;
 		mine.position[2] = me->position.z;
-		for (int a = 0; a < 3; a++) mine.angles[a] = (&me->angleX)[a];
+		for (int a = 0; a < 3; a++) mine.angles[a] = me->angles[a];
 		if (me->racePathMember != NULL) {   // progress in the race, for the others' ranking
 			mine.lap = me->racePathMember->lap < 0 ? 0 : me->racePathMember->lap;
 			mine.section = me->racePathMember->section < 0 ? 0 : me->racePathMember->section;

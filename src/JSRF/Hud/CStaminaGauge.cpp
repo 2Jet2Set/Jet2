@@ -47,51 +47,51 @@ CStaminaGauge::CStaminaGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 			this->vertices[5][i].colour = -1;
 			this->vertices[5][i].specular = 0xFFFFFF;
 		}
-		this->vertices[0][0].x = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_gaugeOffsets[this->slot][0];
-		this->vertices[0][0].y = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_gaugeOffsets[this->slot][1];
-		this->vertices[0][1].x = g_gaugeSizes[this->slot][0] + this->vertices[0][0].x;
+		this->vertices[0][0].x = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudGlyphPositions[eHUDGLYPH_GAUGE + this->slot][0];
+		this->vertices[0][0].y = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudGlyphPositions[eHUDGLYPH_GAUGE + this->slot][1];
+		this->vertices[0][1].x = g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][0] + this->vertices[0][0].x;
 		this->vertices[0][1].y = this->vertices[0][0].y;
 		this->vertices[0][2].x = this->vertices[0][0].x;
-		this->vertices[0][2].y = g_gaugeSizes[this->slot][1] + this->vertices[0][0].y;
+		this->vertices[0][2].y = g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][1] + this->vertices[0][0].y;
 		this->vertices[0][3].x = this->vertices[0][1].x;
 		this->vertices[0][3].y = this->vertices[0][2].y;
-		this->vertices[0][0].u = g_hudGlyphs[this->slot].u0;
-		this->vertices[0][0].v = g_hudGlyphs[this->slot].v0;
-		this->vertices[0][1].u = g_hudGlyphs[this->slot].u1;
-		this->vertices[0][1].v = g_hudGlyphs[this->slot].v0;
-		this->vertices[0][2].u = g_hudGlyphs[this->slot].u0;
-		this->vertices[0][2].v = g_hudGlyphs[this->slot].v1;
-		this->vertices[0][3].u = g_hudGlyphs[this->slot].u1;
-		this->vertices[0][3].v = g_hudGlyphs[this->slot].v1;
-		this->vertices[1][0].x = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_gaugeOffsets[this->slot][0];
-		this->vertices[1][0].y = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_gaugeOffsets[this->slot][1];
-		float width = g_gaugeSizes[this->slot][0];
+		this->vertices[0][0].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u0;
+		this->vertices[0][0].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v0;
+		this->vertices[0][1].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u1;
+		this->vertices[0][1].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v0;
+		this->vertices[0][2].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u0;
+		this->vertices[0][2].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v1;
+		this->vertices[0][3].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u1;
+		this->vertices[0][3].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v1;
+		this->vertices[1][0].x = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudGlyphPositions[eHUDGLYPH_GAUGE + this->slot][0];
+		this->vertices[1][0].y = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudGlyphPositions[eHUDGLYPH_GAUGE + this->slot][1];
+		float width = g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][0];
 		this->vertices[1][1].x = width * g_gaugeWidthScales[this->character] + this->vertices[1][0].x;
 		this->vertices[1][1].y = this->vertices[1][0].y;
 		this->vertices[1][2].x = this->vertices[1][0].x;
-		this->vertices[1][2].y = g_gaugeSizes[this->slot][1] + this->vertices[1][0].y;
+		this->vertices[1][2].y = g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][1] + this->vertices[1][0].y;
 		this->vertices[1][3].x = this->vertices[1][1].x;
 		this->vertices[1][3].y = this->vertices[1][2].y;
-		this->vertices[1][0].u = g_hudGlyphs[this->slot].u0;
-		this->vertices[1][0].v = g_hudGlyphs[this->slot].v0;
-		this->vertices[1][1].u = g_hudGlyphs[this->slot].u1;
-		this->vertices[1][1].v = g_hudGlyphs[this->slot].v0;
-		this->vertices[1][2].u = g_hudGlyphs[this->slot].u0;
-		this->vertices[1][2].v = g_hudGlyphs[this->slot].v1;
-		this->vertices[1][3].u = g_hudGlyphs[this->slot].u1;
-		this->vertices[1][3].v = g_hudGlyphs[this->slot].v1;
+		this->vertices[1][0].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u0;
+		this->vertices[1][0].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v0;
+		this->vertices[1][1].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u1;
+		this->vertices[1][1].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v0;
+		this->vertices[1][2].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u0;
+		this->vertices[1][2].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v1;
+		this->vertices[1][3].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u1;
+		this->vertices[1][3].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v1;
 		this->vertices[2][0].x = this->vertices[0][0].x;
 		this->vertices[2][0].y = this->vertices[0][0].y;
 		this->vertices[2][2].x = this->vertices[0][2].x;
 		this->vertices[2][2].y = this->vertices[0][2].y;
-		this->vertices[2][0].u = g_hudGlyphs[this->slot + 1].u0;
-		this->vertices[2][0].v = g_hudGlyphs[this->slot + 1].v0;
-		this->vertices[2][1].u = g_hudGlyphs[this->slot + 1].u1;
-		this->vertices[2][1].v = g_hudGlyphs[this->slot + 1].v0;
-		this->vertices[2][2].u = g_hudGlyphs[this->slot + 1].u0;
-		this->vertices[2][2].v = g_hudGlyphs[this->slot + 1].v1;
-		this->vertices[2][3].u = g_hudGlyphs[this->slot + 1].u1;
-		this->vertices[2][3].v = g_hudGlyphs[this->slot + 1].v1;
+		this->vertices[2][0].u = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].u0;
+		this->vertices[2][0].v = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].v0;
+		this->vertices[2][1].u = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].u1;
+		this->vertices[2][1].v = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].v0;
+		this->vertices[2][2].u = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].u0;
+		this->vertices[2][2].v = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].v1;
+		this->vertices[2][3].u = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].u1;
+		this->vertices[2][3].v = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].v1;
 		this->vertices[3][0].u = g_hudCells[this->cell + 1].glyph.u0;
 		this->vertices[3][0].v = g_hudCells[this->cell + 1].glyph.v0;
 		this->vertices[3][1].u = g_hudCells[this->cell + 1].glyph.u1;
@@ -155,7 +155,7 @@ void CStaminaGauge::Exec0Default() {
 		}
 		float ratio = this->value / this->maximum;
 		float fill = ratio * g_gaugeWidthScales[this->character];
-		this->vertices[2][1].x = fill * g_gaugeSizes[this->slot][0] + this->vertices[2][0].x;
+		this->vertices[2][1].x = fill * g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][0] + this->vertices[2][0].x;
 		this->vertices[2][1].y = this->vertices[2][0].y;
 		this->vertices[2][3].x = this->vertices[2][1].x;
 		float & bottom = this->vertices[2][3].y;
@@ -170,51 +170,51 @@ void CStaminaGauge::Exec0Default() {
 			this->cell = 3;
 			this->ticks = 30;
 		}
-		this->vertices[0][0].x = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_gaugeOffsets[this->slot][0];
-		this->vertices[0][0].y = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_gaugeOffsets[this->slot][1];
-		this->vertices[0][1].x = g_gaugeSizes[this->slot][0] + this->vertices[0][0].x;
+		this->vertices[0][0].x = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudGlyphPositions[eHUDGLYPH_GAUGE + this->slot][0];
+		this->vertices[0][0].y = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudGlyphPositions[eHUDGLYPH_GAUGE + this->slot][1];
+		this->vertices[0][1].x = g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][0] + this->vertices[0][0].x;
 		this->vertices[0][1].y = this->vertices[0][0].y;
 		this->vertices[0][2].x = this->vertices[0][0].x;
-		this->vertices[0][2].y = g_gaugeSizes[this->slot][1] + this->vertices[0][0].y;
+		this->vertices[0][2].y = g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][1] + this->vertices[0][0].y;
 		this->vertices[0][3].x = this->vertices[0][1].x;
 		this->vertices[0][3].y = this->vertices[0][2].y;
-		this->vertices[0][0].u = g_hudGlyphs[this->slot].u0;
-		this->vertices[0][0].v = g_hudGlyphs[this->slot].v0;
-		this->vertices[0][1].u = g_hudGlyphs[this->slot].u1;
-		this->vertices[0][1].v = g_hudGlyphs[this->slot].v0;
-		this->vertices[0][2].u = g_hudGlyphs[this->slot].u0;
-		this->vertices[0][2].v = g_hudGlyphs[this->slot].v1;
-		this->vertices[0][3].u = g_hudGlyphs[this->slot].u1;
-		this->vertices[0][3].v = g_hudGlyphs[this->slot].v1;
-		this->vertices[1][0].x = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_gaugeOffsets[this->slot][0];
-		this->vertices[1][0].y = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_gaugeOffsets[this->slot][1];
-		float width = g_gaugeSizes[this->slot][0];
+		this->vertices[0][0].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u0;
+		this->vertices[0][0].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v0;
+		this->vertices[0][1].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u1;
+		this->vertices[0][1].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v0;
+		this->vertices[0][2].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u0;
+		this->vertices[0][2].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v1;
+		this->vertices[0][3].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u1;
+		this->vertices[0][3].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v1;
+		this->vertices[1][0].x = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0] + g_hudGlyphPositions[eHUDGLYPH_GAUGE + this->slot][0];
+		this->vertices[1][0].y = g_gaugeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1] + g_hudGlyphPositions[eHUDGLYPH_GAUGE + this->slot][1];
+		float width = g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][0];
 		this->vertices[1][1].x = width * g_gaugeWidthScales[this->character] + this->vertices[1][0].x;
 		this->vertices[1][1].y = this->vertices[1][0].y;
 		this->vertices[1][2].x = this->vertices[1][0].x;
-		this->vertices[1][2].y = g_gaugeSizes[this->slot][1] + this->vertices[1][0].y;
+		this->vertices[1][2].y = g_hudGlyphSizes[eHUDGLYPH_GAUGE + this->slot][1] + this->vertices[1][0].y;
 		this->vertices[1][3].x = this->vertices[1][1].x;
 		this->vertices[1][3].y = this->vertices[1][2].y;
-		this->vertices[1][0].u = g_hudGlyphs[this->slot].u0;
-		this->vertices[1][0].v = g_hudGlyphs[this->slot].v0;
-		this->vertices[1][1].u = g_hudGlyphs[this->slot].u1;
-		this->vertices[1][1].v = g_hudGlyphs[this->slot].v0;
-		this->vertices[1][2].u = g_hudGlyphs[this->slot].u0;
-		this->vertices[1][2].v = g_hudGlyphs[this->slot].v1;
-		this->vertices[1][3].u = g_hudGlyphs[this->slot].u1;
-		this->vertices[1][3].v = g_hudGlyphs[this->slot].v1;
+		this->vertices[1][0].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u0;
+		this->vertices[1][0].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v0;
+		this->vertices[1][1].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u1;
+		this->vertices[1][1].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v0;
+		this->vertices[1][2].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u0;
+		this->vertices[1][2].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v1;
+		this->vertices[1][3].u = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].u1;
+		this->vertices[1][3].v = g_hudGlyphs[eHUDGLYPH_GAUGE + this->slot].v1;
 		this->vertices[2][0].x = this->vertices[0][0].x;
 		this->vertices[2][0].y = this->vertices[0][0].y;
 		this->vertices[2][2].x = this->vertices[0][0].x;
 		this->vertices[2][2].y = this->vertices[0][2].y;
-		this->vertices[2][0].u = g_hudGlyphs[this->slot + 1].u0;
-		this->vertices[2][0].v = g_hudGlyphs[this->slot + 1].v0;
-		this->vertices[2][1].u = g_hudGlyphs[this->slot + 1].u1;
-		this->vertices[2][1].v = g_hudGlyphs[this->slot + 1].v0;
-		this->vertices[2][2].u = g_hudGlyphs[this->slot + 1].u0;
-		this->vertices[2][2].v = g_hudGlyphs[this->slot + 1].v1;
-		this->vertices[2][3].u = g_hudGlyphs[this->slot + 1].u1;
-		this->vertices[2][3].v = g_hudGlyphs[this->slot + 1].v1;
+		this->vertices[2][0].u = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].u0;
+		this->vertices[2][0].v = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].v0;
+		this->vertices[2][1].u = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].u1;
+		this->vertices[2][1].v = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].v0;
+		this->vertices[2][2].u = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].u0;
+		this->vertices[2][2].v = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].v1;
+		this->vertices[2][3].u = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].u1;
+		this->vertices[2][3].v = g_hudGlyphs[eHUDGLYPH_GAUGEEND + this->slot].v1;
 		this->vertices[3][0].u = g_hudCells[this->cell + 1].glyph.u0;
 		this->vertices[3][0].v = g_hudCells[this->cell + 1].glyph.v0;
 		this->vertices[3][1].u = g_hudCells[this->cell + 1].glyph.u1;
@@ -319,3 +319,35 @@ void CStaminaGauge::DrawListDefault(unsigned phase) {
 		break;
 	}
 }
+
+// 0x00106370 is the scalar deleting destructor (slot 0), generated with the destructor.
+
+// Address: 0x00106370
+// Status: matching
+// CStaminaGauge::`scalar_deleting_destructor', generated with the vtable.
+
+// Address: 0x00220498
+HudCell g_hudCells[6] = {
+	{ 393.0f, 40.0f, { 0.0039f, 0.5898f, 0.0273f, 0.668f }, 6.0f, 20.0f },
+	{ 399.0f, 40.0f, { 0.0273f, 0.5898f, 0.043f, 0.668f }, 4.0f, 20.0f },
+	{ 583.0f, 40.0f, { 0.043f, 0.5898f, 0.0625f, 0.668f }, 5.0f, 20.0f },
+	{ 321.0f, 36.0f, { 0.0039f, 0.5898f, 0.0273f, 0.668f }, 6.0f, 12.0f },
+	{ 327.0f, 36.0f, { 0.0273f, 0.5898f, 0.043f, 0.668f }, 4.0f, 12.0f },
+	{ 447.0f, 36.0f, { 0.043f, 0.5898f, 0.0625f, 0.668f }, 5.0f, 12.0f }
+};
+
+// Address: 0x00220558
+float g_gaugeLayoutOffsets[20][3] = {
+	{ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
+	{ -271.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
+	{ -271.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -160.0f, 228.0f, 0.0f }, { 0.0f, 0.0f, 0.0f },
+	{ -271.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -271.0f, 238.0f, 0.0f }, { 0.0f, 238.0f, 0.0f }
+};
+
+// Address: 0x00220648
+float g_gaugeWidthScales[24] = {
+	0.64f, 0.46f, 0.64f, 0.82f, 0.82f, 0.82f, 0.64f, 0.82f,
+	0.64f, 0.82f, 0.46f, 0.46f, 0.82f, 0.46f, 0.28f, 1.0f,
+	0.82f, 0.28f, 0.46f, 0.64f, 1.0f, 0.64f, 1.0f, 1.0f
+};

@@ -7,38 +7,38 @@
 // Tilts the car (partAngles[1][0]) while it brakes, then levels it once it has stopped and clears bit 30 of the flags
 void CTrackCar::Brake(CCarGroup * owner) {
 	owner->MoveAlongTrack(this);
-	this->speed = this->speed - this->deceleration * g_step;
-	if (this->speed > 0.0f && this->deceleration > 0.0f) {
+	this->drive.speed = this->drive.speed - this->deceleration * g_step;
+	if (this->drive.speed > 0.0f && this->deceleration > 0.0f) {
 		this->partAngles[1][0] += -TickWhole(TickRest(this, 1), 0x5B);
 		if (this->partAngles[1][0] <= -0x222) {
 			this->partAngles[1][0] = -0x222;
 		}
 	} else {
-		this->speed = 0.0f;
+		this->drive.speed = 0.0f;
 		this->partAngles[1][0] += TickWhole(TickRest(this, 2), 0x24);
 		if (this->partAngles[1][0] >= 0) {
 			this->partAngles[1][0] = 0;
-			this->flags &= 0xBFFFFFFF;
+			this->drive.flags &= 0xBFFFFFFF;
 		}
 	}
-	this->distance = this->speed * g_step + this->distance;
+	this->drive.distance = this->drive.speed * g_step + this->drive.distance;
 }
 
 // Address: 0x000ACE60
 // Speeds up by 0.02 a frame to spec.speed, then clears bit 27 of the flags
 void CTrackCar::Accelerate(CCarGroup * owner) {
 	owner->MoveAlongTrack(this);
-	if (this->distance == 0.0f) {
+	if (this->drive.distance == 0.0f) {
 		this->previous.x = this->position.x;
 		this->previous.y = this->position.y;
 		this->previous.z = this->position.z;
 	}
-	this->speed = this->speed + 0.02f * g_step;
-	if (this->speed >= this->spec.speed) {
-		this->speed = this->spec.speed;
-		this->flags &= 0xF7FFFFFF;
+	this->drive.speed = this->drive.speed + 0.02f * g_step;
+	if (this->drive.speed >= this->spec.speed) {
+		this->drive.speed = this->spec.speed;
+		this->drive.flags &= 0xF7FFFFFF;
 	}
-	this->distance = this->speed * g_step + this->distance;
+	this->drive.distance = this->drive.speed * g_step + this->drive.distance;
 	this->RollWheels();
 }
 
@@ -47,21 +47,21 @@ void CTrackCar::Accelerate(CCarGroup * owner) {
 // of the flags when both reach 1.
 void CTrackCar::ChangeLane(CCarGroup * owner) {
 	owner->MoveAlongBlendedTrack(this);
-	int stopped = this->distance == 0.0f;
+	int stopped = this->drive.distance == 0.0f;
 	if (stopped) {
 		this->previous.x = this->position.x;
 		this->previous.y = this->position.y;
 		this->previous.z = this->position.z;
 	}
-	float distance = this->speed * g_step + this->distance;
-	this->distance = distance;
-	float fade = this->frontBlend + this->blendStep * g_step;
-	this->frontBlend = fade;
-	if (this->blendStartDistance < distance) {
-		this->rearBlend = this->rearBlend + this->blendStep * g_step;
+	float distance = this->drive.speed * g_step + this->drive.distance;
+	this->drive.distance = distance;
+	float fade = this->drive.frontBlend + this->drive.blendStep * g_step;
+	this->drive.frontBlend = fade;
+	if (this->drive.blendStartDistance < distance) {
+		this->drive.rearBlend = this->drive.rearBlend + this->drive.blendStep * g_step;
 	}
-	if (fade >= 1.0f && this->rearBlend >= 1.0f) {
-		this->flags &= 0x7FFFFFFF;
+	if (fade >= 1.0f && this->drive.rearBlend >= 1.0f) {
+		this->drive.flags &= 0x7FFFFFFF;
 	}
 	this->RollWheels();
 }

@@ -42,11 +42,11 @@ int __cdecl PlayHarrierSound(int event, D3DVECTOR * point) {
 
 // Address: 0x000DB8F0
 CHarrier::CHarrier(CMissionObject * owner) {
-	HarrierFile * file = (HarrierFile *)FileGet(eFILETYPE_ENEMY, eENEMY_HARRIER, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_HARRIER, 0, 0);
 	this->models = file->models;
-	EnemyModel * model = this->models[1];
-	model->tagFraction = 300.0f;
-	model->tagOffset = 3.0f;
+	CShadowModel * model = (CShadowModel *)this->models[1];
+	model->shadowLength = 300.0f;
+	model->shadowOffset = 3.0f;
 	this->state = 0;
 	this->mode = 0;
 	this->viewSphere = this->models[0]->wholeMesh->sphere;
@@ -112,7 +112,7 @@ void CHarrier::Draw(unsigned phase) {
 	TranslateCoord(&this->owner->position.x);
 	switch (phase) {
 	case 0: {
-		EnemyModel * model = this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
@@ -134,8 +134,8 @@ void CHarrier::Draw(unsigned phase) {
 		}
 		this->owner->flags &= ~0x400000;
 		g_missionGeometry->DrawTagMarker(this->tag);
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->stage1VOffset = this->light;
 		model->Draw(0, 0);
 		break;
@@ -163,7 +163,7 @@ void CHarrier::DrawFreezeCam(unsigned phase) {
 	TranslateCoord(&this->owner->position.x);
 	switch (phase) {
 	case 0: {
-		EnemyModel * model = this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
@@ -177,8 +177,8 @@ void CHarrier::DrawFreezeCam(unsigned phase) {
 		} else {
 			return;
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->stage1VOffset = this->light;
 		model->Draw(0, 0);
 		break;

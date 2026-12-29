@@ -42,7 +42,6 @@ EDITS = {
     'CRI/cri_adxb.h': [('	void *pd;', '	void * __ptr32 pd;')],
     # This record is copied whole into a SoundBlock whose directSound is a DWORD. x64rewrite.py misses the pointer in
     # the LPDIRECTSOUND typedef. If it is 8 bytes there are no sound effects.
-    'MUSASHI/SoundSystemFactory.hpp': [('	LPDIRECTSOUND directSound; // 0x08', '	IDirectSound * directSound; // 0x08')],
     # Original bug: GetVolumeFraction never sets its result on success. VC7 happened to return something non-negative.
     'MUSASHI/CSoundBuffer.cpp': [
         ('\tHRESULT hr;\n\tif (this->directSoundBuffer != NULL) {\n\t\tif (out != NULL) {\n\t\t\t*out = this->frequency;',
@@ -59,7 +58,7 @@ EDITS = {
     'MUSASHI/CSoundBuffer.hpp': [
         ('GetVolumeFractionInline(int * out) {\n\t\tHRESULT hr;',
          'GetVolumeFractionInline(int * out) {\n\t\tHRESULT hr = S_OK;'),
-        ('	LPDIRECTSOUND  directSound;  // 0x008', '	IDirectSound *  directSound;  // 0x008')],
+],
     # 32-bit view of a native float * (g_lpMatrixStackHead). The upper half is zero.
     'MUSASHI/MMatrix.cpp': [
         ('	g_MMatrixExport.m_lplpCurrentMatrix = g_lplpCurrentMatrix;', '	g_MMatrixExport.m_lplpCurrentMatrix = (float * __ptr32 *)g_lplpCurrentMatrix;'),
@@ -79,11 +78,6 @@ EDITS = {
          'BOOL FileManager::BeginReadFromPath(char * filePath, void * __ptr32 * buf) {'),
         # files read from the cache need the size too (HostTalkEventLanguage)
         ('					readSize = GetFileSize(file, NULL);\n', '					readSize = this->fileSize = GetFileSize(file, NULL);\n'),
-    ],
-    'MUSASHI/CAlertableThread.cpp': [
-        ('			hr = MakeEventGroup(0, 1, 1, 0, (void * *)&this->doneEvent, NULL);',
-         '			void * lockOut = NULL;\n			hr = MakeEventGroup(0, 1, 1, 0, &lockOut, NULL);\n			this->doneEvent = (CEventGroup *)lockOut;'),
-        ('					SafeRelease((void * *)&this->doneEvent);', '					SafeRelease(&lockOut);\n					this->doneEvent = NULL;'),
     ],
     # The frame's collision buffers were sized for four players with no bounds checks, and 20 players on a start line
     # overflowed them. 8 times the room (32 for collider results), and counts that stop at the end (ColiCount in
@@ -118,10 +112,10 @@ EDITS = {
          'void CSysColiManager::registerObjectCollisions(ObjectCollisionEntry * ent) {\n\tif (!g_tick60) return;   // registered once per 60 Hz frame (Core/TickRate.hpp)\n'),
         ('#include "CSysColiManager.hpp"\n',
          '#include "CSysColiManager.hpp"\n#include "../Core/TickRate.hpp"\n'),
-        ('\t\tvDiff(&u->offset, (D3DVECTOR *)u, &previous);\n',
-         '\t\tvDiff(&u->offset, (D3DVECTOR *)u, &previous);\n\t\tif (g_colliderStep != 1.0f) u->offset.x /= g_colliderStep, u->offset.y /= g_colliderStep, u->offset.z /= g_colliderStep;   // frame units (Core/TickRate.hpp)\n'),
-        ('\t\tvDiff(&u->offset, &u->from, &previous);\n',
-         '\t\tvDiff(&u->offset, &u->from, &previous);\n\t\tif (g_colliderStep != 1.0f) u->offset.x /= g_colliderStep, u->offset.y /= g_colliderStep, u->offset.z /= g_colliderStep;   // frame units (Core/TickRate.hpp)\n'),
+        ('\t\tvDiff(&u->velocity, (D3DVECTOR *)u, &previous);\n',
+         '\t\tvDiff(&u->velocity, (D3DVECTOR *)u, &previous);\n\t\tif (g_colliderStep != 1.0f) u->velocity.x /= g_colliderStep, u->velocity.y /= g_colliderStep, u->velocity.z /= g_colliderStep;   // frame units (Core/TickRate.hpp)\n'),
+        ('\t\tvDiff(&u->velocity, &u->from, &previous);\n',
+         '\t\tvDiff(&u->velocity, &u->from, &previous);\n\t\tif (g_colliderStep != 1.0f) u->velocity.x /= g_colliderStep, u->velocity.y /= g_colliderStep, u->velocity.z /= g_colliderStep;   // frame units (Core/TickRate.hpp)\n'),
         # Original bug: this compared the bytes of the pointer `to` instead of the point, so being pushed through a
         # wall gave a different result on every machine
         ('						vDiff(&delta, (D3DVECTOR *)&to, &hit);\n						if (vDot(&delta, (D3DVECTOR *)&plane->normal) < 0.0f) {\n							depths[0] = dTo + radius;\n						} else {\n							depths[0] = dFrom + radius;\n						}\n						goto stageHit;',
@@ -155,7 +149,7 @@ EDITS = {
     'JSRF/Files/FileManager.cpp': [
         ('(MeshDescription **)&mesh->first);', '(MeshDescription * __ptr32 *)&mesh->first);'),
     ],
-    'MUSASHI/Thread.cpp': [('			hr = MakeEvent(1, 1, &this->doneEvent, NULL);', '			hr = MakeEvent(1, 1, OUTP() * &this->doneEvent, NULL);')],
+    'MUSASHI/Thread.cpp': [('			hr = MakeEvent(TRUE, TRUE, &this->doneEvent, NULL);', '			hr = MakeEvent(TRUE, TRUE, OUTP() * &this->doneEvent, NULL);')],
     'JSRF/Effect/ModelShaders.cpp': [('		source->CreateShadowVolumeList(modelCount, 1, device);', '		source->CreateShadowVolumeList(modelCount, 1, OUTP() * device);')],
 
     # Draw distance: every fade and cull distance is times DrawScale() (src/JSRF/Core/DrawDistance.hpp). Not scaled:
@@ -174,7 +168,7 @@ EDITS = {
         ('#include <string.h>\n', '#include <string.h>\nvoid NetDoorsModel(struct StageBin * stage, struct ModelNode * node, const void * textures);   // JSRF/Mission/NetDoors.cpp\nvoid NetDoorsHalls(struct StageBin * stage);\nvoid NetDoorsStageGone(struct StageBin * stage);\n#include "../Core/DrawDistance.hpp"\nunsigned g_regionsInSight[8];\nextern "C" void HostBackdrop(int on);\nextern "C" void HostSnowView(const float * view);   // host/snow.cpp\nextern "C" int HostFreeCam(void);\n'),
         # the parks' exits (JSRF/Mission/NetDoors.cpp) are cut out as models load and drawn after them
         ('\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].model->Create(',
-         '\t\t\t\tNetDoorsModel(this, node, this->models[model].textures);\n\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].model->Create('),
+         '\t\t\t\tNetDoorsModel(this, node, this->models[model].partTextures);\n\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].model->Create('),
         ('\tif (g_specularEnable != FALSE) {\n\t\tg_specularEnable = FALSE;\n\t\tg_pMGameGLInterface->setSpecularEnable(FALSE);\n\t}\n}\n\n// Address: 0x0006B8F0',
          '\tNetDoorsHalls(this);\n\tif (g_specularEnable != FALSE) {\n\t\tg_specularEnable = FALSE;\n\t\tg_pMGameGLInterface->setSpecularEnable(FALSE);\n\t}\n}\n\n// Address: 0x0006B8F0'),
         ('\tif (this->models != NULL) {\n\t\toperator delete(this->models);',
@@ -488,6 +482,8 @@ EDITS = {
          '\textern BOOL g_draw60;\n\tUINT t = (this->blink + (g_draw60 ? 1 : 0)) & 0x1F;\n\tthis->blink = t;\n\tif (t == 0x10 && g_draw60) {'),
     ],
     'JSRF/Graffiti/ColourPicker.cpp': [
+        # the original writes corners 2 and 3 over the next array
+        ('GraffitiVertex g_pickerCursorQuad[2] = {0};', 'GraffitiVertex g_pickerCursorQuad[4] = {0};'),
         ('\tif (++this->pickerBlink > 0x24) {',
          '\textern BOOL g_draw60;\n\tif (g_draw60 && ++this->pickerBlink > 0x24) {'),
     ],
@@ -543,42 +539,12 @@ EDITS = {
          '\tint GroundPlayerContact(int side, float hitSpeed);'),
         ('\tvoid AirPlayerContact(int side, float hitSpeed);',
          '\tint AirPlayerContact(int side, float hitSpeed);'),
-        ('\tvoid GrindRammedContact(int side, int hitSpeed);',
+        ('\tvoid GrindRammedContact(int side, float hitSpeed);',
          '\tint GrindRammedContact(int side, float hitSpeed);'),
-        ('\tvoid GunContact(int side, int hitSpeed);',
-         '\tint GunContact(int side, float hitSpeed);'),
-        ('\tvoid AirGunContact(int side, int hitSpeed);',
-         '\tint AirGunContact(int side, float hitSpeed);'),
-        ('\tvoid GroundRammedContact(int side, int hitSpeed);',
+        ('\tvoid GroundRammedContact(int side, float hitSpeed);',
          '\tint GroundRammedContact(int side, float hitSpeed);'),
-        ('\tvoid AirRammedContact(int side, int hitSpeed);',
+        ('\tvoid AirRammedContact(int side, float hitSpeed);',
          '\tint AirRammedContact(int side, float hitSpeed);'),
-        ('\tvoid SlamContact(int side, int unused);',
-         '\tint SlamContact(int side, float unused);'),
-        ('\tvoid AirSlamContact(int side, int unused);',
-         '\tint AirSlamContact(int side, float unused);'),
-        ('\tvoid ExplosionContact(int side, int unused);',
-         '\tint ExplosionContact(int side, float unused);'),
-        ('\tvoid AirExplosionContact(int side, int unused);',
-         '\tint AirExplosionContact(int side, float unused);'),
-        ('\tvoid BarricadeContact(int side, int unused);',
-         '\tint BarricadeContact(int side, float unused);'),
-        ('\tvoid AirBarricadeContact(int side, int unused);',
-         '\tint AirBarricadeContact(int side, float unused);'),
-        ('\tint ResetBoost(int side, int hitSpeed);',
-         '\tint ResetBoost(int side, float hitSpeed);'),
-        ('\tint ResetBoostToFlatSkate(int side, int hitSpeed);',
-         '\tint ResetBoostToFlatSkate(int side, float hitSpeed);'),
-        ('\tint FireContact(int side, int unused);',
-         '\tint FireContact(int side, float unused);'),
-    ],
-    'JSRF/Player/PlayerHits.hpp': [
-        ('(CPlayer::*PlayerContactMethod)(int side, int hitSpeed);',
-         '(CPlayer::*PlayerContactMethod)(int side, float hitSpeed);'),
-    ],
-    'JSRF/Player/AirborneState.hpp': [
-        ('(CPlayer::*PlayerContactMethod)(int first, int second);',
-         '(CPlayer::*PlayerContactMethod)(int animation, float hitSpeed);'),
     ],
     'MUSASHI/AsyncFile.cpp': [
         ('DWORD count, DWORD * done) {\n\tHRESULT hr;\n\tmemset(&this->overlapped',
@@ -982,22 +948,22 @@ HOOKS = {
         ('\t\treadOk = this->BeginReadFromPath(path, &this->missionDatFile);', '\t\tNetDoorsPath(path, this->missionDatId);\n\t\treadOk = this->BeginReadFromPath(path, &this->missionDatFile);'),
         # pictures in mods/graffiti replace the player's graffiti (host/textures.cpp HostModGraffiti), except in
         # versus
-        ('\tUINT n = 0;\n\tif (!g_SaveData.GetCustomTagSelected(this->tagGangOrPlayer, (eTAGTYPE)this->tagSize, this->multiplayer)) {\n\t\tfor (UINT row = y * 32;',
-         '\tUINT n = 0;\n\tstatic DWORD s_modTag[0x10000];\n\tif (gang == 0 && !this->multiplayer && HostModGraffiti(size, s_modTag)) {\n'
+        ('\tUINT n = 0;\n\tif (!g_SaveData.GetCustomTagSelected(this->tagGangOrPlayer, (eTAGTYPE)this->tagSize, this->tagImage.multiplayer)) {\n\t\tfor (UINT row = y * 32;',
+         '\tUINT n = 0;\n\tstatic DWORD s_modTag[0x10000];\n\tif (gang == 0 && !this->tagImage.multiplayer && HostModGraffiti(size, s_modTag)) {\n'
          '\t\tfor (UINT row = y * 32; row < (y + h) * 32; row++)\n\t\t\tfor (UINT col = x * 128; col < (x + w) * 128; col++) g_combinedImage[row * 1024 + col] = s_modTag[n++];\n'
-         '\t\tif (!g_SaveData.GetCustomTagSelected(this->tagGangOrPlayer, (eTAGTYPE)this->tagSize, this->multiplayer)) VirtualFree(this->tagFile, 0, MEM_RELEASE), this->tagFile = NULL;\n'
+         '\t\tif (!g_SaveData.GetCustomTagSelected(this->tagGangOrPlayer, (eTAGTYPE)this->tagSize, this->tagImage.multiplayer)) VirtualFree(this->tagImage.file, 0, MEM_RELEASE), this->tagImage.file = NULL;\n'
          '\t\treturn;\n\t}\n'
-         '\tif (!g_SaveData.GetCustomTagSelected(this->tagGangOrPlayer, (eTAGTYPE)this->tagSize, this->multiplayer)) {\n\t\tfor (UINT row = y * 32;'),
+         '\tif (!g_SaveData.GetCustomTagSelected(this->tagGangOrPlayer, (eTAGTYPE)this->tagSize, this->tagImage.multiplayer)) {\n\t\tfor (UINT row = y * 32;'),
         # a new game copies the disc's finished sheet of graffiti, which can't have the player's pictures in it
-        ('\tdefault:\n\t\tthis->multiplayer = FALSE;\n\t\tthis->tagReadState = 0;\n', '\tdefault:\n\t\tthis->multiplayer = FALSE;\n\t\tthis->tagReadState = HostModGraffitiAny() ? 4 : 0;\n'),
+        ('\tdefault:\n\t\tthis->tagImage.multiplayer = FALSE;\n\t\tthis->tagReadState = 0;\n', '\tdefault:\n\t\tthis->tagImage.multiplayer = FALSE;\n\t\tthis->tagReadState = HostModGraffitiAny() ? 4 : 0;\n'),
         # the graffiti file was freed after each picture and again at the end
-        ('\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\treturn TRUE;\n}\n\n// Address: 0x0002D950',
-         '\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\tthis->tagFile = NULL;\n\treturn TRUE;\n}\n\n// Address: 0x0002D950'),
-        ('\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\treturn TRUE;\n}\n\n// Address: 0x0002D9D0',
-         '\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\tthis->tagFile = NULL;\n\treturn TRUE;\n}\n\n// Address: 0x0002D9D0'),
-        ('\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\treturn TRUE;\n}\n\n// Address: 0x0002DA70',
-         '\tCloseHandle(hFile);\n\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\tthis->tagFile = NULL;\n\treturn TRUE;\n}\n\n// Address: 0x0002DA70'),
-        ('\t\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\t\treturn;\n\t}\n', '\t\tVirtualFree(this->tagFile, 0, MEM_RELEASE);\n\t\tthis->tagFile = NULL;\n\t\treturn;\n\t}\n'),
+        ('\tCloseHandle(hFile);\n\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\treturn TRUE;\n}\n\n// Address: 0x0002D950',
+         '\tCloseHandle(hFile);\n\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\tthis->tagImage.file = NULL;\n\treturn TRUE;\n}\n\n// Address: 0x0002D950'),
+        ('\tCloseHandle(hFile);\n\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\treturn TRUE;\n}\n\n// Address: 0x0002D9D0',
+         '\tCloseHandle(hFile);\n\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\tthis->tagImage.file = NULL;\n\treturn TRUE;\n}\n\n// Address: 0x0002D9D0'),
+        ('\tCloseHandle(hFile);\n\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\treturn TRUE;\n}\n\n// Address: 0x0002DA70',
+         '\tCloseHandle(hFile);\n\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\tthis->tagImage.file = NULL;\n\treturn TRUE;\n}\n\n// Address: 0x0002DA70'),
+        ('\t\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\t\treturn;\n\t}\n', '\t\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\t\tthis->tagImage.file = NULL;\n\t\treturn;\n\t}\n'),
         ('#include "Language.hpp"\n', '#include "Language.hpp"\nvoid NetDoorsPath(char * path, UINT missionId);\nextern "C" int HostModGraffiti(int size, void * out);\nextern "C" int HostModGraffitiAny(void);\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     # names of the online doors (src/JSRF/Mission/NetDoors.cpp)
     'JSRF/Mission/MissionWindowInterface.cpp': [('\t\t\tif (entry < 0x17) {', '\t\t\tif (entry < 0x17 || entry >= 0x100) {')],
@@ -1051,7 +1017,7 @@ extern "C" int HostPlayerState(float * f, int * i) {
 	if (!p) return 0;
 	f[0] = p->position.x; f[1] = p->position.y; f[2] = p->position.z;
 	f[3] = p->speedForwards; f[4] = p->verticalSpeed;
-	i[0] = p->angleX; i[1] = (int)p->angleY; i[2] = p->angleZ; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
+	i[0] = p->angles[0]; i[1] = p->angles[1]; i[2] = p->angles[2]; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
 	return 1;
 }
 // Hash of the game's state, compared between machines in a network session (host/device.cpp StateHash). Parts: the two
@@ -1078,7 +1044,7 @@ extern "C" unsigned HostStateHash(unsigned * parts) {
 		CPlayer * p = (CPlayer *)g_lpActMan->GetAction((eACTID)id);
 		if (!p) continue;
 		float f[5] = { p->position.x, p->position.y, p->position.z, p->speedForwards, p->verticalSpeed };
-		int i[6] = { id, (int)p->angleX, (int)p->angleY, (int)p->angleZ, (int)p->movementState, (int)p->cans };
+		int i[6] = { id, p->angles[0], p->angles[1], p->angles[2], (int)p->movementState, (int)p->cans };
 		parts[2] = HashWords(HashWords(parts[2], f, sizeof f), i, sizeof i);
 	}
 	parts[3] = g_lpActMan->m_dwActCount;
@@ -1100,7 +1066,7 @@ extern "C" int HostPlayerPlace(const float * at, int angleY) {
 	p->position.x = p->lastPosition.x = at[0];
 	p->position.y = p->lastPosition.y = at[1];
 	p->position.z = p->lastPosition.z = at[2];
-	p->angleY = (UINT)angleY;
+	p->angles[1] = angleY;
 	p->speedForwards = 0.0f;
 	// put the camera behind, like a respawn
 	if (PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(p->cameraActID)) {

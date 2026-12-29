@@ -64,14 +64,14 @@ CPlacedEnemy::CPlacedEnemy(CMissionObject * lpParent, eACTID ActID, eACTFLAG Fla
 	switch (lpParent->kind) {
 	case eMISSIONKIND_PLACEDZAKO: {
 		EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ZAKO, 0, 0);
-		this->model = (EnemyModel *)file->models[1];
-		this->file = (PlacedEnemyAnims *)file->animations;
+		this->model = (CLayeredModel *)file->models[1];
+		this->animations = file->animations;
 		break;
 	}
 	case eMISSIONKIND_PLACEDKIGURUMI: {
 		EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_KIGURUMI, 0, 0);
-		this->model = (EnemyModel *)file->models[2];
-		this->file = (PlacedEnemyAnims *)file->animations;
+		this->model = (CLayeredModel *)file->models[2];
+		this->animations = file->animations;
 		break;
 	}
 	}
@@ -80,7 +80,7 @@ CPlacedEnemy::CPlacedEnemy(CMissionObject * lpParent, eACTID ActID, eACTFLAG Fla
 	this->lastAnimState = 0;
 	this->animState = 0;
 	this->animPhase = 0;
-	this->animation = this->file->entries[15];
+	this->animation = this->animations[15];
 	this->turnFrame = 0.0f;
 	this->frame = 0.0f;
 	this->turnPoseTime = 0;
@@ -88,9 +88,9 @@ CPlacedEnemy::CPlacedEnemy(CMissionObject * lpParent, eACTID ActID, eACTFLAG Fla
 	this->state = 0;
 	this->flags = 0x101;
 	this->sphere = this->model->wholeMesh->sphere;
-	this->currentPose = NewAnimation(this->file->entries[0], 1);
-	this->secondPose = NewAnimation(this->file->entries[0], 1);
-	this->savedPose = NewAnimation(this->file->entries[0], 1);
+	this->currentPose = NewAnimation(this->animations[0], 1);
+	this->secondPose = NewAnimation(this->animations[0], 1);
+	this->savedPose = NewAnimation(this->animations[0], 1);
 	PoseTreeAtTime(this->model->meshes, this->currentPose, 0, this->animation, 0.0f);
 	memset(&this->query, 0, sizeof(CollisionQuery));
 	this->query.mask = 0x41B;
@@ -108,7 +108,7 @@ CPlacedEnemy::CPlacedEnemy(CMissionObject * lpParent, eACTID ActID, eACTFLAG Fla
 	}
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
 	if (file != NULL) {
-		this->shadowModel = (EnemyModel *)file->models[0];
+		this->shadowModel = file->models[0];
 	} else {
 		this->shadowModel = NULL;
 	}
@@ -162,7 +162,7 @@ void CPlacedEnemy::Exec1Default() {
 	this->MoveAlongGround();
 	this->position = this->target;
 	if (!(this->flags & 0x2000)) {
-		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 			this->flags &= 0xFEDF7FFF;
 			this->flags |= 0x2000;
 			this->state = 0xF;
@@ -227,10 +227,10 @@ void CPlacedEnemy::DrawListDefault(unsigned phase) {
 		}
 		this->model->alphaOverride = this->blink * this->model->alphaOverride;
 		this->model->stage1VOffset = this->light;
-		EnemyModel * model = this->model;
+		CLayeredModel * model = this->model;
 		if (!(this->flags & 0x1000)) {
-			model->tagFraction = this->tagFraction;
-			model->tagOffset = this->tagOffset;
+			model->layerAlpha[0] = this->tagFraction;
+			model->layerV[0] = this->tagOffset;
 			model->Draw(this->currentPose, 0.0f);
 			if (this->flags & 0x8000) {
 				g_missionGeometry->DrawTagMarker(this->tag);
@@ -278,14 +278,14 @@ void CPlacedEnemy::DrawListFreezeCam(unsigned phase) {
 		}
 		this->model->alphaOverride = this->blink * this->model->alphaOverride;
 		this->model->stage1VOffset = this->light;
-		{ extern float g_drawStep; AdvanceMotionFrame(this->file->entries[15], &this->frame, 0.5f * g_drawStep, FALSE); }
-		EnemyModel * model = this->model;
+		{ extern float g_drawStep; AdvanceMotionFrame(this->animations[15], &this->frame, 0.5f * g_drawStep, FALSE); }
+		CLayeredModel * model = this->model;
 		if (!(this->flags & 0x1000)) {
-			model->tagFraction = this->tagFraction;
-			model->tagOffset = this->tagOffset;
-			model->Draw(this->file->entries[15], this->frame);
+			model->layerAlpha[0] = this->tagFraction;
+			model->layerV[0] = this->tagOffset;
+			model->Draw(this->animations[15], this->frame);
 		} else {
-			model->Draw(this->file->entries[15], this->frame);
+			model->Draw(this->animations[15], this->frame);
 		}
 		PopMatrix();
 		if (this->shadowModel != NULL && (this->visibility == 1 || this->visibility == 2)) {

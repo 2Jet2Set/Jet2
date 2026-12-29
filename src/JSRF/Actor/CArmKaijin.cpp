@@ -1137,8 +1137,8 @@ void CArmKaijin::Draw(unsigned phase) {
 			if (this->owner->flags & 0x8000) {
 				g_missionGeometry->DrawTagMarker(this->tag);
 			}
-			((EnemyModel *)model)->tagFraction = this->tagFraction;
-			((EnemyModel *)model)->tagOffset = this->tagOffset;
+			((CLayeredModel *)model)->layerAlpha[0] = this->tagFraction;
+			((CLayeredModel *)model)->layerV[0] = this->tagOffset;
 			model->alphaOverride = this->blink * model->alphaOverride;
 			model->stage1VOffset = this->light;
 			model->Draw(this->pose1, 0.0f);
@@ -1199,8 +1199,8 @@ void CArmKaijin::DrawFreezeCam(unsigned phase) {
 				model->flags &= ~0x10;
 				this->models[this->layerIndex]->flags &= ~0x10;
 			}
-			((EnemyModel *)model)->tagFraction = this->tagFraction;
-			((EnemyModel *)model)->tagOffset = this->tagOffset;
+			((CLayeredModel *)model)->layerAlpha[0] = this->tagFraction;
+			((CLayeredModel *)model)->layerV[0] = this->tagOffset;
 			model->alphaOverride = this->blink * model->alphaOverride;
 			model->stage1VOffset = this->light;
 			model->Draw(0, 0);

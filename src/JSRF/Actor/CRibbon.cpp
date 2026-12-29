@@ -11,29 +11,12 @@ static ColliderSpherePart g_ribbonBodyPart = { { 0.0f, 2.0f, 0.0f, 2.0f }, { 0.0
 // Address: 0x0021B23C
 static ColliderSphere g_ribbonBody = { &g_ribbonBodyPart, 1, { 0.0f, 2.0f, 0.0f, 2.0f } };
 
-// The parts of FileGet(eFILETYPE_ENEMY, 0xD, 0, 0) the ribbon uses
-struct RibbonFile {
-	CModel * *   models;       // 0x00
-	UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;
-	AnimationTable * animation;    // 0x18
-};
-// Must match EnemyFile of FileManager (getEnemy) member for member
-#include <stddef.h>
-#include "../Files/FileManager.hpp"
-static_assert(offsetof(RibbonFile, models) == offsetof(EnemyFile, models), "RibbonFile::models");
-static_assert(offsetof(RibbonFile, modelCount) == offsetof(EnemyFile, modelCount), "RibbonFile::modelCount");
-static_assert(offsetof(RibbonFile, partTextures) == offsetof(EnemyFile, partTextures), "RibbonFile::partTextures");
-static_assert(offsetof(RibbonFile, partTexturesCount) == offsetof(EnemyFile, partTexturesCount), "RibbonFile::partTexturesCount");
-static_assert(offsetof(RibbonFile, textureKeys) == offsetof(EnemyFile, textureKeys), "RibbonFile::textureKeys");
-static_assert(offsetof(RibbonFile, textureCount) == offsetof(EnemyFile, textureCount), "RibbonFile::textureCount");
-static_assert(offsetof(RibbonFile, animation) == offsetof(EnemyFile, animations), "RibbonFile::animation");
-
 // Address: 0x000F37B0
 CRibbon::CRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * firstPoint)
 	: CActBase(lpParent, ActID, Flags) {
-	RibbonFile * file = (RibbonFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
 	this->model = file->models[2];
-	this->animation = file->animation->entries[0x12];
+	this->animation = file->animations[0x12];
 	this->frame = 0.0f;
 	if (firstPoint != NULL) {
 		this->points[0] = *firstPoint;

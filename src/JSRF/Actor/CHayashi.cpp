@@ -207,9 +207,9 @@ void __cdecl MakeHayashi(CMissionObject * owner, MissionRecord * record) {
 
 // Address: 0x000DCBC0
 CHayashi::CHayashi(CMissionObject * owner) {
-	HayashiFile * file = (HayashiFile *)FileGet(eFILETYPE_ENEMY, eENEMY_HAYASHI, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_HAYASHI, 0, 0);
 	this->models = file->models;
-	this->file = file->animations;
+	this->animations = file->animations;
 	this->index1 = 4;
 	this->index2 = 6;
 	this->index3 = 0xB;
@@ -222,10 +222,10 @@ CHayashi::CHayashi(CMissionObject * owner) {
 	this->frame = 0.0f;
 	this->frameOverlay = 0.0f;
 	this->frameBlend = 0.0f;
-	this->animation = this->file->entries[0x13];
-	this->pose1 = NewAnimation(this->file->entries[0], 1);
-	this->pose2 = NewAnimation(this->file->entries[0], 1);
-	this->pose3 = NewAnimation(this->file->entries[0], 1);
+	this->animation = this->animations[0x13];
+	this->pose1 = NewAnimation(this->animations[0], 1);
+	this->pose2 = NewAnimation(this->animations[0], 1);
+	this->pose3 = NewAnimation(this->animations[0], 1);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose1, 0, this->animation, 0.0f);
 	this->sphereQuery.collider = g_collisionManager.createColliderSphere(&g_hayashiCollider);
 	this->sphereQuery.mask1 = 2;
@@ -323,7 +323,7 @@ void CHayashi::LateUpdate() {
 			this->sphereQuery.results = KeepContacts(this, this->sphereQuery.results);
 			return;
 		}
-		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 			this->owner->flags |= 0x2000;
 			this->owner->flags &= ~0x8208000;
 			this->state = 0x1E;
@@ -361,7 +361,7 @@ void CHayashi::Draw(unsigned phase) {
 			this->releasePoint = 0;
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
-		EnemyModel * model = this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
 		RouteWalkerParams * params = this->params;
@@ -397,8 +397,8 @@ void CHayashi::Draw(unsigned phase) {
 		if (this->owner->flags & 0x8000) {
 			g_missionGeometry->DrawTagMarker(this->tag);
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->alphaOverride = this->blink * model->alphaOverride;
 		model->stage1VOffset = this->light;
 		model->Draw(this->pose1, 0.0f);
@@ -431,7 +431,7 @@ void CHayashi::DrawFreezeCam(unsigned phase) {
 		this->owner->m_fZ = this->viewSphere.z;
 		break;
 	case 8:
-		EnemyModel * model = this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
 		RouteWalkerParams * params = this->params;
@@ -462,8 +462,8 @@ void CHayashi::DrawFreezeCam(unsigned phase) {
 			this->models[this->index2]->flags &= ~0x10;
 			this->models[this->index3]->flags &= ~0x10;
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->alphaOverride = this->blink * model->alphaOverride;
 		model->stage1VOffset = this->light;
 		model->Draw(0, 0);
@@ -1111,7 +1111,7 @@ void CHayashi::BounceOffBarricade() {
 		vNegate(&this->push, &contact->normal);
 		this->push.y = 0.0f;
 		if (this->push.x == 0.0f && this->push.z == 0.0f) {
-			vNegate(&this->push, &contact->selfOffset);
+			vNegate(&this->push, &contact->selfVelocity);
 		} else {
 			vNormalized(&this->push, &this->push);
 		}
@@ -1342,9 +1342,9 @@ void CHayashi::MoveAtSpeed() {
 		this->position.z = this->push.z * owner->speed * g_step + this->position.z;
 		return;
 	}
-	this->position.x = this->baseDirection.x * owner->speed * g_step + this->position.x;
+	this->position.x = this->direction.x * owner->speed * g_step + this->position.x;
 	this->position.y = owner->verticalSpeed * g_step + this->position.y;
-	this->position.z = this->baseDirection.z * owner->speed * g_step + this->position.z;
+	this->position.z = this->direction.z * owner->speed * g_step + this->position.z;
 }
 
 // Moves along the push at the owner's speed and falls

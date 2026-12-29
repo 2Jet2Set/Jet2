@@ -260,9 +260,9 @@ void CPlayerEffects::Exec1Default() {
 	}
 	if (getMissionFlags5Inverted() & 0x2000) {
 		PushIdentityMatrix();
-		RotateX(player->angleX);
-		RotateZ(player->angleZ);
-		RotateY(player->angleY);
+		RotateX(player->angles[0]);
+		RotateZ(player->angles[2]);
+		RotateY(player->angles[1]);
 		D3DVECTOR forward;
 		forward.x = 0.0f;
 		forward.y = 0.0f;
@@ -340,9 +340,9 @@ void CWindEffect::Exec1Default() {
 	up.y = 1.0f;
 	up.z = 0.0f;
 	PushIdentityMatrix();
-	RotateX(player->drawAngleX);
-	RotateZ(player->drawAngleZ);
-	RotateY(player->drawAngleY + 0x8000);
+	RotateX(player->drawAngles[0]);
+	RotateZ(player->drawAngles[2]);
+	RotateY(player->drawAngles[1] + 0x8000);
 	TransformNormal(&direction.x, &up.x);
 	PopMatrix();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);

@@ -178,7 +178,7 @@ extern "C" const char * HostKeyHint(int control) {
 int HostPlayStation() { return s_keysLast ? 0 : pads::PlayStation(0); }
 
 // A control's PlayStation name, or null on other pads. Characters 1 to 4 of the game's font are cross, circle, square
-// and triangle (src/JSRF/data_001F8640.cpp).
+// and triangle (src/JSRF/Hud/CTextRenderer.cpp).
 extern "C" const char * HostPadHint(int control) {
 	int model = HostPlayStation();
 	if (!model || control < 0 || control >= pads::BUTTONS || s_padMap[control] < 0) return nullptr;

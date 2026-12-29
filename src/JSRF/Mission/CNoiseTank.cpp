@@ -22,8 +22,8 @@ CNoiseTank::CNoiseTank(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, NoiseT
 	this->flags = 0x100;
 	this->state = 0;
 	this->index = index;
-	NoiseTankFile * file = (NoiseTankFile *)FileGet(eFILETYPE_ENEMY, eENEMY_NOISETANK, 0, 0);
-	this->model = (EnemyModel *)file->models[0];
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_NOISETANK, 0, 0);
+	this->model = file->models[0];
 	this->sphere = this->model->wholeMesh->sphere;
 	if (!(record->flags & 1)) {
 		this->animation = file->animations[0];

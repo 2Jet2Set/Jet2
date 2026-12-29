@@ -30,22 +30,22 @@ CScoreCounter::CScoreCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 			this->vertices[i].colour = -1;
 			this->vertices[i].specular = 0xFFFFFF;
 		}
-		this->label[0].x = g_lapAndPlaceGlyphs[7].u0;
-		this->label[0].y = g_lapAndPlaceGlyphs[7].v0;
-		this->label[1].x = g_labelOffsets[7][0] + this->label[0].x;
+		this->label[0].x = g_hudGlyphPositions[eHUDGLYPH_SCORE][0];
+		this->label[0].y = g_hudGlyphPositions[eHUDGLYPH_SCORE][1];
+		this->label[1].x = g_hudGlyphSizes[eHUDGLYPH_SCORE][0] + this->label[0].x;
 		this->label[1].y = this->label[0].y;
 		this->label[2].x = this->label[0].x;
-		this->label[2].y = g_labelOffsets[7][1] + this->label[0].y;
+		this->label[2].y = g_hudGlyphSizes[eHUDGLYPH_SCORE][1] + this->label[0].y;
 		this->label[3].x = this->label[1].x;
 		this->label[3].y = this->label[2].y;
-		this->label[0].u = g_hudLargeDigitGlyphs[10].u0;
-		this->label[0].v = g_hudLargeDigitGlyphs[10].v0;
-		this->label[1].u = g_hudLargeDigitGlyphs[10].u1;
-		this->label[1].v = g_hudLargeDigitGlyphs[10].v0;
-		this->label[2].u = g_hudLargeDigitGlyphs[10].u0;
-		this->label[2].v = g_hudLargeDigitGlyphs[10].v1;
-		this->label[3].u = g_hudLargeDigitGlyphs[10].u1;
-		this->label[3].v = g_hudLargeDigitGlyphs[10].v1;
+		this->label[0].u = g_hudGlyphs[eHUDGLYPH_SCORE].u0;
+		this->label[0].v = g_hudGlyphs[eHUDGLYPH_SCORE].v0;
+		this->label[1].u = g_hudGlyphs[eHUDGLYPH_SCORE].u1;
+		this->label[1].v = g_hudGlyphs[eHUDGLYPH_SCORE].v0;
+		this->label[2].u = g_hudGlyphs[eHUDGLYPH_SCORE].u0;
+		this->label[2].v = g_hudGlyphs[eHUDGLYPH_SCORE].v1;
+		this->label[3].u = g_hudGlyphs[eHUDGLYPH_SCORE].u1;
+		this->label[3].v = g_hudGlyphs[eHUDGLYPH_SCORE].v1;
 	}
 }
 
@@ -225,4 +225,3 @@ D3DRECT g_playerViewports[11] = {
 	{ 0x13, 0x20, 0xb2, 0x33 },
 	{ 0x13, 0x20, 0xb2, 0x33 }
 };
-

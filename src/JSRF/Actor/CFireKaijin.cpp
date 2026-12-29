@@ -143,7 +143,7 @@ void CFireKaijin::Draw(unsigned phase) {
 			this->releasePoint = 0;
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
-		EnemyModel * model = this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, 100.0f, 500.0f, 700.0f);
@@ -166,8 +166,8 @@ void CFireKaijin::Draw(unsigned phase) {
 		if (this->owner->flags & 0x8000) {
 			g_missionGeometry->DrawTagMarker(this->tag);
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->alphaOverride = this->blink * model->alphaOverride;
 		model->stage1VOffset = this->light;
 		model->Draw(this->pose1, 0.0f);
@@ -194,7 +194,7 @@ void CFireKaijin::DrawFreezeCam(unsigned phase) {
 		this->owner->m_fZ = this->viewSphere.z;
 		break;
 	case 8:
-		EnemyModel * model = this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, 100.0f, 500.0f, 700.0f);
@@ -214,8 +214,8 @@ void CFireKaijin::DrawFreezeCam(unsigned phase) {
 			model->flags &= ~0x10;
 			this->models[this->index]->flags &= ~0x10;
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->alphaOverride = this->blink * model->alphaOverride;
 		model->stage1VOffset = this->light;
 		model->Draw(0, 0);
@@ -450,9 +450,9 @@ void CFireKaijin::LocateNozzle(D3DVECTOR * out1, D3DVECTOR * out2) {
 
 // Address: 0x000D8A40
 CFireKaijin::CFireKaijin(CMissionObject * owner) {
-	RouteFile * file = (RouteFile *)FileGet(eFILETYPE_ENEMY, eENEMY_FIREKAIJIN, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_FIREKAIJIN, 0, 0);
 	this->models = file->models;
-	this->file = file->animations;
+	this->animations = file->animations;
 	this->index = 1;
 	this->viewSphere = this->models[0]->wholeMesh->sphere;
 	this->state = 0;
@@ -463,15 +463,15 @@ CFireKaijin::CFireKaijin(CMissionObject * owner) {
 	this->frame_animation = 0;
 	this->frame_overlay1 = 0;
 	this->frame_blend = 0;
-	this->animation = this->file->entries[0x10];
+	this->animation = this->animations[0x10];
 	this->overlay1 = 0;
 	this->blend = 0;
 	this->overlay2 = 0;
 	this->frame_overlay2 = 0;
 	this->flameAction = -1;
-	this->pose1 = NewAnimation(this->file->entries[0], 1);
-	this->pose2 = NewAnimation(this->file->entries[0], 1);
-	this->pose3 = NewAnimation(this->file->entries[0], 1);
+	this->pose1 = NewAnimation(this->animations[0], 1);
+	this->pose2 = NewAnimation(this->animations[0], 1);
+	this->pose3 = NewAnimation(this->animations[0], 1);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose1, 0, this->animation, 0.0f);
 	memset(&this->floor, 0, sizeof(this->floor));
 	this->floor.mask = 0x41B;
@@ -493,7 +493,7 @@ CFireKaijin::CFireKaijin(CMissionObject * owner) {
 	this->releasePoint = 0;
 	this->tagFraction = 0.0f;
 	this->tagOffset = 0.0f;
-	RouteFile * shadowModel = (RouteFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
+	EnemyFile * shadowModel = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_EFFECT, 0, 0);
 	if (shadowModel != NULL) {
 		this->shadowModel = shadowModel->models[0];
 	} else {
@@ -560,7 +560,7 @@ void CFireKaijin::Update() {
 void CFireKaijin::LateUpdate() {
 	this->DropToGround();
 	if (!(this->owner->flags & 0x2000)) {
-		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 			this->owner->flags |= 0x2000;
 			this->owner->flags &= ~0x1008000;
 			this->state = 11;

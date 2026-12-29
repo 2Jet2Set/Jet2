@@ -32,20 +32,20 @@ CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 		}
 		this->slash[0].x = g_numberPairPlaces[4][0];
 		this->slash[0].y = g_numberPairPlaces[4][1];
-		this->slash[1].x = g_slashWidth + this->slash[0].x;
+		this->slash[1].x = g_hudGlyphSizes[eHUDGLYPH_SLASH][0] + this->slash[0].x;
 		this->slash[1].y = this->slash[0].y;
 		this->slash[2].x = this->slash[0].x;
-		this->slash[2].y = g_slashHeight + this->slash[0].y;
+		this->slash[2].y = g_hudGlyphSizes[eHUDGLYPH_SLASH][1] + this->slash[0].y;
 		this->slash[3].x = this->slash[1].x;
 		this->slash[3].y = this->slash[2].y;
-		this->slash[0].u = g_slashGlyph.u0;
-		this->slash[0].v = g_slashGlyph.v0;
-		this->slash[1].u = g_slashGlyph.u1;
-		this->slash[1].v = g_slashGlyph.v0;
-		this->slash[2].u = g_slashGlyph.u0;
-		this->slash[2].v = g_slashGlyph.v1;
-		this->slash[3].u = g_slashGlyph.u1;
-		this->slash[3].v = g_slashGlyph.v1;
+		this->slash[0].u = g_hudGlyphs[eHUDGLYPH_SLASH].u0;
+		this->slash[0].v = g_hudGlyphs[eHUDGLYPH_SLASH].v0;
+		this->slash[1].u = g_hudGlyphs[eHUDGLYPH_SLASH].u1;
+		this->slash[1].v = g_hudGlyphs[eHUDGLYPH_SLASH].v0;
+		this->slash[2].u = g_hudGlyphs[eHUDGLYPH_SLASH].u0;
+		this->slash[2].v = g_hudGlyphs[eHUDGLYPH_SLASH].v1;
+		this->slash[3].u = g_hudGlyphs[eHUDGLYPH_SLASH].u1;
+		this->slash[3].v = g_hudGlyphs[eHUDGLYPH_SLASH].v1;
 	}
 }
 

@@ -30,7 +30,7 @@ struct FontCode {
 	WORD code;
 	WORD glyph;
 };
-extern FontCode g_fontCodes[];
+extern FontCode g_fontCodes[1390];
 struct FontWidth {
 	WORD  code;
 	WORD  glyph;     // 1-based cell in the sheet

@@ -119,7 +119,7 @@ void CPlacedEnemy::UpdateAnimation() {
 void CPlacedEnemy::PlayStand() {
 	if (this->animPhase == 0) {
 		PoseTreeAtTime(this->model->meshes, this->savedPose, 0, this->currentPose, 0.0f);
-		this->animation = this->file->entries[15];
+		this->animation = this->animations[15];
 		this->frame = 0.0f;
 		this->animPhase++;
 	} else {
@@ -130,7 +130,7 @@ void CPlacedEnemy::PlayStand() {
 // Address: 0x000F6BF0
 void CPlacedEnemy::PlayRaiseGun() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[41];
+		this->animation = this->animations[41];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -141,7 +141,7 @@ void CPlacedEnemy::PlayRaiseGun() {
 // Address: 0x000F6C40
 void CPlacedEnemy::PlayShoot() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[44];
+		this->animation = this->animations[44];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -153,7 +153,7 @@ void CPlacedEnemy::PlayShoot() {
 // Loops file animation 42, with 49 or 50 on top while the object turns
 void CPlacedEnemy::PlayShootTurning() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[42];
+		this->animation = this->animations[42];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
@@ -162,9 +162,9 @@ void CPlacedEnemy::PlayShootTurning() {
 	int turn = g_missionGeometry->AngleDifference(this->turnStartHeading, this->angles.y);
 	if (turn != 0) {
 		if (turn >= 0) {
-			this->turnAnim = this->file->entries[50];
+			this->turnAnim = this->animations[50];
 		} else {
-			this->turnAnim = this->file->entries[49];
+			this->turnAnim = this->animations[49];
 		}
 		this->turnPoseTime = this->turnFrame;
 		AdvanceMotionFrame(this->turnAnim, &this->turnFrame, 0.5f * g_step, FALSE);
@@ -176,7 +176,7 @@ void CPlacedEnemy::PlayShootTurning() {
 // Address: 0x000F6D60
 void CPlacedEnemy::PlayLowerGun() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[43];
+		this->animation = this->animations[43];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -189,7 +189,7 @@ void CPlacedEnemy::PlayLowerGun() {
 // Address: 0x000F6DD0
 void CPlacedEnemy::PlayGetUpForward() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[7];
+		this->animation = this->animations[7];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -202,7 +202,7 @@ void CPlacedEnemy::PlayGetUpForward() {
 // Address: 0x000F6E30
 void CPlacedEnemy::PlayGetUpBackward() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[6];
+		this->animation = this->animations[6];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -215,7 +215,7 @@ void CPlacedEnemy::PlayGetUpBackward() {
 // Address: 0x000F6E90
 void CPlacedEnemy::PlayFlyRight() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[33];
+		this->animation = this->animations[33];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -228,7 +228,7 @@ void CPlacedEnemy::PlayFlyRight() {
 // Address: 0x000F6F00
 void CPlacedEnemy::PlayLandRight() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[34];
+		this->animation = this->animations[34];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -241,7 +241,7 @@ void CPlacedEnemy::PlayLandRight() {
 // Address: 0x000F6F70
 void CPlacedEnemy::PlayFlyLeft() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[35];
+		this->animation = this->animations[35];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -254,7 +254,7 @@ void CPlacedEnemy::PlayFlyLeft() {
 // Address: 0x000F6FE0
 void CPlacedEnemy::PlayLandLeft() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[36];
+		this->animation = this->animations[36];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 	} else {
@@ -269,8 +269,8 @@ void CPlacedEnemy::PlayLandLeft() {
 void CPlacedEnemy::PlayTagged() {
 	if (this->animPhase == 0) {
 		for (UINT i = 0; i < 0x33; i++) {
-			if (this->animation == this->file->entries[i]) {
-				this->animation = this->file->entries[g_placedEnemyTaggedAnimations[i]];
+			if (this->animation == this->animations[i]) {
+				this->animation = this->animations[g_placedEnemyTaggedAnimations[i]];
 				break;
 			}
 		}
@@ -297,7 +297,7 @@ void CPlacedEnemy::HoldLastFrame() {
 // Loops file animation 12, then goes to state 0xE
 void CPlacedEnemy::PlayFallForward() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[12];
+		this->animation = this->animations[12];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
@@ -311,7 +311,7 @@ void CPlacedEnemy::PlayFallForward() {
 // Address: 0x000F7180
 void CPlacedEnemy::PlayFallForwardLanding() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[13];
+		this->animation = this->animations[13];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
@@ -323,7 +323,7 @@ void CPlacedEnemy::PlayFallForwardLanding() {
 // Loops file animation 10, then goes to state 0x10
 void CPlacedEnemy::PlayFallBackward() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[10];
+		this->animation = this->animations[10];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;
@@ -337,7 +337,7 @@ void CPlacedEnemy::PlayFallBackward() {
 // Address: 0x000F7230
 void CPlacedEnemy::PlayFallBackwardLanding() {
 	if (this->animPhase == 0) {
-		this->animation = this->file->entries[11];
+		this->animation = this->animations[11];
 		this->frame = 0.0f;
 		this->animPhase = 1;
 		return;

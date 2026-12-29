@@ -132,7 +132,7 @@ void CSwingDoors::Exec0Default() {
 			this->collider.parts->sphere.x = this->position.x;
 			this->collider.parts->sphere.y = this->position.y;
 			this->collider.parts->sphere.z = this->position.z;
-			this->collider.parts->offset = this->velocity;
+			this->collider.parts->velocity = this->velocity;
 			this->sphereQuery.mask2 = 3;
 			this->sphereQuery.mask1 = 0x800;
 			this->sphereQuery.collider = &this->collider;
@@ -216,7 +216,7 @@ void CSwingDoors::Exec1Default() {
 			break;
 		}
 		for (result = this->sphereQuery.results; result != NULL; result = result->next) {
-			if ((result->otherType == 0 || result->otherType == 1) && vNorm(&result->otherOffset) > 0.1f) {
+			if ((result->otherType == 0 || result->otherType == 1) && vNorm(&result->otherVelocity) > 0.1f) {
 				PushIdentityMatrix();
 				RotateY(this->angles[1]);
 				TransformVertex(&xAxis.x, &xAxis.x);
@@ -237,7 +237,7 @@ void CSwingDoors::Exec1Default() {
 	case 3:
 		for (result = this->sphereQuery.results; result != NULL; result = result->next) {
 			if (result->otherType == 0 || result->otherType == 1) {
-				float force = vNorm(&result->otherOffset);
+				float force = vNorm(&result->otherVelocity);
 				if (!(this->flags & 0x40000000) && force > 0.01f) {
 					this->state = 2;
 					this->flags |= 0x40000000;

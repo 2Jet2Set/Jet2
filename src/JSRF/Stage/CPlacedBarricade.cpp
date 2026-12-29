@@ -8,7 +8,7 @@ CPlacedBarricade::CPlacedBarricade(CActBase * lpParent, eACTID ActID, eACTFLAG F
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = placement->position;
 	this->angles = placement->angles;
-	BarricadeFile * file = (BarricadeFile *)FileGet(eFILETYPE_ENEMY, eENEMY_BARRICADE, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_BARRICADE, 0, 0);
 	this->model1 = file->models[1];
 	this->model2 = file->models[2];
 	this->model3 = file->models[3];

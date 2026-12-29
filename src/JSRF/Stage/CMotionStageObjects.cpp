@@ -462,7 +462,7 @@ void CMotionStageObjects::RunMotion(UINT index) {
 				TransformVertex(&this->objects[index].boxCollider.parts->corners[i].x, &this->objects[index].boxTemplate->corners[i].x);
 			}
 			PopMatrix();
-			this->objects[index].boxCollider.parts->offset = this->objects[index].velocity;
+			this->objects[index].boxCollider.parts->velocity = this->objects[index].velocity;
 			this->objects[index].boxQuery.mask2 = 1;
 			this->objects[index].boxQuery.mask1 = 0x800;
 			this->objects[index].boxQuery.collider = &this->objects[index].boxCollider;
@@ -471,7 +471,7 @@ void CMotionStageObjects::RunMotion(UINT index) {
 			this->objects[index].collider.parts->sphere.x = this->objects[index].sphereCenter.x;
 			this->objects[index].collider.parts->sphere.y = this->objects[index].sphereCenter.y;
 			this->objects[index].collider.parts->sphere.z = this->objects[index].sphereCenter.z;
-			this->objects[index].collider.parts->offset = this->objects[index].velocity;
+			this->objects[index].collider.parts->velocity = this->objects[index].velocity;
 			this->objects[index].sphereQuery.mask2 = 1;
 			this->objects[index].sphereQuery.mask1 = 0x800;
 			this->objects[index].sphereQuery.collider = &this->objects[index].collider;
@@ -697,7 +697,7 @@ void CMotionStageObjects::StartOnTouch(UINT index) {
 		}
 		for (; hit != NULL; hit = hit->next) {
 			if (hit->otherType == 0) {
-				D3DVECTOR * normal = &hit->otherOffset;
+				D3DVECTOR * normal = &hit->otherVelocity;
 				if (vNorm(normal) > 0.01f) {
 					this->objects[index].frame = 0.0f;
 					this->objects[index].state = 3;
@@ -706,7 +706,7 @@ void CMotionStageObjects::StartOnTouch(UINT index) {
 						this->objects[index].soundHandle = PlayObjectSound(this->objects[index].fileIndex, 0, this->objects[index].data.soundCue, &this->objects[index].position, this->objects[index].soundHandle);
 					}
 					if (this->objects[index].data.flags & 0x80000) {
-						this->objects[index].turnAngle = ATan(normal->x, hit->otherOffset.z) + 0x4000;
+						this->objects[index].turnAngle = ATan(normal->x, hit->otherVelocity.z) + 0x4000;
 					}
 				}
 				break;
@@ -724,7 +724,7 @@ void CMotionStageObjects::StartOnTouch(UINT index) {
 		}
 		for (; hit != NULL; hit = hit->next) {
 			if (hit->otherType == 0) {
-				float length = vNorm(&hit->otherOffset);
+				float length = vNorm(&hit->otherVelocity);
 				if (!(this->objects[index].stateFlags & 0x40000000) && length > 0.01f) {
 					this->objects[index].state = 3;
 					this->objects[index].frame = 0.0f;
@@ -912,7 +912,7 @@ void CMotionStageObjects::StartOnTouchBySide(UINT index) {
 		}
 		for (; hit != NULL; hit = hit->next) {
 			if (hit->otherType == 0) {
-				if (vNorm(&hit->otherOffset) > 0.01f) {
+				if (vNorm(&hit->otherVelocity) > 0.01f) {
 					PushIdentityMatrix();
 					RotateY(this->objects[index].angles[1]);
 					TransformVertex(&axis.x, &axis.x);

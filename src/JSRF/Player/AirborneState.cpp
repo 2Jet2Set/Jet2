@@ -6,17 +6,17 @@
 
 // Address: 0x00099CA0
 void CPlayer::UpdateAirborneState() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	if (g_playerFrame) {
 		TakePickups();
 		Spray();
 		FollowTagStamina();
 	}
-	int kind = FindPriorityContact(&first, &second);
+	int kind = FindPriorityContact(&side, &hitSpeed);
 	int angle = 0;
 	int result = MoveAirborne(&angle, NULL);
-	if (g_airborneContactMethods[kind] != NULL && (this->*g_airborneContactMethods[kind])(first, *(float *)&second)) {
+	if (g_airborneContactMethods[kind] != NULL && (this->*g_airborneContactMethods[kind])(side, *(float *)&hitSpeed)) {
 		return;
 	}
 	if (g_airborneMoveResultMethods[result] != NULL) {
@@ -130,8 +130,8 @@ void CPlayer::StartLanding() {
 // Address: 0x00099FC0
 void CPlayer::SetTakeoffPitch() {
 	int turn = this->slopeAngle;
-	this->angleX = 0;
-	this->angleZ = 0;
+	this->angles[0] = 0;
+	this->angles[2] = 0;
 	if (turn > 0) {
 		if (this->speedForwards < 0.0f) {
 			this->pitch = 0;
@@ -168,19 +168,19 @@ void CPlayer::TurnToStick() {
 	if (StickMagnitude() > 0.5f) {
 		UINT direction = StickAngle();
 		if (this->tagOutline) {
-			direction = FollowTagOutline(this->angleY);
+			direction = FollowTagOutline(this->angles[1]);
 		}
 		PlayerParams * params = this->params;
-		int diff = (int)(AngleDiff(direction, this->angleY) * params->turnScale);
+		int diff = (int)(AngleDiff(direction, this->angles[1]) * params->turnScale);
 		int size = diff < 0 ? -diff : diff;
 		if (size < params->turnLimit) {
 			int step = params->turnStep;
 			if (diff > step) {
-				this->angleY -= step;
+				this->angles[1] -= step;
 			} else if (diff < -step) {
-				this->angleY += step;
+				this->angles[1] += step;
 			} else {
-				this->angleY -= diff;
+				this->angles[1] -= diff;
 			}
 		}
 	}
@@ -424,19 +424,19 @@ void CPlayer::UpdateAir() {
 			to.y = target[1] - this->position.y;
 			to.z = target[2] - this->position.z;
 			PushIdentityMatrix();
-			RotateX(this->angleX);
-			RotateZ(this->angleZ);
+			RotateX(this->angles[0]);
+			RotateZ(this->angles[2]);
 			TransposeMatrix();
 			TransformNormal(&local.x, &to.x);
 			PopMatrix();
 			int angle = ATan(local.x, local.z);
-			this->angleY = TurnAngle(this->angleY, angle, PlayerWhole(&PlayerTickOf(this)->turnRest, this->stats->move[this->invincible].cornering));
+			this->angles[1] = TurnAngle(this->angles[1], angle, PlayerWhole(&PlayerTickOf(this)->turnRest, this->stats->move[this->invincible].cornering));
 		} else if (StickMagnitude() > 0.5f) {
 			UINT direction = StickAngle();
 			if (this->tagOutline) {
-				direction = FollowTagOutline(this->angleY);
+				direction = FollowTagOutline(this->angles[1]);
 			}
-			int diff = AngleDiff(direction, this->angleY);
+			int diff = AngleDiff(direction, this->angles[1]);
 			int size = diff < 0 ? -diff : diff;
 			PlayerStats * s = this->stats;
 			int brake = s->move[this->invincible].brakeAngle;
@@ -448,10 +448,10 @@ void CPlayer::UpdateAir() {
 					}
 				}
 				if (diff < -s->move[this->invincible].turnDeadZone) {
-					this->angleY += PlayerWhole(&PlayerTickOf(this)->turnRest, s->move[this->invincible].cornering);
+					this->angles[1] += PlayerWhole(&PlayerTickOf(this)->turnRest, s->move[this->invincible].cornering);
 				}
 				if (diff > s->move[this->invincible].turnDeadZone) {
-					this->angleY -= PlayerWhole(&PlayerTickOf(this)->turnRest, s->move[this->invincible].cornering);
+					this->angles[1] -= PlayerWhole(&PlayerTickOf(this)->turnRest, s->move[this->invincible].cornering);
 				}
 			} else {
 				this->speedForwards = this->speedForwards - s->airBrake * g_playerStep;
@@ -477,8 +477,8 @@ void CPlayer::UpdateAir() {
 void CPlayer::SetUpJump(UINT flags) {
 	this->airTop = this->position.y;
 	this->bodyPoint5 = this->position;
-	this->angleX = 0;
-	this->angleZ = 0;
+	this->angles[0] = 0;
+	this->angles[2] = 0;
 	this->pitch = 0;
 	this->jumpHeld = 0;
 	this->airFrames = 0;
@@ -613,11 +613,11 @@ void CPlayer::SetUpJump(UINT flags) {
 		} else {
 			this->airAnim = 0x76;
 		}
-		this->angleY = this->grindYaw;
+		this->angles[1] = this->grindYaw;
 		this->speedForwards = this->speedForwards * 0.5f;
-		this->drawAngleX = 0;
-		this->drawAngleZ = 0;
-		this->drawAngleY = this->grindYaw;
+		this->drawAngles[0] = 0;
+		this->drawAngles[2] = 0;
+		this->drawAngles[1] = this->grindYaw;
 		this->requestedAnimation = this->airAnim;
 		playShortVoice();
 	}
@@ -631,7 +631,7 @@ void CPlayer::SetUpJump(UINT flags) {
 		}
 		if (this->verticalGrind) {
 			this->pitch = 0;
-			this->angleY = this->grindYaw;
+			this->angles[1] = this->grindYaw;
 			PlayerStats * s = this->stats;
 			SetFallCurve(s->jumpHeight, (int)((float)s->jumpFrames * s->riseShare), (int)((1.0f - s->riseShare) * (float)s->jumpFrames));
 			this->airPhase = 2;
@@ -717,8 +717,8 @@ void CPlayer::talk() {
 	this->requestedAnimation = g_dialogueAnimations[((CPlayerInput *)getParentAction())->dialogueAnimation];
 	this->currentAnimation = 0;
 	this->layersDisabled = 1;
-	this->angleY = this->talkAngle;
-	this->drawAngleY = this->talkAngle;
+	this->angles[1] = this->talkAngle;
+	this->drawAngles[1] = this->talkAngle;
 	this->cameraMode = CAMMODE_TALK;
 }
 
@@ -746,9 +746,9 @@ inline BOOL CPlayer::methodReturn1() {
 
 // Address: 0x0009B3B0
 void CPlayer::UpdateTalkWaitState() {
-	int first;
-	int second;
-	FindPriorityContact(&first, &second);
+	int side;
+	float hitSpeed;
+	FindPriorityContact(&side, &hitSpeed);
 	ClearOverlayState();
 }
 
@@ -757,8 +757,8 @@ void CPlayer::EnterTalkTurn() {
 	this->movementState = MOVESTATE_TALKTURN;
 	this->requestedAnimation = g_dialogueAnimations[((CPlayerInput *)getParentAction())->dialogueAnimation];
 	this->currentAnimation = 0;
-	this->angleY = this->talkAngle;
-	this->drawAngleY = this->talkAngle;
+	this->angles[1] = this->talkAngle;
+	this->drawAngles[1] = this->talkAngle;
 }
 
 // Address: 0x0009B430
@@ -775,9 +775,9 @@ void CPlayer::UpdateTalkTurnFrame() {
 
 // Address: 0x0009B490
 void CPlayer::UpdateTalkTurnState() {
-	int first;
-	int second;
-	FindPriorityContact(&first, &second);
+	int side;
+	float hitSpeed;
+	FindPriorityContact(&side, &hitSpeed);
 }
 
 // Address: 0x0009B4B0
@@ -793,16 +793,16 @@ UINT g_jumpFlags[10] = { 0x98e1, 0xd961, 0x3b861, 0x10010, 0x9008, 0x802, 0x4902
 PlayerContactMethod g_airborneContactMethods[12] = {
 	0,
 	(PlayerContactMethod)&CPlayer::AirPlayerContact,
-	(PlayerContactMethod)&CPlayer::AirEnemyContact,
-	(PlayerContactMethod)&CPlayer::AirEnemyContact,
-	(PlayerContactMethod)&CPlayer::AirSlamContact,
-	(PlayerContactMethod)&CPlayer::AirBarricadeContact,
-	(PlayerContactMethod)&CPlayer::AirExplosionContact,
-	(PlayerContactMethod)&CPlayer::FireContact,
-	(PlayerContactMethod)&CPlayer::AirGunContact,
-	(PlayerContactMethod)&CPlayer::ResetBoostToFlatSkate,
+	&CPlayer::AirEnemyContact,
+	&CPlayer::AirEnemyContact,
+	&CPlayer::AirSlamContact,
+	&CPlayer::AirBarricadeContact,
+	&CPlayer::AirExplosionContact,
+	&CPlayer::FireContact,
+	&CPlayer::AirGunContact,
+	&CPlayer::ResetBoostToFlatSkate,
 	(PlayerContactMethod)&CPlayer::AirRammedContact,
-	(PlayerContactMethod)&CPlayer::AirSlamContact
+	&CPlayer::AirSlamContact
 };
 
 

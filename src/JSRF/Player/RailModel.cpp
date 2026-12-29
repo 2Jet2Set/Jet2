@@ -10,7 +10,7 @@ extern ColliderSphere g_railSliderBody;
 // Address: 0x000F3E60
 CRailSlider::CRailSlider(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CActBase(lpParent, ActID, Flags) {
-	RailSliderFile * file = (RailSliderFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
 	this->state = 0;
 	this->position = *position;
 	this->target = *position;
@@ -18,7 +18,7 @@ CRailSlider::CRailSlider(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DV
 	vNormalized(&this->direction, direction);
 	this->counter = 0;
 	this->model = file->models[3];
-	this->animation = file->animation->entries[0x13];
+	this->animation = file->animations[0x13];
 	this->frame = 0.0f;
 	memset(&this->railQuery, 0, sizeof(this->railQuery));
 	this->railQuery.mask = 0x4000;

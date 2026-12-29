@@ -15,20 +15,10 @@ WIDE = {
         ('DirectInput8Create(DWORD instance, DWORD version,',
          'DirectInput8Create(void * instance, DWORD version,'),
         # the struct is 0x20 bytes with a native pointer. With 0x18, SetDataFormat fails and there is no pad input.
-        ('const DIDataFormat g_joystickDataFormat = { 0x18,',
-         'const DIDataFormat g_joystickDataFormat = { sizeof(DIDataFormat),'),
-    ],
-    'MUSASHI/Curves.hpp': [
-        ('DirectInput8Create(DWORD instance, DWORD version,',
-         'DirectInput8Create(void * instance, DWORD version,'),
-    ],
-    'MUSASHI/CDirectInput8Factory.hpp': [
-        ('DirectInput8Create(DWORD instance, DWORD version,',
-         'DirectInput8Create(void * instance, DWORD version,'),
     ],
     'MUSASHI/CDirectInput8.hpp': [
-        ('Initialize(DWORD instance, DWORD version) = 0;',
-         'Initialize(void * instance, DWORD version) = 0;'),
+        ('RunControlPanel(DWORD hwndOwner,',
+         'RunControlPanel(HWND hwndOwner,'),
         ('Initialize(DWORD instance, DWORD version);',
          'Initialize(void * instance, DWORD version);'),
         ('DWORD instance;                      // 0x10',
@@ -61,16 +51,6 @@ WIDE = {
     'MUSASHI/InputManager.cpp': [
         ('CreateInputManager(DWORD instance, DWORD window, DWORD unused, IInputManager * * out, IUnknown * outer) {',
          'CreateInputManager(void * instance, HWND window, DWORD unused, IInputManager * * out, IUnknown * outer) {'),
-    ],
-    'MUSASHI/DirectInputWrapper.hpp': [
-        ('BYTE pad_0x04[0x24]; int offset;',
-         'BYTE pad_0x04[0x28]; int offset;'),
-        ('SetCooperativeLevel)(IDirectInputDevice8 * self, DWORD hwnd, DWORD flags);',
-         'SetCooperativeLevel)(IDirectInputDevice8 * self, HWND hwnd, DWORD flags);'),
-        ('RunControlPanel)(IDirectInputDevice8 * self, DWORD hwnd, DWORD flags);',
-         'RunControlPanel)(IDirectInputDevice8 * self, HWND hwnd, DWORD flags);'),
-        ('RunControlPanel)(IDirectInput8 * self, DWORD hwnd, DWORD flags);',
-         'RunControlPanel)(IDirectInput8 * self, HWND hwnd, DWORD flags);'),
     ],
     'CRI/mfci.c': [
         ('Uint32 mfci_get_adr_size(const char *name, Uint32 *size)\n{\n\tchar *endp;\n\tUint32 addr;\n',
@@ -231,29 +211,26 @@ WIDE = {
     'CRI/lsc_ini.c': [
         ('extern void LSC_CallErrFunc(const char *msg, ...);', 'extern void LSC_CallErrFunc(const char *msg, ...);\nextern void LSC_EntryErrFunc(void (*func)(void *obj, char *msg), void *obj);'),
     ],
-    'MUSASHI/CAlertableThread.cpp': [
-        ('CAlertableThread::StartThread(void * extra, AlertCallback callback, DWORD param, DWORD flags) {', 'CAlertableThread::StartThread(void * extra, AlertCallback callback, void * param, DWORD flags) {'),
-    ],
-    'MUSASHI/ThreadEntryPoints.cpp': [
-        ('StartAlertableThread(void * extra, AlertCallback callback, DWORD param, DWORD flags, IUnknown * * out, IUnknown * outer) {', 'StartAlertableThread(void * extra, AlertCallback callback, void * param, DWORD flags, IUnknown * * out, IUnknown * outer) {'),
-    ],
-    'MUSASHI/ThreadFactory.hpp': [
-        ('StartAlertableThread(void * extra, AlertCallback callback, DWORD param, DWORD flags, IUnknown * * out, IUnknown * outer);', 'StartAlertableThread(void * extra, AlertCallback callback, void * param, DWORD flags, IUnknown * * out, IUnknown * outer);'),
-    ],
     'JSRF/Graffiti/GraffitiMenuPictures.cpp': [
         # one line each, since src/'s copy has CRLF line ends
-        ('void CGraffitiMenu::CopyFilePicture(int index) {', '// FileManager::markTexFile, the file whose address getMarkTex returns\nstruct MarkTexView { void * file; };\nvoid CGraffitiMenu::CopyFilePicture(int index) {'),
+        ('void CGraffitiMenu::CopyFilePicture(int index) {', '// FileManager::markTex, the file whose address getMarkTex returns\nstruct MarkTexView { void * file; };\nvoid CGraffitiMenu::CopyFilePicture(int index) {'),
         ('\tDWORD ** file = (DWORD **)FileGet(eFILETYPE_MARKTEX, 0, 0, 0);', '\tMarkTexView * file = (MarkTexView *)FileGet(eFILETYPE_MARKTEX, 0, 0, 0);'),
         ('(BYTE *)*file + 0x12', '(BYTE *)file->file + 0x12'),
     ],
-    'JSRF/Mission/CProgressObject.hpp': [
-        ('DWORD                unused_0x08;', 'CModel *            sprite2_MAYBE;'),
-    ],
-    'JSRF/Menu/CTitleScreen.hpp': [
-        ('DWORD                 pad_0x04[5];', 'UINT                  modelCount;\n\tvoid *                binA;\n\tUINT                  binACount;\n\tDWORD *               textures;\n\tUINT                  textureCount;'),
-    ],
     'JSRF/Files/CCacheBuilder.cpp': [
         ('(UINT)this->cacheTablePaths[this->pathIndex]', '(size_t)this->cacheTablePaths[this->pathIndex]'),
+    ],
+    'JSRF/Files/PlayerFile.hpp': [
+        ('\tColliderSphere      collider;            // 0xB40\n',
+         '\tBYTE                collider[0x18];      // 0xB40, as on the disc; WideBuildPlayerSphere makes the real one\n'),
+        ('\tPlayerPart          parts[10];           // 0x1648\n};\n',
+         '\tPlayerPart          parts[10];           // 0x1648\n};\n#include <stddef.h>\nstatic_assert(offsetof(PlayerStatsBlock, animationParts) == 0xB58 && offsetof(PlayerStatsBlock, parts) == 0x1648 && sizeof(PlayerPart) == 0x250, "PlayerStatsBlock is not as on the disc");\n'),
+        ('\tFrameFlagLists frameFlagLists;     // 0x900\n};\n',
+         '\tFrameFlagLists frameFlagLists;     // 0x900, WideBuildFrameFlags makes the real one\n};\nstatic_assert(offsetof(PlayerTables, frameFlagLists) == 0x900, "PlayerTables is not as on the disc");\n'),
+    ],
+    'JSRF/Effect/ParticleParams.hpp': [
+        ('\tParticleParams * next;              // 0x668, the settings of the system linked after this one\n};\n',
+         '\tParticleParams * next;              // 0x668, the settings of the system linked after this one\n};\n#include <stddef.h>\nstatic_assert(offsetof(ParticleParams, textureKey) == 0x658, "ParticleParams is not as in ptcl*.dat");\n'),
     ],
     'JSRF/Files/Files.hpp': [
         ('BOOL   FileCheck(enum eFILETYPE fileType, UINT id);', 'BOOL   FileCheck(enum eFILETYPE fileType, size_t id);'),
@@ -261,95 +238,27 @@ WIDE = {
         ('void * FileGet(enum eFILETYPE fileType, UINT id, UINT y, UINT z);', 'void * FileGet(enum eFILETYPE fileType, size_t id, UINT y, UINT z);'),
         ('BOOL   FileQueue(enum eFILETYPE fileType, UINT id);', 'BOOL   FileQueue(enum eFILETYPE fileType, size_t id);'),
     ],
-    'JSRF/Actor/CHeli.hpp': [
-        ('\tBYTE    pad_0x0C[0x8];',
-         '\tMotion * pad_0x0C[2];'),
-        ('BYTE                   pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-    ],
-    'JSRF/Actor/CHayashi.hpp': [
-        ('BYTE                   pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-    ],
-    'JSRF/Actor/CBenz.hpp': [
-        ('BYTE          pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE          pad_0x1C[4];', 'UINT animationCount;'),
-    ],
-    'JSRF/Actor/CTrain.hpp': [
-        ('BYTE                   pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE                   pad_0x1C[4];', 'UINT animationCount;'),
-    ],
-    'JSRF/Stage/CTower.hpp': [
-        ('BYTE                   pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-    ],
-    'JSRF/Player/CManikin.hpp': [
-        ('BYTE                   pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-    ],
     'JSRF/Mission/CNoiseTank.hpp': [
         ('struct NoiseTankRecords {\n\tBYTE                 pad_0x00[0x0C];\n',
          'struct NoiseTankRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
-        ('BYTE          pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
     ],
     'JSRF/Actor/CSearchLight.hpp': [
         ('struct PathRecords {\n\tBYTE             pad_0x00[0x0C];\n',
          'struct PathRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
-        ('BYTE          pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE          pad_0x1C[4];', 'UINT animationCount;'),
     ],
     'JSRF/Stage/CBarricade.hpp': [
         ('struct PlacementList {\n\tBYTE                    pad_0x00[0x0C];\n',
          'struct PlacementList {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
-        ('BYTE          pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE          pad_0x1C[4];', 'UINT animationCount;'),
-    ],
-    'JSRF/Player/CRailSlider.hpp': [
-        ('BYTE           pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-    ],
-    'JSRF/Actor/CFireKaijin.hpp': [
-        ('BYTE                   pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
     ],
     'JSRF/Graffiti/CPlacedRobo.hpp': [
         ('struct PlacedRoboRecords {\n\tBYTE     pad_0x00[0x0C];\n',
          'struct PlacedRoboRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
-        ('BYTE           pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE           pad_0x1C[4];', 'UINT animationCount;'),
-    ],
-    'JSRF/Graffiti/CRobo.hpp': [
-        ('BYTE          pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE          pad_0x1C[4];', 'UINT animationCount;'),
     ],
     'JSRF/Graffiti/CSwitch.hpp': [
         ('struct SwitchRecords {\n\tBYTE                 pad_0x00[0x0C];\n',
          'struct SwitchRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
-        ('BYTE           pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE           pad_0x1C[4];', 'UINT animationCount;'),
-    ],
-    'JSRF/Actor/CTank.hpp': [
-        ('BYTE                   pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE                   pad_0x1C[4];', 'UINT animationCount;'),
-    ],
-    'JSRF/Actor/CHarrier.hpp': [
-        ('BYTE                   pad_0x04[0x14];', 'UINT modelCount; void * partTextures; UINT partTexturesCount; void * textureKeys; UINT textureCount;'),
-        ('BYTE                   pad_0x1C[4];', 'UINT animationCount;'),
     ],
     'JSRF/Files/FileTypeReaders.cpp': [
-        ('memset(&this->titleModels, 0, 10 * sizeof(DWORD));',
-         'memset(&this->titleModels, 0, (BYTE *)&this->titleLoaded + sizeof(this->titleLoaded) - (BYTE *)&this->titleModels);'),
-        ('memset(&this->ending, 0, 7 * sizeof(DWORD));',
-         'memset(&this->ending, 0, (BYTE *)&this->ending.read + sizeof(this->ending.read) - (BYTE *)&this->ending);'),
-        ('memset(this->progressModels, 0, 5 * sizeof(DWORD));',
-         'memset(this->progressModels, 0, (BYTE *)&this->progressRead + sizeof(this->progressRead) - (BYTE *)this->progressModels);'),
-        ('memset(this->markFiles, 0, 16 * sizeof(DWORD));',
-         'memset(this->markFiles, 0, (BYTE *)&this->markRead + sizeof(this->markRead) - (BYTE *)this->markFiles);'),
-        ('memset(&this->markTexFile, 0, 3 * sizeof(DWORD));',
-         'memset(&this->markTexFile, 0, (BYTE *)&this->markTexIndex + sizeof(this->markTexIndex) - (BYTE *)&this->markTexFile);'),
-        ('memset(&this->tagFile, 0, 3 * sizeof(DWORD));',
-         'memset(&this->tagFile, 0, (BYTE *)&this->multiplayer + sizeof(this->multiplayer) - (BYTE *)&this->tagFile);'),
-        ('memset(&this->markDefaultFile, 0, 3 * sizeof(DWORD));',
-         'memset(&this->markDefaultFile, 0, (BYTE *)&this->markDefaultIndex + sizeof(this->markDefaultIndex) - (BYTE *)&this->markDefaultFile);'),
-        ('memset(&this->file27File, 0, 3 * sizeof(DWORD));',
-         'memset(&this->file27File, 0, (BYTE *)&this->file27Index + sizeof(this->file27Index) - (BYTE *)&this->file27File);'),
-        ('memset(&this->file28File, 0, 3 * sizeof(DWORD));',
-         'memset(&this->file28File, 0, (BYTE *)&this->file28Index + sizeof(this->file28Index) - (BYTE *)&this->file28File);'),
-        ('#include "../Event/ActSequence.hpp"\n', '#include "../Event/ActSequence.hpp"\n#include "../Menu/CTitleScreen.hpp"\n#include "../Mission/CProgressObject.hpp"\n#include "../Menu/CUncoveredPauseMenu.hpp"\n#include "../Actor/CHeli.hpp"\n#include "../Actor/CHayashi.hpp"\n#include "../Actor/CBenz.hpp"\n#include "../Actor/CTrain.hpp"\n#include "../Actor/CHomingTrail.hpp"\n#include "../Event/EventPlayerTypes.hpp"\n#include "../Stage/CTower.hpp"\n#include "../Player/CManikin.hpp"\n#include "../Mission/CNoiseTank.hpp"\n#include "../Actor/CSearchLight.hpp"\n#include "../Player/CPeopleShared.hpp"\n#include "../Stage/CBarricade.hpp"\n#include "../Player/CRailSlider.hpp"\n#include "../Actor/CFireKaijin.hpp"\n#include "../Graffiti/CPlacedRobo.hpp"\n#include "../Graffiti/CRobo.hpp"\n#include "../Graffiti/CSwitch.hpp"\n#include "../Actor/CTank.hpp"\n#include "../Actor/CHarrier.hpp"\n\n// Structures cast onto FileGet\'s results. Their members must match FileManager\'s (MIRROR_RUN) or EnemyFile\'s\n// (MIRROR_RECORD) one for one.\n#include <stddef.h>\n#define MIRROR_RUN(View, vm, first, member) static_assert(offsetof(View, vm) == offsetof(FileManager, member) - offsetof(FileManager, first), #View "::" #vm " is not FileManager::" #member)\n#define MIRROR_RECORD(View, vm, rm) static_assert(offsetof(View, vm) == offsetof(EnemyFile, rm), #View "::" #vm " is not EnemyFile::" #rm)\n// getTitle kind 0: titleModels to titleMotions\nMIRROR_RUN(TitleFile, sprites, titleModels, titleModels);\nMIRROR_RUN(TitleFile, modelCount, titleModels, titleModelCount);\nMIRROR_RUN(TitleFile, binA, titleModels, titlePartTextures);\nMIRROR_RUN(TitleFile, binACount, titleModels, titlePartTexturesCount);\nMIRROR_RUN(TitleFile, textures, titleModels, titleTextures);\nMIRROR_RUN(TitleFile, textureCount, titleModels, titleTextureCount);\nMIRROR_RUN(TitleFile, animation, titleModels, titleMotions);\n// getProgress: progressModels[3] and progressMotion\nMIRROR_RUN(ProgressFile, sprite0, progressModels, progressModels[0]);\nMIRROR_RUN(ProgressFile, sprite1, progressModels, progressModels[1]);\nMIRROR_RUN(ProgressFile, sprite2_MAYBE, progressModels, progressModels[2]);\nMIRROR_RUN(ProgressFile, frames, progressModels, progressMotion);\n// getEnemy and getPeople\nMIRROR_RECORD(HeliFile, models, models);\nMIRROR_RECORD(HeliFile, modelCount, modelCount);\nMIRROR_RECORD(HeliFile, partTextures, partTextures);\nMIRROR_RECORD(HeliFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(HeliFile, textureKeys, textureKeys);\nMIRROR_RECORD(HeliFile, textureCount, textureCount);\nMIRROR_RECORD(HeliFile, animations, animations);\nMIRROR_RECORD(HayashiFile, models, models);\nMIRROR_RECORD(HayashiFile, modelCount, modelCount);\nMIRROR_RECORD(HayashiFile, partTextures, partTextures);\nMIRROR_RECORD(HayashiFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(HayashiFile, textureKeys, textureKeys);\nMIRROR_RECORD(HayashiFile, textureCount, textureCount);\nMIRROR_RECORD(HayashiFile, animations, animations);\nMIRROR_RECORD(CarFile, models, models);\nMIRROR_RECORD(CarFile, modelCount, modelCount);\nMIRROR_RECORD(CarFile, partTextures, partTextures);\nMIRROR_RECORD(CarFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(CarFile, textureKeys, textureKeys);\nMIRROR_RECORD(CarFile, textureCount, textureCount);\nMIRROR_RECORD(CarFile, animations, animations);\nMIRROR_RECORD(CarFile, animationCount, animationCount);\nMIRROR_RECORD(CarFile, collisions, collisions);\nMIRROR_RECORD(TrainFile, models, models);\nMIRROR_RECORD(TrainFile, modelCount, modelCount);\nMIRROR_RECORD(TrainFile, partTextures, partTextures);\nMIRROR_RECORD(TrainFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(TrainFile, textureKeys, textureKeys);\nMIRROR_RECORD(TrainFile, textureCount, textureCount);\nMIRROR_RECORD(TrainFile, animations, animations);\nMIRROR_RECORD(TrainFile, animationCount, animationCount);\nMIRROR_RECORD(TrainFile, collisions, collisions);\nMIRROR_RECORD(TowerFile, models, models);\nMIRROR_RECORD(TowerFile, modelCount, modelCount);\nMIRROR_RECORD(TowerFile, partTextures, partTextures);\nMIRROR_RECORD(TowerFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(TowerFile, textureKeys, textureKeys);\nMIRROR_RECORD(TowerFile, textureCount, textureCount);\nMIRROR_RECORD(TowerFile, animations, animations);\nMIRROR_RECORD(ManikinFile, models, models);\nMIRROR_RECORD(ManikinFile, modelCount, modelCount);\nMIRROR_RECORD(ManikinFile, partTextures, partTextures);\nMIRROR_RECORD(ManikinFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(ManikinFile, textureKeys, textureKeys);\nMIRROR_RECORD(ManikinFile, textureCount, textureCount);\nMIRROR_RECORD(ManikinFile, animations, animations);\nMIRROR_RECORD(NoiseTankFile, models, models);\nMIRROR_RECORD(NoiseTankFile, modelCount, modelCount);\nMIRROR_RECORD(NoiseTankFile, partTextures, partTextures);\nMIRROR_RECORD(NoiseTankFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(NoiseTankFile, textureKeys, textureKeys);\nMIRROR_RECORD(NoiseTankFile, textureCount, textureCount);\nMIRROR_RECORD(NoiseTankFile, animations, animations);\nMIRROR_RECORD(SearchLightFile, models, models);\nMIRROR_RECORD(SearchLightFile, modelCount, modelCount);\nMIRROR_RECORD(SearchLightFile, partTextures, partTextures);\nMIRROR_RECORD(SearchLightFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(SearchLightFile, textureKeys, textureKeys);\nMIRROR_RECORD(SearchLightFile, textureCount, textureCount);\nMIRROR_RECORD(SearchLightFile, animation, animations);\nMIRROR_RECORD(SearchLightFile, animationCount, animationCount);\nMIRROR_RECORD(SearchLightFile, collision, collisions);\nMIRROR_RECORD(BarricadeFile, models, models);\nMIRROR_RECORD(BarricadeFile, modelCount, modelCount);\nMIRROR_RECORD(BarricadeFile, partTextures, partTextures);\nMIRROR_RECORD(BarricadeFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(BarricadeFile, textureKeys, textureKeys);\nMIRROR_RECORD(BarricadeFile, textureCount, textureCount);\nMIRROR_RECORD(BarricadeFile, animations, animations);\nMIRROR_RECORD(BarricadeFile, animationCount, animationCount);\nMIRROR_RECORD(BarricadeFile, collisions, collisions);\nMIRROR_RECORD(RailSliderFile, models, models);\nMIRROR_RECORD(RailSliderFile, modelCount, modelCount);\nMIRROR_RECORD(RailSliderFile, partTextures, partTextures);\nMIRROR_RECORD(RailSliderFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(RailSliderFile, textureKeys, textureKeys);\nMIRROR_RECORD(RailSliderFile, textureCount, textureCount);\nMIRROR_RECORD(RailSliderFile, animation, animations);\nMIRROR_RECORD(RouteFile, models, models);\nMIRROR_RECORD(RouteFile, modelCount, modelCount);\nMIRROR_RECORD(RouteFile, partTextures, partTextures);\nMIRROR_RECORD(RouteFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(RouteFile, textureKeys, textureKeys);\nMIRROR_RECORD(RouteFile, textureCount, textureCount);\nMIRROR_RECORD(RouteFile, animations, animations);\nMIRROR_RECORD(PlacedRoboFile, models, models);\nMIRROR_RECORD(PlacedRoboFile, modelCount, modelCount);\nMIRROR_RECORD(PlacedRoboFile, partTextures, partTextures);\nMIRROR_RECORD(PlacedRoboFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(PlacedRoboFile, textureKeys, textureKeys);\nMIRROR_RECORD(PlacedRoboFile, textureCount, textureCount);\nMIRROR_RECORD(PlacedRoboFile, animation, animations);\nMIRROR_RECORD(PlacedRoboFile, animationCount, animationCount);\nMIRROR_RECORD(PlacedRoboFile, collisions, collisions);\nMIRROR_RECORD(RoboFile, models, models);\nMIRROR_RECORD(RoboFile, modelCount, modelCount);\nMIRROR_RECORD(RoboFile, partTextures, partTextures);\nMIRROR_RECORD(RoboFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(RoboFile, textureKeys, textureKeys);\nMIRROR_RECORD(RoboFile, textureCount, textureCount);\nMIRROR_RECORD(RoboFile, animations, animations);\nMIRROR_RECORD(RoboFile, animationCount, animationCount);\nMIRROR_RECORD(RoboFile, collisions, collisions);\nMIRROR_RECORD(SwitchFile, models, models);\nMIRROR_RECORD(SwitchFile, modelCount, modelCount);\nMIRROR_RECORD(SwitchFile, partTextures, partTextures);\nMIRROR_RECORD(SwitchFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(SwitchFile, textureKeys, textureKeys);\nMIRROR_RECORD(SwitchFile, textureCount, textureCount);\nMIRROR_RECORD(SwitchFile, animation, animations);\nMIRROR_RECORD(SwitchFile, animationCount, animationCount);\nMIRROR_RECORD(SwitchFile, collisions, collisions);\nMIRROR_RECORD(TankFile, models, models);\nMIRROR_RECORD(TankFile, modelCount, modelCount);\nMIRROR_RECORD(TankFile, partTextures, partTextures);\nMIRROR_RECORD(TankFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(TankFile, textureKeys, textureKeys);\nMIRROR_RECORD(TankFile, textureCount, textureCount);\nMIRROR_RECORD(TankFile, animations, animations);\nMIRROR_RECORD(TankFile, animationCount, animationCount);\nMIRROR_RECORD(TankFile, collisions, collisions);\nMIRROR_RECORD(HarrierFile, models, models);\nMIRROR_RECORD(HarrierFile, modelCount, modelCount);\nMIRROR_RECORD(HarrierFile, partTextures, partTextures);\nMIRROR_RECORD(HarrierFile, partTexturesCount, partTexturesCount);\nMIRROR_RECORD(HarrierFile, textureKeys, textureKeys);\nMIRROR_RECORD(HarrierFile, textureCount, textureCount);\nMIRROR_RECORD(HarrierFile, animations, animations);\nMIRROR_RECORD(HarrierFile, animationCount, animationCount);\nMIRROR_RECORD(HarrierFile, collisions, collisions);\n'),
         ('BOOL FileQueue(eFILETYPE fileType, UINT id) {', 'BOOL FileQueue(eFILETYPE fileType, size_t id) {'),
         ('BOOL FileCheck(eFILETYPE fileType, UINT id) {', 'BOOL FileCheck(eFILETYPE fileType, size_t id) {'),
         ('void * FileGet(eFILETYPE fileType, UINT id, UINT y, UINT z) {', 'void * FileGet(eFILETYPE fileType, size_t id, UINT y, UINT z) {'),
@@ -362,10 +271,8 @@ WIDE = {
          '}\n#endif\n\n// Address: 0x00025310'),
     ],
     'JSRF/Files/EffectAndStageObjFiles.cpp': [
-        ('EffectRecord * record = (EffectRecord *)operator new(0x66C);', 'EffectRecord * record = (EffectRecord *)operator new(sizeof(EffectRecord));'),
-        ('memset(record, 0, 0x66C);', 'memset(record, 0, sizeof(EffectRecord));'),
-        ('this->stageObjPending->partTextures = (void * __ptr32 *)operator new(section->count << 2);',
-         'this->stageObjPending->partTextures = (void * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->partTextures));'),
+        ('this->stageObjPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);',
+         'this->stageObjPending->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->partTextures));'),
         ('this->stageObjPending->motions = (Motion * __ptr32 *)operator new(section->count << 2);',
          'this->stageObjPending->motions = (Motion * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->motions));'),
         ('this->stageObjPending->collisionTrees = (void * __ptr32 *)operator new(section->count << 2);',
@@ -397,10 +304,10 @@ WIDE = {
           '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
           '\t\tentry = &this->stageObjSection->first;'),
         ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tthis->stageObjPending->partTextures[i] = (void *)entry->offset;\n'
+         '\t\t\t\t\tthis->stageObjPending->partTextures[i] = (UINT *)entry->offset;\n'
          '\t\t\t\t} else {',
          '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tthis->stageObjPending->partTextures[i] = (void *)SectionData(this->stageObjSection, entry);\n'
+          '\t\t\t\t\tthis->stageObjPending->partTextures[i] = (UINT *)SectionData(this->stageObjSection, entry);\n'
           '\t\t\t\t} else {'),
         ('\t\t\t\tthis->stageObjPending->partTexturesCount++;\n'
          '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
@@ -628,8 +535,8 @@ WIDE = {
          'FreeGrindPathRecords(file->pathsAndChildren, file->pathsAndChildrenCount, file->fileNumber); if (file->pathsAndChildren != NULL) { operator delete(file->pathsAndChildren);'),
         ('if (file->collisionTrees != NULL) { operator delete(file->collisionTrees);',
          'FreeLoadedRecords(file->collisionTrees, file->collisionTreeCount); if (file->collisionTrees != NULL) { operator delete(file->collisionTrees);'),
-        ('RelocateMotion((Motion *)entry);\n\t\tfor (EffectRecord * p = records; p != NULL; p = p->next) if (p->modelIndex == i) p->sprites = (BYTE *)entry;',
-         'BYTE * sprites = (BYTE *)WideLoadMotion((const MotionDisc *)entry);\n\t\tfor (EffectRecord * p = records; p != NULL; p = p->next) if (p->modelIndex == i) p->sprites = sprites;'),
+        ('RelocateMotion((Motion *)entry);\n\t\tfor (ParticleParams * p = records; p != NULL; p = p->next) if (p->meshIndex == i) p->meshFrames = (Motion *)entry;',
+         'Motion * meshFrames = (Motion *)WideLoadMotion((const MotionDisc *)entry);\n\t\tfor (ParticleParams * p = records; p != NULL; p = p->next) if (p->meshIndex == i) p->meshFrames = meshFrames;'),
         ('this->stageObjPending->motions[i] = (Motion *)SectionData(this->stageObjSection, entry);\n\t\t\t\t\tRelocateMotion(this->stageObjPending->motions[i]);',
          'this->stageObjPending->motions[i] = WideLoadMotion((const MotionDisc *)SectionData(this->stageObjSection, entry));'),
         ('\t\t\t\tRelocateModel((FileSection *)SectionData(this->stageObjSection, entry), nodes);\n'
@@ -668,10 +575,10 @@ WIDE = {
         ('void FileManager::freeDmCacheTable(int id) {\n', 'void FileManager::freeDmCacheTable(int id) {\n\tFreeCacheTable(&g_dmCacheTable);\n'),
         ('reader.cur->tracks = (void * __ptr32 *)operator new(section->count * 4);',
          'reader.cur->tracks = (void * __ptr32 *)operator new(section->count * sizeof(*reader.cur->tracks));'),
-        ('reader.cur->partTextures1 = (void * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->partTextures1 = (void * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures1));'),
-        ('reader.cur->partTextures2 = (void * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->partTextures2 = (void * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures2));'),
+        ('reader.cur->partTextures1 = (UINT * __ptr32 *)operator new(section->count * 4);',
+         'reader.cur->partTextures1 = (UINT * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures1));'),
+        ('reader.cur->partTextures2 = (UINT * __ptr32 *)operator new(section->count * 4);',
+         'reader.cur->partTextures2 = (UINT * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures2));'),
         ('reader.cur->colliders = (CollisionTreeNode * __ptr32 *)operator new(section->count * 4);',
          'reader.cur->colliders = (CollisionTreeNode * __ptr32 *)operator new(section->count * sizeof(*reader.cur->colliders));'),
         ('reader.cur->tags = (TagData * __ptr32 *)operator new(section->count * 4);',
@@ -724,10 +631,10 @@ WIDE = {
           '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
           '\t\tentry = &reader.section->first;'),
         ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->partTextures1[i] = (void *)entry->offset;\n'
+         '\t\t\t\t\treader.cur->partTextures1[i] = (UINT *)entry->offset;\n'
          '\t\t\t\t} else {',
          '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->partTextures1[i] = (void *)SectionData(reader.section, entry);\n'
+          '\t\t\t\t\treader.cur->partTextures1[i] = (UINT *)SectionData(reader.section, entry);\n'
           '\t\t\t\t} else {'),
         ('\t\t\t\treader.cur->partTextures1Count++;\n'
          '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
@@ -745,10 +652,10 @@ WIDE = {
           '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
           '\t\tentry = &reader.section->first;'),
         ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->partTextures2[i] = (void *)entry->offset;\n'
+         '\t\t\t\t\treader.cur->partTextures2[i] = (UINT *)entry->offset;\n'
          '\t\t\t\t} else {',
          '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->partTextures2[i] = (void *)SectionData(reader.section, entry);\n'
+          '\t\t\t\t\treader.cur->partTextures2[i] = (UINT *)SectionData(reader.section, entry);\n'
           '\t\t\t\t} else {'),
         ('\t\t\t\treader.cur->partTextures2Count++;\n'
          '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
@@ -963,16 +870,16 @@ WIDE = {
          '\t\t\t\t\tModelNodes built(SectionData(reader.section, entry), data);\n'
          '\t\t\t\t\tdata = built.nodes;\n'
          '\t\t\t\t\treader.cur->models2[i] = new CModel;'),
-        ('\tthis->ending.demo.entries = file->entries;\n\tfor (UINT i = 0; i < this->ending.demo.count; i++) {\n\t\tfor (UINT k = 0; k < 4; k++) {\n\t\t\tif (this->ending.demo.entries[i].players[k] != NULL) {\n\t\t\t\tthis->ending.demo.entries[i].players[k] = (PlayerStart *)((BYTE *)this->ending.demo.entries[i].players[k] + (UINT)file);\n\t\t\t\tthis->ending.demo.entries[i].players[k]->inputRecord = (DWORD *)(this->ending.demo.entries[i].players[k] + 1);\n\t\t\t}\n\t\t}\n\t\tif (this->ending.demo.entries[i].cameras != NULL) {\n\t\t\tthis->ending.demo.entries[i].cameras = (DemoCamEntry *)((BYTE *)this->ending.demo.entries[i].cameras + (UINT)file);\n\t\t\tfor (UINT t = 0; t < this->ending.demo.entries[i].cameraCount; t++) {\n\t\t\t\tif (this->ending.demo.entries[i].cameras[t].keys != NULL) {\n\t\t\t\t\tthis->ending.demo.entries[i].cameras[t].keys = (CameraAnim *)((BYTE *)this->ending.demo.entries[i].cameras[t].keys + (UINT)file);\n\t\t\t\t\tRelocateCameraMotion(this->ending.demo.entries[i].cameras[t].keys);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n\n',
-         '\tthis->ending.demo.entries = WideLoadDemo((const DemoFileDisc *)file);\n}\n\n'),
+        ('\tthis->endingDemo.entries = file->entries;\n\tfor (UINT i = 0; i < this->endingDemo.count; i++) {\n\t\tfor (UINT k = 0; k < 4; k++) {\n\t\t\tif (this->endingDemo.entries[i].players[k] != NULL) {\n\t\t\t\tthis->endingDemo.entries[i].players[k] = (PlayerStart *)((BYTE *)this->endingDemo.entries[i].players[k] + (UINT)file);\n\t\t\t\tthis->endingDemo.entries[i].players[k]->inputRecord = (DWORD *)(this->endingDemo.entries[i].players[k] + 1);\n\t\t\t}\n\t\t}\n\t\tif (this->endingDemo.entries[i].cameras != NULL) {\n\t\t\tthis->endingDemo.entries[i].cameras = (DemoCamEntry *)((BYTE *)this->endingDemo.entries[i].cameras + (UINT)file);\n\t\t\tfor (UINT t = 0; t < this->endingDemo.entries[i].cameraCount; t++) {\n\t\t\t\tif (this->endingDemo.entries[i].cameras[t].keys != NULL) {\n\t\t\t\t\tthis->endingDemo.entries[i].cameras[t].keys = (CameraAnim *)((BYTE *)this->endingDemo.entries[i].cameras[t].keys + (UINT)file);\n\t\t\t\t\tRelocateCameraMotion(this->endingDemo.entries[i].cameras[t].keys);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n\n',
+         '\tthis->endingDemo.entries = WideLoadDemo((const DemoFileDisc *)file);\n}\n\n'),
         ('\t\treturn (void *)obj->textures1[z];',
          '\t\treturn (void *)(size_t)obj->textures1[z];'),
         ('\t\t\treturn (void *)this->ending.textures[z];',
          '\t\t\treturn (void *)(size_t)this->ending.textures[z];'),
     ],
     'JSRF/Files/FontGarageFiles.cpp': [
-        ('reader.cur->partTextures = (void * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->partTextures = (void * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures));'),
+        ('reader.cur->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);',
+         'reader.cur->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures));'),
         ('reader.cur->animations = (Motion * __ptr32 *)operator new(section->count * 4);',
          'reader.cur->animations = (Motion * __ptr32 *)operator new(section->count * sizeof(*reader.cur->animations));'),
         ('reader.cur->tables = (void * __ptr32 *)operator new(section->count * 4);',
@@ -1013,10 +920,10 @@ WIDE = {
           '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
           '\t\tentry = &reader.section->first;'),
         ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->partTextures[i] = (void *)entry->offset;\n'
+         '\t\t\t\t\treader.cur->partTextures[i] = (UINT *)entry->offset;\n'
          '\t\t\t\t} else {',
          '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->partTextures[i] = (void *)SectionData(reader.section, entry);\n'
+          '\t\t\t\t\treader.cur->partTextures[i] = (UINT *)SectionData(reader.section, entry);\n'
           '\t\t\t\t} else {'),
         ('\t\t\t\treader.cur->partTexturesCount++;\n'
          '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
@@ -1151,8 +1058,8 @@ WIDE = {
          '\t\t\tcase 1: return (void *)(size_t)obj->textures2[z];'),
     ],
     'JSRF/Files/IconAndSprNormLoaders.cpp': [
-        ('this->sprNormPending->partTextures = (void * __ptr32 *)operator new(section->count << 2);',
-         'this->sprNormPending->partTextures = (void * __ptr32 *)operator new(section->count * sizeof(*this->sprNormPending->partTextures));'),
+        ('this->sprNormPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);',
+         'this->sprNormPending->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*this->sprNormPending->partTextures));'),
         ('this->sprNormPending->motions = (Motion * __ptr32 *)operator new(section->count << 2);',
          'this->sprNormPending->motions = (Motion * __ptr32 *)operator new(section->count * sizeof(*this->sprNormPending->motions));'),
         ('this->sprNormPending->models = (CModel * __ptr32 *)operator new(section->count << 2);',
@@ -1196,7 +1103,7 @@ WIDE = {
          '\tcase 5:\n'
          '\t\tfor (UINT j = 0; j < 3; j++) {\n'
          '\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tthis->pendingIcon->partTextures[j] = operator new(entry->size * 4);\n'
+         '\t\t\t\tthis->pendingIcon->partTextures[j] = (UINT *)operator new(entry->size * 4);\n'
          '\t\t\t\tmemcpy(this->pendingIcon->partTextures[j], (void *)entry->offset, entry->size);\n'
          '\t\t\t} else {\n'
          '\t\t\t\tthis->pendingIcon->partTextures[j] = NULL;\n'
@@ -1222,7 +1129,7 @@ WIDE = {
          '\t\t\t\tRelocateModel((FileSection *)entry->offset, node);\n'
          '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
          '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->partTextures[j];\n'
+         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
          '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
          '\t\t\t} else {\n'
          '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
@@ -1274,7 +1181,7 @@ WIDE = {
           '\tcase 5:\n'
           '\t\tfor (UINT j = 0; j < 3; j++) {\n'
           '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tthis->pendingIcon->partTextures[j] = operator new(entry->size * 4);\n'
+          '\t\t\t\tthis->pendingIcon->partTextures[j] = (UINT *)operator new(entry->size * 4);\n'
           '\t\t\t\tmemcpy(this->pendingIcon->partTextures[j], (void *)SectionData(this->iconSection, entry), entry->size);\n'
           '\t\t\t} else {\n'
           '\t\t\t\tthis->pendingIcon->partTextures[j] = NULL;\n'
@@ -1299,7 +1206,7 @@ WIDE = {
           '\t\t\t\tRelocateModel((FileSection *)SectionData(this->iconSection, entry), node);\n'
           '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
           '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-          '\t\t\t\tthis->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->partTextures[j];\n'
+          '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
           '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
           '\t\t\t} else {\n'
           '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
@@ -1362,7 +1269,7 @@ WIDE = {
          '\tcase 5:\n'
          '\t\tfor (UINT j = 0; j < 3; j++) {\n'
          '\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tthis->pendingIcon->partTextures[j] = operator new(entry->size * 4);\n'
+         '\t\t\t\tthis->pendingIcon->partTextures[j] = (UINT *)operator new(entry->size * 4);\n'
          '\t\t\t\tmemcpy(this->pendingIcon->partTextures[j], (void *)entry->offset, entry->size);\n'
          '\t\t\t} else {\n'
          '\t\t\t\tthis->pendingIcon->partTextures[j] = NULL;\n'
@@ -1388,7 +1295,7 @@ WIDE = {
          '\t\t\t\tRelocateModel((FileSection *)entry->offset, node);\n'
          '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
          '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->partTextures[j];\n'
+         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
          '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
          '\t\t\t} else {\n'
          '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
@@ -1440,7 +1347,7 @@ WIDE = {
           '\tcase 5:\n'
           '\t\tfor (UINT j = 0; j < 3; j++) {\n'
           '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tthis->pendingIcon->partTextures[j] = operator new(entry->size * 4);\n'
+          '\t\t\t\tthis->pendingIcon->partTextures[j] = (UINT *)operator new(entry->size * 4);\n'
           '\t\t\t\tmemcpy(this->pendingIcon->partTextures[j], (void *)SectionData(this->iconSection, entry), entry->size);\n'
           '\t\t\t} else {\n'
           '\t\t\t\tthis->pendingIcon->partTextures[j] = NULL;\n'
@@ -1465,7 +1372,7 @@ WIDE = {
           '\t\t\t\tRelocateModel((FileSection *)SectionData(this->iconSection, entry), node);\n'
           '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
           '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-          '\t\t\t\tthis->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->partTextures[j];\n'
+          '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
           '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
           '\t\t\t} else {\n'
           '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
@@ -1508,10 +1415,10 @@ WIDE = {
           '\t\tthis->sprNormNextSection = SectionNext(this->sprNormFileBuf, this->sprNormNextSection);\n'
           '\t\tentry = &this->sprNormSection->first;'),
         ('\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tthis->sprNormPending->partTextures[j] = (void *)entry->offset;\n'
+         '\t\t\t\tthis->sprNormPending->partTextures[j] = (UINT *)entry->offset;\n'
          '\t\t\t} else {',
          '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tthis->sprNormPending->partTextures[j] = (void *)SectionData(this->sprNormSection, entry);\n'
+          '\t\t\t\tthis->sprNormPending->partTextures[j] = (UINT *)SectionData(this->sprNormSection, entry);\n'
           '\t\t\t} else {'),
         ('\t\t\tthis->sprNormPending->partTexturesCount++;\n'
          '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
@@ -1610,7 +1517,7 @@ WIDE = {
         ('\t\t\t\tRelocateModel((FileSection *)SectionData(this->iconSection, entry), node);\n'
          '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
          '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->partTextures[j];\n'
+         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
          '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
          '\t\t\t} else {\n'
          '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
@@ -1631,7 +1538,7 @@ WIDE = {
          '\t\t\t\tnode = built.nodes;\n'
          '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
          '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->partTextures[j];\n'
+         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
          '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
          '\t\t\t} else {\n'
          '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
@@ -1651,7 +1558,7 @@ WIDE = {
         ('\t\t\t\tRelocateModel((FileSection *)SectionData(this->iconSection, entry), node);\n'
          '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
          '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->partTextures[j];\n'
+         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
          '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
          '\t\t\t} else {\n'
          '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
@@ -1672,7 +1579,7 @@ WIDE = {
          '\t\t\t\tnode = built.nodes;\n'
          '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
          '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = (UINT *)this->pendingIcon->partTextures[j];\n'
+         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
          '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
          '\t\t\t} else {\n'
          '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
@@ -1698,8 +1605,8 @@ WIDE = {
          '\t\t\treturn (void *)(size_t)files->textures[z];'),
     ],
     'JSRF/Files/MapStageLoaders.cpp': [
-        ('this->mapPending->partTextures = (void * __ptr32 *)operator new(section->count * 4);',
-         'this->mapPending->partTextures = (void * __ptr32 *)operator new(section->count * sizeof(*this->mapPending->partTextures));'),
+        ('this->mapPending->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);',
+         'this->mapPending->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*this->mapPending->partTextures));'),
         ('this->mapPending->motions = (Motion * __ptr32 *)operator new(section->count * 4);',
          'this->mapPending->motions = (Motion * __ptr32 *)operator new(section->count * sizeof(*this->mapPending->motions));'),
         ('this->mapPending->tables = (void * __ptr32 *)operator new(section->count * 4);',
@@ -1725,10 +1632,10 @@ WIDE = {
           '\t\tthis->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);\n'
           '\t\tentry = &this->mapSection->first;'),
         ('\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tthis->mapPending->partTextures[i] = (void *)entry->offset;\n'
+         '\t\t\t\tthis->mapPending->partTextures[i] = (UINT *)entry->offset;\n'
          '\t\t\t} else {',
          '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tthis->mapPending->partTextures[i] = (void *)SectionData(this->mapSection, entry);\n'
+          '\t\t\t\tthis->mapPending->partTextures[i] = (UINT *)SectionData(this->mapSection, entry);\n'
           '\t\t\t} else {'),
         ('\t\t\tthis->mapPending->partTexturesCount++;\n'
          '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
@@ -1844,19 +1751,19 @@ WIDE = {
          '\t\tcase 0: return (void *)(size_t)p->textures[z];'),
     ],
     'JSRF/Files/TitleFiles.cpp': [
-        ('this->titleMotions = (Motion * __ptr32 *)operator new(this->titleMotionCount * 4);',
-         'this->titleMotions = (Motion * __ptr32 *)operator new(this->titleMotionCount * sizeof(*this->titleMotions));'),
-        ('this->titlePartTextures = (void * __ptr32 *)operator new(this->titlePartTexturesCount * 4);',
-         'this->titlePartTextures = (void * __ptr32 *)operator new(this->titlePartTexturesCount * sizeof(*this->titlePartTextures));'),
-        ('this->titleModels = (CModel * __ptr32 *)operator new(this->titleModelCount * 4);',
-         'this->titleModels = (CModel * __ptr32 *)operator new(this->titleModelCount * sizeof(*this->titleModels));'),
-        ('RelocateMotion(this->titleMotions[i]);',
-         'this->titleMotions[i] = WideLoadMotion((const MotionDisc *)this->titleMotions[i]);'),
+        ('this->title.motions = (Motion **)operator new(this->title.motionCount * 4);',
+         'this->title.motions = (Motion **)operator new(this->title.motionCount * sizeof(*this->title.motions));'),
+        ('this->title.partTextures = (UINT **)operator new(this->title.partTexturesCount * 4);',
+         'this->title.partTextures = (UINT **)operator new(this->title.partTexturesCount * sizeof(*this->title.partTextures));'),
+        ('this->title.models = (CModel **)operator new(this->title.modelCount * 4);',
+         'this->title.models = (CModel **)operator new(this->title.modelCount * sizeof(*this->title.models));'),
+        ('RelocateMotion(this->title.motions[i]);',
+         'this->title.motions[i] = WideLoadMotion((const MotionDisc *)this->title.motions[i]);'),
         ('\t\t\t\tRelocateModel((FileSection *)((BYTE *)section + entry->offset), data);\n'
-         '\t\t\t\tthis->titleModels[i] = new CModel;',
+         '\t\t\t\tthis->title.models[i] = new CModel;',
          '\t\t\t\tModelNodes built((BYTE *)section + entry->offset, data);\n'
          '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tthis->titleModels[i] = new CModel;'),
+         '\t\t\t\tthis->title.models[i] = new CModel;'),
         ('\tthis->playdemo.entries = file->entries;\n\tfor (UINT i = 0; i < this->playdemo.count; i++) {\n\t\tfor (UINT k = 0; k < 4; k++) {\n\t\t\tif (this->playdemo.entries[i].players[k] != NULL) {\n\t\t\t\tthis->playdemo.entries[i].players[k] = (PlayerStart *)((BYTE *)this->playdemo.entries[i].players[k] + (UINT)file);\n\t\t\t\tthis->playdemo.entries[i].players[k]->inputRecord = (DWORD *)(this->playdemo.entries[i].players[k] + 1);\n\t\t\t}\n\t\t}\n\t\tif (this->playdemo.entries[i].cameras != NULL) {\n\t\t\tthis->playdemo.entries[i].cameras = (DemoCamEntry *)((BYTE *)this->playdemo.entries[i].cameras + (UINT)file);\n\t\t\tfor (UINT t = 0; t < this->playdemo.entries[i].cameraCount; t++) {\n\t\t\t\tif (this->playdemo.entries[i].cameras[t].keys != NULL) {\n\t\t\t\t\tthis->playdemo.entries[i].cameras[t].keys = (CameraAnim *)((BYTE *)this->playdemo.entries[i].cameras[t].keys + (UINT)file);\n\t\t\t\t\tRelocateCameraMotion(this->playdemo.entries[i].cameras[t].keys);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n\n',
          '\tthis->playdemo.entries = WideLoadDemo((const DemoFileDisc *)file);\n}\n\n'),
     ],
@@ -1953,8 +1860,8 @@ WIDE = {
     ],
     'JSRF/Files/EventFiles.cpp': [
         # two pointers per list
-        ('		info->effectFiles = (EventEffectList *)operator new(info->effectFileCount * 8);\n		memset(info->effectFiles, 0, info->effectFileCount * 8);',
-         '		info->effectFiles = (EventEffectList *)operator new(info->effectFileCount * sizeof(EventEffectList));\n		memset(info->effectFiles, 0, info->effectFileCount * sizeof(EventEffectList));'),
+        ('		info->effectFiles = (EffectRecordList *)operator new(info->effectFileCount * 8);\n		memset(info->effectFiles, 0, info->effectFileCount * 8);',
+         '		info->effectFiles = (EffectRecordList *)operator new(info->effectFileCount * sizeof(EffectRecordList));\n		memset(info->effectFiles, 0, info->effectFileCount * sizeof(EffectRecordList));'),
         ('eventInfo->pathPoints = (D3DVECTOR * __ptr32 *)operator new(eventInfo->pathCount * 4);',
          'eventInfo->pathPoints = (D3DVECTOR * __ptr32 *)operator new(eventInfo->pathCount * sizeof(*eventInfo->pathPoints));'),
         ('eventInfo->pathValues = (DWORD * __ptr32 *)operator new(eventInfo->pathCount * 4);',
@@ -2046,7 +1953,6 @@ WIDE = {
         ('\tvoid *             layer2Texture;', '\tUINT               layer2Texture;'),
     ],
     'JSRF/Player/CPlayer.hpp': [
-        ('void  SetModelColour(struct ModelMesh * mesh,', 'void  SetModelColour(struct ModelMesh * mesh,'),
         ('\tvoid *    commonSfxFileID;', '\tUINT      commonSfxFileID;'),
         ('\tvoid *    playerSfxFileID;', '\tUINT      playerSfxFileID;'),
         # folded with Language::Get, which reads only 4 bytes of this pointer
@@ -2072,15 +1978,15 @@ WIDE = {
          '\t\t\t\t\t\t\t\tdata = built.nodes;\n'
          '\t\t\t\t\t\t\t\tcharacter->models[j] = new CLayeredModel;'),
         ('\t\t\t\t\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\t\t\t\t\t(&character->gizaModel)[j] = new CGizaModel;',
+         '\t\t\t\t\t\t\t\tcharacter->gizaModels[j] = new CGizaModel;',
          '\t\t\t\t\t\t\t\tModelNodes built(sub, data);\n'
          '\t\t\t\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\t\t\t\t(&character->gizaModel)[j] = new CGizaModel;'),
+         '\t\t\t\t\t\t\t\tcharacter->gizaModels[j] = new CGizaModel;'),
         ('\t\t\t\t\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\t\t\t\t\t(&character->shadowModel)[j] = new CShadowModel;',
+         '\t\t\t\t\t\t\t\tcharacter->shadowModels[j] = new CShadowModel;',
          '\t\t\t\t\t\t\t\tModelNodes built(sub, data);\n'
          '\t\t\t\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\t\t\t\t(&character->shadowModel)[j] = new CShadowModel;'),
+         '\t\t\t\t\t\t\t\tcharacter->shadowModels[j] = new CShadowModel;'),
         ('\t\t\t\t\t\t\t\tRelocateModel(sub, data);\n'
          '\t\t\t\t\t\t\t\tcharacter->clothModels[j] = new CLayeredModel;',
          '\t\t\t\t\t\t\t\tModelNodes built(sub, data);\n'
@@ -2095,43 +2001,23 @@ WIDE = {
         ('RelocateCameraMotion(data);\n\t\t\t\t\t\tcharacter->binCameraMotions[j] = data;',
          'character->binCameraMotions[j] = WideLoadCamera((const CameraDisc *)data);'),
         # offsets in the first and fourth sections are read in WidePeople.cpp
-        ('\t\t\t\t\tPlayerStatsBlock * stats = anims->stats;\n'
-         '\t\t\t\t\tif (stats->colliderParts != 0) {\n'
-         '\t\t\t\t\t\tstats->colliderParts += (UINT)stats;\n'
-         '\t\t\t\t\t}\n', ''),
-        ('\t\t\t\t\tPlayerStatsBlock * stats = (PlayerStatsBlock *)character->binStats;\n'
-         '\t\t\t\t\tif (stats->colliderParts != 0) {\n'
-         '\t\t\t\t\t\tstats->colliderParts += (UINT)stats;\n'
-         '\t\t\t\t\t}\n', ''),
-        ('\t\t\t\t\tPlayerTables * tables = anims->tables;\n'
-         '\t\t\t\t\tif (tables->count != 0) {\n'
-         '\t\t\t\t\t\tfor (UINT k = 0; k < tables->count; k++) {\n'
-         '\t\t\t\t\t\t\tif (tables->entries[k].offset != 0) {\n'
-         '\t\t\t\t\t\t\t\ttables->entries[k].offset += (UINT)tables;\n'
-         '\t\t\t\t\t\t\t}\n'
-         '\t\t\t\t\t\t}\n'
-         '\t\t\t\t\t}\n', ''),
-        ('\t\t\t\t\tPlayerTables * tables = (PlayerTables *)character->binTables;\n'
-         '\t\t\t\t\tif (tables->count != 0) {\n'
-         '\t\t\t\t\t\tfor (UINT k = 0; k < tables->count; k++) {\n'
-         '\t\t\t\t\t\t\tif (tables->entries[k].offset != 0) {\n'
-         '\t\t\t\t\t\t\t\ttables->entries[k].offset += (UINT)tables;\n'
-         '\t\t\t\t\t\t\t}\n'
-         '\t\t\t\t\t\t}\n'
-         '\t\t\t\t\t}\n', ''),
-        ('\t\treturn (void *)(&ch->textureKey)[z];',
-         '\t\treturn (void *)(size_t)(&ch->textureKey)[z];'),
+        ('\t\t\t\t\tPlayerStatsBlock * stats = anims->stats;\n\t\t\t\t\tif (stats->collider.parts != NULL) {\n\t\t\t\t\t\tstats->collider.parts = (ColliderSpherePart *)((BYTE *)stats->collider.parts + (UINT)stats);\n\t\t\t\t\t}\n', ''),
+        ('\t\t\t\t\tPlayerStatsBlock * stats = character->binStats;\n\t\t\t\t\tif (stats->collider.parts != NULL) {\n\t\t\t\t\t\tstats->collider.parts = (ColliderSpherePart *)((BYTE *)stats->collider.parts + (UINT)stats);\n\t\t\t\t\t}\n', ''),
+        ('\t\t\t\t\tPlayerTables * tables = anims->tables;\n\t\t\t\t\tif (tables->frameFlagLists.count != 0) {\n\t\t\t\t\t\tfor (UINT k = 0; k < tables->frameFlagLists.count; k++) {\n\t\t\t\t\t\t\tif (tables->frameFlagLists.lists[k].flags != NULL) {\n\t\t\t\t\t\t\t\ttables->frameFlagLists.lists[k].flags += (UINT)tables;\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n', ''),
+        ('\t\t\t\t\tPlayerTables * tables = character->binTables;\n\t\t\t\t\tif (tables->frameFlagLists.count != 0) {\n\t\t\t\t\t\tfor (UINT k = 0; k < tables->frameFlagLists.count; k++) {\n\t\t\t\t\t\t\tif (tables->frameFlagLists.lists[k].flags != NULL) {\n\t\t\t\t\t\t\t\ttables->frameFlagLists.lists[k].flags += (UINT)tables;\n\t\t\t\t\t\t\t}\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n', ''),
+        ('\t\treturn (void *)ch->ribbonTextureKeys[z];',
+         '\t\treturn (void *)(size_t)ch->ribbonTextureKeys[z];'),
         ('\t\treturn (void *)ch->pvFileId;',
          '\t\treturn (void *)(size_t)ch->pvFileId;'),
     ],
     'JSRF/Files/ProgressFileLoaders.cpp': [
         ('\t\t\t\tRelocateModel((FileSection *)((BYTE *)file + entry->offset), data);\n'
-         '\t\t\t\tthis->progressModels[i] = new CModel;',
+         '\t\t\t\tthis->progress.models[i] = new CModel;',
          '\t\t\t\tModelNodes built((BYTE *)file + entry->offset, data);\n'
          '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tthis->progressModels[i] = new CModel;'),
-        ('this->progressMotion = (Motion *)operator new(size);\n\t\t\t\tmemcpy(this->progressMotion, (BYTE *)file + entry->offset, size);\n\t\t\t\tRelocateMotion(this->progressMotion);',
-         'this->progressMotion = WideLoadMotionCopy((BYTE *)file + entry->offset, size);'),
+         '\t\t\t\tthis->progress.models[i] = new CModel;'),
+        ('this->progress.motion = (Motion *)operator new(size);\n\t\t\t\tmemcpy(this->progress.motion, (BYTE *)file + entry->offset, size);\n\t\t\t\tRelocateMotion(this->progress.motion);',
+         'this->progress.motion = WideLoadMotionCopy((BYTE *)file + entry->offset, size);'),
     ],
     'JSRF/Files/StageBin.cpp': [
         ('\t\t\t\t\t\t\tRelocateModel(data, (ModelNode *)&data->first);\n'
@@ -2236,8 +2122,8 @@ WIDE = {
         ('void ReleaseTextureList(DWORD handle);', 'void ReleaseTextureList(UINT * handle);'),
     ],
     'JSRF/Files/MarkDefaultFiles.cpp': [
-        ('LoadFixedKeyTexture(0, (int)this->markDefaultFile)', 'LoadFixedKeyTexture(0, this->markDefaultFile)'),
-        ('LoadFixedKeyTexture(1, (int)this->markDefaultFile)', 'LoadFixedKeyTexture(1, this->markDefaultFile)'),
+        ('LoadFixedKeyTexture(0, (int)this->markDefault.file)', 'LoadFixedKeyTexture(0, this->markDefault.file)'),
+        ('LoadFixedKeyTexture(1, (int)this->markDefault.file)', 'LoadFixedKeyTexture(1, this->markDefault.file)'),
     ],
     'JSRF/Mission/RacePathManager.hpp': [
         ('\tStageModelList * list;\n\tDWORD                handle;\n', '\tStageModelList * list;\n\tUINT *               handle;   // the keys of ParseTextureList\n'),
@@ -2293,19 +2179,13 @@ WIDE = {
     ],
     'JSRF/Files/EffectModels.cpp': [
         ('#include "EffectAndStageObjFiles.hpp"\n', '#include "EffectAndStageObjFiles.hpp"\n#include "WideFiles.hpp"   // EFFECT_FILE_STRIDE, EFFECT_FILE_DATA\n'),
-        ('\t\tmemcpy(record, p, sizeof(EffectRecord));\n\t\tp = (DWORD *)((BYTE *)p + sizeof(EffectRecord));\n',
-         '\t\tmemcpy(record, p, EFFECT_FILE_DATA);\n\t\tmemset((BYTE *)record + EFFECT_FILE_DATA, 0, sizeof(EffectRecord) - EFFECT_FILE_DATA);\n\t\tp = (DWORD *)((BYTE *)p + EFFECT_FILE_STRIDE);\n'),
+        ('\t\tmemcpy(record, p, sizeof(ParticleParams));\n\t\tp = (DWORD *)((BYTE *)p + sizeof(ParticleParams));\n',
+         '\t\tmemcpy(record, p, EFFECT_FILE_DATA);\n\t\tmemset((BYTE *)record + EFFECT_FILE_DATA, 0, sizeof(ParticleParams) - EFFECT_FILE_DATA);\n\t\tp = (DWORD *)((BYTE *)p + EFFECT_FILE_STRIDE);\n'),
         ('\t\tRelocateModel((FileSection *)(entry - 1), (ModelNode *)entry);\n'
-         '\t\tfor (EffectRecord * p = records; p != NULL; p = p->next) {',
+         '\t\tfor (ParticleParams * p = records; p != NULL; p = p->next) {',
          '\t\tModelNodes built(entry - 1, entry);\n'
          '\t\tentry = (FileSectionEntry *)built.nodes;\n'
-         '\t\tfor (EffectRecord * p = records; p != NULL; p = p->next) {'),
-    ],
-    'JSRF/Files/EffectAndStageObjFiles.hpp': [
-        ('\tEffectRecord * next;\n};\n',
-         '\tEffectRecord * next;\n};\nstatic_assert(offsetof(EffectRecord, texture) == 0x658, "EffectRecord: the run-time slots of ptcl*.dat start at 0x658");\n'),
-        ('\tDWORD unused_0x10[2];\n',
-         '\tstruct { DWORD word; void * list; } unused_0x10;   // list: g_unusedEffectParams. Unused.\n'),
+         '\t\tfor (ParticleParams * p = records; p != NULL; p = p->next) {'),
     ],
     'MUSASHI/DeviceSetup.cpp': [
         ('void * window = (void *)this->window;', 'void * window = this->window;'),
@@ -2318,49 +2198,16 @@ WIDE = {
         ('int Init(UINT * instance, UINT window);', 'int Init(UINT * instance, HWND window);'),
     ],
     'JSRF/Sound/SoundBankPlay.cpp': [
+        ('\t\tfor (copy = 0; copy < wav->copies; copy++) {',
+         '\t\tfor (UINT copy = 0; copy < wav->copies; copy++) {'),
         ('descs[0].moduleOrFormat = (DWORD)&g_pcmStereo22050_16;', 'descs[0].moduleOrFormat = (void *)&g_pcmStereo22050_16;'),
         ('desc->nameOrData = (DWORD)wav->formats[j];', 'desc->nameOrData = wav->formats[j];'),
         ('} list = { 0xC, total + 1, descs };', '} list = { sizeof(list), total + 1, descs };'),
-    ],
-    'MUSASHI/RiffReader.cpp': [
-        ('OpenStream(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e, IFileStream * * out, DWORD f);', 'OpenStream(DWORD a, const char * b, const char * c, DWORD d, DWORD e, IFileStream * * out, DWORD f);'),
-        ('CMRIFFFile::Open(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e) {', 'CMRIFFFile::Open(DWORD a, size_t b, size_t c, DWORD d, DWORD e) {'),
-        ('CWave::OpenWave(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e) {', 'CWave::OpenWave(DWORD a, size_t b, size_t c, DWORD d, DWORD e) {'),
-        ('const char * c, DWORD d, DWORD e, IFileStream * * out, DWORD f);', 'const char * c, DWORD d, DWORD e, IFileStream * * out, IUnknown * f);'),
-        ('OpenStream(a, b, c, d, e, &this->stream, 0);', 'OpenStream(a, (const char *)b, (const char *)c, d, e, &this->stream, 0);'),
-    ],
-    'MUSASHI/RiffEntryPoints.cpp': [
-        ('OpenWave(DWORD a, void * b, void * c, DWORD d, DWORD e, WaveStream * * out,', 'OpenWave(DWORD a, size_t b, size_t c, DWORD d, DWORD e, WaveStream * * out,'),
-        ('->OpenWave(a, (DWORD)b, (DWORD)c, d, e);', '->OpenWave(a, b, c, d, e);'),
-    ],
-    'MUSASHI/CStreamSound.cpp': [
-        ('this->bufferDesc.dwFlags = this->description.bufferOrFlags;', 'this->bufferDesc.dwFlags = (DWORD)(size_t)this->description.bufferOrFlags;'),
-        ('OpenWave(0, &block->source, &block->fileName, 0, 0xC, &block->stream, 0)', 'OpenWave(0, (size_t)&block->source, (size_t)&block->fileName, 0, 0xC, &block->stream, 0)'),
-        ('OpenWave(block->source, (void *)block->typeOrSize, (void *)block->resourceName, block->language, 1,', 'OpenWave((DWORD)(size_t)block->source, (size_t)block->typeOrSize, (size_t)block->resourceName, block->language, 1,'),
-        ('OpenWave(0, NULL, (void *)block->source, block->typeOrSize, 2,', 'OpenWave(0, 0, (size_t)block->source, (DWORD)(size_t)block->typeOrSize, 2,'),
-    ],
-    'MUSASHI/SoundBufferPlayback.cpp': [
-        ('this->bufferDesc.lpwfxFormat = format;\n\t\t\t\tif ((this->creation.flags & 2) != 0) {\n\t\t\t\t\tthis->bufferDesc.dwFlags = this->creation.bufferOrFlags;', 'this->bufferDesc.lpwfxFormat = format;\n\t\t\t\tif ((this->creation.flags & 2) != 0) {\n\t\t\t\t\tthis->bufferDesc.dwFlags = (DWORD)(size_t)this->creation.bufferOrFlags;'),
-        ('format;\n\t\t\t\t\tif ((this->creation.flags & 2) != 0) {\n\t\t\t\t\t\tthis->bufferDesc.dwFlags = this->creation.bufferOrFlags;', 'format;\n\t\t\t\t\tif ((this->creation.flags & 2) != 0) {\n\t\t\t\t\t\tthis->bufferDesc.dwFlags = (DWORD)(size_t)this->creation.bufferOrFlags;'),
-        ('first->format;\n\t\t\tif ((this->creation.flags & 2) != 0) {\n\t\t\t\tthis->bufferDesc.dwFlags = this->creation.bufferOrFlags;', 'first->format;\n\t\t\tif ((this->creation.flags & 2) != 0) {\n\t\t\t\tthis->bufferDesc.dwFlags = (DWORD)(size_t)this->creation.bufferOrFlags;'),
-        ('(this->creation.bufferOrFlags & 1) != 0) {\n\t\thr = S_OK;\n\t\tthis->bufferDesc.dwFlags = this->creation.bufferOrFlags;', '((size_t)this->creation.bufferOrFlags & 1) != 0) {\n\t\thr = S_OK;\n\t\tthis->bufferDesc.dwFlags = (DWORD)(size_t)this->creation.bufferOrFlags;'),
-        ('this->bufferDesc.dwSize = sizeof(DSBUFFERDESC);\n\t\tif ((this->creation.flags & 2) != 0) {\n\t\t\tthis->bufferDesc.dwFlags = this->creation.bufferOrFlags;', 'this->bufferDesc.dwSize = sizeof(DSBUFFERDESC);\n\t\tif ((this->creation.flags & 2) != 0) {\n\t\t\tthis->bufferDesc.dwFlags = (DWORD)(size_t)this->creation.bufferOrFlags;'),
-        ('OpenWave(0, &block->source, &block->fileName, 0, 4, &block->stream, 0)', 'OpenWave(0, (size_t)&block->source, (size_t)&block->fileName, 0, 4, &block->stream, 0)'),
-        ('OpenWave(block->source, (void *)block->typeOrSize, (void *)block->resourceName, block->language, 1,', 'OpenWave((DWORD)(size_t)block->source, (size_t)block->typeOrSize, (size_t)block->resourceName, block->language, 1,'),
-        ('OpenWave(0, NULL, (void *)block->source, block->typeOrSize, 2,', 'OpenWave(0, 0, (size_t)block->source, (DWORD)(size_t)block->typeOrSize, 2,'),
     ],
     'MUSASHI/SoundCreationEntry.hpp': [
         ('DWORD moduleOrFormat;', 'void * moduleOrFormat;'),
         ('DWORD typeOrDir;', 'void * typeOrDir;'),
         ('DWORD nameOrData;', 'void * nameOrData;'),
-    ],
-    'MUSASHI/CSoundBuffer.hpp': [
-        ('\t\t};\n\t};\n\tBYTE           pad_0x20[0xF4];', '\t\t};\n\t\tchar           name_0x10[0x104];   // the creation record\'s name\n\t};'),
-        ('DWORD          bufferOrFlags;', 'void *         bufferOrFlags;'),
-        ('DWORD          source;          // 0x010', 'void *         source;          // 0x010'),
-        ('DWORD          typeOrSize;', 'void *         typeOrSize;'),
-        ('DWORD          resourceName;', 'void *         resourceName;'),
-        ('OpenWave(DWORD a, void * b, void * c, DWORD d,', 'OpenWave(DWORD a, size_t b, size_t c, DWORD d,'),
     ],
     # a pointer for some selectors and a number for others, so size_t
     'MUSASHI/DeviceCaps.cpp': [
@@ -2408,8 +2255,6 @@ WIDE = {
          '}\n#endif\n\n// Address: 0x0006EBB0'),
     ],
     'JSRF/Musashi.hpp': [
-        ('typedef char ParticleParams_size_check[sizeof(ParticleParams) == 0x66C ? 1 : -1];\n',
-         'typedef char ParticleParams_size_check[sizeof(ParticleParams) == 0x66C ? 1 : -1];\nstatic_assert(offsetof(ParticleParams, textureKey) == 0x658, "ParticleParams: the run-time slots of ptcl*.dat start at 0x658");\n'),
         ('CreateSoundSystem(DWORD window, IUnknown', 'CreateSoundSystem(HWND window, IUnknown'),
     ],
     'MUSASHI/DrawObjects.cpp': [
@@ -2436,6 +2281,16 @@ WIDE = {
     ],
     'MUSASHI/ShadowVolumes.cpp': [
         ('(((DWORD)g_lightVectorStorage + 15) & ~15)', '(((size_t)g_lightVectorStorage + 15) & ~(size_t)15)'),
+    ],
+    'MUSASHI/dinput.h': [
+        ('DirectInput8Create(DWORD hinst,',
+         'DirectInput8Create(void * hinst,'),
+        ('\tvirtual HRESULT __stdcall RunControlPanel(DWORD hwndOwner, DWORD dwFlags) = 0;\n\tvirtual HRESULT __stdcall Initialize(DWORD hinst, DWORD dwVersion, const GUID * rguid) = 0;\n',
+         '\tvirtual HRESULT __stdcall RunControlPanel(HWND hwndOwner, DWORD dwFlags) = 0;\n\tvirtual HRESULT __stdcall Initialize(void * hinst, DWORD dwVersion, const GUID * rguid) = 0;\n'),
+        ('\tvirtual HRESULT __stdcall RunControlPanel(DWORD hwndOwner, DWORD dwFlags) = 0;\n\tvirtual HRESULT __stdcall Initialize(DWORD hinst, DWORD dwVersion) = 0;\n',
+         '\tvirtual HRESULT __stdcall RunControlPanel(HWND hwndOwner, DWORD dwFlags) = 0;\n\tvirtual HRESULT __stdcall Initialize(void * hinst, DWORD dwVersion) = 0;\n'),
+        ('SetCooperativeLevel(DWORD hwnd,',
+         'SetCooperativeLevel(HWND hwnd,'),
     ],
     'MUSASHI/CInputDevice.hpp': [
         ('Initialize(DWORD manager, DWORD window,', 'Initialize(void * manager, HWND window,'),
@@ -2494,28 +2349,20 @@ WIDE = {
         ('FindDevice((void *)g->key, g->kindAndIndex,', 'FindDevice((size_t)g->key, g->kindAndIndex,'),
     ],
     'MUSASHI/SoundSystemFactory.hpp': [
-        ('DWORD bufferFlags;         // 0x0C', 'union { DWORD bufferFlags; void * bufferSlot_; };   // 0x0C, SoundDesc::bufferOrFlags'),
-        ('MakeCopy(DWORD a) = 0;', 'MakeCopy(IUnknown * * a) = 0;'),
-        ('MakeCopy(SoundObject * item, DWORD out);', 'MakeCopy(SoundObject * item, IUnknown * * out);'),
         ('CreateSoundSystem(DWORD window, IUnknown', 'CreateSoundSystem(HWND window, IUnknown'),
         ('CreateDirectSound(DWORD window);', 'CreateDirectSound(HWND window);'),
         ('DWORD window;                     // 0x10', 'HWND window;                      // 0x10'),
-        ('DWORD moduleOrData;', 'void * moduleOrData;'),
-        ('DWORD typeOrSize;', 'void * typeOrSize;'),
-        ('DWORD nameOrData;', 'void * nameOrData;'),
-        ('DWORD format;', 'void * format;'),
-        ('OpenStream(DWORD a, DWORD b, const char * path, DWORD d, DWORD e, IFileStream * * file, DWORD g);', 'OpenStream(DWORD a, const char * b, const char * path, DWORD d, DWORD e, IFileStream * * file, IUnknown * g);'),
     ],
     'MUSASHI/ISoundSystem.hpp': [
         ('CreateDirectSound(DWORD window) = 0;', 'CreateDirectSound(HWND window) = 0;'),
     ],
-    'MUSASHI/CStreamSound.hpp': [
-        ('MakeCopy(DWORD a) { return E_NOTIMPL; }', 'MakeCopy(IUnknown * * a) { return E_NOTIMPL; }'),
-    ],
     'MUSASHI/SoundManager.cpp': [
-        ('HRESULT __stdcall CSoundManager::CreateSound(SoundCreationEntry * desc) {', '// the record the manager builds is the object'+chr(39)+'s description, whatever the size of a pointer\ntemplate<int A, int B> struct Probe { static_assert(A == B, "probe"); }; Probe<sizeof(SoundCreationRecord), sizeof(SoundDesc)> probe1; Probe<offsetof(SoundCreationRecord, fileName), offsetof(SoundDesc, fileName)> probe2; Probe<offsetof(SoundCreationRecord, format), offsetof(SoundDesc, format)> probe3; static_assert(sizeof(SoundCreationRecord) == sizeof(SoundDesc), "SoundCreationRecord is not SoundDesc");\nstatic_assert(offsetof(SoundCreationRecord, fileName) == offsetof(SoundDesc, fileName), "SoundCreationRecord::name2");\nstatic_assert(offsetof(SoundCreationRecord, format) == offsetof(SoundDesc, format), "SoundCreationRecord::streamFormat");\nstatic_assert(offsetof(SoundCreationRecord, copyCount) == offsetof(SoundDesc, copyCount), "SoundCreationRecord::loopStart");\nHRESULT __stdcall CSoundManager::CreateSound(SoundCreationEntry * desc) {'),
-        ('CSoundManager::MakeCopy(SoundObject * item, DWORD out) {', 'CSoundManager::MakeCopy(SoundObject * item, IUnknown * * out) {'),
-        ('record.typeOrSize = desc->sizeOrLanguage;', 'record.typeOrSize = (void *)(size_t)desc->sizeOrLanguage;'),
+        ('record.module = desc->moduleOrFormat;',
+         'record.module = (DWORD)(size_t)desc->moduleOrFormat;'),
+        ('record.type = desc->typeOrDir;',
+         'record.type = (DWORD)(size_t)desc->typeOrDir;'),
+        ('record.name = desc->nameOrData;',
+         'record.name = (DWORD)(size_t)desc->nameOrData;'),
         ('desc->size == 0x38 &&', 'desc->size == sizeof(SoundCreationEntry) &&'),
         ('setup->size != 0xC)', 'setup->size != sizeof(SoundSetup))'),
     ],
@@ -2524,40 +2371,6 @@ WIDE = {
         ('CMGameSound8::CreateDirectSound(DWORD window) {', 'CMGameSound8::CreateDirectSound(HWND window) {'),
         ('DWORD level = this->window;', 'HWND level = this->window;'),
         ('(HWND)level, 3);', 'level, 3);'),
-        ('manager->MakeCopy(item, (DWORD)&copy);', 'manager->MakeCopy(item, &copy);'),
-    ],
-    'MUSASHI/AsyncFile.hpp': [
-        ('MakeEventGroup(DWORD attributes, DWORD manualReset, DWORD initialState, DWORD eventName, CEventGroup', 'MakeEventGroup(void * attributes, DWORD manualReset, DWORD initialState, const char * eventName, CEventGroup'),
-        ('const char * eventName, CEventGroup * * out, DWORD e);', 'const char * eventName, CEventGroup * * out, IUnknown * e);'),
-    ],
-    'MUSASHI/CAlertableThread.hpp': [
-        ('MakeEventGroup(DWORD attributes, DWORD manualReset, DWORD initialState, DWORD eventName, void * * out', 'MakeEventGroup(void * attributes, DWORD manualReset, DWORD initialState, const char * eventName, void * * out'),
-        ('AlertCallback)(CAlertableThread * self, DWORD index, DWORD param);', 'AlertCallback)(CAlertableThread * self, DWORD index, void * param);'),
-        ('StartThread(void * extra, AlertCallback callback, DWORD param, DWORD flags);', 'StartThread(void * extra, AlertCallback callback, void * param, DWORD flags);'),
-        ('DWORD param;                       // 0x1C', 'void * param;                      // 0x1C'),
-    ],
-    'MUSASHI/EventEntryPoints.cpp': [
-        ('MakeEventGroup(DWORD attributes, DWORD manualReset, DWORD initialState, DWORD eventName, IUnknown * * out, IUnknown * outer);', 'MakeEventGroup(void * attributes, DWORD manualReset, DWORD initialState, const char * eventName, IUnknown * * out, IUnknown * outer);'),
-        ('MakeEventGroup(DWORD attributes, DWORD manualReset, DWORD initialState, DWORD eventName, IUnknown * * out, IUnknown * outer) {', 'MakeEventGroup(void * attributes, DWORD manualReset, DWORD initialState, const char * eventName, IUnknown * * out, IUnknown * outer) {'),
-        ('MakeEvent((void *)attributes, manualReset, initialState, (const char *)eventName);', 'MakeEvent(attributes, manualReset, initialState, eventName);'),
-    ],
-    'MUSASHI/FileStream.hpp': [
-        ('SetLength(DWORD a) = 0;', 'SetLength(ULONGLONG * a) = 0;'),
-        ('SetLength(DWORD a);', 'SetLength(ULONGLONG * a);'),
-        ('StartAlertableThread(ISyncObject * sync, int (__stdcall * callback)(DWORD, DWORD, CFileStream *), CFileStream * param, DWORD zero, ISyncObject * * out, DWORD zero2);', 'StartAlertableThread(ISyncObject * sync, int (__stdcall * callback)(void *, DWORD, CFileStream *), CFileStream * param, DWORD zero, ISyncObject * * out, IUnknown * zero2);'),
-        ('MakeEventGroup(DWORD attributes, DWORD manualReset, DWORD initialState, DWORD eventName, ISyncObject * * out, DWORD e);', 'MakeEventGroup(void * attributes, DWORD manualReset, DWORD initialState, const char * eventName, ISyncObject * * out, IUnknown * e);'),
-    ],
-    'MUSASHI/FileStream.cpp': [
-        ('CFileStream::SetLength(DWORD a) {', 'CFileStream::SetLength(ULONGLONG * a) {'),
-        ('SetLength((ULONGLONG *)a);', 'SetLength(a);'),
-        ('int __stdcall ReadStep(DWORD a, DWORD b, CFileStream * self) {', 'int __stdcall ReadStep(void * a, DWORD b, CFileStream * self) {'),
-    ],
-    'MUSASHI/CWave.hpp': [
-        ('SetLength(DWORD a) = 0;', 'SetLength(ULONGLONG * a) = 0;'),
-        ('SetLength(DWORD a) { if (stream != NULL)', 'SetLength(ULONGLONG * a) { if (stream != NULL)'),
-        ('SetLength(DWORD a) { if (reader != NULL)', 'SetLength(ULONGLONG * a) { if (reader != NULL)'),
-        ('Open(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e);', 'Open(DWORD a, size_t b, size_t c, DWORD d, DWORD e);'),
-        ('OpenWave(DWORD a, DWORD b, DWORD c, DWORD d, DWORD e);', 'OpenWave(DWORD a, size_t b, size_t c, DWORD d, DWORD e);'),
     ],
     'JSRF/Mission/CMission.hpp': [
         ('	DWORD * portalsAllocated;', '	struct Portal ** portalsAllocated;'),
@@ -2579,10 +2392,6 @@ WIDE = {
     ],
     'JSRF/Files/MotionFile.hpp': [
         ('#include "FileSection.hpp"\n', '#include "FileSection.hpp"\n#include "WideFiles.hpp"\n'),
-    ],
-    'JSRF/Event/EventData.hpp': [
-        ('\tEventEffect * next; // 0x668\n};\n',
-         '\tEventEffect * next; // 0x668\n};\n#include <stddef.h>\nstatic_assert(offsetof(EventEffect, textureKey) == 0x658, "EventEffect: the run-time slots of ptcl*.dat start at 0x658");\n'),
     ],
     'JSRF/Files/FileManager.hpp': [
         ('\tDWORD effectFileBuf;', '\tvoid * effectFileBuf;'),

@@ -180,7 +180,7 @@ void CHarrier::UpdateContacts() {
 	this->owner->position = this->position;
 	// the tag and points update once a frame
 	if (g_frame && !(this->owner->flags & 0x4000000)) {
-		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 			this->owner->flags |= 0x4000000;
 			this->state = 5;
 			this->owner->CountDefeated(1);
@@ -249,4 +249,3 @@ void CHarrier::LaunchMissile() {
 		this->countdown = this->record->rearmFrames;
 	}
 }
-

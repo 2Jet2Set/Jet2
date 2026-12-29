@@ -18,14 +18,14 @@ CTower::CTower(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecor
 	: CActBase(lpParent, ActID, Flags) {
 	this->position = record->position;
 	this->angles = record->angles;
-	TowerFile * file = (TowerFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TOWER, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TOWER, 0, 0);
 	this->models = file->models;
 	this->animations = file->animations;
 	this->frames[1] = 0.0f;
 	this->frames[0] = 0.0f;
-	EnemyModel * model = this->models[3];
-	model->tagFraction = 300.0f;
-	model->tagOffset = 1.0f;
+	CShadowModel * model = (CShadowModel *)this->models[3];
+	model->shadowLength = 300.0f;
+	model->shadowOffset = 1.0f;
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		D3DVECTOR vertex;
@@ -54,8 +54,8 @@ CTower::~CTower() {
 // Address: 0x000F0AC0
 void CTower::Exec0Default() {
 	TICK_EVERY(this);
-	AdvanceMotionFrame(this->animations->entries[0], &this->frames[0], 0.5f * g_step, FALSE);
-	AdvanceMotionFrame(this->animations->entries[1], &this->frames[1], 0.5f * g_step, FALSE);
+	AdvanceMotionFrame(this->animations[0], &this->frames[0], 0.5f * g_step, FALSE);
+	AdvanceMotionFrame(this->animations[1], &this->frames[1], 0.5f * g_step, FALSE);
 }
 
 // Address: 0x000F0B00
@@ -66,10 +66,10 @@ void CTower::DrawListDefault(unsigned phase) {
 	case 3:
 		RotateCoord(&this->angles.x, 0);
 		this->models[0]->stage1VOffset = this->light;
-		this->models[0]->Draw(this->animations->entries[0], this->frames[0]);
+		this->models[0]->Draw(this->animations[0], this->frames[0]);
 		TranslateCoord(&g_towerModelOffset.x);
 		this->models[1]->stage1VOffset = this->light;
-		this->models[1]->Draw(this->animations->entries[1], this->frames[1]);
+		this->models[1]->Draw(this->animations[1], this->frames[1]);
 		this->models[2]->stage1VOffset = this->light;
 		this->models[2]->DrawAt(this->models[1]);
 		this->models[4]->stage1VOffset = this->light;

@@ -343,7 +343,7 @@ void CStageHitObject::UpdateKnocked() {
 		this->collider.parts->sphere.x = this->previous.x;
 		this->collider.parts->sphere.y = this->previous.y;
 		this->collider.parts->sphere.z = this->previous.z;
-		this->collider.parts->offset = this->velocity;
+		this->collider.parts->velocity = this->velocity;
 		this->sphereQuery.collider = &this->collider;
 		this->sphereQuery.mask2 = 1;
 		this->sphereQuery.mask1 = 0x800;
@@ -357,7 +357,7 @@ void CStageHitObject::UpdateKnocked() {
 				TransformVertex(&this->box.parts->corners[i].x, &this->boxTemplate->corners[i].x);
 			}
 			PopMatrix();
-			this->box.parts->offset = this->velocity;
+			this->box.parts->velocity = this->velocity;
 			this->boxQuery.mask2 = 1;
 			this->boxQuery.mask1 = 8;
 			this->boxQuery.collider = &this->box;
@@ -540,7 +540,7 @@ void CStageHitObject::UpdateFixed() {
 		this->collider.parts->sphere.x = this->previous.x;
 		this->collider.parts->sphere.y = this->previous.y;
 		this->collider.parts->sphere.z = this->previous.z;
-		this->collider.parts->offset = this->velocity;
+		this->collider.parts->velocity = this->velocity;
 		this->sphereQuery.collider = &this->collider;
 		this->sphereQuery.mask2 = 3;
 		this->sphereQuery.mask1 = 0x800;
@@ -554,7 +554,7 @@ void CStageHitObject::UpdateFixed() {
 				TransformVertex(&this->box.parts->corners[i].x, &this->boxTemplate->corners[i].x);
 			}
 			PopMatrix();
-			this->box.parts->offset = this->velocity;
+			this->box.parts->velocity = this->velocity;
 			this->boxQuery.mask2 = 1;
 			this->boxQuery.mask1 = 8;
 			this->boxQuery.collider = &this->box;
@@ -633,7 +633,7 @@ void CStageHitObject::ResolveContact() {
 				if (hit == NULL) {
 					return;
 				}
-				float n = vNorm(&hit->otherOffset) * 0.7f;
+				float n = vNorm(&hit->otherVelocity) * 0.7f;
 				this->velocity.x = n * hit->normal.x * -2.0f;
 				if (this->velocity.x >= 2.0f) {
 					this->velocity.x = 2.0f;
@@ -680,11 +680,11 @@ void CStageHitObject::BreakOnContact() {
 				if (hit == NULL) {
 					return;
 				}
-				float n = vNorm(&hit->otherOffset) * 0.7f;
+				float n = vNorm(&hit->otherVelocity) * 0.7f;
 				if (n > 0.01f) {
-					this->velocity.x = n * hit->otherOffset.x;
-					this->velocity.y = n * hit->otherOffset.y;
-					this->velocity.z = n * hit->otherOffset.z;
+					this->velocity.x = n * hit->otherVelocity.x;
+					this->velocity.y = n * hit->otherVelocity.y;
+					this->velocity.z = n * hit->otherVelocity.z;
 					float * v = &this->velocity.x;
 					for (int i = 0; i < 3; i++) {
 						if (v[i] > 1.5f) {

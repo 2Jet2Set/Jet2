@@ -62,8 +62,8 @@ void CManikin::Draw(unsigned phase) {
 	if (phase == 0) {
 		TranslateCoord(&this->owner->position.x);
 		RotateY(this->heading + 0x8000);
-		this->model->tagFraction = this->tagFraction;
-		this->model->tagOffset = this->tagOffset;
+		this->model->layerAlpha[0] = this->tagFraction;
+		this->model->layerV[0] = this->tagOffset;
 		this->model->stage1VOffset = this->light;
 		this->model->Draw(this->clip, this->frame);
 		g_missionGeometry->UpdatePointSprite(this->point);
@@ -481,8 +481,8 @@ void __cdecl MakeManikin(CMissionObject * object, MissionRecord * record) {
 
 // Address: 0x000E5FF0
 CManikin::CManikin(CMissionObject * owner) {
-	ManikinFile * file = (ManikinFile *)FileGet(eFILETYPE_ENEMY, eENEMY_MANIKIN, 0, 0);
-	this->model = file->models[0];
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_MANIKIN, 0, 0);
+	this->model = (CLayeredModel *)file->models[0];
 	this->animations = file->animations;
 	this->clip = this->animations[0];
 	this->frame = 0.0f;
@@ -517,7 +517,7 @@ void CManikin::LateUpdate() {
 		return;
 	}
 	AddMapObject(this->owner->kind, &this->owner->position);
-	if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+	if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 		this->owner->flags |= 0x2000;
 	}
 }

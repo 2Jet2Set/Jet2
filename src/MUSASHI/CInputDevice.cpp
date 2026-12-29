@@ -12,12 +12,12 @@ static inline bool SameIID(const IID * a, const IID * b);
 // Address: 0x00163240
 // Releases native twice. The second is redundant, as in the original.
 CInputDevice::~CInputDevice() {
- if (this->native != NULL) this->native->vtbl->Unacquire(this->native);
+ if (this->native != NULL) this->native->Unacquire();
  RemoveObject(NULL);
  this->unused_0x3B4.clear();
  if (this->tracker != NULL) { this->tracker->Release(); this->tracker = NULL; }
- if (this->native != NULL) { this->native->vtbl->Release(this->native); this->native = NULL; }
- if (this->native != NULL) { this->native->vtbl->Release(this->native); this->native = NULL; }
+ if (this->native != NULL) { this->native->Release(); this->native = NULL; }
+ if (this->native != NULL) { this->native->Release(); this->native = NULL; }
  if (this->owner != NULL) { this->owner->Release(); this->owner = NULL; }
  _InterlockedDecrement(&g_inputObjectCount);
 }
@@ -67,7 +67,7 @@ HRESULT __stdcall CInputDevice::GetCooperativeFlags(DWORD devType, DWORD * out) 
 
 // Address: 0x00161CD0
 // Data offset of an axis, from the mouse or joystick table. Keyboards have none.
-HRESULT __stdcall CInputDevice::GetAxisOffset(DIDeviceCaps * caps, UINT index, DWORD * out) {
+HRESULT __stdcall CInputDevice::GetAxisOffset(DIDEVCAPS * caps, UINT index, DWORD * out) {
 	switch ((BYTE)caps->dwDevType) {
 	case 0x12:
 		if (index < 3) {
@@ -92,13 +92,13 @@ HRESULT __stdcall CInputDevice::GetAxisOffset(DIDeviceCaps * caps, UINT index, D
 HRESULT __stdcall CInputDevice::CopyDeviceInfo(DeviceDescription * out) {
 	if (this->native != NULL) {
 		if (out != NULL && out->dwSize == sizeof(DeviceDescription)) {
-			if (out->caps.dwSize == sizeof(DIDeviceCaps)) {
+			if (out->caps.dwSize == sizeof(DIDEVCAPS)) {
 				out->caps = this->info.caps;
 			}
-			if (out->instance.dwSize == sizeof(DIDeviceInstance)) {
+			if (out->instance.dwSize == sizeof(DIDEVICEINSTANCE)) {
 				out->instance = this->info.instance;
 			}
-			if (out->format.dwSize == sizeof(DIDataFormat)) {
+			if (out->format.dwSize == sizeof(DIDATAFORMAT)) {
 				out->format = this->info.format;
 			}
 			return S_OK;
@@ -116,20 +116,20 @@ HRESULT __stdcall CInputDevice::ReacquireDevice() {
 	if (device != NULL) {
 		HRESULT hr;
 		if ((BYTE)this->info.caps.dwDevType == 0x13) {
-			hr = device->vtbl->Acquire(device);
+			hr = device->Acquire();
 			if (hr < 0) {
-				this->native->vtbl->Unacquire(this->native);
-				this->native->vtbl->SetCooperativeLevel(this->native, this->window, this->cooperativeFlags);
-				return this->native->vtbl->Acquire(this->native);
+				this->native->Unacquire();
+				this->native->SetCooperativeLevel(this->window, this->cooperativeFlags);
+				return this->native->Acquire();
 			}
 		} else {
-			hr = device->vtbl->Poll(device);
+			hr = device->Poll();
 			if (hr < 0) {
-				this->native->vtbl->Unacquire(this->native);
-				this->native->vtbl->SetCooperativeLevel(this->native, this->window, this->cooperativeFlags);
-				hr = this->native->vtbl->Acquire(this->native);
+				this->native->Unacquire();
+				this->native->SetCooperativeLevel(this->window, this->cooperativeFlags);
+				hr = this->native->Acquire();
 				if (hr >= 0) {
-					return this->native->vtbl->Poll(this->native);
+					return this->native->Poll();
 				}
 			}
 		}
@@ -143,29 +143,29 @@ HRESULT __stdcall CInputDevice::ReacquireDevice() {
 HRESULT __stdcall CInputDevice::SetAxisRange(int axis, int min, int max) {
 	HRESULT hr;
 	if (this->native != NULL) {
-		DIPropRange range;
+		DIPROPRANGE range;
 		if (axis >= 0) {
 			DWORD offset;
 			hr = GetAxisOffset(&this->info.caps, axis, &offset);
 			if (hr == S_OK) {
 				memset(&range, 0, sizeof range);
-				range.diph.dwSize = sizeof(DIPropRange);
-				range.diph.dwHeaderSize = sizeof(DIPropHeader);
+				range.diph.dwSize = sizeof(DIPROPRANGE);
+				range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
 				range.diph.dwObj = offset;
-				range.diph.dwHow = 1;
+				range.diph.dwHow = DIPH_BYOFFSET;
 				range.lMin = min;
 				range.lMax = max;
-				hr = this->WriteProperty((const void *)4, &range);
+				hr = this->WriteProperty(DIPROP_RANGE, &range.diph);
 			}
 		} else {
 			memset(&range, 0, sizeof range);
-			range.diph.dwSize = sizeof(DIPropRange);
-			range.diph.dwHeaderSize = sizeof(DIPropHeader);
+			range.diph.dwSize = sizeof(DIPROPRANGE);
+			range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
 			range.diph.dwObj = 0;
-			range.diph.dwHow = 0;
+			range.diph.dwHow = DIPH_DEVICE;
 			range.lMin = min;
 			range.lMax = max;
-			hr = this->WriteProperty((const void *)4, &range);
+			hr = this->WriteProperty(DIPROP_RANGE, &range.diph);
 			if (hr < 0) {
 				for (UINT i = 0; i < this->info.caps.dwAxes; i++) {
 					this->SetAxisRange(i, min, max);
@@ -185,12 +185,12 @@ HRESULT __stdcall CInputDevice::GetGranularity(DWORD * out) {
 	HRESULT hr;
 	if (this->native != NULL) {
 		if (out != NULL) {
-			DIPropDword prop;
-			prop.diph.dwSize = sizeof(DIPropDword);
-			prop.diph.dwHeaderSize = sizeof(DIPropHeader);
+			DIPROPDWORD prop;
+			prop.diph.dwSize = sizeof(DIPROPDWORD);
+			prop.diph.dwHeaderSize = sizeof(DIPROPHEADER);
 			prop.diph.dwObj = 8;
-			prop.diph.dwHow = 1;
-			hr = this->ReadProperty((const void *)3, &prop);
+			prop.diph.dwHow = DIPH_BYOFFSET;
+			hr = this->ReadProperty(DIPROP_GRANULARITY, &prop.diph);
 			if (hr >= 0) {
 				*out = prop.dwData;
 			}
@@ -204,16 +204,16 @@ HRESULT __stdcall CInputDevice::GetGranularity(DWORD * out) {
 }
 
 // Address: 0x00161FF0
-HRESULT __stdcall CInputDevice::CreateDeviceEffect(const IID * rguid, const void * effect, IUnknown * * out, IUnknown * outer) {
+HRESULT __stdcall CInputDevice::CreateDeviceEffect(const GUID * rguid, const DIEFFECT * effect, IDirectInputEffect * * out, IUnknown * outer) {
 	if (this->native != NULL) {
-		return this->native->vtbl->CreateEffect(this->native, rguid, effect, out, outer);
+		return this->native->CreateEffect(rguid, effect, out, outer);
 	}
 	return CO_E_NOTINITIALIZED;
 }
 
 // Address: 0x00162AB0
 // Creates a supported effect from its description and initializes its wrapper
-HRESULT __stdcall CInputDevice::CreateEffectFromDesc(ForceEffectDescription * desc, IUnknown ** out) {
+HRESULT __stdcall CInputDevice::CreateEffectFromDesc(ForceEffectDescription * desc, IDirectInputEffect * * out) {
 	HRESULT hr;
 	if (this->native != NULL) {
 		if (desc != NULL && out != NULL) {
@@ -225,7 +225,7 @@ HRESULT __stdcall CInputDevice::CreateEffectFromDesc(ForceEffectDescription * de
 			case 5: hr = this->CreateTriangleEffect(desc->params[0], desc->params[1], desc->params[2], desc->params[3], desc->params[4], desc->params[5], out); break;
 			default: *out = NULL; hr = E_NOINTERFACE; break;
 			}
-			if (hr >= 0) hr = ((DeviceObjectView *)*out)->vtbl->Download(*out);
+			if (hr >= 0) hr = (*out)->Download();
 		} else {
 			hr = E_INVALIDARG;
 		}
@@ -238,26 +238,26 @@ HRESULT __stdcall CInputDevice::CreateEffectFromDesc(ForceEffectDescription * de
 // Address: 0x00162010
 // Creates a ramp force effect (DIRAMPFORCE) with a duration and direction. dwStartDelay is left uninitialized, as in
 // the original.
-HRESULT __stdcall CInputDevice::CreateRampForce(DWORD duration, DWORD directionX, DWORD start, DWORD end, IUnknown * * out) {
+HRESULT __stdcall CInputDevice::CreateRampForce(DWORD duration, DWORD directionX, DWORD start, DWORD end, IDirectInputEffect * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
-			DWORD axes[2] = { 0, 4 };
-			LONG ramp[2] = { start, end };
+			DWORD axes[2] = { DIJOFS_X, DIJOFS_Y };
+			DIRAMPFORCE ramp = { start, end };
 			LONG direction[2] = { directionX, 0 };
-			DIEffect effect;
-			effect.dwSize = sizeof(DIEffect);
-			effect.dwFlags = 0x22;
+			DIEFFECT effect;
+			effect.dwSize = sizeof(DIEFFECT);
+			effect.dwFlags = DIEFF_POLAR | DIEFF_OBJECTOFFSETS;
 			effect.dwDuration = duration;
 			effect.dwSamplePeriod = 10000;
-			effect.dwGain = 10000;
-			effect.dwTriggerButton = 0xFFFFFFFF;
+			effect.dwGain = DI_FFNOMINALMAX;
+			effect.dwTriggerButton = DIEB_NOTRIGGER;
 			effect.dwTriggerRepeatInterval = 0;
 			effect.cAxes = 2;
 			effect.rgdwAxes = axes;
 			effect.rglDirection = direction;
 			effect.lpEnvelope = NULL;
 			effect.cbTypeSpecificParams = sizeof ramp;
-			effect.lpvTypeSpecificParams = ramp;
+			effect.lpvTypeSpecificParams = &ramp;
 			return this->CreateDeviceEffect(&GUID_RampForce, &effect, out, NULL);
 		}
 		return E_INVALIDARG;
@@ -267,19 +267,19 @@ HRESULT __stdcall CInputDevice::CreateRampForce(DWORD duration, DWORD directionX
 
 // Address: 0x001620F0
 // Creates a constant force effect (DICONSTANTFORCE)
-HRESULT __stdcall CInputDevice::CreateConstantForce(DWORD duration, DWORD directionX, DWORD force, IUnknown * * out) {
+HRESULT __stdcall CInputDevice::CreateConstantForce(DWORD duration, DWORD directionX, DWORD force, IDirectInputEffect * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
-			DWORD axes[2] = { 0, 4 };
-			LONG magnitude = force;
+			DWORD axes[2] = { DIJOFS_X, DIJOFS_Y };
+			DICONSTANTFORCE magnitude = { force };
 			LONG direction[2] = { directionX, 0 };
-			DIEffect effect;
-			effect.dwSize = sizeof(DIEffect);
-			effect.dwFlags = 0x12;
+			DIEFFECT effect;
+			effect.dwSize = sizeof(DIEFFECT);
+			effect.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
 			effect.dwDuration = duration;
 			effect.dwSamplePeriod = 10000;
-			effect.dwGain = 10000;
-			effect.dwTriggerButton = 0xFFFFFFFF;
+			effect.dwGain = DI_FFNOMINALMAX;
+			effect.dwTriggerButton = DIEB_NOTRIGGER;
 			effect.dwTriggerRepeatInterval = 0;
 			effect.cAxes = 2;
 			effect.rgdwAxes = axes;
@@ -296,19 +296,19 @@ HRESULT __stdcall CInputDevice::CreateConstantForce(DWORD duration, DWORD direct
 
 // Address: 0x001621C0
 // Creates a spring effect (DICONDITION) on one axis
-HRESULT __stdcall CInputDevice::CreateSpringEffect(DWORD duration, DWORD axisOffset, DWORD offset, DWORD coefficient, IUnknown * * out) {
+HRESULT __stdcall CInputDevice::CreateSpringEffect(DWORD duration, DWORD axisOffset, DWORD offset, DWORD coefficient, IDirectInputEffect * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
-			DICondition condition = { offset, coefficient, coefficient, 10000, 10000, 0 };
+			DICONDITION condition = { offset, coefficient, coefficient, 10000, 10000, 0 };
 			DWORD axis = axisOffset;
 			LONG direction = 0;
-			DIEffect effect;
-			effect.dwSize = sizeof(DIEffect);
-			effect.dwFlags = 0x12;
+			DIEFFECT effect;
+			effect.dwSize = sizeof(DIEFFECT);
+			effect.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
 			effect.dwDuration = duration;
 			effect.dwSamplePeriod = 10000;
-			effect.dwGain = 10000;
-			effect.dwTriggerButton = 0xFFFFFFFF;
+			effect.dwGain = DI_FFNOMINALMAX;
+			effect.dwTriggerButton = DIEB_NOTRIGGER;
 			effect.dwTriggerRepeatInterval = 0;
 			effect.cAxes = 1;
 			effect.rgdwAxes = &axis;
@@ -325,19 +325,19 @@ HRESULT __stdcall CInputDevice::CreateSpringEffect(DWORD duration, DWORD axisOff
 
 // Address: 0x001622A0
 // Creates a periodic effect (DIPERIODIC) of the given type with a duration and direction
-HRESULT __stdcall CInputDevice::CreatePeriodicEffect(const IID * guid, DWORD duration, DWORD angle, DWORD magnitude, DWORD offset, DWORD phase, DWORD period, IUnknown * * out) {
+HRESULT __stdcall CInputDevice::CreatePeriodicEffect(const GUID * guid, DWORD duration, DWORD angle, DWORD magnitude, DWORD offset, DWORD phase, DWORD period, IDirectInputEffect * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
-			DWORD axes[2] = { 0, 4 };
-			DIPeriodic periodic = { magnitude, offset, phase, period };
+			DWORD axes[2] = { DIJOFS_X, DIJOFS_Y };
+			DIPERIODIC periodic = { magnitude, offset, phase, period };
 			LONG direction[2] = { angle, 0 };
-			DIEffect effect;
-			effect.dwSize = sizeof(DIEffect);
-			effect.dwFlags = 0x22;
+			DIEFFECT effect;
+			effect.dwSize = sizeof(DIEFFECT);
+			effect.dwFlags = DIEFF_POLAR | DIEFF_OBJECTOFFSETS;
 			effect.dwDuration = duration;
 			effect.dwSamplePeriod = 10000;
-			effect.dwGain = 10000;
-			effect.dwTriggerButton = 0xFFFFFFFF;
+			effect.dwGain = DI_FFNOMINALMAX;
+			effect.dwTriggerButton = DIEB_NOTRIGGER;
 			effect.dwTriggerRepeatInterval = 0;
 			effect.cAxes = 2;
 			effect.rgdwAxes = axes;
@@ -354,7 +354,7 @@ HRESULT __stdcall CInputDevice::CreatePeriodicEffect(const IID * guid, DWORD dur
 
 // Address: 0x00162390
 // Creates a periodic effect of one of two types, by a flag
-HRESULT __stdcall CInputDevice::CreateSawtoothEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, BOOL downward, DWORD period, IUnknown * * out) {
+HRESULT __stdcall CInputDevice::CreateSawtoothEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, BOOL downward, DWORD period, IDirectInputEffect * * out) {
 	IID guid;
 	if (downward) {
 		guid = GUID_SawtoothDown;
@@ -365,14 +365,14 @@ HRESULT __stdcall CInputDevice::CreateSawtoothEffect(DWORD duration, DWORD direc
 }
 
 // Address: 0x00162420
-HRESULT __stdcall CInputDevice::CreateTriangleEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, DWORD phase, DWORD period, IUnknown * * out) {
+HRESULT __stdcall CInputDevice::CreateTriangleEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, DWORD phase, DWORD period, IDirectInputEffect * * out) {
 	return CreatePeriodicEffect(&GUID_Triangle, duration, direction, magnitude, offset, phase, period, out);
 }
 
 // Address: 0x00162460
 HRESULT __stdcall CInputDevice::OpenControlPanel() {
 	if (this->native != NULL) {
-		return this->native->vtbl->RunControlPanel(this->native, this->window, 0);
+		return this->native->RunControlPanel(this->window, 0);
 	}
 	return CO_E_NOTINITIALIZED;
 }
@@ -392,12 +392,12 @@ HRESULT __stdcall CInputDevice::ApplyCooperativeLevel(DWORD hwnd, DWORD flags) {
 	if (device != NULL) {
 		this->window = hwnd;
 		this->cooperativeFlags = flags;
-		HRESULT hr = device->vtbl->SetCooperativeLevel(device, hwnd, flags);
+		HRESULT hr = device->SetCooperativeLevel(hwnd, flags);
 		if (hr < 0) {
-			hr = this->native->vtbl->Unacquire(this->native);
+			hr = this->native->Unacquire();
 			if (hr >= 0) {
-				this->native->vtbl->SetCooperativeLevel(this->native, this->window, flags);
-				hr = this->native->vtbl->Acquire(this->native);
+				this->native->SetCooperativeLevel(this->window, flags);
+				hr = this->native->Acquire();
 			}
 		}
 		return hr;
@@ -407,14 +407,14 @@ HRESULT __stdcall CInputDevice::ApplyCooperativeLevel(DWORD hwnd, DWORD flags) {
 
 // Address: 0x00162520
 // Sets a property. If the device refuses, unacquires it, sets the property again and acquires it.
-HRESULT __stdcall CInputDevice::WriteProperty(const void * rguidProp, const void * header) {
+HRESULT __stdcall CInputDevice::WriteProperty(const GUID * rguidProp, const DIPROPHEADER * header) {
 	HRESULT hr;
 	if (this->native != NULL) {
-		hr = this->native->vtbl->SetProperty(this->native, rguidProp, header);
+		hr = this->native->SetProperty(rguidProp, header);
 		if (hr < 0) {
-			this->native->vtbl->Unacquire(this->native);
-			hr = this->native->vtbl->SetProperty(this->native, rguidProp, header);
-			this->native->vtbl->Acquire(this->native);
+			this->native->Unacquire();
+			hr = this->native->SetProperty(rguidProp, header);
+			this->native->Acquire();
 		}
 	} else {
 		hr = CO_E_NOTINITIALIZED;
@@ -423,9 +423,9 @@ HRESULT __stdcall CInputDevice::WriteProperty(const void * rguidProp, const void
 }
 
 // Address: 0x00162580
-HRESULT __stdcall CInputDevice::ReadProperty(const void * rguidProp, void * header) {
+HRESULT __stdcall CInputDevice::ReadProperty(const GUID * rguidProp, DIPROPHEADER * header) {
 	if (this->native != NULL) {
-		return this->native->vtbl->GetProperty(this->native, rguidProp, header);
+		return this->native->GetProperty(rguidProp, header);
 	}
 	return CO_E_NOTINITIALIZED;
 }
@@ -459,12 +459,12 @@ HRESULT __stdcall CInputDevice::GetMouseValue(int object, DWORD * value, DWORD *
 	DWORD v = 0;
 	DWORD r = 0;
 	HRESULT hr = DIERR_OBJECTNOTFOUND;
-	DIDeviceCaps * caps = &this->info.caps;
+	DIDEVCAPS * caps = &this->info.caps;
 	if (object != 0) {
 		if (object >= 0x201 && object <= 0x204) {
 			UINT index = object - 0x201;
 			if (index < caps->dwButtons) {
-				BYTE button = this->state.mouse.buttons[index];
+				BYTE button = this->state.mouse.rgbButtons[index];
 				if (button != 0) {
 					v = 0x80;
 					r = 0x80;
@@ -474,14 +474,14 @@ HRESULT __stdcall CInputDevice::GetMouseValue(int object, DWORD * value, DWORD *
 		} else if (object >= 0x205 && object <= 0x207) {
 			UINT index = object - 0x205;
 			if (index < caps->dwAxes) {
-				v = this->state.mouse.axes[index];
+				v = (&this->state.mouse.lX)[index];
 				r = 10000;
 				hr = S_OK;
 			}
 		} else if (object >= 0x208 && object <= 0x20B) {
 			UINT index = object - 0x208;
 			if (index < caps->dwButtons) {
-				BYTE button = this->state.mouse.buttons[index];
+				BYTE button = this->state.mouse.rgbButtons[index];
 				if (button != 0) {
 					v = button;
 					r = 0xFF;
@@ -512,12 +512,12 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 	DWORD v = 0;
 	DWORD r = 0;
 	HRESULT hr = DIERR_OBJECTNOTFOUND;
-	DIDeviceCaps * caps = &this->info.caps;
+	DIDEVCAPS * caps = &this->info.caps;
 	if (object != 0) {
 		if (object >= 0x101 && object <= 0x120) {
 			UINT index = object - 0x101;
 			if (index < caps->dwButtons) {
-				BYTE button = this->state.joystick.buttons[index];
+				BYTE button = this->state.joystick.rgbButtons[index];
 				if (button != 0) {
 					v = 0x80;
 					r = 0x80;
@@ -527,28 +527,28 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 		} else if (object >= 0x121 && object <= 0x126) {
 			UINT index = object - 0x121;
 			if (index < caps->dwAxes) {
-				v = this->state.joystick.axes[index];
+				v = (&this->state.joystick.lX)[index];
 				r = 10000;
 				hr = S_OK;
 			}
 		} else if (object >= 0x127 && object <= 0x128) {
 			UINT index = object - 0x127;
 			if (index < 2) {
-				v = this->state.joystick.sliders[index];
+				v = this->state.joystick.rglSlider[index];
 				r = 10000;
 				hr = S_OK;
 			}
 		} else if (object >= 0x129 && object <= 0x12C) {
 			UINT index = object - 0x129;
-			if (index < caps->dwPOVs && (WORD)this->state.joystick.pov[index] != 0xFFFF) {
-				v = this->state.joystick.pov[index];
+			if (index < caps->dwPOVs && (WORD)this->state.joystick.rgdwPOV[index] != 0xFFFF) {
+				v = this->state.joystick.rgdwPOV[index];
 				r = 36000;
 				hr = S_OK;
 			}
 		} else if (object >= 0x12D && object <= 0x14C) {
 			UINT index = object - 0x12D;
 			if (index < caps->dwButtons) {
-				BYTE button = this->state.joystick.buttons[index];
+				BYTE button = this->state.joystick.rgbButtons[index];
 				if (button != 0) {
 					v = button;
 					r = 0xFF;
@@ -565,7 +565,7 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 				index = (object - 0x14D) / 2;
 				part = (object - 1) & 1;
 				if ((UINT)index < caps->dwAxes) {
-					position = this->state.joystick.axes[index];
+					position = (&this->state.joystick.lX)[index];
 					half = TRUE;
 				}
 			} else if (object >= 0x159 && object <= 0x168) {
@@ -578,12 +578,12 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 				index = (object - 0x169) / 2;
 				part = (object - 1) & 1;
 				if (index < 2) {
-					position = this->state.joystick.sliders[index];
+					position = this->state.joystick.rglSlider[index];
 					half = TRUE;
 				}
 			}
 			if (hat) {
-				int angle = (WORD)this->state.joystick.pov[index];
+				int angle = (WORD)this->state.joystick.rgdwPOV[index];
 				if (angle >= part * 9000 - 4500 && angle <= part * 9000 + 4500) {
 					v = 0x80;
 					r = 0x80;
@@ -628,7 +628,7 @@ HRESULT __stdcall CInputDevice::GetObjectValue(int object, DWORD * value, DWORD 
 }
 
 // Address: 0x00162960
-HRESULT __stdcall CInputDevice::GetDeviceCaps(DWORD * devType, DIDeviceCaps * caps) {
+HRESULT __stdcall CInputDevice::GetDeviceCaps(DWORD * devType, DIDEVCAPS * caps) {
 	if (devType != NULL) {
 		*devType = this->info.instance.dwDevType;
 	}
@@ -639,7 +639,7 @@ HRESULT __stdcall CInputDevice::GetDeviceCaps(DWORD * devType, DIDeviceCaps * ca
 }
 
 // Address: 0x00162990
-HRESULT __stdcall CInputDevice::GetDataFormat(DIDataFormat * format) {
+HRESULT __stdcall CInputDevice::GetDataFormat(DIDATAFORMAT * format) {
 	if (format != NULL) {
 		*format = this->info.format;
 		return S_OK;
@@ -671,20 +671,20 @@ HRESULT __stdcall CInputDevice::PassStateToObjects() {
  if (hr >= 0) {
   BYTE * values = data.state;
   DWORD mapping = (DWORD)data.held;
-  for (std::vector<DeviceObjectView *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
-   DeviceObjectView * object = *it;
-   if (object != NULL && object->offset != -1) {
-    int offset = object->offset;
+  for (std::vector<CDeviceObject *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
+   CDeviceObject * object = *it;
+   if (object != NULL && object->instance.dwOfs != -1) {
+    int offset = object->instance.dwOfs;
     DWORD entry = this->stateMapping.offsets[offset];
     DWORD value, mapped;
-    if ((object->type & 0xC) != 0) {
+    if ((object->instance.dwType & 0xC) != 0) {
      mapped = *(DWORD *)(entry + mapping);
      value = values[offset];
     } else {
      mapped = *(DWORD *)(entry + mapping);
      value = *(DWORD *)(values + offset);
     }
-    object->vtbl->SetState((IUnknown *)object, value, mapped);
+    object->SetState(value, mapped);
    }
   }
  }
@@ -695,13 +695,13 @@ HRESULT __stdcall CInputDevice::PassStateToObjects() {
 HRESULT __stdcall CInputDevice::ReadDeviceState() {
  if (this->native != NULL) {
   DeviceState * state = &this->state;
-  HRESULT hr = this->native->vtbl->GetDeviceState(this->native, this->info.format.dwDataSize, state);
+  HRESULT hr = this->native->GetDeviceState(this->info.format.dwDataSize, state);
   if (hr < 0) {
-   this->native->vtbl->Unacquire(this->native);
-   hr = this->native->vtbl->SetCooperativeLevel(this->native, this->window, this->cooperativeFlags);
-   this->native->vtbl->Acquire(this->native);
-   if (hr >= 0) hr = this->native->vtbl->GetDeviceState(this->native, this->info.format.dwDataSize, state);
-   else this->native->vtbl->Unacquire(this->native);
+   this->native->Unacquire();
+   hr = this->native->SetCooperativeLevel(this->window, this->cooperativeFlags);
+   this->native->Acquire();
+   if (hr >= 0) hr = this->native->GetDeviceState(this->info.format.dwDataSize, state);
+   else this->native->Unacquire();
   }
   if (hr >= 0) {
    hr = this->tracker->UpdateState(state);
@@ -733,24 +733,24 @@ HRESULT __stdcall CInputDevice::GetEffect(int index, IUnknown ** out) {
 HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) {
  if (this->native != NULL) {
   if (out != NULL) {
-   DeviceObjectView * object;
-   std::vector<DeviceObjectView *>::iterator it;
+   CDeviceObject * object;
+   std::vector<CDeviceObject *>::iterator it;
    switch (how) {
    case 2: {
     it = this->objects.begin();
-    std::vector<DeviceObjectView *>::iterator last = this->objects.end();
+    std::vector<CDeviceObject *>::iterator last = this->objects.end();
     for (; it != last; ++it) {
      object = *it;
-     if (object != NULL && object->usage == id) goto found;
+     if (object != NULL && object->instance.wUsage == id) goto found;
     }
     break;
    }
    case 1: {
     it = this->objects.begin();
-    std::vector<DeviceObjectView *>::iterator last = this->objects.end();
+    std::vector<CDeviceObject *>::iterator last = this->objects.end();
     for (; it != last; ++it) {
      object = *it;
-     if (object != NULL && ((BYTE)object->type & (BYTE)id) && (WORD)(object->type >> 8) == (WORD)(id >> 8)) goto found;
+     if (object != NULL && ((BYTE)object->instance.dwType & (BYTE)id) && (WORD)(object->instance.dwType >> 8) == (WORD)(id >> 8)) goto found;
     }
     break;
    }
@@ -759,7 +759,7 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
     object = this->objects[id];
    found:
     if (object != NULL) {
-     object->vtbl->AddRef((IUnknown *)object);
+     object->AddRef();
      *out = (IUnknown *)object;
      return S_OK;
     }
@@ -784,10 +784,10 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
       mask = 0x10;
      }
      it = this->objects.begin();
-     std::vector<DeviceObjectView *>::iterator last = this->objects.end();
+     std::vector<CDeviceObject *>::iterator last = this->objects.end();
      for (; it != last; ++it) {
       object = *it;
-      if (object != NULL && ((BYTE)object->type & mask) && (WORD)(object->type >> 8) == (UINT)index) goto found;
+      if (object != NULL && ((BYTE)object->instance.dwType & mask) && (WORD)(object->instance.dwType >> 8) == (UINT)index) goto found;
      }
      break;
     }
@@ -795,10 +795,10 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
      if (id <= 0) break;
      if (id >= 0x100) break;
      it = this->objects.begin();
-     std::vector<DeviceObjectView *>::iterator last = this->objects.end();
+     std::vector<CDeviceObject *>::iterator last = this->objects.end();
      for (; it != last; ++it) {
       object = *it;
-      if (object != NULL && (WORD)(object->type >> 8) == id) goto found;
+      if (object != NULL && (WORD)(object->instance.dwType >> 8) == id) goto found;
      }
      break;
     }
@@ -816,10 +816,10 @@ HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) 
       mask = 0xC;
      }
      it = this->objects.begin();
-     std::vector<DeviceObjectView *>::iterator last = this->objects.end();
+     std::vector<CDeviceObject *>::iterator last = this->objects.end();
      for (; it != last; ++it) {
       object = *it;
-      if (object != NULL && ((BYTE)object->type & mask) && (WORD)(object->type >> 8) == index) goto found;
+      if (object != NULL && ((BYTE)object->instance.dwType & mask) && (WORD)(object->instance.dwType >> 8) == index) goto found;
      }
      break;
     }
@@ -861,12 +861,12 @@ HRESULT __stdcall CInputDevice::RemoveEffect(IUnknown * object) {
 
 // Address: 0x00163180
 // Releases a matching object, or all of them and their storage for NULL
-HRESULT __stdcall CInputDevice::RemoveObject(DeviceObjectView * object) {
+HRESULT __stdcall CInputDevice::RemoveObject(CDeviceObject * object) {
  HRESULT hr;
  if (object != NULL) {
   hr = DIERR_OBJECTNOTFOUND;
-  std::vector<DeviceObjectView *>::iterator it = this->objects.begin();
-  std::vector<DeviceObjectView *>::iterator last = this->objects.end();
+  std::vector<CDeviceObject *>::iterator it = this->objects.begin();
+  std::vector<CDeviceObject *>::iterator last = this->objects.end();
   for (; it != last; ++it) {
    if (*it == object) {
     IUnknown * value = (IUnknown *)*it;
@@ -876,7 +876,7 @@ HRESULT __stdcall CInputDevice::RemoveObject(DeviceObjectView * object) {
    }
   }
  } else {
-  for (std::vector<DeviceObjectView *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
+  for (std::vector<CDeviceObject *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
    IUnknown * value = (IUnknown *)*it;
    if (value != NULL) { value->Release(); *it = 0; }
   }
@@ -904,10 +904,10 @@ CInputDevice::CInputDevice(IUnknown * owner)
 
 // Address: 0x00163820
 // Enumeration callback: creates a wrapper for the device object and keeps it on success
-BOOL __stdcall AddDeviceObject(const DIDeviceObjectInstance * object, CInputDevice * device) {
+BOOL __stdcall AddDeviceObject(const DIDEVICEOBJECTINSTANCE * object, CInputDevice * device) {
  HRESULT hr;
  CDeviceObject * wrapper = new CDeviceObject(NULL);
- DeviceObjectView * kept = (DeviceObjectView *)wrapper;
+ CDeviceObject * kept = wrapper;
  if (wrapper == NULL) hr = E_OUTOFMEMORY;
  else {
   hr = wrapper->SetDescription(object);
@@ -921,38 +921,38 @@ BOOL __stdcall AddDeviceObject(const DIDeviceObjectInstance * object, CInputDevi
 // Initializes the native device and its controls. Errors after AddRef release native.
 HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectInputDevice8 * device) {
  if (this->manager != 0) return CO_E_ALREADYINITIALIZED;
- DIDeviceInstance * instance = &this->info.instance;
+ DIDEVICEINSTANCE * instance = &this->info.instance;
  this->manager = manager;
  this->window = window;
  memset(instance, 0, sizeof(*instance));
  instance->dwSize = sizeof(*instance);
- HRESULT hr = device->vtbl->GetDeviceInfo(device, instance);
+ HRESULT hr = device->GetDeviceInfo(instance);
  if (hr >= 0) {
   memset(&this->info.caps, 0, sizeof(this->info.caps));
   this->info.caps.dwSize = sizeof(this->info.caps);
-  hr = device->vtbl->GetCapabilities(device, &this->info.caps);
+  hr = device->GetCapabilities(&this->info.caps);
   if (hr < 0) return hr;
-  device->vtbl->AddRef(device);
+  device->AddRef();
   this->native = device;
   this->info.format = g_joystickDataFormat;
   this->stateMapping = g_joystickStateMapping;
-  hr = device->vtbl->SetDataFormat(device, &this->info.format);
+  hr = device->SetDataFormat(&this->info.format);
   if (hr >= 0) {
    hr = GetCooperativeFlags(this->info.caps.dwDevType, &this->cooperativeFlags);
    if (hr >= 0) {
-    hr = device->vtbl->SetCooperativeLevel(device, this->window, this->cooperativeFlags);
+    hr = device->SetCooperativeLevel(this->window, this->cooperativeFlags);
     if (hr >= 0) {
      this->SetAxisRange(-1, -10000, 10000);
-     DIPropDword property;
+     DIPROPDWORD property;
      memset(&property, 0, sizeof(property));
      property.diph.dwSize = sizeof(property);
      property.diph.dwHeaderSize = sizeof(property.diph);
-     property.diph.dwHow = 0;
+     property.diph.dwHow = DIPH_DEVICE;
      property.diph.dwObj = 0;
      property.dwData = 0;   // 2500 (a quarter) on the Xbox, the host has its own dead zone (StickDeadZone, host/input.cpp)
-     device->vtbl->SetProperty(device, (const void *)5, &property);
-     device->vtbl->EnumObjects(device, (LPDIENUMDEVICEOBJECTSCALLBACK)AddDeviceObject, this, 0);
-     hr = device->vtbl->Acquire(device);
+     device->SetProperty(DIPROP_DEADZONE, &property.diph);
+     device->EnumObjects((LPDIENUMDEVICEOBJECTSCALLBACK)AddDeviceObject, this, 0);
+     hr = device->Acquire();
      if (hr >= 0) {
       this->tracker = new CInputTracker(NULL);
       if (this->tracker == NULL) hr = E_OUTOFMEMORY;
@@ -965,7 +965,7 @@ HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectI
     }
    }
   }
-  if (this->native != NULL) { this->native->vtbl->Release(this->native); this->native = NULL; }
+  if (this->native != NULL) { this->native->Release(); this->native = NULL; }
   return hr;
  }
  return hr;
@@ -983,10 +983,10 @@ HRESULT __stdcall CInputDevice::AddEffect(IUnknown * object) {
 }
 
 // Address: 0x00163B40
-HRESULT __stdcall CInputDevice::AddObject(DeviceObjectView * object) {
+HRESULT __stdcall CInputDevice::AddObject(CDeviceObject * object) {
  if (this->native != NULL) {
   if (object != NULL) {
-   object->vtbl->AddRef((IUnknown *)object);
+   object->AddRef();
    this->objects.push_back(object);
    return S_OK;
   }
@@ -999,29 +999,14 @@ static inline bool SameIID(const IID * a, const IID * b) {
 	return a == b ? true : !memcmp(a, b, sizeof(IID));
 }
 
-extern const IID IID_IInputDevice;
-
-extern const IID GUID_Spring;
-
-extern const IID GUID_SawtoothDown;
-
-extern const IID GUID_SawtoothUp;
-
-extern const IID GUID_Triangle;
-
-extern const IID GUID_RampForce;
-
-extern const IID GUID_ConstantForce;
-
 extern DWORD g_mouseAxisOffsets[3];
 
 extern DWORD g_joystickAxisOffsets[6];
 
-extern const DIDataFormat g_joystickDataFormat;
+extern const DIDATAFORMAT g_joystickDataFormat;
 
 // Address: 0x0022EA74
 DWORD g_mouseAxisOffsets[3] = { 0, 4, 8 };
 
 // Address: 0x0022EA80
 DWORD g_joystickAxisOffsets[6] = { 0, 4, 8, 12, 16, 20 };
-

@@ -138,9 +138,9 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->drawAngleX);
-	RotateZ(player->drawAngleZ);
-	RotateY(player->drawAngleY + 0x8000);
+	RotateX(player->drawAngles[0]);
+	RotateZ(player->drawAngles[2]);
+	RotateY(player->drawAngles[1] + 0x8000);
 
 	void * file = this->m_lpvMiscFile;
 	in.position.x  = 0.0f;
@@ -172,6 +172,50 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	this->cameraFov    = out.fov;
 	this->cameraRoll    = out.roll;
 }
+
+// Address: 0x00042CA0
+// Status: matching
+// CGraffitiSoulCollectView::`scalar_deleting_destructor'.
+
+// Address: 0x001F8C38
+int g_soulIdToStageIndex[286] = {
+	-1, -1, -1, -1, 4, 4, 2, 2,
+	3, 6, 6, 0xb, 7, -1, 7, 9,
+	9, 5, 8, -1, 8, 0xf, 0xe, 0xe,
+	-1, 0xc, 0xc, 0xa, -1, -1, -1, -1,
+	-1, 4, 4, 2, 3, 3, 6, 6,
+	0xb, 7, 7, 9, 5, 5, 8, -1,
+	8, 0xf, 0xe, 0xe, -1, 0xc, 0xc, 0xa,
+	-1, -1, -1, -1, 4, 4, 2, 3,
+	3, -1, 6, 0xb, 0xb, 7, 7, 9,
+	5, 5, -1, 8, 0xf, -1, 0xf, 0xe,
+	0xe, 0xc, 0xa, 0xa, -1, -1, -1, -1,
+	-1, -1, -1, 4, 2, 2, 3, 3,
+	6, 0xb, 0xb, 7, 9, 9, 5, 5,
+	8, 0xf, 0xf, 0xe, 0xc, 0xc, 0xa, 0xa,
+	-1, -1, -1, -1, 4, -1, 2, -1,
+	2, 3, 6, 6, -1, 0xb, 0xb, 7,
+	9, 9, 5, 8, 8, 0xf, 0xf, 0xe,
+	0xc, 0xc, 0xa, 0xa, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, -1
+};
 
 // Address: 0x001F90B0
 D3DRECT fullscreenViewport = { 0, 0, 640, 480 };

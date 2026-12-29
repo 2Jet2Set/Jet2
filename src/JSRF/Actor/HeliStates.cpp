@@ -78,7 +78,7 @@ void CHeli::UpdatePose() {
 void CHeli::UpdateContacts() {
 	if (!g_frame) return;
 	if (!(this->owner->flags & 0x4000000)) {
-		if (g_missionGeometry->UpdateTag((UINT *)&this->tag, &this->tagOffset, &this->tagFraction)) {
+		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
 			this->owner->flags |= 0x4000000;
 			this->owner->CountDefeated(1);
 			this->releasePoint = 1;
@@ -95,7 +95,7 @@ void CHeli::UpdateContacts() {
 // Starts the point's animation (state 3) once turned to its heading
 void CHeli::Patrol() {
 	if (this->TurnToStartHeading()) {
-		this->pointAnimation = this->animations->entries[this->nearest + this->pointIndex * 2];
+		this->pointAnimation = this->animations[5 + this->nearest + this->pointIndex * 2];
 		this->animationFrame = 0.0f;
 		this->owner->flags |= 0x1000000;
 		this->state = 3;

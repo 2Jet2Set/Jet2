@@ -63,9 +63,9 @@ CCaption::CCaption(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, UINT kin
 	if (done != NULL) {
 		*this->done = 0;
 	}
-	this->position.x = g_spriteOrigin.x;
-	this->position.y = g_spriteOrigin.y;
-	this->position.z = g_spriteOrigin.z;
+	this->position.x = g_spriteOrigins[1][0].x;
+	this->position.y = g_spriteOrigins[1][0].y;
+	this->position.z = g_spriteOrigins[1][0].z;
 	this->state = 0;
 	this->counter = 0;
 	this->alpha = 0.0f;

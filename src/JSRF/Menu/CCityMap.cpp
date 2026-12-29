@@ -1,6 +1,7 @@
 #include <string.h>
 #include "../Mission/MissionMap.hpp"
 #include "../Files/Files.hpp"
+#include "../SharedTables.hpp"
 
 void NetGhostCityCounts();   // Player/NetGhost.cpp
 BOOL PauseSettingsOpen();    // Menu/PauseSettings.cpp
@@ -189,5 +190,3 @@ void CCityMap::Exec0Default() {
         this->SetDeleteChild(this->m_lpChild);
     }
 }
-
-extern D3DVECTOR g_cityMapTarget;

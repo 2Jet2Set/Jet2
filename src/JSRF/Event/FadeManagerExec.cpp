@@ -10,10 +10,11 @@ void CFadeManager::Exec0Default() {
 	if (!g_frame) {
 		*part += g_step;
 		if (this->m_bFadeOver == 0) {
-			D3DVECTOR4 shown = this->m_fColour;
+			float shown[4];
+			memcpy(shown, this->m_fColour, sizeof(shown));
 			for (int i = 0; i < 4; i++) {
-				float * colour = &(&shown.x)[i];
-				float end = (&this->m_fEndColour.x)[i];
+				float * colour = &shown[i];
+				float end = this->m_fEndColour[i];
 				if (*colour < end) {
 					*colour += this->m_fSpeed * *part;
 					if (*colour > end) {
@@ -26,7 +27,7 @@ void CFadeManager::Exec0Default() {
 					}
 				}
 			}
-			this->m_dwCurrentColour = this->PackColour(&shown);
+			this->m_dwCurrentColour = this->PackColour(shown);
 		}
 		return;
 	}
@@ -34,8 +35,8 @@ void CFadeManager::Exec0Default() {
 	if (this->m_bFadeOver == 0) {
 		int reached = 0;
 		for (int i = 0; i < 4; i++) {
-			float * start = &(&this->m_fColour.x)[i];
-			float * end = &(&this->m_fEndColour.x)[i];
+			float * start = &this->m_fColour[i];
+			float * end = &this->m_fEndColour[i];
 			if (*start == *end) {
 				reached++;
 			}
@@ -57,6 +58,6 @@ void CFadeManager::Exec0Default() {
 		if (reached == 4) {
 			this->m_bFadeOver = 1;
 		}
-		this->m_dwCurrentColour = this->PackColour(&this->m_fColour);
+		this->m_dwCurrentColour = this->PackColour(this->m_fColour);
 	}
 }

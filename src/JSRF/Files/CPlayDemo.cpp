@@ -238,7 +238,7 @@ void CDemoCamera::Exec0Default() {
 					if (ENTRY.flags & 8) {
 						__asm nop
 					}
-					if (ENTRY.flags & 4) RotateY(((CPlayer *)target)->angleY);
+					if (ENTRY.flags & 4) RotateY(((CPlayer *)target)->angles[1]);
 					followedOk = TRUE;
 				}
 			}

@@ -9,7 +9,7 @@
 CRouteWalker::CRouteWalker() {
 	this->state = 0;
 	this->handle = -1;
-	memset(&this->baseDirection, 0, sizeof(this->baseDirection));
+	memset(&this->direction, 0, sizeof(this->direction));
 	memset(&this->floor, 0, sizeof(this->floor));
 	this->floor.mask = 0x41B;
 	memset(&this->around, 0, sizeof(this->around));

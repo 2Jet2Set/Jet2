@@ -113,16 +113,15 @@ void CEventCamera::StartColourFade(UINT targetColour, float step) {
 }
 
 // Clamps the four channels to 0..1 and packs them as A8R8G8B8
-DWORD CEventCamera::PackColour(D3DVECTOR4 * v) {
-	float * c = (float *)v;
+DWORD CEventCamera::PackColour(float * colour) {
 	for (UINT i = 0; i < 4; i++) {
-		c[i] = fmin(c[i], 1.0f);
-		c[i] = fmax(c[i], 0.0f);
+		colour[i] = fmin(colour[i], 1.0f);
+		colour[i] = fmax(colour[i], 0.0f);
 	}
-	DWORD packed = (int)(v->x * 255.0f);
-	packed = (packed << 8) | (int)(v->y * 255.0f);
-	packed = (packed << 8) | (int)(v->z * 255.0f);
-	packed = (packed << 8) | (int)(v->w * 255.0f);
+	DWORD packed = (int)(colour[0] * 255.0f);
+	packed = (packed << 8) | (int)(colour[1] * 255.0f);
+	packed = (packed << 8) | (int)(colour[2] * 255.0f);
+	packed = (packed << 8) | (int)(colour[3] * 255.0f);
 	return packed;
 }
 
@@ -163,7 +162,7 @@ void CEventCamera::Exec0Event() {
 		if (reached == 4) {
 			this->done = 1;
 		}
-		this->packed = this->PackColour((D3DVECTOR4 *)this->colour);
+		this->packed = this->PackColour(this->colour);
 	}
 }
 

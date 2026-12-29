@@ -17,7 +17,7 @@ extern "C" int HostPlayerState(float * f, int * i) {
 	if (!p) return 0;
 	f[0] = p->position.x; f[1] = p->position.y; f[2] = p->position.z;
 	f[3] = p->speedForwards; f[4] = p->verticalSpeed;
-	i[0] = p->angleX; i[1] = (int)p->angleY; i[2] = p->angleZ; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
+	i[0] = p->angles[0]; i[1] = p->angles[1]; i[2] = p->angles[2]; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
 	return 1;
 }
 // Hash of the game state, to compare the machines of a network session (host/device.cpp StateHash). parts: random
@@ -44,7 +44,7 @@ extern "C" unsigned HostStateHash(unsigned * parts) {
 		CPlayer * p = (CPlayer *)g_lpActMan->GetAction((eACTID)id);
 		if (!p) continue;
 		float f[5] = { p->position.x, p->position.y, p->position.z, p->speedForwards, p->verticalSpeed };
-		int i[6] = { id, (int)p->angleX, (int)p->angleY, (int)p->angleZ, (int)p->movementState, (int)p->cans };
+		int i[6] = { id, p->angles[0], p->angles[1], p->angles[2], (int)p->movementState, (int)p->cans };
 		parts[2] = HashWords(HashWords(parts[2], f, sizeof f), i, sizeof i);
 	}
 	parts[3] = g_lpActMan->m_dwActCount;
@@ -66,7 +66,7 @@ extern "C" int HostPlayerPlace(const float * at, int angleY) {
 	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
 	if (!p) return 0;
 	// two ticks later NetSettle puts the player on the floor below, or on the nearest rail (NetGhost.cpp)
-	p->angleY = (UINT)angleY;
+	p->angles[1] = angleY;
 	HostPlayerSettle(p, at);
 	return 1;
 }
@@ -672,9 +672,9 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 
 	PushIdentityMatrix();
 	TranslateCoord(&player->position.x);
-	RotateX(player->drawAngleX);
-	RotateZ(player->drawAngleZ);
-	RotateY(player->drawAngleY + 0x8000);
+	RotateX(player->drawAngles[0]);
+	RotateZ(player->drawAngles[2]);
+	RotateY(player->drawAngles[1] + 0x8000);
 
 	void * file = this->m_lpvMiscFile;
 	in.position.x  = 0.0f;

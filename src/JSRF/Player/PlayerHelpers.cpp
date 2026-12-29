@@ -61,19 +61,19 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->cameraActID = slot->cameraActID;
 	this->params = &g_playerParams;
 
-	PlayerStats * stats = (PlayerStats *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 6, 0);
-	this->probePoints = (D3DVECTOR *)((BYTE *)stats + 0x1E0);
+	PlayerStatsBlock * stats = (PlayerStatsBlock *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 6, 0);
+	this->probePoints = stats->probePoints;
 	this->colliderSphereTemplate = WideBuildPlayerSphere(stats);
-	this->characterStats = this->stats = HostNetState() == 3 ? NormalStats(this->charID, stats) : stats;
-	this->animationParts = (AnimationPartRecord *)((BYTE *)stats + 0xB58);
-	this->attachPoints = (AttachPoint *)((BYTE *)stats + 0x1328);
-	this->parts = (PlayerPart *)((BYTE *)stats + 0x1648);
-	BYTE * file7 = (BYTE *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 7, 0);
-	this->popupTable = file7 + 0x40;
-	this->comboStarts = (int *)file7;
-	this->backTagCorners = (D3DVECTOR *)(file7 + 0x240);
-	this->grindPathRows = (GrindPathRow *)(file7 + 0x300);
-	this->frameFlagLists = WideBuildFrameFlags(file7);
+	this->characterStats = this->stats = HostNetState() == 3 ? NormalStats(this->charID, &stats->stats) : &stats->stats;
+	this->animationParts = stats->animationParts;
+	this->attachPoints = stats->attachPoints;
+	this->parts = stats->parts;
+	PlayerTables * tables = (PlayerTables *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 7, 0);
+	this->popupTable = tables->popupTable;
+	this->comboStarts = tables->comboStarts;
+	this->backTagCorners = tables->backTagCorners;
+	this->grindPathRows = tables->grindPathRows;
+	this->frameFlagLists = WideBuildFrameFlags(tables);
 	this->LoadCharacterFiles(slot->charId);
 
 	this->frameCounter = 0;
@@ -443,9 +443,9 @@ void CPlayer::Exec0Default() {
 			this->deathWarpId = this->deathWarpMember->id;
 			this->deathWarpHit = this->deathWarpMember->hit;
 			this->deathWarpPosition = this->deathWarpMember->position;
-			this->deathWarpAngleX = this->deathWarpMember->angles[0];
-			this->deathWarpAngleY = this->deathWarpMember->angles[1];
-			this->deathWarpAngleZ = this->deathWarpMember->angles[2];
+			this->deathWarpAngles[0] = this->deathWarpMember->angles[0];
+			this->deathWarpAngles[1] = this->deathWarpMember->angles[1];
+			this->deathWarpAngles[2] = this->deathWarpMember->angles[2];
 			this->deathWarpSection = this->deathWarpMember->section;
 			switch (this->deathWarpId) {
 			case 0:
@@ -678,9 +678,9 @@ void CPlayer::Exec1Default() {
 		back.y = 0.0f;
 		back.z = 1.0f;
 		PushIdentityMatrix();
-		RotateX(this->angleX);
-		RotateZ(this->angleZ);
-		RotateY(this->angleY + 0x8000);
+		RotateX(this->angles[0]);
+		RotateZ(this->angles[2]);
+		RotateY(this->angles[1] + 0x8000);
 		TransformNormal((float *)&dir, (float *)&back);
 		PopMatrix();
 		if (vDot(&dir, &this->racePlaneNormal) < -0.707f) {
@@ -883,7 +883,7 @@ void CPlayer::Exec1Default() {
 	if (this->heldItem == ITEM_BALL) {
 		if (this->carryAnimation == 0) {
 			this->carryAnimation = 0x10F;
-			this->carryFrame = 0;
+			this->carryFrame = 0.0f;
 		}
 	} else if (this->carryAnimation > 0) {
 		this->carryAnimation = 0;
@@ -992,9 +992,9 @@ void CPlayer::DrawPlayer(unsigned phase) {
 	PushMatrix();
 	TranslateCoord((float *)&this->position);
 	TranslateCoord((float *)&this->drawOffset);
-	RotateX(this->drawAngleX);
-	RotateZ(this->drawAngleZ);
-	RotateY(this->drawAngleY + 0x8000);
+	RotateX(this->drawAngles[0]);
+	RotateZ(this->drawAngles[2]);
+	RotateY(this->drawAngles[1] + 0x8000);
 	this->model(this->modelIndex)->Animate(this->pose, 0.0f);
 	{
 		D3DVECTOR p;
@@ -1024,9 +1024,9 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			PushMatrix();
 			TranslateCoord((float *)&this->position);
 			TranslateCoord((float *)&this->drawOffset);
-			RotateX(this->drawAngleX);
-			RotateZ(this->drawAngleZ);
-			RotateY(this->drawAngleY + 0x8000);
+			RotateX(this->drawAngles[0]);
+			RotateZ(this->drawAngles[2]);
+			RotateY(this->drawAngles[1] + 0x8000);
 			if (this->modelVisible) {
 				this->model(this->modelIndex)->alphaOverride = fade;
 				this->SetModelColour(this->model(this->modelIndex)->wholeMesh, this->modelColour);
@@ -1301,20 +1301,20 @@ void CPlayer::PlaceOnPath(D3DVECTOR * base, D3DVECTOR * dir, GrindPathNode * poi
 	this->FaceAlong(&d, &this->railNormal, flipped, FALSE);
 	RotateZ(roll);
 	TransformNormal((float *)&w, (float *)&up);
-	this->angleX = this->Pitch(&w);
-	this->angleZ = this->Roll(&w);
+	this->angles[0] = this->Pitch(&w);
+	this->angles[2] = this->Roll(&w);
 	PopMatrix();
 	PushIdentityMatrix();
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
 	TransposeMatrix();
 	TransformNormal((float *)&q, (float *)&d);
-	this->angleY = ATan(q.x, q.z);
+	this->angles[1] = ATan(q.x, q.z);
 	PopMatrix();
 	float f = this->pathStep / this->pathLookahead;
-	this->drawAngleX = this->angleX;
-	this->drawAngleY = this->angleY;
-	this->drawAngleZ = this->angleZ;
+	this->drawAngles[0] = this->angles[0];
+	this->drawAngles[1] = this->angles[1];
+	this->drawAngles[2] = this->angles[2];
 	this->drawOffset.x = (b.x - a.x) * f + a.x - base->x;
 	this->drawOffset.y = (b.y - a.y) * f + a.y - base->y;
 	this->drawOffset.z = (b.z - a.z) * f + a.z - base->z;
@@ -1711,8 +1711,8 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->position.y = member->startPosition.y;
 	this->position.z = member->startPosition.z;
 	for (i = 0; i < 3; i++) {
-		(&this->angleX)[i] = (&member->startAngleX)[i];
-		(&this->drawAngleX)[i] = (&member->startAngleX)[i];
+		this->angles[i] = member->startAngles[i];
+		this->drawAngles[i] = member->startAngles[i];
 	}
 	this->movementState = member->movementState;
 	this->triangleMove.x = 0.0f;
@@ -1722,9 +1722,9 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->triangleOffset.x = 0;
 	this->triangleOffset.y = 0;
 	this->triangleOffset.z = 0;
-	this->stagePushX = 0;
-	this->stagePushY = 0;
-	this->stagePushZ = 0;
+	this->contactPush.x = 0;
+	this->contactPush.y = 0;
+	this->contactPush.z = 0;
 	this->lastPosition = this->position;
 	this->moveVector.x = 0.0f;
 	this->moveVector.y = 0.0f;
@@ -1736,9 +1736,9 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->grindYaw = 0;
 	PushIdentityMatrix();
 	TranslateCoord(&this->position.x);
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
-	RotateY(this->angleY);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
+	RotateY(this->angles[1]);
 	TransformVertex(&this->bodyPoints[0].x, &this->probePoints[3].x);
 	TransformVertex(&this->bodyPoints[1].x, &this->probePoints[4].x);
 	TransformVertex(&this->bodyPoints[2].x, &this->probePoints[5].x);
@@ -1798,7 +1798,7 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->actionFrame = 0.0f;
 	this->actionWeight = 0.0f;
 	this->carryAnimation = 0;
-	this->carryFrame = 0;
+	this->carryFrame = 0.0f;
 	this->autoBoostDelay = 0;
 	this->lockOnFrames = 0;
 	this->sprayHoldFrames = 0;
@@ -2010,10 +2010,10 @@ void CPlayer::PlaceAt(D3DVECTOR * position, int * angles, float speed, float sti
 	RotateY(angles[1]);
 	RotateZ(angles[2]);
 	TransformVertex(&this->position.x, NULL);
-	MatrixAngles(&this->angleX);
+	MatrixAngles(&this->angles[0]);
 	PopMatrix();
 	for (int i = 0; i < 3; i++) {
-		(&this->drawAngleX)[i] = (&this->angleX)[i];
+		this->drawAngles[i] = this->angles[i];
 	}
 	this->animationSpeed = 1.0f;
 }
@@ -2081,8 +2081,8 @@ void CPlayer::CreateLandingEffect() {
 	up[1] = 1.0f;
 	up[2] = 0.0f;
 	PushIdentityMatrix();
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
 	TransformNormal((float *)&dir, up);
 	PopMatrix();
 	CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -2222,9 +2222,9 @@ inline int CPlayer::Elevation(D3DVECTOR * v) {
 int CPlayer::HeadingOnPlane(CollisionPlane * plane) {
 	D3DVECTOR p;
 	D3DVECTOR out;
-	p.x = plane->point.x - Sin(this->angleY);
+	p.x = plane->point.x - Sin(this->angles[1]);
 	p.y = plane->point.y;
-	p.z = plane->point.z - Cos(this->angleY);
+	p.z = plane->point.z - Cos(this->angles[1]);
 	DistanceToPlane((float *)&out, (float *)&p, (float *)plane);
 	return ATan(plane->point.x - out.x, plane->point.z - out.z);
 }
@@ -2376,9 +2376,9 @@ int CPlayer::DirectionClass(D3DVECTOR * from, D3DVECTOR * target) {
 	forward[1] = 0.0f;
 	forward[2] = 1.0f;
 	PushIdentityMatrix();
-	RotateX(this->angleX);
-	RotateZ(this->angleZ);
-	RotateY(this->angleY);
+	RotateX(this->angles[0]);
+	RotateZ(this->angles[2]);
+	RotateY(this->angles[1]);
 	TransformNormal((float *)&dir, forward);
 	InverseMatrix();
 	TransformVertex((float *)&local, (float *)&d);
@@ -2413,7 +2413,7 @@ int CPlayer::TargetDirectionClass(D3DVECTOR * from, D3DVECTOR * target, int angl
 	forward[1] = 0.0f;
 	forward[2] = 1.0f;
 	PushIdentityMatrix();
-	RotateY(this->angleY);
+	RotateY(this->angles[1]);
 	RotateX(angleX);
 	TransformNormal((float *)&dir, forward);
 	InverseMatrix();
@@ -2452,7 +2452,7 @@ inline UINT CPlayer::StickAngle() {
 	if (this->ramTimer <= 0 && this->tiredTimer <= 0) {
 		return state->stickAngle;
 	}
-	return this->angleY;
+	return this->angles[1];
 }
 
 // Address: 0x0007F880
@@ -2507,7 +2507,7 @@ UINT CPlayer::playerRNG(UINT maxNonInclusive) {
 // Address: 0x0007F9E0
 BOOL CPlayer::IsTurnOverLimit() {
 	if (this->hitRecoverFrames == 0 && this->stickMagnitudeHistory[0] > 0.0f) {
-		int d = ABS(AngleDiff(this->angleY, this->stickAngleHistory[0]));
+		int d = ABS(AngleDiff(this->angles[1], this->stickAngleHistory[0]));
 		if (d > this->stats->move[this->invincible].angleLimit) {
 			return TRUE;
 		}
@@ -2550,7 +2550,7 @@ void CPlayer::UpdateStickReleased() {
 
 // Address: 0x0007FB10
 BOOL CPlayer::IsStickRealigned() {
-	if (ABS(AngleDiff(this->angleY, this->stickAngleHistory[0])) < 0x2AAA && this->stickReleased != 0) {
+	if (ABS(AngleDiff(this->angles[1], this->stickAngleHistory[0])) < 0x2AAA && this->stickReleased != 0) {
 		return TRUE;
 	}
 	return FALSE;
@@ -2559,7 +2559,7 @@ BOOL CPlayer::IsStickRealigned() {
 // Address: 0x0007FB80
 BOOL CPlayer::LeanToStick() {
 	BOOL result = FALSE;
-	int d = AngleDiff(this->angleY, this->stickAngleHistory[0]);
+	int d = AngleDiff(this->angles[1], this->stickAngleHistory[0]);
 	if (d <= -0x2AAA && ABS(d) >= -this->stats->move[this->invincible].angleLimit) {
 		this->skateLean += 0.1f * g_playerStep;
 		if (this->skateLean > 1.0f) {
@@ -2706,9 +2706,9 @@ void CPlayer::SetCansStaminaItem(int cans, int staminaPercent, int item) {
 // Address: 0x0007FF30
 void CPlayer::SaveStart() {
 	this->startPosition = this->position;
-	this->startAngles[0] = this->angleX;
-	this->startAngles[1] = this->angleY;
-	this->startAngles[2] = this->angleZ;
+	this->startAngles[0] = this->angles[0];
+	this->startAngles[1] = this->angles[1];
+	this->startAngles[2] = this->angles[2];
 	this->startSection = this->racePathMember->section;
 }
 
@@ -2904,7 +2904,7 @@ void MatrixAngles(int * angles) {
 }
 
 // Address: 0x0020D838
-MovementStateFunc g_movementFrameMethods[27] = {
+MovementStateFunc g_movementFrameMethods[28] = {
 	&CPlayer::UpdateSkateFrame,
 	&CPlayer::UpdateSkateFrame,
 	&CPlayer::UpdateAirFrame,
@@ -2931,7 +2931,8 @@ MovementStateFunc g_movementFrameMethods[27] = {
 	&CPlayer::UpdateTalkFrame,
 	&CPlayer::UpdateTalkWaitFrame,
 	&CPlayer::UpdateTalkTurnFrame,
-	&CPlayer::Nop0Arg
+	&CPlayer::Nop0Arg,
+	NULL
 };
 
 // Address: 0x0020D8A8
@@ -2968,9 +2969,3 @@ MovementStateFunc g_movementStateMethods[28] = {
 
 // Address: 0x0020D918
 UINT g_holdBoneIndices[3] = { 0xc, 7, 0x10 };
-
-extern PlayerParams g_playerParams;
-
-extern PlayerStats g_defaultStats;
-
-extern ColliderCylinderPart g_playerCylinderParts[1];

@@ -68,7 +68,7 @@ void PlayerCamera::Exec0Default() {
 		if (done == 4) {
 			this->fadeDone = 1;
 		}
-		this->overlay = this->PackColour((D3DVECTOR4 *)this->fadeColour);
+		this->overlay = this->PackColour(this->fadeColour);
 	}
 }
 
@@ -455,4 +455,3 @@ void PlayerCamera::SetScreenViewport() {
 void PlayerCamera::ExecMoving() {
 	this->UpdateMoving();
 }
-

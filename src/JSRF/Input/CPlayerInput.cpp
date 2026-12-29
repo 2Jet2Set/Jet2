@@ -13,7 +13,8 @@ inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
 
-extern int g_searchNodeCount;
+// Address: 0x00257C64
+int g_searchNodeCount;
 extern "C" int HostFreeCam(void);   // host/input.cpp
 BOOL NetRaceHeld();   // Mission/NetRace.cpp
 
@@ -440,9 +441,9 @@ void CPlayerInput::Exec0Default() {
 				this->playerMember->startPosition.x = player->teleporterMember->start.x;
 				this->playerMember->startPosition.y = player->teleporterMember->start.y;
 				this->playerMember->startPosition.z = player->teleporterMember->start.z;
-				this->playerMember->startAngleX = 0;
-				this->playerMember->startAngleY = xyToAngle(this->autoskateTarget.x - this->playerMember->startPosition.x, this->autoskateTarget.z - this->playerMember->startPosition.z);
-				this->playerMember->startAngleZ = 0;
+				this->playerMember->startAngles[0] = 0;
+				this->playerMember->startAngles[1] = xyToAngle(this->autoskateTarget.x - this->playerMember->startPosition.x, this->autoskateTarget.z - this->playerMember->startPosition.z);
+				this->playerMember->startAngles[2] = 0;
 				player->ResetAtStart(this->playerMember, this->willPlayVictoryDance);
 				player->teleported = 1;
 				player->teleportCameraPosition = player->teleporterMember->cameraPosition;
@@ -742,17 +743,17 @@ void CPlayerInput::Exec0Default() {
 			this->playerMember->startPosition.x = player->respawnPosition.x;
 			this->playerMember->startPosition.y = player->respawnPosition.y;
 			this->playerMember->startPosition.z = player->respawnPosition.z;
-			this->playerMember->startAngleX = player->respawnAngles[0];
-			this->playerMember->startAngleY = player->respawnAngles[1];
-			this->playerMember->startAngleZ = player->respawnAngles[2];
+			this->playerMember->startAngles[0] = player->respawnAngles[0];
+			this->playerMember->startAngles[1] = player->respawnAngles[1];
+			this->playerMember->startAngles[2] = player->respawnAngles[2];
 			break;
 		default:
 			this->playerMember->startPosition.x = player->position.x;
 			this->playerMember->startPosition.y = player->position.y;
 			this->playerMember->startPosition.z = player->position.z;
-			this->playerMember->startAngleX = player->angleX;
-			this->playerMember->startAngleY = player->angleY;
-			this->playerMember->startAngleZ = player->angleZ;
+			this->playerMember->startAngles[0] = player->angles[0];
+			this->playerMember->startAngles[1] = player->angles[1];
+			this->playerMember->startAngles[2] = player->angles[2];
 			break;
 		}
 		this->playerMember->movementState = 0;
@@ -810,14 +811,14 @@ void CPlayerInput::TurnTowards(D3DVECTOR * point, int state, int animation) {
 		D3DVECTOR d;
 		vDiff(&d, point, &player->position);
 		PushIdentityMatrix();
-		RotateX(player->angleX);
-		RotateZ(player->angleZ);
+		RotateX(player->angles[0]);
+		RotateZ(player->angles[2]);
 		TransposeMatrix();
 		TransformNormal(&local.x, &d.x);
 		PopMatrix();
 		player->talkAngle = ATan(local.x, local.z);
-		player->drawAngleX = player->angleX;
-		player->drawAngleZ = player->angleZ;
+		player->drawAngles[0] = player->angles[0];
+		player->drawAngles[2] = player->angles[2];
 		player->speedForwards = 0.0f;
 		player->verticalSpeed = 0.0f;
 	}
@@ -1025,53 +1026,9 @@ inline BOOL CPlayerInput::AreSectionsOpen(int * sectionIndices, int sectionCount
 	return TRUE;
 }
 
-extern D3DVECTOR g_wallrideEyeOffset;
+// Address: 0x000A6AF0
+// Status: matching
+// CPlayerInput::`scalar deleting destructor', generated with the vtable.
 
-extern UINT g_wallrideFov;
-
-extern D3DVECTOR g_grindEyeOffset;
-
-extern D3DVECTOR g_verticalGrindEyeOffset;
-
-extern D3DVECTOR g_verticalGrindTargetOffset;
-
-extern UINT g_cameraFov;
-
-extern UINT g_unusedFov;
-
-extern D3DVECTOR g_playerTargetOffset;
-
-extern BoostQuadVertex g_boostQuadVertices[4];
-
-extern ScreenQuadVertex g_boostBlendVertices[4];
-
-extern WORD g_boostQuadIndices[6];
-
-extern float g_boostBumpMatrix[4];
-
-extern D3DVECTOR g_lockOnOffsets[2];
-
-extern D3DVECTOR g_graffitiOffsets[2];
-
-extern D3DVECTOR g_halfpipeAirEyeOffset;
-
-extern D3DVECTOR g_halfpipeAirTargetOffset;
-
-extern D3DVECTOR g_handplantEyeOffset;
-
-extern D3DVECTOR g_handplantTargetOffset;
-
-extern PlayerCameraModeFunc g_modeEnterFunctions[15];
-
-extern PlayerCameraModeFunc g_modeExec0Functions[15];
-
-extern PlayerCameraModeFunc cameraModeFunctions[15];
-
-extern D3DRECT g_viewportsByPlayerCount[5][4];
-
-extern ScreenQuadVertex g_fadeOverlayVertices[3];
-
-extern UINT g_padIndices[8];
 // Address: 0x00215770
 UINT g_padIndices[8] = { 0, 1, 2, 3, 4, 0, 0, 0 };
-

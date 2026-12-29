@@ -20,7 +20,7 @@
 static_assert(sizeof(RoutePoint) >= 0x18 && offsetof(RoutePoint, length) == 0x0C && offsetof(RoutePoint, targetCount) == 0x10, "RoutePoint");
 static_assert(sizeof(TalkCharacter) >= 0x170 && offsetof(TalkCharacter, entries) <= 0x168 + 4, "TalkCharacter");
 static_assert(sizeof(TagVolume) == 0x90, "TagVolume");
-static_assert(sizeof(D3DVECTOR) == 12 && sizeof(PlayerAngles) == 12 && sizeof(Angles) == 12, "vectors");
+static_assert(sizeof(D3DVECTOR) == 12 && sizeof(Angles) == 12 && sizeof(Angles) == 12, "vectors");
 
 // Zeroed memory for everything one load builds, in chunks that are freed with the file's block (WideOwn)
 struct MissionArena {
@@ -190,7 +190,7 @@ MissionBin * WideLoadMission(void * block) {
 			Resource * res = TakeArray<Resource>(a, d->resources.count);
 			const ResourceDisc * r = (const ResourceDisc *)(base + d->resources.offset);
 			for (UINT i = 0; i < d->resources.count; i++) {
-				res[i].resType = (eRESTYPE)r[i].resType;
+				res[i].resType = (eFILETYPE)r[i].resType;
 				res[i].dwResId = r[i].resId;
 				res[i].conditions.offset.p = IfSet(base, r[i].conditions.offset);
 				res[i].conditions.count = r[i].conditions.count;
@@ -477,9 +477,7 @@ MissionBin * WideLoadMission(void * block) {
 				m->startFlags = r->startFlags;
 				m->startSpeed = r->startSpeed;
 				m->startPosition = Vec(r->startPos);
-				m->startAngleX = r->startAngleX;
-				m->startAngleY = r->startAngleY;
-				m->startAngleZ = r->startAngleZ;
+				memcpy(m->startAngles, r->startAngles, sizeof(m->startAngles));
 				m->movementState = r->movementState;
 				m->recordOffset = r->recordOffset;
 				m->inputRecord = (DWORD *)(base + offsets[i] + sizeof(PlayerRecordDisc));

@@ -135,7 +135,7 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 			this->boxCount = g_waterRecord.boxCount;
 			int index = 0;
 			if (g_waterRecord.boxCount > 0) {
-				D3DVECTOR offset = { 0.0f, 0.0f, 0.0f };
+				D3DVECTOR velocity = { 0.0f, 0.0f, 0.0f };
 				ColliderBox * box = &this->boxes[0];
 				ColliderBoxQuery * query = &this->boxQueries[0];
 				do {
@@ -151,7 +151,7 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 						TransformVertex(&box->parts->corners[i].x, &this->boxPart->corners[i].x);
 					}
 					PopMatrix();
-					box->parts->offset = offset;
+					box->parts->velocity = velocity;
 					query->collider = box;
 					query->mask2 = 1;
 					query->mask1 = 8;

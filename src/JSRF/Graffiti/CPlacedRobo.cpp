@@ -39,24 +39,24 @@ static D3DVECTOR g_placedRoboFootQueryOffsets[4] = {
 // Address: 0x000ECB50
 CPlacedRobo::CPlacedRobo(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD * record)
 	: CActBase(lpParent, ActID, Flags), CRoboBase(1) {
-	PlacedRoboFile * file = (PlacedRoboFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ROBO, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_ROBO, 0, 0);
 	this->models = file->models;
 	this->model = this->models[0];
-	this->file = file->animation;
-	EnemyModel * second = (EnemyModel *)this->models[1];
-	second->tagFraction = 500.0f;
-	second->tagOffset = 3.0f;
+	this->animations = file->animations;
+	CShadowModel * shadow = (CShadowModel *)this->models[1];
+	shadow->shadowLength = 500.0f;
+	shadow->shadowOffset = 3.0f;
 	this->flags = 0;
 	this->state = 0;
 	this->counter = 0;
 	this->sphere = this->model->wholeMesh->sphere;
 	this->index = 0;
-	this->animation = this->file->entries[8];
+	this->animation = this->animations[8];
 	this->animation2 = NULL;
 	this->glowFrame = 0.0f;
 	this->idleFrame = 0.0f;
 	this->frame = 0.0f;
-	this->pose = NewAnimation(this->file->entries[0], 1);
+	this->pose = NewAnimation(this->animations[0], 1);
 	for (int i = 0; i < 4; i++) {
 		this->bodies[i].collider = g_collisionManager.createColliderSphere(&g_placedRoboFootSphere);
 		this->bodies[i].mask1 = 0x10;
@@ -219,7 +219,7 @@ void CPlacedRobo::DrawListDefault(unsigned phase) {
 			this->models[2]->DrawAt(this->model);
 			g_pMGameGLInterface->SetCullMode(0);
 			LoadMatrix((float *)this->model->matrices);
-			this->models[4]->Draw(this->file->entries[0x13], this->glowFrame);
+			this->models[4]->Draw(this->animations[0x13], this->glowFrame);
 			g_pMGameGLInterface->SetCullMode(1);
 			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 		}
@@ -264,7 +264,7 @@ void CPlacedRobo::DrawListFreezeCam(unsigned phase) {
 			this->models[2]->DrawAt(this->model);
 			g_pMGameGLInterface->SetCullMode(0);
 			LoadMatrix((float *)this->model->matrices);
-			this->models[4]->Draw(this->file->entries[0x13], this->glowFrame);
+			this->models[4]->Draw(this->animations[0x13], this->glowFrame);
 			g_pMGameGLInterface->SetCullMode(1);
 			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
 		}
@@ -290,7 +290,7 @@ void CPlacedRobo::Start() {
 	this->counter = 0;
 	this->index = 0;
 	this->column = 0;
-	this->animation = this->file->entries[8];
+	this->animation = this->animations[8];
 	this->animation2 = NULL;
 	this->glowFrame = 0.0f;
 	this->idleFrame = 0.0f;
@@ -316,9 +316,9 @@ void CPlacedRobo::TurnToNextSide() {
 		} else {
 			this->index = 0;
 		}
-		this->animation = this->file->entries[12 + this->index];
+		this->animation = this->animations[12 + this->index];
 		this->frame = 0.0f;
-		this->animation2 = this->file->entries[2];
+		this->animation2 = this->animations[2];
 		this->frame2 = 0.0f;
 		this->column = 0;
 	}
@@ -330,7 +330,7 @@ void CPlacedRobo::LaunchBombs() {
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	if (AdvanceMotionFrame(this->animation2, &this->frame2, 0.5f * g_step, TRUE)) {
 		this->state = 3;
-		this->animation2 = this->file->entries[3];
+		this->animation2 = this->animations[3];
 		this->frame2 = 0.0f;
 		PushMatrix();
 		this->model->Animate(this->pose, 0.0f);
@@ -372,13 +372,13 @@ void CPlacedRobo::WaitToLaunch() {
 	if (this->counter > 0x1E0) {
 		if ((float)this->animation->frames - 1.0f <= this->frame) {
 			this->state = 2;
-			this->animation2 = this->file->entries[2];
+			this->animation2 = this->animations[2];
 			this->frame2 = 0.0f;
 			this->owner->RunCallback(0x31, &this->position);
 		}
 	} else if (this->flags & 0x2000000) {
 		this->state = 1;
-		this->animation = this->file->entries[8 + this->index];
+		this->animation = this->animations[8 + this->index];
 		this->frame = 0.0f;
 		this->flags &= ~0x2000000;
 	}
@@ -409,13 +409,13 @@ void CPlacedRobo::BecomeWreck() {
 // Address: 0x000EC720
 // Poses the model with the two animations and, while the object is visible, advances the frames used for drawing
 void CPlacedRobo::PoseAnimations() {
-	PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->animation, this->frame, this->file->entries[6], this->idleFrame);
+	PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->animation, this->frame, this->animations[6], this->idleFrame);
 	if (this->animation2 != NULL) {
 		PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animation2, this->frame2);
 	}
 	if (!(this->flags & 0x4000000)) {
-		AdvanceMotionFrame(this->file->entries[6], &this->idleFrame, 0.5f * g_step, FALSE);
-		AdvanceMotionFrame(this->file->entries[0x13], &this->glowFrame, 0.5f * g_step, FALSE);
+		AdvanceMotionFrame(this->animations[6], &this->idleFrame, 0.5f * g_step, FALSE);
+		AdvanceMotionFrame(this->animations[0x13], &this->glowFrame, 0.5f * g_step, FALSE);
 	}
 }
 

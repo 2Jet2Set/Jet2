@@ -82,12 +82,12 @@ void CPlayer::DealDamage(UINT damage, int reaction, UINT effectKind, int dropsBa
 
 // Address: 0x00093240
 void CPlayer::UpdateDrop() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	if (g_playerFrame) {
 		FollowTagStamina();
 	}
-	FindPriorityContact(&first, &second);
+	FindPriorityContact(&side, &hitSpeed);
 	int angle = 0;
 	MoveStep(&angle, NULL);
 	ClearOverlayState();
@@ -107,22 +107,22 @@ void CPlayer::UpdateDrop() {
 // Steers the crawl: creeps at 0.23148148 and turns toward the stick while it is held. dropFrames counts down, faster
 // on presses of button 0x10000, and the player gets up at zero.
 void CPlayer::UpdateCrawl() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	if (g_playerFrame) {
 		FollowTagStamina();
 	}
-	FindPriorityContact(&first, &second);
+	FindPriorityContact(&side, &hitSpeed);
 	int angle = 0;
 	MoveStep(&angle, NULL);
 	ClearOverlayState();
 	if (StickMagnitude() > 0.5f && this->animationLocked == 0) {
 		float step = (1.0f - FAbs(this->speedForwards) / this->stats->move[this->invincible].maxSkateSpeed) * this->stats->move[this->invincible].turnSpread + this->stats->move[this->invincible].turnBase;
 		this->speedForwards = 0.23148148f;
-		int turn = AngleDiff(StickAngle(), this->angleY);
+		int turn = AngleDiff(StickAngle(), this->angles[1]);
 		int size = turn < 0 ? -turn : turn;
 		SmoothStick(turn, (float)size / this->stats->move[this->invincible].angleLimit);
-		this->angleY = TurnAngle(this->angleY, StickAngle(), PlayerWhole(&PlayerTickOf(this)->turnRest, step * 1820.0f));
+		this->angles[1] = TurnAngle(this->angles[1], StickAngle(), PlayerWhole(&PlayerTickOf(this)->turnRest, step * 1820.0f));
 		this->requestedAnimation = 0xA8;
 	} else {
 		this->speedForwards = 0.0f;
@@ -150,12 +150,12 @@ void CPlayer::UpdateGroundHitFrame() {
 
 // Address: 0x000934C0
 void CPlayer::UpdateRise() {
-	int first;
-	int second;
+	int side;
+	float hitSpeed;
 	if (g_playerFrame) {
 		FollowTagStamina();
 	}
-	FindPriorityContact(&first, &second);
+	FindPriorityContact(&side, &hitSpeed);
 	int angle = 0;
 	MoveStep(&angle, NULL);
 	ClearOverlayState();
@@ -449,7 +449,7 @@ BOOL CPlayer::methodReturn0() {
 // Address: 0x00093CF0
 int CPlayer::TurnTiredKnockBackward
 () {
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	PassBall(this->contactController, this->contactTeam);
 	DealDamage(this->stats->damageRam, 1, 6, 0);
 	this->tiredTimer = 0xB4;
@@ -461,7 +461,7 @@ int CPlayer::TurnTiredKnockBackwardInAir
 () {
 	PassBall(this->contactController, this->contactTeam);
 	DealDamage(this->stats->damageRam, 1, 6, 0);
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	this->tiredTimer = 0xB4;
 	return KnockBackwardInAir();
 }
@@ -535,37 +535,37 @@ int CPlayer::AirGunHitRight
 }
 
 // Address: 0x00093F60
-int CPlayer::SlamContact(int side, float unused) {
+int CPlayer::SlamContact(int side, float hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	DealDamage(this->stats->damageSlam, 2, 2, 1);
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	PlayReactionVoice2();
 	return (this->*g_slamContactHandlers[side])();
 }
 
 // Address: 0x00093FB0
-int CPlayer::AirSlamContact(int side, float unused) {
+int CPlayer::AirSlamContact(int side, float hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	DealDamage(this->stats->damageSlam, 2, 2, 1);
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	return (this->*g_airMiscHandlers[side])();
 }
 
 // Address: 0x00094000
-int CPlayer::ExplosionContact(int side, float unused) {
+int CPlayer::ExplosionContact(int side, float hitSpeed) {
 	HostLog("player: a blast hits this one (%s)", NetGhostIs(this) ? "a stand-in" : "this game's own");
 	this->cameraMode = CAMMODE_DEFAULT;
 	DealDamage(this->stats->damageExplosion, 2, 5, 1);
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	return (this->*g_explosionContactHandlers[side])();
 }
 
 // Address: 0x00094050
-int CPlayer::AirExplosionContact(int side, float unused) {
+int CPlayer::AirExplosionContact(int side, float hitSpeed) {
 	HostLog("player: a blast hits this one (%s)", NetGhostIs(this) ? "a stand-in" : "this game's own");
 	this->cameraMode = CAMMODE_DEFAULT;
 	DealDamage(this->stats->damageExplosion, 2, 5, 1);
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	return (this->*g_airExplosionHandlers[side])();
 }
 
@@ -617,23 +617,23 @@ int CPlayer::AirEnemyContact(int side, float hitSpeed) {
 }
 
 // Address: 0x000941F0
-int CPlayer::BarricadeContact(int side, float unused) {
+int CPlayer::BarricadeContact(int side, float hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	DealDamage(this->stats->damageBarricade, 2, 4, 1);
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	return (this->*g_barricadeContactHandlers[side])();
 }
 
 // Address: 0x00094240
-int CPlayer::AirBarricadeContact(int side, float unused) {
+int CPlayer::AirBarricadeContact(int side, float hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	DealDamage(this->stats->damageSlam, 2, 4, 1);
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	return (this->*g_airBarricadeHandlers[side])();
 }
 
 // Address: 0x00094290
-int CPlayer::FireContact(int side, float unused) {
+int CPlayer::FireContact(int side, float hitSpeed) {
 	this->cameraMode = CAMMODE_DEFAULT;
 	DealDamage(this->stats->damageFire, 4, 3, 1);
 	this->burnTimer = 0xB4;
@@ -747,7 +747,7 @@ int CPlayer::GroundTiredRamPush() {
 	this->ramTimer = 0x3C;
 	this->tiredTimer = 0xB4;
 	this->ramSpeed = this->speedForwards;
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	this->animationLocked = 1;
 	PassBall(this->contactController, this->contactTeam);
 	DealDamage(this->stats->damageRam, 1, 6, 0);
@@ -761,7 +761,7 @@ int CPlayer::AirTiredRamPush() {
 	this->ramTimer = 0x3C;
 	this->tiredTimer = 0xB4;
 	this->ramSpeed = this->speedForwards;
-	this->angleY = this->contactAngle;
+	this->angles[1] = this->contactAngle;
 	this->animationLocked = 1;
 	PassBall(this->contactController, this->contactTeam);
 	DealDamage(this->stats->damageRam, 1, 6, 0);

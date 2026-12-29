@@ -136,7 +136,7 @@ int NetRaceTeleport(UINT mission, int * place) {
 	if (!moved || me == NULL) return to;
 	UINT here = mission == 94 || mission == 95 || mission == 97 ? 0 : mission;   // all Garage missions are one place
 	if ((UINT)s_moved.stage == here) {
-		HostPlayerPlace(s_moved.at, (int)me->angleY);
+		HostPlayerPlace(s_moved.at, me->angles[1]);
 		return -1;
 	}
 	if (s_back.away) return -1;
@@ -144,7 +144,7 @@ int NetRaceTeleport(UINT mission, int * place) {
 	s_back.nearest = FALSE;
 	s_back.mission = (UINT)s_moved.stage;
 	memcpy(s_back.at, s_moved.at, sizeof s_back.at);
-	s_back.angle = (int)me->angleY;
+	s_back.angle = me->angles[1];
 	return s_moved.stage;
 }
 
@@ -257,7 +257,7 @@ static void TagTick(CPlayer * me, int phase, float left, UINT mission, int at, i
 		if (!s_back.away) {
 			s_back.mission = mission;
 			s_back.at[0] = me->position.x, s_back.at[1] = me->position.y, s_back.at[2] = me->position.z;
-			s_back.angle = (int)me->angleY;
+			s_back.angle = me->angles[1];
 			s_back.away = TRUE;
 			s_back.placing = s_back.nearest = FALSE;
 			s_back.to = at;
@@ -323,7 +323,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			s_back.placing = s_back.nearest = TRUE;
 			s_back.mission = to;
 			memcpy(s_back.at, at, sizeof at);
-			s_back.angle = (int)me->angleY;
+			s_back.angle = me->angles[1];
 			me->SetCansStaminaItem(-1, 100, -1);   // also the health the next stage's player starts with
 			since = 0.0, went = now;
 			s_apart = FALSE;
@@ -349,7 +349,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 				float radius = 9.0f + 7.0f * (float)(n / 8), angle = (float)turn * 3.14159265f / 32768.0f;
 				D3DVECTOR to = { from.x + sinf(angle) * radius, from.y + 2.0f, from.z + cosf(angle) * radius };
 				if (NetGhostNear(&to, 6.0f, FALSE) >= 0) continue;
-				HostPlayerPlace(&to.x, (int)me->angleY);
+				HostPlayerPlace(&to.x, me->angles[1]);
 				from = to;
 				moves++;
 				HostLog("spawned inside another player, moved %.0f aside", radius);
@@ -365,7 +365,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			if (!s_back.away) {
 				s_back.mission = mission;
 				s_back.at[0] = me->position.x, s_back.at[1] = me->position.y, s_back.at[2] = me->position.z;
-				s_back.angle = (int)me->angleY;
+				s_back.angle = me->angles[1];
 			}
 			s_back.away = TRUE;
 			s_back.placing = s_back.nearest = FALSE;
@@ -432,7 +432,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			if (!s_back.away) {
 				s_back.mission = mission;
 				s_back.at[0] = me->position.x, s_back.at[1] = me->position.y, s_back.at[2] = me->position.z;
-				s_back.angle = (int)me->angleY;
+				s_back.angle = me->angles[1];
 			}
 			s_back.away = TRUE;
 			s_back.placing = s_back.nearest = FALSE;
@@ -459,7 +459,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			s_back.to = track;
 			s_back.there = FALSE;
 			s_back.at[0] = me->position.x, s_back.at[1] = me->position.y, s_back.at[2] = me->position.z;
-			s_back.angle = (int)me->angleY;
+			s_back.angle = me->angles[1];
 			*place = HostNetEventGrid();
 			HostLog("race: to the track, place %d", *place);
 			return track;

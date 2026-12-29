@@ -115,20 +115,20 @@ int __cdecl PlayHeliSound(int event, D3DVECTOR * soundPosition) {
 
 // Address: 0x000E0440
 CHeli::CHeli(CMissionObject * owner) {
-	HeliFile * file = (HeliFile *)FileGet(eFILETYPE_ENEMY, eENEMY_HELI, 0, 0);
+	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_HELI, 0, 0);
 	this->models = file->models;
-	EnemyModel * * models = this->models;
+	CModel ** models = this->models;
 	this->animations = file->animations;
-	EnemyModel * model = models[2];
-	model->tagFraction = 300.0f;
-	model->tagOffset = 3.0f;
+	CShadowModel * model = (CShadowModel *)models[2];
+	model->shadowLength = 300.0f;
+	model->shadowOffset = 3.0f;
 	this->state = 0;
 	this->mode = 0;
 	this->restFrame = 0;
 	this->fireFrame = 0;
 	this->viewSphere = this->models[1]->wholeMesh->sphere;
 	this->states = (PointWalkerState *)g_heliStates;
-	this->blend = NewAnimation(this->animations->rest, 1);
+	this->blend = NewAnimation(this->animations[0], 1);
 	this->collider = g_collisionManager.createColliderSphere(&g_heliCollider);
 	this->shape = &g_heliCollider;
 	this->sphereQuery.mask1 = 2;
@@ -190,7 +190,7 @@ void CHeli::Draw(unsigned phase) {
 	this->models[0]->Animate(this->blend, 0.0f);
 	switch (phase) {
 	case 3: {
-		EnemyModel * model = this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		this->owner->flags &= ~0x400000;
 		model->LoadMeshMatrix(0);
 		if (this->releasePoint != 0) {
@@ -199,8 +199,8 @@ void CHeli::Draw(unsigned phase) {
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
 		g_missionGeometry->DrawTagMarker(this->tag);
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->stage1VOffset = this->light;
 		model->SetShaderConstants();
 		model->DrawAt(model);
@@ -229,7 +229,7 @@ void CHeli::DrawFreezeCam(unsigned phase) {
 	RotateCoord(&this->owner->angles.x, 0);
 	switch (phase) {
 	case 0: {
-		EnemyModel * model = this->models[0];
+		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		PointWalkParams * params = this->params;
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
 		BOOL shown = this->visibility == 1 || this->visibility == 2;
@@ -240,8 +240,8 @@ void CHeli::DrawFreezeCam(unsigned phase) {
 		} else {
 			return;
 		}
-		model->tagFraction = this->tagFraction;
-		model->tagOffset = this->tagOffset;
+		model->layerAlpha[0] = this->tagFraction;
+		model->layerV[0] = this->tagOffset;
 		model->stage1VOffset = this->light;
 		model->Draw(0, 0);
 		this->models[1]->alphaOverride = model->alphaOverride;
@@ -278,7 +278,7 @@ void CHeli::PlaceAtStart() {
 		this->owner->position = this->points[0].position;
 	} else {
 		this->state = 4;
-		Motion * animation = this->animations->entries[this->pointIndex * 2];
+		Motion * animation = this->animations[5 + this->pointIndex * 2];
 		AnimPose place;
 		SampleBonePose(animation, (float)animation->frames - 1.0f, 0, &place);
 		this->owner->position.x = place.translation.x;
@@ -520,7 +520,7 @@ void CHeli::AimGunAtPlayer() {
 // Whether the other end is nearer to the player than the owner is. If so, `nearest` flips.
 BOOL CHeli::IsPlayerNearOtherEnd() {
 	int other = 1 - this->nearest;
-	Motion * animation = this->animations->entries[other + this->pointIndex * 2];
+	Motion * animation = this->animations[5 + other + this->pointIndex * 2];
 	AnimPose place;
 	SampleBonePose(animation, (float)animation->frames - 1.0f, 0, &place);
 	if (vDist(&place.translation, &g_missionPlayer->playerPosition) < this->owner->playerDistance) {
@@ -533,7 +533,7 @@ BOOL CHeli::IsPlayerNearOtherEnd() {
 // Address: 0x000E12C0
 // Turns by a limited angle toward the heading at the start of the point's animation. Returns TRUE once there.
 BOOL CHeli::TurnToStartHeading() {
-	Motion * animation = this->animations->entries[this->nearest + this->pointIndex * 2];
+	Motion * animation = this->animations[5 + this->nearest + this->pointIndex * 2];
 	AnimPose place;
 	SampleBonePose(animation, 0.0f, 0, &place);
 	int turn = TickWhole(TickRest(this, 103), (float)this->params->maxTurn);

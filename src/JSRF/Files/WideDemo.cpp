@@ -13,9 +13,7 @@ void WidePlayerRecord(PlayerStart * out, const PlayerRecordDisc * disc, DWORD * 
 	out->startPosition.x = disc->startPos[0];
 	out->startPosition.y = disc->startPos[1];
 	out->startPosition.z = disc->startPos[2];
-	out->startAngleX = disc->startAngleX;
-	out->startAngleY = disc->startAngleY;
-	out->startAngleZ = disc->startAngleZ;
+	memcpy(out->startAngles, disc->startAngles, sizeof(out->startAngles));
 	out->movementState = disc->movementState;
 	out->recordOffset = disc->recordOffset;
 	out->inputRecord = stream;
@@ -29,9 +27,7 @@ void WidePlayerRecordDisc(PlayerRecordDisc * out, const PlayerStart * record) {
 	out->startPos[0] = record->startPosition.x;
 	out->startPos[1] = record->startPosition.y;
 	out->startPos[2] = record->startPosition.z;
-	out->startAngleX = record->startAngleX;
-	out->startAngleY = record->startAngleY;
-	out->startAngleZ = record->startAngleZ;
+	memcpy(out->startAngles, record->startAngles, sizeof(out->startAngles));
 	out->movementState = record->movementState;
 	out->recordOffset = record->recordOffset;
 	out->inputRecord = sizeof(PlayerRecordDisc);
