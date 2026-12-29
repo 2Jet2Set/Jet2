@@ -111,7 +111,13 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 	case 3:
 	case 5:
 	case 8:
-		owner->SetCameraViewport(&g_playerViewports[owner->PlayerCursor()]);
+		{
+			// clips the rolling digits at the top and bottom, wherever the score is moved to
+			D3DRECT rows = g_playerViewports[owner->PlayerCursor()];
+			if (HudDx(-1) != 0.0f) rows.x1 = 0, rows.x2 = 640;
+			rows.y1 += (int)HudDy(-1), rows.y2 += (int)HudDy(-1);
+			owner->SetCameraViewport(&rows);
+		}
 		if (owner->partFlags & 0x40000000) {
 			BOOL blend = g_alphaBlendEnabled;
 			if (g_alphaBlendEnabled != TRUE) {
