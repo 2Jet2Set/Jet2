@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.10.6 (2026-12-29)
+
+**New**
+
+- Report a Problem, at the bottom of the pause menu's settings. It saves a picture and a log and opens their folder, or the share screen on Android.
+- Android: START, CHAT, BACK, SONG, HUD and FLY are in the top left corner, and the last three are gone from the menus.
+
+**Fixed**
+
+- Android: you can join races and Tagger's Tag with the touch controls again. Tap JOIN when one starts.
+- The picture of an F12 report is what was on your screen.
+
 ## v0.10.5 (2026-12-29)
 
 **New**
