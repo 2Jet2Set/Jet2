@@ -31,7 +31,7 @@ float TextStringWidth(float scaleFactor, char * text);
 int   sprintf(char *, const char *, ...);
 
 static const UINT CHAPTER = 9, GARAGE = 0, SHOWA_PARK = 81, EXPO_TRACK = 82, SEWAGE_TRACK = 83, RADEN_PARK = 84,
-                  TSUZURA_PARK = 86;   // not 85, multiples of 5 are the stages the game can begin in
+                  TSUZURA_PARK = 86, HIGHWAY_TRACK = 91;   // not 85, multiples of 5 are the stages the game can begin in
 static const UINT EXPO_SITE = 65;      // the Rokkaku Expo Stadium site
 static const UINT TOKYO_LINE = 4, SKYSCRAPER = 75;
 static const int  EXPO_FENCE = 1;      // its object list with the fence across the yard's corner
@@ -40,7 +40,7 @@ static const int  EXPO_FENCE = 1;      // its object list with the fence across 
 // First the race tracks (host/netwire.h RACES): six City Rush tracks, Dogenzaka Hill and the Test Runs' Jet Dashes.
 static const struct { UINT mission, chapter, versus, story; } s_arenas[] = {
 	{ SHOWA_PARK, 24, 0 }, { RADEN_PARK, 24, 10 }, { TSUZURA_PARK, 24, 20 }, { EXPO_TRACK, 20, 10 }, { SEWAGE_TRACK, 20, 20 },
-	{ 87, 20, 0 }, { 88, 20, 30 }, { 89, 20, 40 }, { 91, 20, 50, 70 }, { 92, 9, 21 }, { 98, 32, 22, 40 }, { 99, 32, 31, 60 },
+	{ 87, 20, 0 }, { 88, 20, 30 }, { 89, 20, 40 }, { HIGHWAY_TRACK, 20, 50, 70 }, { 92, 9, 21 }, { 98, 32, 22, 40 }, { 99, 32, 31, 60 },
 	// Stages only the story has (Media\Stage\Custom), by a mission set in each: Shibuya Terminal with the tower
 	// (three), the Site of Tokyo Line, the last fight, and eight that combine several stages for scenes between
 	// chapters. Reached with /go (HIDDEN_STAGE in host/online.cpp). Only the Site of Tokyo Line has a door.
@@ -306,19 +306,22 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 			Command(start[count], CMD_SPAWNPICKUPS);
 			start[count++].args[0].i = (int)i;
 		}
-		if (arena >= SCENES && s_arenas[arena].chapter != 24) {
+		BOOL keepScene = arena >= SCENES && s_arenas[arena].chapter != 24;
+		if (keepScene || s_arenas[arena].mission == HIGHWAY_TRACK) {
 			for (UINT i = 0; i < bin->immediateCmds.count && count < 24; i++) {
 				Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
 				// Keep the story's "enemies" that are scenery: the tower (Media\Enemy\Tower) and all of the last
 				// fight's place (LastStage). 160 is their paths. Not the Site of Tokyo Line's train, which every game
 				// would have its own of.
 				BOOL scene = arena < TAGS && s_arenas[arena].mission != TOKYO_LINE && (cmd->header.opcode == CMD_SPAWNENEMYGROUP || cmd->header.opcode == 160);
-				if (cmd->header.opcode == CMD_SPAWNOBJECTS || cmd->header.opcode == CMD_SPAWNSTATIONARYCARS || scene) {
+				if (cmd->header.opcode == CMD_SPAWNOBJECTS || (keepScene && (cmd->header.opcode == CMD_SPAWNSTATIONARYCARS || scene))) {
 					start[count] = *cmd;
 					start[count].header.conditions.count = start[count].header.writes.count = 0;
 					count++;
 				}
 			}
+		}
+		if (keepScene) {
 			static Coordinates begins[ARENAS];
 			for (int i = 0; i < (int)(sizeof s_begin / sizeof *s_begin) && bin->coordinates.count == 0; i++) {
 				if (s_begin[i].mission != NumberOf(missionId)) continue;
