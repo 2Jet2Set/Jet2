@@ -47,6 +47,7 @@ UINT SnowSort(const float * vertices, UINT width, std::vector<uint32_t> & triang
 // low: puts the triangles snow lies on last, cut finer at roofs' edges, and returns how many indices the others use
 // moves: it isn't part of the stage, so roofs aren't looked at here but in SnowOpen
 UINT SnowLies(const float * worldView, std::vector<float> & vertices, UINT width, std::vector<uint32_t> & triangles, bool & moves);
+bool SnowStands(const float (*bone)[4]);     // on the map, not inside it like the garage's speakers. bone: its rows, to view space
 bool SnowOpen(const float * worldView);   // no roof is over where it stands
 void SnowFall(gpu::Texture * colour, gpu::Texture * depth, const SnowScreen & screen);
 

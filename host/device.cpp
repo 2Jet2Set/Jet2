@@ -3117,7 +3117,7 @@ static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool progra
 	if (!programmed && !blended) s_snowScene = b.colour->texture, s_snowDepth = b.depth, s_snowScreen = s_drawScreen;
 	if (low) return 0;
 	if (s_drawSteep) return word;
-	if (programmed) return word | SNOW_COVER | SNOW_DUST;
+	if (programmed) return SnowStands(s_constants + 96 + 11) ? word | SNOW_COVER | SNOW_DUST : word;   // c11: the first bone
 	bool near = true;
 	if (s_drawBox) {
 		const XMatrix & m = Together().worldView;

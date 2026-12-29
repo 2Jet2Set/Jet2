@@ -758,6 +758,13 @@ bool SnowOpen(const float * m) {
 	return Open(at);
 }
 
+bool SnowStands(const float (*bone)[4]) {
+	const float seen[3] = { bone[0][3], bone[1][3], bone[2][3] };
+	float at[3];
+	ToWorld(seen, at);
+	return Ground(at[0] + s_eye[0], at[2] + s_eye[2]) - at[1] - s_eye[1] < SLACK;
+}
+
 UINT SnowLies(const float * m, std::vector<float> & vertices, UINT width, std::vector<uint32_t> & triangles, bool & moves) {
 	constexpr float LEAST = 2000, NARROW = 32;   // square units worth a draw, and what is too narrow to matter
 	static std::vector<uint32_t> lies, rest;
