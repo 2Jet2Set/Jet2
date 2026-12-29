@@ -22,16 +22,16 @@ void __real_free(void * block);
 
 namespace {
 
-// Memory is handed out in runs of 64 KB pieces, each run its own mapping above 4 GB. Two bits per piece of the 47-bit
+// Memory is handed out in runs of 64 KB pieces, each run its own mapping above 4 GB. Two bits per piece of the 48-bit
 // address space say whether it is taken and whether a run starts there, in tables of 4 GB made on first use.
 
 using sys::PIECE;
 struct Pieces { uint8_t taken[0x10000 / 8], first[0x10000 / 8]; };
-Pieces * s_pieces[1 << 15];
+Pieces * s_pieces[1 << 16];
 sys::Lock s_pagesLock;
 
 bool Bit(uint8_t (Pieces::* map)[0x10000 / 8], uint64_t piece) {
-	if (piece >> 31) return false;
+	if (piece >> 32) return false;
 	const Pieces * table = __atomic_load_n(&s_pieces[piece >> 16], __ATOMIC_ACQUIRE);
 	return table && (__atomic_load_n(&(table->*map)[(piece & 0xFFFF) >> 3], __ATOMIC_RELAXED) >> (piece & 7) & 1);
 }
