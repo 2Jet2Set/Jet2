@@ -1084,7 +1084,7 @@ static int s_musicProgress;                  // its progress, in tenths of a per
 static std::vector<std::wstring> s_musicFailed;   // songs that could not be encoded, not tried again
 static std::wstring s_disc;    // the disc image found next to the launcher
 // What the mouse can press, as last drawn, later ones on top. While a list is open only those from s_modal on count.
-enum { A_NONE, A_TAB, A_PLAY, A_ROW, A_PREV, A_NEXT, A_ROW_END, A_PICK, A_CLOSE, A_SCROLL, A_CELL, A_SETUP, A_LINK };
+enum { A_NONE, A_TAB, A_PLAY, A_ROW, A_PREV, A_NEXT, A_ROW_END, A_PICK, A_CLOSE, A_SCROLL, A_CELL, A_SETUP, A_LINK, A_LOG };
 struct Hot { float x, y, w, h; int action, a, b; };
 static std::vector<Hot> s_hots;
 static size_t s_modal;
@@ -1157,6 +1157,7 @@ static void BuildPages() {
 		{ L"Start In", &s_set.start, STARTS + (int)s_missions.size(), StartText, IT_START, 12 },
 		{ L"Character", &s_set.character, (int)std::size(s_characters), CharacterText, IT_CHARACTER },
 		{ L"Language", &s_set.language, (int)s_languagesHere.size(), LanguageText },
+		{ L"Speed Number", &s_set.speedNumber, 2, OnOff },
 		{ L"Stick Dead Zone", &s_set.stickDead, 61, StickDeadText },   // both sticks
 		{ L"Freelook", &s_set.camera, 3, CameraText, 0, 12 },
 		{ L"Mouse Sensitivity", &s_set.mouseSens, SENS_MOST, MouseSensText, IT_SENS },
@@ -1188,7 +1189,6 @@ static void BuildPages() {
 		{ L"Snow", &s_set.snow, 3, SnowText },
 		{ L"Boost Effect", &s_set.boost, 2, BoostText },
 		{ L"Cutscene Bars", &s_set.bars, 2, OnOff },
-		{ L"Speed Number", &s_set.speedNumber, 2, OnOff },
 	};
 	s_pages[PAGE_CONTROLS] = {
 		{ L"Reset Controls", nullptr, 0, nullptr, IT_RESET },
@@ -1750,6 +1750,9 @@ static void DrawPlay() {
 	if (const wchar_t * help = Help()) Text(help, MARGIN, y + 3, 17, BLACK, 1, 0, room);
 	if (s_encoding) Text(Number(L"Getting your music ready  %d%%", s_musicProgress / 10), MARGIN, y + PLAY_H - 17, 15, BLACK, 0.55f);
 	else if (*JET2_VERSION) Text(L"Jet2  v" JET2_WVERSION, MARGIN, y + PLAY_H - 17, 15, BLACK, 0.55f);
+#ifdef __ANDROID__
+	if (!s_encoding) Text(L"Share Log", MARGIN + 120, y + PLAY_H - 19, 17, Hit(MARGIN + 110, y + PLAY_H - 28, 110, 36, A_LOG) ? WHITE : BLACK);
+#endif
 }
 
 // A click outside closes it
@@ -1909,6 +1912,9 @@ static void Click(const Hot & hot) {
 		s_padBefore = 0xFFFF;
 		break;
 	case A_LINK: s_linkFocus = -1; LinkPress(hot.a); break;
+#ifdef __ANDROID__
+	case A_LOG: if (!CallActivity("shareLog", "()Z").z) Say(L"There is no log yet. Play first.", SDL_MESSAGEBOX_INFORMATION); break;
+#endif
 	case A_SETUP: {
 		if (s_disc.empty()) ChooseDisc(false);
 		else StartUnpack(s_disc, false);
