@@ -208,7 +208,7 @@ void CFillBar::DrawListDefault(unsigned phase) {
 					HudWriteQuad(this->quad, this->vertices[1], FALSE, HudClearOfTouch(HudDx(1)));
 					state = this->quad->EndBatch();
 				}
-				this->quad->SetScale(1.6f, -0.001f);
+				this->quad->SetScale(1.42f, -0.001f);   // in front of the boost, at 1.45
 				this->quad->DrawQuads(state);
 			}
 			if (g_alphaBlendEnabled != blend) {
