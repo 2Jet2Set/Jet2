@@ -231,6 +231,9 @@ void HostCreateWindow() {
 #endif
 	const SDL_WindowFlags background = HostBackground() ? SDL_WINDOW_NOT_FOCUSABLE : 0;
 	g_window = SDL_CreateWindow("Jet2", 640, 480, api | background | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+#ifdef _WIN32   // for Direct3D 11
+	if (!g_window) g_window = SDL_CreateWindow("Jet2", 640, 480, background | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+#endif
 	if (!g_window) {   // as without Vulkan (InitDevice)
 		HostLog("SDL made no window: %s", SDL_GetError());
 		return;

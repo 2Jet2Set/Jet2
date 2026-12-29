@@ -18,7 +18,7 @@ https://github.com/user-attachments/assets/05224739-4bc6-4676-8ae0-cd2356d2ade7
 - Game logic at up to 480 ticks a second, without interpolation or frame generation
 - Online for 64 players: gang war, races, Tagger's Tag, cash and bets
 - 8x MSAA, 400% supersampling
-- Vulkan and Metal
+- Vulkan, Metal and DirectX 11
 - 20x object draw distance, any resolution, widescreen
 - HD font, HUD and menus
 - Your own music on the radio

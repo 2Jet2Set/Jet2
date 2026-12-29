@@ -921,7 +921,7 @@ const float * SnowConstants(const SnowScreen & s) {
 
 const char * const SNOW_CONSTANTS_SOURCE =
 	"\tfloat4 snowX, snowY, snowZ;   // world position per pixel x, y and at 0, all times w. w: the light on level ground, time, how far trails have filled\n"
-	"\tfloat4 snowEye, snowMap, snowHeight, snowSun, snowHaze, snowTrailed[8];\n";
+	"\tfloat4 snowEye, snowMap, snowHeight, snowSun, snowHaze;\n\tuint4 snowTrailed[8];\n";
 
 std::string SnowFunctionsSource(bool more) {
 	const std::string start = more ? R"(
@@ -945,7 +945,7 @@ min16float2 SnowSlope(float2 at) {
 float SnowHigh(float4 map) { return dot(map.rg, snowHeight.xy) + snowHeight.z; }
 uint SnowTrailed(float2 at) {
 	uint2 c = (uint2)(int2)floor(at / 16) & 31;
-	return asuint(snowTrailed[c.y >> 2][c.y & 3]) >> c.x & 1;
+	return snowTrailed[c.y >> 2][c.y & 3] >> c.x & 1;
 }
 // snow height for a given depth
 min16float SnowLie(float2 at, min16float whole, min16float trails) {
