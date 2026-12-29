@@ -144,7 +144,10 @@ def mingw():
     """The Windows sysroot: include, lib, clang's runtime in clang/, and extra programs in bin."""
     def make(folder):
         path, top = mingw_archive()
-        unpack(path, folder, f'{top}/generic-w64-mingw32/include', strip=2)
+        if EXE:
+            unpack(path, folder, f'{top}/include')
+        else:
+            unpack(path, folder, f'{top}/generic-w64-mingw32/include', strip=2)
         unpack(path, folder, f'{top}/x86_64-w64-mingw32/lib', strip=2)
         unpack(path, folder, f'{top}/lib/clang/{LLVM.split(".")[0]}/lib/windows/libclang_rt.builtins-x86_64.a',
                f'{top}/lib/clang/{LLVM.split(".")[0]}/lib/windows/libclang_rt.profile-x86_64.a',
@@ -162,14 +165,15 @@ def mingw():
 
 def for_windows():
     """cmake flags for a Windows library."""
-    root, clang = mingw(), llvm() / 'bin/clang'
-    tools = llvm() / 'bin' if EXE else root / 'bin'
-    flags = f'--sysroot={root} -resource-dir={root / "clang"}'
+    root = mingw().as_posix()
+    clang = (llvm() / 'bin/clang').as_posix()
+    tools = (llvm() / 'bin').as_posix() if EXE else f'{root}/bin'
+    flags = f'--sysroot={root} -resource-dir={root}/clang'
     link = '-fuse-ld=lld -rtlib=compiler-rt -unwindlib=libunwind -static'
     return ['-DCMAKE_SYSTEM_NAME=Windows', '-DCMAKE_SYSTEM_PROCESSOR=AMD64', f'-DCMAKE_C_COMPILER={clang}{EXE}', f'-DCMAKE_CXX_COMPILER={clang}++{EXE}',
             '-DCMAKE_C_COMPILER_TARGET=x86_64-w64-windows-gnu', '-DCMAKE_CXX_COMPILER_TARGET=x86_64-w64-windows-gnu',
             f'-DCMAKE_C_FLAGS={flags}', f'-DCMAKE_CXX_FLAGS={flags} -stdlib=libc++', f'-DCMAKE_SHARED_LINKER_FLAGS={link}', f'-DCMAKE_EXE_LINKER_FLAGS={link}',
-            f'-DCMAKE_RC_COMPILER={tools / "llvm-rc"}{EXE}', f'-DCMAKE_RC_FLAGS=-I{root / "include"}', f'-DCMAKE_AR={tools / "llvm-ar"}{EXE}', f'-DCMAKE_RANLIB={tools / "llvm-ranlib"}{EXE}',
+            f'-DCMAKE_RC_COMPILER={tools}/llvm-rc{EXE}', f'-DCMAKE_RC_FLAGS=-I{root}/include', f'-DCMAKE_AR={tools}/llvm-ar{EXE}', f'-DCMAKE_RANLIB={tools}/llvm-ranlib{EXE}',
             f'-DCMAKE_FIND_ROOT_PATH={root}', '-DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER', '-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY', '-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY']
 
 

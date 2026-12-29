@@ -95,13 +95,12 @@ static void PreviewStats(int chosen, int profile) {
 	shownStatus = status;
 	shownPrice = price;
 	const char * skaters = profiles[profile].skaters;
-	const char * name = charNames[g_Language.Get()][chosen];
 	switch (status) {
-	case STAT_EQUIPPED: snprintf(description, sizeof description, "Give %s, %s stats (Equipped, Select to continue)", name, skaters); break;
-	case STAT_OWNED: snprintf(description, sizeof description, "Give %s, %s stats (Owned, Select to equip)", name, skaters); break;
-	case STAT_TOO_EXPENSIVE: snprintf(description, sizeof description, "Give %s, %s stats (Need $$%d)", name, skaters, price); break;
-	case STAT_DEFAULT: snprintf(description, sizeof description, "Give %s, %s stats (Default, free)", name, skaters); break;
-	default: snprintf(description, sizeof description, "Give %s, %s stats (%s$$%d)", name, skaters, HostNetStatShop() ? "Buy " : "", price); break;
+	case STAT_EQUIPPED: snprintf(description, sizeof description, "%s stats (Equipped, Select to continue)", skaters); break;
+	case STAT_OWNED: snprintf(description, sizeof description, "%s stats (Owned, Select to equip)", skaters); break;
+	case STAT_TOO_EXPENSIVE: snprintf(description, sizeof description, "%s stats (Need $$%d)", skaters, price); break;
+	case STAT_DEFAULT: snprintf(description, sizeof description, "%s stats (Default, free)", skaters); break;
+	default: snprintf(description, sizeof description, "%s stats (%s$$%d)", skaters, HostNetStatShop() ? "Buy " : "", price); break;
 	}
 }
 
