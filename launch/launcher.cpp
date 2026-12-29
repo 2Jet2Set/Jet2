@@ -538,8 +538,54 @@ static bool KeepGame(std::vector<DiscFile> & files) {
 	return executable && files.size() > 1;
 }
 
+static std::wstring s_gameHome;   // the folder to unpack game into
+#ifdef __ANDROID__
+// The app's folder on a memory card (Jet2Activity.java), or nothing
+static std::wstring Card() {
+	const char * card = getenv("JET2_CARD");
+	return card ? Wide(card) + L"/" : L"";
+}
+static bool OnCard() { return !Card().empty() && !IsFolder(s_folder + L"game\\Media") && IsFolder(Card() + L"game/Media"); }
+
+static bool Ask(const char * text, const char * no, const char * yes) {
+	const SDL_MessageBoxButtonData buttons[] = { { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, no }, { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, yes } };
+	const SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, s_window, "Jet Set Radio Future", text, 2, buttons, nullptr };
+	int pressed = 0;
+	return SDL_ShowMessageBox(&box, &pressed) && pressed == 1;
+}
+
+// Moves the game to the memory card, or back. Returns the error, or null.
+static const wchar_t * MoveGame() {
+	const bool back = OnCard();
+	const fs::path from = PathOf((back ? Card() : s_folder) + L"game"), to = PathOf(back ? s_folder : Card()), partial = to / "game.partial";
+	std::error_code error;
+	uint64_t total = 0, done = 0;
+	std::vector<fs::path> files;
+	for (auto it = fs::recursive_directory_iterator(from, error); !error && it != fs::recursive_directory_iterator(); it.increment(error))
+		if (it->is_regular_file(error)) files.push_back(it->path()), total += it->file_size(error);
+	if (auto space = fs::space(to, error); !error && space.available < total) return back ? L"There is not enough free space on this device." : L"There is not enough free space on the SD card.";
+	for (size_t i = 0; !error && i < files.size(); i++) {
+		const fs::path file = partial / files[i].lexically_relative(from);
+		fs::create_directories(file.parent_path(), error);
+		if (!error) fs::copy_file(files[i], file, fs::copy_options::overwrite_existing, error);
+		if (!error && fs::file_size(file, error) != fs::file_size(files[i])) error = std::make_error_code(std::errc::io_error);
+		if (!error) Post(POST_UNPACK_PROGRESS, (intptr_t)((done += fs::file_size(file)) * 1000 / total));
+	}
+	if (!error) fs::remove_all(to / "game", error);   // left by a move that was cut off
+	if (!error) fs::rename(partial, to / "game", error);
+	if (error || files.empty()) {
+		fs::remove_all(partial, error);
+		return L"Could not move the game. It is still where it was.";
+	}
+	fs::remove_all(from, error);
+	SetEnvironmentVariableW(L"JSRF_DATA", back ? nullptr : (Card() + L"game").c_str());
+	return nullptr;
+}
+#endif
+
 // Unpacks into game.partial, which is renamed to game once everything is out. Returns the error, or null.
 static const wchar_t * Unpack(const std::wstring & disc) {
+	const std::wstring home = s_gameHome.empty() ? s_folder : s_gameHome;
 #ifdef __ANDROID__
 	HANDLE file = disc.compare(0, 10, L"content://") ? CreateFileW(disc.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr)
 	                                                 : OpenPicked(Utf8(disc));
@@ -554,10 +600,10 @@ static const wchar_t * Unpack(const std::wstring & disc) {
 	for (const DiscFile & f : files) total += f.size;
 	const wchar_t * error = nullptr;
 	std::error_code failed;
-	std::wstring partial = s_folder + L"game.partial\\";
+	std::wstring partial = home + L"game.partial\\";
 	if (!read)
 		error = L"That file is not a disc image of Jet Set Radio Future. It needs to be an Xbox ISO of the game.";
-	else if (auto space = fs::space(PathOf(s_folder), failed); !failed && space.available < total)
+	else if (auto space = fs::space(PathOf(home), failed); !failed && space.available < total)
 		error = L"There is not enough free disk space here to unpack the game.";
 	std::vector<char> buffer(1 << 20);
 	int shown = -1;
@@ -589,9 +635,10 @@ static const wchar_t * Unpack(const std::wstring & disc) {
 		CloseHandle(out);
 	}
 	CloseHandle(file);
-	if (!error) fs::rename(PathOf(s_folder + L"game.partial"), PathOf(s_folder + L"game"), failed);
+	if (!error) fs::rename(PathOf(home + L"game.partial"), PathOf(home + L"game"), failed);
 	if (!error && failed)
 		error = L"Could not finish unpacking. Rename the folder game.partial to game, or delete it and try again.";
+	if (!error && home != s_folder) SetEnvironmentVariableW(L"JSRF_DATA", (home + L"game").c_str());
 	return error;
 }
 
@@ -599,6 +646,10 @@ struct UnpackJob { std::wstring disc; };
 
 static DWORD WINAPI UnpackThread(void * parameter) {
 	UnpackJob * job = (UnpackJob *)parameter;
+#ifdef __ANDROID__
+	if (job->disc.empty()) Post(POST_UNPACK_DONE, 0, MoveGame());
+	else
+#endif
 	Post(POST_UNPACK_DONE, 0, Unpack(job->disc));
 	delete job;
 	return 0;
@@ -1064,7 +1115,7 @@ static const int SAMPLES = (int)std::size(s_samples);
 
 enum { PAGE_GAME, PAGE_GRAPHICS, PAGE_CONTROLS, PAGE_MODS, PAGE_LINK, PAGES };
 static const wchar_t * s_pageNames[PAGES] = { L"Game", L"Display", L"Controls", L"Mods", L"Link" };
-enum { IT_START = 1, IT_CHARACTER, IT_MSAA, IT_RESET, IT_LOOK, IT_SENS, IT_FPS, IT_SKINS, IT_CUSTOM, IT_GRAFFITI, IT_MUSIC, IT_ALL, IT_SAVE };
+enum { IT_START = 1, IT_CHARACTER, IT_MSAA, IT_RESET, IT_LOOK, IT_SENS, IT_FPS, IT_SKINS, IT_CUSTOM, IT_GRAFFITI, IT_MUSIC, IT_ALL, IT_SAVE, IT_PLACE };
 // A value from a list, or a button if it has no value. gap: space above it.
 struct Item {
 	const wchar_t * name; int * value; int count; std::wstring (*text)(int); int id; float gap;
@@ -1164,6 +1215,10 @@ static std::wstring LanguageText(int i) {
 	return std::wstring(s_languages[language].name) + (language >= 2 && !s_european ? L" (partial)" : L"");
 }
 
+#ifdef __ANDROID__
+static std::wstring PlaceText(int) { return OnCard() ? L"SD Card" : L"This Device"; }
+#endif
+
 static void BuildPages() {
 	s_pages[PAGE_GAME] = {
 		{ L"Start In", &s_set.start, STARTS + (int)s_missions.size(), StartText, IT_START, 12 },
@@ -1185,6 +1240,9 @@ static void BuildPages() {
 		{ L"Music Shuffle", &s_set.musicShuffle, 3, ShuffleText },
 		{ L"Custom Music", &s_set.customMusic, 3, CustomMusicText },   // songs in mods/music
 	};
+#ifdef __ANDROID__
+	if (!Card().empty()) s_pages[PAGE_GAME].push_back({ L"Game Data", nullptr, 0, PlaceText, IT_PLACE });
+#endif
 	s_pages[PAGE_GRAPHICS] = {
 		{ L"Fullscreen", &s_set.fullscreen, 2, OnOff },
 		{ L"Screen Resolution", &s_set.resolution, (int)s_modes.size(), ResolutionText },
@@ -1672,11 +1730,11 @@ static void DrawLink() {
 
 // Shown while there is no disc
 static void DrawSetup() {
-	Text(s_measuring ? L"Getting ready, hold on" : s_unpacking ? L"Unpacking, hold on" : s_disc.empty() ? L"Pick a disc image, already" : L"Disc image found", DrawBar(), BAR_Y + 1, 22, WHITE);
+	Text(s_measuring ? L"Getting ready, hold on" : s_unpacking ? s_disc.empty() ? L"Moving, hold on" : L"Unpacking, hold on" : s_disc.empty() ? L"Pick a disc image, already" : L"Disc image found", DrawBar(), BAR_Y + 1, 22, WHITE);
 	if (!s_unpacking && !s_measuring) Hit(BOX_X, BOX_Y, BOX_W, BOX_H, A_SETUP);
 	const float x = 38, y = BOX_Y + 20;
 	if (s_unpacking || s_measuring) {
-		Text(!s_measuring ? Number(L"Unpacking  %d%%", s_progress / 10) : s_progress < 2000 ? L"Please wait for Jet2 to compile its shaders..."
+		Text(!s_measuring ? Number(s_disc.empty() ? L"Moving  %d%%" : L"Unpacking  %d%%", s_progress / 10) : s_progress < 2000 ? L"Please wait for Jet2 to compile its shaders..."
 		     : L"Please wait 30 seconds for Jet2 to optimize your settings...", x, y, 24);
 		Fill(x, y + 40, W - 76, 14, DEEP);
 		Fill(x, y + 40, (W - 76) * (s_measuring ? s_progress % 1000 : s_progress) / 1000.f, 14, BLACK);
@@ -1700,6 +1758,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Start In", L"Where the game begins." },
 	{ L"Character", L"Who you play when starting in a stage." },
 	{ L"Language", L"The language of the game's text." },
+	{ L"Game Data", L"Where the game's files are. Saves always stay on the device." },
 	{ L"Stick Dead Zone", L"How far a stick moves before it counts." },
 	{ L"Freelook", L"The right stick or mouse turns the camera." },
 	{ L"Mouse Sensitivity", L"Camera speed with the mouse." },
@@ -1801,7 +1860,7 @@ static void Render() {
 	s_modal = 0;
 	DrawGround();
 	Box(BOX_X, BOX_Y, BOX_W, BOX_H);
-	if (!s_haveGame || s_forceSetup || s_measuring) DrawSetup();
+	if (!s_haveGame || s_forceSetup || s_measuring || s_unpacking) DrawSetup();
 	else {
 		DrawTabs();
 		if (s_page == PAGE_CONTROLS) DrawControls();
@@ -1882,6 +1941,11 @@ static void Activate(int index) {
 	s_focus = index;
 	if (item.id == IT_RESET && !Locked(item)) DefaultControls();
 	else if (item.id >= IT_SKINS && item.id <= IT_SAVE) OpenMods(item.id);
+#ifdef __ANDROID__
+	else if (item.id == IT_PLACE) {
+		if (Ask(OnCard() ? "Move the game to this device?" : "Move the game to the SD card?", "No", "Move")) StartUnpack(L"", false);
+	}
+#endif
 #ifdef __ANDROID__
 	else if (item.id == IT_SENS) {   // no keyboard to type the limit on, so it gets its list
 #else
@@ -2174,6 +2238,9 @@ static bool Save(Options & o, int & start) {
 
 static void StartUnpack(const std::wstring & disc, bool play) {
 	if (s_unpacking) return;
+#ifdef __ANDROID__
+	if (!disc.empty() && !Card().empty()) s_gameHome = Ask("Where should the game go?", "This Device", "SD Card") ? Card() : L"";
+#endif
 	s_unpacking = true;
 	s_playWhenUnpacked = play;
 	s_progress = 0;
@@ -2698,11 +2765,12 @@ static void Posted(int message, intptr_t a, void * b) {
 		s_progress = (int)a;
 		Redraw();
 		break;
-	case POST_UNPACK_DONE:
+	case POST_UNPACK_DONE: {
+		const bool moved = s_disc.empty();
 		s_unpacking = false;
 		SDL_SetWindowTitle(s_window, "Jet Set Radio Future");
 		LookForGame();
-		if (!b) {
+		if (!b && !moved) {
 			FindMissions();
 			s_set.language = 0;
 			for (size_t i = 0; i < s_languagesHere.size(); i++) if (s_languagesHere[i] == 1) s_set.language = (int)i;
@@ -2710,8 +2778,9 @@ static void Posted(int message, intptr_t a, void * b) {
 		}
 		Redraw();
 		if (b) Say((const wchar_t *)b, SDL_MESSAGEBOX_ERROR);
-		else if (!StartSpecs() && s_playWhenUnpacked) Play();
+		else if (!moved && !StartSpecs() && s_playWhenUnpacked) Play();
 		break;
+	}
 	case POST_SPECS_PROGRESS:
 		s_progress = (int)a;
 		Redraw();
