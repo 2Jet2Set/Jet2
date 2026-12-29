@@ -1331,8 +1331,8 @@ static gpu::Texture * GlowTexture(int level, UINT width, UINT height) {
 
 static void KeptForSnow();
 static SnowScreen s_snowScreen;
-static gpu::Texture * s_snowScene, * s_snowDepth, * s_snowFell;   // the scene (the boost has its own copy), and the last
-																  // one with snowflakes
+static gpu::Texture * s_snowScene, * s_snowDepth;   // the scene (the boost has its own copy)
+static bool s_snowOver;   // it's done: nothing more this frame is in the snow
 static bool s_snowOverlay;
 static const float * s_drawBox;   // the draw's box as centre and half size, if known
 static bool s_drawSteep;          // all walls, so no snow lies on it
@@ -1343,8 +1343,8 @@ static bool s_drawTinted;         // and every pixel needs its colours
 
 // Falling snow, over the scene and under the HUD
 static void SnowOver() {
-	if (s_snowFell == s_snowScene || !SnowReady()) return;
-	s_snowFell = s_snowScene;
+	if (!s_snowScene || s_snowOver || !SnowReady()) return;
+	s_snowOver = true;
 	SnowFall(s_snowScene, s_snowDepth, s_snowScreen);
 }
 
@@ -3073,17 +3073,26 @@ extern "C" void HostEndScene(void) {
 
 static void NextScene() {
 	SnowDrawn();
-	s_snowFell = s_snowScene = nullptr;
+	s_snowScene = nullptr;
+	s_snowOver = false;
 	s_hdrSceneDrawn = s_hdrSceneEnded = false;
 	if (s_overlayDepth) s_overlayDepth = nullptr, s_targetEpoch++;
 	s_scaleScene = false;
+}
+
+// Around the boost's quads, which show a picture that has its snow already
+extern "C" void HostBoostQuads(int on) {
+	if (s_unseen) return;
+	if (s_asking) s_snowOver = on;
+	else if (on) SnowOver(), s_snowOver = true;
+	else if (HostPlayerViews() > 1) s_snowScene = nullptr, s_snowOver = false;   // the next player's scene
 }
 
 static SnowScreen s_drawScreen;
 // What the snow does to a draw in the scene
 static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool programmed, bool transformed, gpu::Texture * const views[4]) {
 	const DWORD * rs = D3D__RenderState;
-	if (!SnowReady() || s_snowFell == b.colour->texture || !b.depth) return 0;
+	if (!SnowReady() || s_snowOver || !b.depth) return 0;
 	bool low = HostSnow() == SNOW_LOW;
 	if (low && !transformed) {
 		if (s_drawTinted) return SNOW_LOW_COVER;
@@ -3207,7 +3216,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 		}
 	}
 	s_drawTinted = false;
-	bool covered = s_drawCovered && dimensions[0] == 2 && !(D3D__TextureState[0][TSS_TEXCOORDINDEX] >> 16) && !rs[RS_ALPHABLENDENABLE] && SnowReady();
+	bool covered = s_drawCovered && dimensions[0] == 2 && !(D3D__TextureState[0][TSS_TEXCOORDINDEX] >> 16) && !rs[RS_ALPHABLENDENABLE] && !s_snowOver && SnowReady();
 	gpu::Draw & d = r.draw;
 	d.colour = b.colour->texture;
 	d.depth = b.depth;
@@ -3470,7 +3479,7 @@ static bool Prepare(uint16_t attributes, Place place, DrawRecord & r) {
 	bool overlay = transformed && b.colour == BackTarget() && !D3D__RenderState[RS_STENCILENABLE] && HostDrawActionObject();
 	s_hdrOverlay = overlay && s_hdr && s_hdrSceneDrawn && !s_hdrSceneEnded;
 	s_scaleOverlay = overlay && s_scaleScene && !s_shown.target;
-	s_snowOverlay = overlay && s_snowFell != s_snowScene;
+	s_snowOverlay = overlay && s_snowScene && !s_snowOver;
 	DumpDraw(programmed ? object : nullptr, fixed, attributes, pixelKey, place);
 	SeenShaders(programmed ? object : nullptr, fixed, attributes, pixelKey);
 	return true;

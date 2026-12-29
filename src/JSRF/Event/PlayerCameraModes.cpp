@@ -208,6 +208,7 @@ extern "C" void HostShrinkScene(void * from, void * to);   // host/device.cpp
 // Boost Effect set to Original: the Xbox's way, at half the frame rate
 extern "C" int HostOriginalBoost(void);        // host/window.cpp
 extern "C" int HostAskShaders(int on);         // host/device.cpp
+extern "C" void HostBoostQuads(int on);        // host/device.cpp
 
 // Address: 0x000A2960
 // The boost effect: during a boost with mission flag 0x80 set, the scene is rendered to a texture (phase 0x13) and
@@ -260,6 +261,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			                g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture1)]);
 		}
 		if (this->boostFrame != 0) {
+			HostBoostQuads(TRUE);
 			if (this->boostFrame == 1) {
 				PushIdentityMatrix();
 				g_boostQuadVertices[0].x = (float)viewport->x1;
@@ -403,6 +405,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			if (!HostOriginalBoost())
 				HostShrinkScene(g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture0)],
 				                g_someTextureArray[g_textureSlots.getTexIndex(this->boostTexture1)]);
+			HostBoostQuads(FALSE);
 		}
 		if (ask) {
 			this->boostFrame = 0;
