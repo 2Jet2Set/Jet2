@@ -682,6 +682,10 @@ EDITS = {
 
 # Test hooks and PC-only fixes
 HOOKS = {
+    'JSRF/Mission/CMissionWindow.cpp': [
+        ('\t\t\tcase 16:\n\t\t\t\treturn someCharIdMapping[player->charID];',
+         '\t\t\tcase 16: {\n\t\t\t\textern int StatSource(UINT character);\n\t\t\t\tint source = player->controllerIndex == 0 ? StatSource(player->charID) : -1;\n\t\t\t\treturn someCharIdMapping[source >= 0 ? source : player->charID];\n\t\t\t}'),
+    ],
     # JSRF_AUTO=1 skips scenes and text boxes (host/start.cpp). Holding start also skips scenes (HostSkipEvent).
     'JSRF/Input/PadHost.hpp': [('extern int g_controllerReconnected_MAYBE;',
                                 'extern int g_controllerReconnected_MAYBE;\nextern "C" int HostAutoSkip(void);\nextern "C" int HostSkipEvent(int startHeld);\n'
@@ -1001,31 +1005,6 @@ HOOKS = {
     # names of the online doors (src/JSRF/Mission/NetDoors.cpp)
     'JSRF/Mission/MissionWindowInterface.cpp': [('\t\t\tif (entry < 0x17) {', '\t\t\tif (entry < 0x17 || entry >= 0x100) {')],
     'JSRF/Graffiti/GraffitiTagSave.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
-    # Loading a save sets characters to -1, and this indexes someCharIdMapping with it. The Xbox read the word before
-    # the array (0x29, no cell), x64 crashed 4 GB past it.
-    'JSRF/Menu/CCharacterSelectOverlay.cpp': [
-        # for test scripts, like the save menu
-        ('''		} else {
-			this->State3();''', '''		} else {
-			extern BOOL NetCharacterMine(int character);
-			HostScreen("character cursor=%d mine=%d", this->cursor, (int)NetCharacterMine(someCharIdArray[this->cells[this->cursor].id]));
-			this->State3();'''),
-        ('	this->character = someCharIdMapping[g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1)];',
-         '	UINT charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);\n'
-         '	extern BOOL NetCharacterMine(int character);\n'
-         '	extern int NetCharacterStart(void);\n'
-         '	if (charId < 24 && !NetCharacterMine((int)charId)) charId = (UINT)NetCharacterStart();   // online: the gang\'s starting character\n'
-         '	this->character = charId < 24 ? someCharIdMapping[charId] : (ePLAYERCHARID)0x29;'),
-        # online characters are bought (Hud/GangWar.cpp). Shows the price under the name.
-        ('void CCharacterSelectOverlay::ConfirmCharacter() {\n	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {\n',
-         'BOOL NetCharacterTake(int character);\nvoid NetCharacterPrice(int character);\n'
-         'void CCharacterSelectOverlay::ConfirmCharacter() {\n	if (!NetCharacterTake(someCharIdArray[this->cells[this->cursor].id])) return;\n'
-         '	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {\n'),
-        ('		drawText(320.0f - width, 416.0f, 1.1f, 0xFF000064, 0.8f, 0.8f, charNames[g_Language.Get()][someCharIdArray[this->cells[this->cursor].id]]);\n',
-         '		drawText(320.0f - width, 416.0f, 1.1f, 0xFF000064, 0.8f, 0.8f, charNames[g_Language.Get()][someCharIdArray[this->cells[this->cursor].id]]);\n'
-         '		extern void NetCharacterPrice(int character);\n'
-         '		NetCharacterPrice(someCharIdArray[this->cells[this->cursor].id]);\n'),
-    ],
     # the save points' character page online: characters you don't own are dark, with the price at the bottom.
     # CPauseScreen::SelectItem does the buying.
     'JSRF/Menu/CharacterPortraits.cpp': [

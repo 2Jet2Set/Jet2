@@ -9,7 +9,10 @@ CPlayerHolder. */
 #include "../Files/Files.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "PlayerTick.hpp"
+#include "../Hud/CTickGauge.hpp"
+#include "../Hud/CCanCounter.hpp"
 
+extern void HostLog(const char * format, ...);
 extern "C" int HostFreeLook(void);   // host/window.cpp
 BOOL NetGhostIs(const CPlayer * player);   // NetGhost.cpp: whether this is the stand-in of another online player
 void NetGhostPose(CPlayer * player);
@@ -17,7 +20,8 @@ void NetGhostMeet(CPlayer * player);
 void NetGhostNameplate(CPlayer * player);
 void NetGhostPlainModels(CPlayer * player);
 void DrawSanta(CPlayer * player, float fade);   // RoboySanta.cpp
-PlayerStats * NormalStats(UINT character, PlayerStats * file);   // NormalStats.cpp
+int StatSource(UINT character);   // Menu/CCharacterSelectOverlay.cpp
+PlayerStats * NormalStats(UINT character, PlayerStats * file, BOOL mapped);   // NormalStats.cpp
 extern "C" int HostNetState(void);   // host/online.cpp, 3 in the online world
 int NetGhostIndex(const CPlayer * player);
 extern "C" void HostSkinOwner(int ghost);   // host/skins.cpp
@@ -62,7 +66,17 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	PlayerStats * stats = (PlayerStats *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId_MAYBE, 6, 0);
 	this->somePlayerFile1 = (D3DVECTOR *)((BYTE *)stats + 0x1E0);
 	this->colliderSphereTemplate = WideBuildPlayerSphere(stats);
-	this->statsBack_MAYBE = this->stats = HostNetState() == 3 ? NormalStats(this->charID, stats) : stats;
+	int net = HostNetState();
+	int source = this->controllerIndex == 0 ? StatSource(this->charID) : -1;
+	BOOL mapped = source >= 0;
+	if (net == 3 && !mapped) source = this->charID;
+	this->statsBack_MAYBE = this->stats = source >= 0 ? NormalStats(source, stats, mapped) : stats;
+#ifdef JET2_TESTS
+	if (mapped) {
+		HostLog("mapped stats character=%d source=%d stamina=%d cans=%d cornering=%d", this->charID, source,
+			(int)this->stats->maxStamina, (int)this->stats->maxCans, (int)this->stats->move[0].cornering);
+	}
+#endif
 	this->animationParts = (AnimationPartRecord *)((BYTE *)stats + 0xB58);
 	this->attachPoints = (AttachPoint *)((BYTE *)stats + 0x1328);
 	this->parts = (PlayerPart *)((BYTE *)stats + 0x1648);
@@ -102,6 +116,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 		}
 		if ((int)g_lpActMan->GetGlobal((eGLOBAL)(this->charID + eGLOBAL_SOMESTAMINA_BASE)) != -1) {
 			this->stamina = g_lpActMan->GetGlobal((eGLOBAL)(this->charID + eGLOBAL_SOMESTAMINA_BASE));
+			if (mapped && this->stamina > this->staminaMax) this->stamina = this->staminaMax;
 		}
 		if (this->stamina == 0) {
 			this->stamina = 1;
@@ -348,6 +363,45 @@ inline void CPlayer::DrawListFreezeCam(unsigned phase) {
 
 inline void CPlayer::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
+}
+
+extern "C" void HostApplyOnlineStats(UINT characters) {
+	CPlayer * p = g_lpActMan ? (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN) : NULL;
+	if (!p || p->controllerIndex != 0 || p->charID >= 24 || !(characters & (1u << p->charID))) return;
+	int source = StatSource(p->charID);
+	PlayerStats * stats = NormalStats(source < 0 ? p->charID : (UINT)source, p->statsBack_MAYBE, source >= 0);
+	if (p->stats == p->statsBack_MAYBE) p->stats = stats;
+	p->statsBack_MAYBE = stats;
+
+	int stamina = p->staminaMax > 0 ? p->stamina * stats->maxStamina / p->staminaMax : p->stamina;
+	p->stamina = p->stamina > 0 && stamina == 0 ? 1 : stamina;
+	p->staminaMax = stats->maxStamina;
+	p->cansMax = stats->maxCans;
+	if (p->cans > p->cansMax) p->cans = p->cansMax;
+	p->maxSkateSpeed = p->stats->move[0].maxSkateSpeed;
+	CSysTagManagerChild * back = p->hasBackTag ? g_lpTagManager.FindTag(p->backTagId) : NULL;
+	if (back && back->maxStamina > 0.0f) {
+		float most = stats->gStamina * 60.0f;
+		back->stamina *= most / back->maxStamina;
+		back->maxStamina = most;
+		p->gStamina = back->stamina;
+	}
+	PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(p->cameraActID);
+	CMissionWindow * window = camera ? (CMissionWindow *)g_lpActMan->GetAction(camera->textOverlayID_MAYBE) : NULL;
+	if (window) {
+		CTickGauge * gauge = (CTickGauge *)g_lpActMan->GetAction(window->parts[1]);
+		if (gauge) {
+			gauge->maximum = (float)p->staminaMax;
+			gauge->variant = window->GetPlayerWord(0x10);
+			gauge->phase = 1;
+		}
+		CCanCounter * cans = (CCanCounter *)g_lpActMan->GetAction(window->parts[4]);
+		if (cans) cans->limit = p->cansMax;
+	}
+#ifdef JET2_TESTS
+	HostLog("equipped in play: character=%u source=%d stamina=%d/%d cans=%d/%d cornering=%d hud=%d",
+		p->charID, source, p->stamina, p->staminaMax, p->cans, p->cansMax, stats->move[0].cornering, window != NULL);
+#endif
 }
 
 // Address: 0x00080340

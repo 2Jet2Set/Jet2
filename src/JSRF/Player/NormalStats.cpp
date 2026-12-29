@@ -37,13 +37,14 @@ static const struct {
 };
 
 // Online a mod's .bin doesn't change the stats
-PlayerStats * NormalStats(UINT character, PlayerStats * file) {
-	static PlayerStats stats[24];
+PlayerStats * NormalStats(UINT character, PlayerStats * file, BOOL mapped) {
+	static PlayerStats stats[24], localMappedStats;
 	if (character >= 24) return file;
-	PlayerStats * s = &stats[character];
+	PlayerStats * s = mapped ? &localMappedStats : &stats[character];
+	float voiceSeconds = file->voiceSeconds_MAYBE;
 	*s = defaultStats_MAYBE;
 	s->maxStamina = STATS[character].stamina;
-	s->voiceSeconds_MAYBE = file->voiceSeconds_MAYBE;
+	s->voiceSeconds_MAYBE = voiceSeconds;
 	s->maxCans = STATS[character].cans;
 	s->sprayDelay = STATS[character].sprayDelay;
 	memcpy(&s->damageMisc, STATS[character].damage, sizeof STATS[character].damage);
