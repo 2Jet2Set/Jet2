@@ -12,40 +12,41 @@
 #include "../Files/Files.hpp"
 #include "../Input/PadHost.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
-#include "../../MUSASHI/CManagerFactory.hpp"
+#include "../../MUSASHI/Curves.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Stage/CSysTagManager.hpp"
 #include "../Mission/RacePathManager.hpp"
 #include "../Hud/Timer.hpp"
 #include "../Player/PlayerHelpers.hpp"
-#include "../Mission/CGizaProgress_MAYBE.hpp"
+#include "../Mission/CGizaModel.hpp"
 #include "../Menu/CPauseScreen.hpp"
 
 // Graphics settings: GS() truncated to a 0-255 colour channel, GSF() as a float
 #define GS(x)  ((UINT)g_graphicsSettings.getGraphicsSetting(eGRAPHICSSETTINGTYPE_##x))
 #define GSF(x) (g_graphicsSettings.getGraphicsSetting(eGRAPHICSSETTINGTYPE_##x))
 
-void __cdecl setStartButtonStatesToZero();
+void __cdecl DisarmButtons();
 ULONGLONG __cdecl rdtsc();
 UINT __cdecl getVblankCount();
 extern UINT  g_objectCount;
 extern DWORD g_textureOps[4];
 
 // The gamma ramp object
-#include "../../MUSASHI/GraphicsCOMChild.hpp"
+#include "../../MUSASHI/CGammaRamp.hpp"
 
 #include "../../MUSASHI/CMGameGLFont.hpp"
 void NetSettleAsk();                // Player/NetGhost.cpp: queries the floor under a player placed by a test
 
 // Empty in this build
-void DrawDebugExtras_MAYBE();
+void DrawDebugExtras();
 
 // The "Hold START to skip" prompt (host/start.cpp). Its text goes to the text renderer before the frame is drawn, its
 // ring is drawn over the frame.
 extern "C" float HostSkipPrompt(float * fill);
 float HudWindowDx(int side);   // Hud/HudEdge.hpp: offset of the window's edge on that side from the 4:3 picture's
 float HudDy(int end);
+float HudClearOfTouch(float dx);
 void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str);
 float TextStringWidth(float scaleFactor, char * text);
 struct FlatVertex { float x, y, z, rhw; D3DCOLOR colour; };
@@ -56,9 +57,9 @@ static void SkipPromptText() {
 	float alpha = HostSkipPrompt(&fill);
 	if (alpha <= 0.0f) return;
 	DWORD colour = ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF;
-	static char label[] = "Hold START to skip";
-	float right = HudWindowDx(1);   // from the window's right edge
-	drawText(right + SKIP_X - SKIP_OUTER - 6.0f - TextStringWidth(0.6f, label), SKIP_Y - 9.0f, 1.1f, colour, 0.6f, 0.6f, label);
+	static char separator[] = "Hold START to skip";
+	float right = HudClearOfTouch(HudWindowDx(1));   // from the window's right edge
+	drawText(right + SKIP_X - SKIP_OUTER - 6.0f - TextStringWidth(0.6f, separator), SKIP_Y - 9.0f, 1.1f, colour, 0.6f, 0.6f, separator);
 	drawText(right + SKIP_X - 12.0f, SKIP_Y - 5.0f, 1.1f, colour, 0.35f, 0.35f, "START");
 }
 
@@ -69,8 +70,8 @@ static void FreeCamText() {
 	float alpha = HostFreeCamNotice();
 	if (alpha <= 0.0f) return;
 	static char on[] = "Free Camera On", off[] = "Free Camera Off";
-	char * label = HostFreeCam() ? on : off;
-	drawText(320.0f - TextStringWidth(0.6f, label) * 0.5f, 436.0f, 1.1f, ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF, 0.6f, 0.6f, label);
+	char * separator = HostFreeCam() ? on : off;
+	drawText(320.0f - TextStringWidth(0.6f, separator) * 0.5f, 436.0f, 1.1f, ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF, 0.6f, 0.6f, separator);
 }
 
 // Online chat (host/online.cpp) at the bottom left: the line being typed, then past lines, newest lowest. While
@@ -79,13 +80,13 @@ extern "C" int HostNetChatLine(int line, char * text, int size, float * alpha);
 extern "C" int HostNetChatUp(int * asked, int * fresh);   // rows scrolled up; rows asked for and lines said since the last call
 extern "C" void HostNetChatGo(int up);
 extern "C" int HostNetTyping(void);
+extern "C" int HostChatPlace(float * left, float * foot);   // host/device.cpp: returns the rows that fit
 extern "C" int HostNetChatName(int line, unsigned * colour);
 extern "C" int HostNetCode(char * text, int size);
 extern "C" int HostNetAnnounce(char * text, int size, float * alpha);
 BOOL PauseSettingsOpen();   // Menu/PauseSettings.cpp
 static const float NET_CHAT_WIDTH = 250.0f;   // of the 640-wide picture
 static const float NET_CHAT_FOOT = 404.0f, NET_CHAT_ROW = 17.0f;
-enum { NET_CHAT_ROWS = 12 };
 
 // A chat line wrapped at its spaces to the chat's width. Words wider than that are cut. FALSE if there's no such
 // line.
@@ -135,10 +136,10 @@ static void NetChatText() {
 	// centred.
 	CPauseScreen * pause = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (pause != NULL && pause->page == 0 && !PauseSettingsOpen() && HostNetCode(text, sizeof text)) {
-		static char label[] = "ONLINE:";
-		float labelWidth = TextStringWidth(0.5f, label), gap = 8.0f;
+		static char separator[] = "ONLINE:";
+		float labelWidth = TextStringWidth(0.5f, separator), gap = 8.0f;
 		float x = 320.0f - (labelWidth + gap + TextStringWidth(0.5f, text)) * 0.5f;
-		drawText(x, 452.0f, 1.1f, 0xFFFFFFFF, 0.5f, 0.5f, label);
+		drawText(x, 452.0f, 1.1f, 0xFFFFFFFF, 0.5f, 0.5f, separator);
 		drawText(x + labelWidth + gap, 452.0f, 1.1f, 0xFFFFA000, 0.5f, 0.5f, text);
 	}
 	// Admin announcement (the server's `say`), large and centred with a drop shadow
@@ -172,6 +173,9 @@ static void NetChatText() {
 			drawText(x, at, 1.1f, solid | 0xFFD020, SCALE, SCALE, rows[row]);
 		}
 	}
+	float left = 24.0f, foot = HudDy(1) + NET_CHAT_FOOT;
+	int fits = HostChatPlace(&left, &foot);
+	left += HudWindowDx(-1);
 	// Stop scrolling at the oldest row, and hold the rows being read when a new line arrives
 	int asked, fresh, up = HostNetChatUp(&asked, &fresh), most = -1;
 	NetChatRows c;
@@ -182,16 +186,15 @@ static void NetChatText() {
 			rows += c.count;
 			if (up != 0 && line <= fresh) up += c.count;
 		}
-		most = rows + under - NET_CHAT_ROWS;
+		most = rows + under - fits;
 		up += asked;
 		if (up > most) up = most;
 		if (up < 0) up = 0;
 	}
 	if (HostNetTyping()) HostScreen("chat:open up=%d top=%d", up, up == most);   // flows wait for this
 	HostNetChatGo(up);
-	float left = HudWindowDx(-1) + 24.0f, foot = HudDy(1) + NET_CHAT_FOOT;
 	int row = 0, hidden = up;
-	for (int line = 0; row < NET_CHAT_ROWS; line++) {
+	for (int line = 0; row < fits; line++) {
 		if (!NetChatWrap(line, &c)) {
 			if (line == 0) continue;
 			break;
@@ -200,7 +203,7 @@ static void NetChatText() {
 		// The speaker's name starts the line and has their own colour
 		unsigned tint = 0;
 		int named = line == 0 ? 0 : HostNetChatName(line, &tint);
-		for (int i = c.count - 1; i >= 0 && row < NET_CHAT_ROWS; i--) {
+		for (int i = c.count - 1; i >= 0 && row < fits; i--) {
 			if (line != 0 && hidden > 0) {
 				hidden--;
 				continue;
@@ -266,7 +269,7 @@ static void SkipPromptRing() {
 	if (alpha <= 0.0f) return;
 	FlatShapes();
 	DWORD a = (DWORD)(alpha * 255.0f);
-	const float x = SKIP_X + HudWindowDx(1);   // from the window's right edge
+	const float x = SKIP_X + HudClearOfTouch(HudWindowDx(1));   // from the window's right edge
 	FlatArc(x, SKIP_Y, SKIP_INNER, SKIP_OUTER, 0.0f, 1.0f, ((a * 0x50 / 255) << 24) | 0x000000);
 	FlatArc(x, SKIP_Y, SKIP_INNER, SKIP_OUTER, 0.0f, fill, (a << 24) | 0xFFFFFF);
 }
@@ -278,7 +281,7 @@ CActMan::CActMan(unsigned * instance, HWND window) {
 
 	g_lpMusashi = new CMusashi();
 	this->m_InitState = g_lpMusashi->Init(m_musashiInstance, m_musashiWindow);
-	initInputs_MAYBE();
+	InitInputs();
 
 	this->m_lpCamRoot = 0x0;
 	this->m_lplpCamPtr = &this->m_lpCamRoot;
@@ -304,29 +307,29 @@ CActMan::CActMan(unsigned * instance, HWND window) {
 	this->m_bLogosStarted = 0;
 	this->m_bFatal = 0;
 	this->m_bDrawProfilingInfo = 0;
-	this->m_bRunExtraDrawListCodeNoDemo_MAYBE = 1;
-	this->m_dwAnimCount_MAYBE = 0;
-	this->m_dwAnimStep_MAYBE = 0;
+	this->m_bDrawShadows = 1;
+	this->m_dwFrameCount = 0;
+	this->m_dwAnimFrame = 0;
 	this->m_DrawMode = eDRAWMODE_YES;
-	this->unknown0x87C8 = 0;
-	this->unknown0x87CC = 0;
+	this->unused_0x87C8 = 0;
+	this->unused_0x87CC = 0;
 	setVBlankCallback(NULL);
-	this->m_dwFrameCount_MAYBE = 0;
+	this->m_dwVblankCount = 0;
 	this->m_dwActCount = 0;
-	this->unknown0x87D8 = 0;
+	this->unused_0x87D8 = 0;
 
 	SeedRandom(0x416c);
 	g_fRng.seed(0x416c);
 
-	this->unknown0x14 = 0;
-	this->m_depthBufferKey0_MAYBE = g_textureSlots.CreateDepthBufferKey_MAYBE(0x200);
-	this->m_depthBufferKey1_MAYBE = g_textureSlots.CreateDepthBufferKey_MAYBE(0x80);
+	this->unused_0x14 = 0;
+	this->m_renderTargetKey0 = g_textureSlots.CreateRenderTargetKey(0x200);
+	this->m_renderTargetKey1 = g_textureSlots.CreateRenderTargetKey(0x80);
 }
 
 // Address: 0x00012390
 CActMan::~CActMan() {
-	g_textureSlots.ReleaseTexture(m_depthBufferKey0_MAYBE);
-	g_textureSlots.ReleaseTexture(m_depthBufferKey1_MAYBE);
+	g_textureSlots.ReleaseTexture(m_renderTargetKey0);
+	g_textureSlots.ReleaseTexture(m_renderTargetKey1);
 
 	if (m_lpActExecRoot) delete m_lpActExecRoot;
 	if (g_lpMusashi) delete g_lpMusashi;
@@ -363,10 +366,10 @@ void CActMan::ActionExec() {
 
 	g_collisionManager.reset();
 	NetSettleAsk();
-	g_lpTagManager.resetSomeList();
+	g_lpTagManager.ClearQueries();
 	g_talkRegistry.ClearTriggers();
-	g_pointRegistry.clearFieldsInSomeLinkedList();
-	this->m_bRunSomeExtraDrawListCode = FALSE;
+	g_pointRegistry.ClearQueries();
+	this->m_bDrawDemoShadows = FALSE;
 
 	// Phase 0
 	if (this->m_bCoveredPause) this->m_lpActExecRoot->recursiveExec0CoveredPause();
@@ -374,23 +377,23 @@ void CActMan::ActionExec() {
 	else if (this->m_bFreezeCam) this->m_lpActExecRoot->recursiveExec0FreezeCam();
 	else if (this->m_bUncoveredPause) this->m_lpActExecRoot->recursiveExec0UncoveredPause();
 	else {
-		g_PortalManager.calledDuringExec0Default();
-		g_TeleporterManager.calledDuringExec0Default();
-		g_PlaneRegionManager.calledDuringExec0Default();
-		g_BoxRegionManager.calledDuringExec0Default();
-		g_DeathWarpManager.calledDuringExec0Default();
-		g_routeSectionManager.calledDuringExec0Default();
-		g_ChallengeRegionManager.calledDuringExec0Default();
+		g_PortalManager.TestMembers();
+		g_TeleporterManager.TestMembers();
+		g_PlaneRegionManager.TestMembers();
+		g_BoxRegionManager.TestMembers();
+		g_DeathWarpManager.TestMembers();
+		g_routeSectionManager.TestMembers();
+		g_ChallengeRegionManager.TestMembers();
 		this->m_lpActExecRoot->recursiveExec0Default();
 	}
 
-	g_collisionManager.calledDuringExec();
+	g_collisionManager.RunAllQueries();
 	TickRateTraceHits();
-	g_lpTagManager.calledDuringExec();
-	g_talkRegistry.calledDuringExec();
-	g_pointRegistry.calledDuringExec();
-	g_ExitNameRegionManager.calledDuringExec();
-	g_RacePathManager.calledDuringExec();
+	g_lpTagManager.RunQueries();
+	g_talkRegistry.TestTriggers();
+	g_pointRegistry.RunQueries();
+	g_ExitNameRegionManager.TestMembers();
+	g_RacePathManager.UpdateMembers();
 	g_CameraRegionManager.calledDuringExec();
 
 	// Phase 1
@@ -431,10 +434,10 @@ static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned ph
 }
 
 static inline void sortDrawListInline(CActMan * lpMan) {
-	lpMan->SortListSub(0x00);
-	lpMan->SortListSub(0x08);
-	lpMan->SortListSub(0x10);
-	lpMan->SortListSub(0x18);
+	lpMan->SortListByByte(0x00);
+	lpMan->SortListByByte(0x08);
+	lpMan->SortListByByte(0x10);
+	lpMan->SortListByByte(0x18);
 }
 
 static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
@@ -442,24 +445,24 @@ static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned pha
 	if (lpMan->m_bDrawChildren) StoreMatrix(lpMan->m_mParentMatrix);
 }
 
-static inline void drawTree1ByMode(CActMan * lpMan, CActBase * lpAct) {
+static inline void drawLateTreeByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
-	     if (coveredFor(lpMan, lpAct)) lpAct->drawTreeCoveredPause1();
-	else if (lpMan->m_bEvent         ) lpAct->drawTreeEvent1();
-	else if (lpMan->m_bFreezeCam     ) lpAct->drawTreeFreezeCam1();
-	else if (lpMan->m_bUncoveredPause) lpAct->drawTreeUncoveredPause1();
-	else                               lpAct->drawTreeDefault1();
+	     if (coveredFor(lpMan, lpAct)) lpAct->drawLateTreeCoveredPause();
+	else if (lpMan->m_bEvent         ) lpAct->drawLateTreeEvent();
+	else if (lpMan->m_bFreezeCam     ) lpAct->drawLateTreeFreezeCam();
+	else if (lpMan->m_bUncoveredPause) lpAct->drawLateTreeUncoveredPause();
+	else                               lpAct->drawLateTreeDefault();
 }
 
-static inline void drawTree2ByMode(CActMan * lpMan, CActBase * lpAct) {
+static inline void drawEarlyTreeByMode(CActMan * lpMan, CActBase * lpAct) {
 	if (!lpAct) return;
 
-	     if (coveredFor(lpMan, lpAct)) lpAct->drawTreeCoveredPause2();
-	else if (lpMan->m_bEvent         ) lpAct->drawTreeEvent2();
-	else if (lpMan->m_bFreezeCam     ) lpAct->drawTreeFreezeCam2();
-	else if (lpMan->m_bUncoveredPause) lpAct->drawTreeUncoveredPause2();
-	else                               lpAct->drawTreeDefault2();
+	     if (coveredFor(lpMan, lpAct)) lpAct->drawEarlyTreeCoveredPause();
+	else if (lpMan->m_bEvent         ) lpAct->drawEarlyTreeEvent();
+	else if (lpMan->m_bFreezeCam     ) lpAct->drawEarlyTreeFreezeCam();
+	else if (lpMan->m_bUncoveredPause) lpAct->drawEarlyTreeUncoveredPause();
+	else                               lpAct->drawEarlyTreeDefault();
 }
 
 static inline void drawManyByMode(
@@ -497,10 +500,10 @@ void CActMan::Init() {
 
 // Address: 0x00012C80
 // Runs the 14 draw passes of drawFuncArgs over the draw list for the current camera. Passes with flag bits 0xC000 are
-// stencil passes (probably shadows), drawn unlit with arg1 and then arg2. They need m_bRunSomeExtraDrawListCode once
-// the demo initializer exists, m_bRunExtraDrawListCodeNoDemo_MAYBE before that. With bTranslated, each pass is drawn
-// again under the camera's m_vSomeTranslation.
-void CActMan::drawMany(eACTFLAG flagFilterAll, BOOL bTranslated) {
+// stencil passes (probably shadows), drawn unlit with arg1 and then arg2. They need m_bDrawDemoShadows once
+// the demo initializer exists, m_bDrawShadows before that. With bTranslated, each pass is drawn
+// again under the camera's m_vPortalOffset.
+void CActMan::drawAllPasses(eACTFLAG flagFilterAll, BOOL bTranslated) {
 	this->m_lpDrawSortRoot  = NULL;
 	this->m_lplpDrawSortPtr = &g_lpActMan->m_lpDrawSortRoot;
 
@@ -518,9 +521,9 @@ void CActMan::drawMany(eACTFLAG flagFilterAll, BOOL bTranslated) {
 
 		if (drawFuncArgs[i].flagFilterAny & 0xc000) {
 			// stencil pass
-			CActBase * lpDemoInit = g_lpActMan->m_lpActTbl[eACTID_DEMOINITIALIZER];
-			if (!((lpDemoInit == NULL && this->m_bRunExtraDrawListCodeNoDemo_MAYBE) ||
-			      (lpDemoInit != NULL && this->m_bRunSomeExtraDrawListCode))) continue;
+			CActBase * lpPlayDemo = g_lpActMan->m_lpActTbl[eACTID_PLAYDEMO];
+			if (!((lpPlayDemo == NULL && this->m_bDrawShadows) ||
+			      (lpPlayDemo != NULL && this->m_bDrawDemoShadows))) continue;
 			if (g_lighting != FALSE) {
 				g_lighting = FALSE;
 				g_pMGameGLInterface->setLighting(FALSE);
@@ -528,37 +531,37 @@ void CActMan::drawMany(eACTFLAG flagFilterAll, BOOL bTranslated) {
 			if (g_lightBasePtr == NULL) continue;
 
 			if (drawFuncArgs[i].flagFilterAny & 0x4000)
-				g_pMGameGLInterface->setDiffuseVertexData(g_lightBasePtr->diffuseVertexData1);
+				g_pMGameGLInterface->SetShadowColour(g_lightBasePtr->shadowColour1);
 			else
-				g_pMGameGLInterface->setDiffuseVertexData(g_lightBasePtr->diffuseVertexData2);
+				g_pMGameGLInterface->SetShadowColour(g_lightBasePtr->shadowColour2);
 			if (g_pMGameGLInterface->setReverseCull(TRUE) < 0) continue;
-			g_pMGameGLInterface->SetAlphaBlendState();
+			g_pMGameGLInterface->SetStencilIncrementState();
 
 			if (bTranslated) {
-				this->drawListSub(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
+				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_CAMERA, eACTFLAG_NONE);
 				PushMatrix();
-				SetTranslateTransformedCoord(this->m_pCurrentDraw->m_vSomeTranslation);
-				this->drawListSub(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
+				TranslateCoord(this->m_pCurrentDraw->m_vPortalOffset);
+				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_CAMERA, eACTFLAG_CAMERA);
 				PopMatrix();
 			} else {
-				this->drawListSub(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
+				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NONE, eACTFLAG_NONE);
 			}
 
 			if (g_pMGameGLInterface->SetStencilDecrementState() < 0) continue;
 
 			if (bTranslated) {
-				this->drawListSub(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
+				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_CAMERA, eACTFLAG_NONE);
 				PushMatrix();
-				SetTranslateTransformedCoord(this->m_pCurrentDraw->m_vSomeTranslation);
-				this->drawListSub(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
+				TranslateCoord(this->m_pCurrentDraw->m_vPortalOffset);
+				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_CAMERA, eACTFLAG_CAMERA);
 				PopMatrix();
 			} else {
-				this->drawListSub(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
+				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NONE, eACTFLAG_NONE);
 			}
 
@@ -572,8 +575,8 @@ void CActMan::drawMany(eACTFLAG flagFilterAll, BOOL bTranslated) {
 			}
 
 			if (drawFuncArgs[i].flagFilterAny & 0x4000) {
-				if (g_lightBasePtr->diffuseVertexData1 == g_lightBasePtr->diffuseVertexData2 &&
-				           g_lightBasePtr->specular1_MAYBE == g_lightBasePtr->specular2_MAYBE) {
+				if (g_lightBasePtr->shadowColour1 == g_lightBasePtr->shadowColour2 &&
+				           g_lightBasePtr->shadowSpecular1 == g_lightBasePtr->shadowSpecular2) {
 					RECT all;
 					all.left   = -1;
 					all.right  = -1;
@@ -601,12 +604,12 @@ void CActMan::drawMany(eACTFLAG flagFilterAll, BOOL bTranslated) {
 				drawManyByMode(this, drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, drawFuncArgs[i].arg2,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NONE, eACTFLAG_NONE);
 				PushMatrix();
-				SetTranslateTransformedCoord(this->m_pCurrentDraw->m_vSomeTranslation);
+				TranslateCoord(this->m_pCurrentDraw->m_vPortalOffset);
 				drawManyByMode(this, drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, drawFuncArgs[i].arg2,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, (eACTFLAG)0x200000, eACTFLAG_NONE);
 				PopMatrix();
 			} else {
-				this->drawListSub(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, drawFuncArgs[i].arg2,
+				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, drawFuncArgs[i].arg2,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NONE, eACTFLAG_NONE);
 			}
 		}
@@ -614,7 +617,7 @@ void CActMan::drawMany(eACTFLAG flagFilterAll, BOOL bTranslated) {
 }
 
 // Address: 0x000125E0
-void CActMan::drawListSub(
+void CActMan::drawOnePass(
 	eACTFLAG flagFilterAny1,
 	int      drawArg1,
 	int      drawArg2,
@@ -643,8 +646,8 @@ void CActMan::drawListSub(
 }
 
 // Address: 0x00012680
-void CActMan::drawTree1(CActBase * lpAct) {
-	drawTree1ByMode(this, lpAct);
+void CActMan::drawLateTree(CActBase * lpAct) {
+	drawLateTreeByMode(this, lpAct);
 }
 
 // Address: 0x000126D0
@@ -764,7 +767,7 @@ void CActMan::DeleteDrawList(CActBase * lpAct) {
 }
 
 // Address: 0x00012870
-void CActMan::InsertActionExecList(eACTID ActID, CActBase * lpAct) {
+void CActMan::RegisterAction(eACTID ActID, CActBase * lpAct) {
 	if (0 <= ActID && ActID < eACTID_CNT) {
 		HostGameEvent("action %x made", (unsigned)ActID);   // host/log.cpp
 		this->m_lpActTbl[ActID] = lpAct;
@@ -817,8 +820,8 @@ void CActMan::ClearScreen() {
 }
 
 // Address: 0x000129B0
-void CActMan::EnableSomeExtraDrawListCode() {
-	this->m_bRunSomeExtraDrawListCode = TRUE;
+void CActMan::EnableDemoShadows() {
+	this->m_bDrawDemoShadows = TRUE;
 }
 
 // Address: 0x000129C0
@@ -851,7 +854,7 @@ void CActMan::sortDrawList() {
 
 // Address: 0x00012A20
 // One pass of the radix sort behind sortDrawList, on one byte of m_dwZSort. Chains the bins from 255 down to 0.
-void CActMan::SortListSub(DWORD dwSortKeyBitOffset) {
+void CActMan::SortListByByte(DWORD dwSortKeyBitOffset) {
 	// Each empty bin's tail pointer starts at its root
 	for (int i = 0; i < 256; i++) {
 		this->m_lpDrawSortBinRoots[i]  = NULL;
@@ -904,10 +907,10 @@ CActRoot::~CActRoot() {
 // 1. eACTFLAG_DRAWFIRST cameras. If any drew children, the back buffer is restored and cleared.
 // 2. The other cameras with phase argument 0x13
 // 3. The same cameras with phase argument 0x14
-// 4. eACTFLAG_NODRAWPHASE2 cameras, sorted by m_dwZSort, without fog
+// 4. eACTFLAG_DRAWLAST cameras, sorted by m_dwZSort, without fog
 extern "C" void HostEndScene(void);   // host/device.cpp
 
-void CActMan::drawSub() {
+void CActMan::drawCameras() {
 	BOOL bDrewFirst = FALSE;
 	CDrawBase * lpCam;
 
@@ -917,22 +920,22 @@ void CActMan::drawSub() {
 		while (this->m_pCurrentDraw != NULL) {
 			if (this->m_pCurrentDraw->m_ActFlag & eACTFLAG_DRAWFIRST) {
 				this->m_CurrentDrawActID     = this->m_pCurrentDraw->m_ActID;
-				this->m_CurrentDrawSomeActID = this->m_pCurrentDraw->m_SomeActID;
+				this->m_CurrentDrawViewIndex = this->m_pCurrentDraw->m_ViewIndex;
 				IdentityMatrix();
 				setAlphaBlendOn();
 				this->m_bDrawChildren = FALSE;
 				drawOneInline(this, this->m_pCurrentDraw, 0x13);
 				if (this->m_bDrawChildren) {
 					bDrewFirst = TRUE;
-					if (g_pMGameGLInterface->return0() >= 0) {
-						this->drawMany((eACTFLAG)0x800000, FALSE);
+					if (g_pMGameGLInterface->BeginScene() >= 0) {
+						this->drawAllPasses((eACTFLAG)0x800000, FALSE);
 						setAlphaBlendOn();
-						drawTree2ByMode(this, this->m_pCurrentDraw->m_lpChild);
+						drawEarlyTreeByMode(this, this->m_pCurrentDraw->m_lpChild);
 						setAlphaBlendOn();
 						this->m_bDrawChildren = FALSE;
 						this->drawOne(this->m_pCurrentDraw, 0x14);
-						if (this->m_bDrawChildren) this->drawTree1(this->m_pCurrentDraw->m_lpChild);
-						g_pMGameGLInterface->ReturnZeroAlt();
+						if (this->m_bDrawChildren) this->drawLateTree(this->m_pCurrentDraw->m_lpChild);
+						g_pMGameGLInterface->EndScene();
 					}
 				}
 			}
@@ -955,22 +958,22 @@ void CActMan::drawSub() {
 	this->m_pCurrentDraw = this->m_lpCamRoot;
 	while (this->m_pCurrentDraw != NULL) {
 		this->m_CurrentDrawActID     = this->m_pCurrentDraw->m_ActID;
-		this->m_CurrentDrawSomeActID = this->m_pCurrentDraw->m_SomeActID;
+		this->m_CurrentDrawViewIndex = this->m_pCurrentDraw->m_ViewIndex;
 		IdentityMatrix();
-		if (!(this->m_pCurrentDraw->m_ActFlag & (eACTFLAG_DRAWFIRST | eACTFLAG_NODRAWPHASE2))) {
+		if (!(this->m_pCurrentDraw->m_ActFlag & (eACTFLAG_DRAWFIRST | eACTFLAG_DRAWLAST))) {
 			setAlphaBlendOn();
 			this->m_bDrawChildren = FALSE;
 			drawOneInline(this, this->m_pCurrentDraw, 0x13);
 			if (this->m_bDrawChildren &&
-			    g_pMGameGLInterface->return0() >= 0) {
+			    g_pMGameGLInterface->BeginScene() >= 0) {
 				eACTFLAG flags = this->m_pCurrentDraw->m_ActFlag;
-				if (!(flags & eACTFLAG_SKIPDRAWINGSOMETHING)) {
-					if (flags & 0x100000) this->drawMany(eACTFLAG_NONE, TRUE);
-					else                  this->drawMany(eACTFLAG_NONE, FALSE);
+				if (!(flags & eACTFLAG_NODRAWLIST)) {
+					if (flags & 0x100000) this->drawAllPasses(eACTFLAG_NONE, TRUE);
+					else                  this->drawAllPasses(eACTFLAG_NONE, FALSE);
 				}
 				setAlphaBlendOn();
-				drawTree2ByMode(this, this->m_pCurrentDraw->m_lpChild);
-				g_pMGameGLInterface->ReturnZeroAlt();
+				drawEarlyTreeByMode(this, this->m_pCurrentDraw->m_lpChild);
+				g_pMGameGLInterface->EndScene();
 			}
 		}
 		this->m_pCurrentDraw = (CDrawBase *)this->m_pCurrentDraw->m_lpDrawNext;
@@ -980,17 +983,17 @@ void CActMan::drawSub() {
 		g_pMGameGLInterface->setRenderTargetFromArray(-1);
 	}
 
-	if (g_pMGameGLInterface->return0() < 0) return;
+	if (g_pMGameGLInterface->BeginScene() < 0) return;
 
 	// Phase 3: the same cameras, second pass
 	this->m_pCurrentDraw = this->m_lpCamRoot;
 	while (this->m_pCurrentDraw != NULL) {
 		this->m_CurrentDrawActID     = this->m_pCurrentDraw->m_ActID;
-		this->m_CurrentDrawSomeActID = this->m_pCurrentDraw->m_SomeActID;
-		if (!(this->m_pCurrentDraw->m_ActFlag & (eACTFLAG_DRAWFIRST | eACTFLAG_NODRAWPHASE2))) {
+		this->m_CurrentDrawViewIndex = this->m_pCurrentDraw->m_ViewIndex;
+		if (!(this->m_pCurrentDraw->m_ActFlag & (eACTFLAG_DRAWFIRST | eACTFLAG_DRAWLAST))) {
 			this->m_bDrawChildren = FALSE;
 			drawOneInline(this, this->m_pCurrentDraw, 0x14);
-			if (this->m_bDrawChildren) drawTree1ByMode(this, this->m_pCurrentDraw->m_lpChild);
+			if (this->m_bDrawChildren) drawLateTreeByMode(this, this->m_pCurrentDraw->m_lpChild);
 		}
 		this->m_pCurrentDraw = (CDrawBase *)this->m_pCurrentDraw->m_lpDrawNext;
 	}
@@ -1002,7 +1005,7 @@ void CActMan::drawSub() {
 	UINT nSorted = 0;
 	while (this->m_pCurrentDraw != NULL) {
 		lpCam = this->m_pCurrentDraw;
-		if (lpCam->m_ActFlag & eACTFLAG_NODRAWPHASE2) {
+		if (lpCam->m_ActFlag & eACTFLAG_DRAWLAST) {
 			CActMan * lpMan = g_lpActMan;
 			lpCam->m_lpZSort         = NULL;
 			*lpMan->m_lplpDrawSortPtr = lpCam;
@@ -1027,18 +1030,18 @@ void CActMan::drawSub() {
 		this->m_pCurrentDraw = (CDrawBase *)g_lpActMan->m_lpDrawSortRoot;
 		while (this->m_pCurrentDraw != NULL) {
 			this->m_CurrentDrawActID     = this->m_pCurrentDraw->m_ActID;
-			this->m_CurrentDrawSomeActID = this->m_pCurrentDraw->m_SomeActID;
+			this->m_CurrentDrawViewIndex = this->m_pCurrentDraw->m_ViewIndex;
 			IdentityMatrix();
 			setAlphaBlendOn();
 			this->m_bDrawChildren = FALSE;
 			drawOneInline(this, this->m_pCurrentDraw, 0x13);
 			if (this->m_bDrawChildren) {
-				if (!(this->m_pCurrentDraw->m_ActFlag & eACTFLAG_SKIPDRAWINGSOMETHING))
-					this->drawMany(eACTFLAG_NONE, FALSE);
+				if (!(this->m_pCurrentDraw->m_ActFlag & eACTFLAG_NODRAWLIST))
+					this->drawAllPasses(eACTFLAG_NONE, FALSE);
 				setAlphaBlendOn();
 				this->m_bDrawChildren = FALSE;
 				this->drawOne(this->m_pCurrentDraw, 0x14);
-				if (this->m_bDrawChildren) this->drawTree1(this->m_pCurrentDraw->m_lpChild);
+				if (this->m_bDrawChildren) this->drawLateTree(this->m_pCurrentDraw->m_lpChild);
 			}
 			this->m_pCurrentDraw = (CDrawBase *)this->m_pCurrentDraw->m_lpZSort;
 		}
@@ -1051,9 +1054,9 @@ void CActMan::drawSub() {
 	// The plain draw list
 	if (this->m_lpDrawRoot != NULL) {
 		setAlphaBlendOn();
-		this->drawListSub((eACTFLAG)0x20000, 0, 0, eACTFLAG_NONE, 1, eACTFLAG_NONE, eACTFLAG_NONE);
+		this->drawOnePass((eACTFLAG)0x20000, 0, 0, eACTFLAG_NONE, 1, eACTFLAG_NONE, eACTFLAG_NONE);
 	}
-	g_pMGameGLInterface->ReturnZeroAlt();
+	g_pMGameGLInterface->EndScene();
 }
 
 // Address: 0x00013930
@@ -1090,7 +1093,7 @@ void CActMan::draw() {
 		SpeedText();
 		NetRaceHud();
 		MenuKeyHints();
-		this->drawSub();
+		this->drawCameras();
 		SkipPromptRing();
 	}
 
@@ -1106,20 +1109,20 @@ void NetGraffitiTick();              // Graffiti/NetGraffiti.cpp: their graffiti
 void SnowTick();                     // Stage/Snow.cpp
 
 // Address: 0x00013A80
-void CActMan::IdleSub() {
+void CActMan::RunFrame() {
 	TickRateBegin();
 	// Apply the state changes requested last frame. Each one zeroes the start button, or the same press would be seen
 	// again. Only on 60 Hz frames: the first tick registers the stage, objects and triggers for the new state before
 	// anything moves. Changed on another tick, players would have no ground until the next frame.
 	if (g_tick60) {
-		if (m_bCoveredPauseNextFrame)     { setStartButtonStatesToZero(); m_bCoveredPause   = TRUE;  }
-		if (m_bNoCoveredPauseNextFrame)   { setStartButtonStatesToZero(); m_bCoveredPause   = FALSE; }
-		if (m_bEventNextFrame)            { setStartButtonStatesToZero(); m_bEvent          = TRUE;  }
-		if (m_bNoEventNextFrame)          { setStartButtonStatesToZero(); m_bEvent          = FALSE; }
-		if (m_bFreezeCamNextFrame)        { setStartButtonStatesToZero(); m_bFreezeCam      = TRUE;  }
-		if (m_bNoFreezeCamNextFrame)      { setStartButtonStatesToZero(); m_bFreezeCam      = FALSE; }
-		if (m_bUncoveredPauseNextFrame)   { setStartButtonStatesToZero(); m_bUncoveredPause = TRUE;  }
-		if (m_bNoUncoveredPauseNextFrame) { setStartButtonStatesToZero(); m_bUncoveredPause = FALSE; }
+		if (m_bCoveredPauseNextFrame)     { DisarmButtons(); m_bCoveredPause   = TRUE;  }
+		if (m_bNoCoveredPauseNextFrame)   { DisarmButtons(); m_bCoveredPause   = FALSE; }
+		if (m_bEventNextFrame)            { DisarmButtons(); m_bEvent          = TRUE;  }
+		if (m_bNoEventNextFrame)          { DisarmButtons(); m_bEvent          = FALSE; }
+		if (m_bFreezeCamNextFrame)        { DisarmButtons(); m_bFreezeCam      = TRUE;  }
+		if (m_bNoFreezeCamNextFrame)      { DisarmButtons(); m_bFreezeCam      = FALSE; }
+		if (m_bUncoveredPauseNextFrame)   { DisarmButtons(); m_bUncoveredPause = TRUE;  }
+		if (m_bNoUncoveredPauseNextFrame) { DisarmButtons(); m_bUncoveredPause = FALSE; }
 		m_bCoveredPauseNextFrame     = FALSE;
 		m_bNoCoveredPauseNextFrame   = FALSE;
 		m_bEventNextFrame            = FALSE;
@@ -1160,16 +1163,16 @@ void CActMan::IdleSub() {
 			this->m_BgColor = this->m_BgColorFallback;
 		}
 
-		CLightingAction * lighting = (CLightingAction *)this->m_lpActTbl[eACTID_MISSIONMANAGERCHILD_0xE7];
+		CLightingAction * lighting = (CLightingAction *)this->m_lpActTbl[eACTID_LIGHTINGACTION];
 		if (lighting) {
 			lighting->setAmbientColour(this->m_AmbientColor);
 			lighting->setColour(this->m_Color);
 		}
 
-		g_graphicsCOMChild->setGammaRampChannel(GSF(G_CONTRAST_R), GSF(G_LUMINANCE_R), CHANNEL_R);
-		g_graphicsCOMChild->setGammaRampChannel(GSF(G_CONTRAST_G), GSF(G_LUMINANCE_G), CHANNEL_G);
-		g_graphicsCOMChild->setGammaRampChannel(GSF(G_CONTRAST_B), GSF(G_LUMINANCE_B), CHANNEL_B);
-		g_graphicsCOMChild->commitGammaRamp();
+		g_gammaRamp->setGammaRampChannel(GSF(G_CONTRAST_R), GSF(G_LUMINANCE_R), CHANNEL_R);
+		g_gammaRamp->setGammaRampChannel(GSF(G_CONTRAST_G), GSF(G_LUMINANCE_G), CHANNEL_G);
+		g_gammaRamp->setGammaRampChannel(GSF(G_CONTRAST_B), GSF(G_LUMINANCE_B), CHANNEL_B);
+		g_gammaRamp->commitGammaRamp();
 
 		g_pMGameGLInterface->setMipMapLODBias(0, GSF(MIPMAPLOD_BIAS));
 		g_pMGameGLInterface->setMipMapLODBias(1, GSF(MIPMAPLOD_BIAS));
@@ -1181,7 +1184,7 @@ void CActMan::IdleSub() {
 				g_texIndex = -1;
 				g_pMGameGLInterface->setRenderTargetFromArray(-1);
 			}
-			if (g_pMGameGLInterface->return0() >= 0) {
+			if (g_pMGameGLInterface->BeginScene() >= 0) {
 				if (g_textureOps[0] != 1) {
 					g_textureOps[0] = 1;
 					g_pMGameGLInterface->setTextureOps(0, 1);
@@ -1205,27 +1208,27 @@ void CActMan::IdleSub() {
 					g_textureOps[0] = 2;
 					g_pMGameGLInterface->setTextureOps(0, 2);
 				}
-				DrawDebugExtras_MAYBE();
-				g_pMGameGLInterface->ReturnZeroAlt();
+				DrawDebugExtras();
+				g_pMGameGLInterface->EndScene();
 			}
 		}
 		if (!this->m_bSkipDraw) g_pMGameGLInterface->swapDefault();
 	} else if (this->m_DrawMode == eDRAWMODE_WAITVBLANK) {
-		while (!this->m_bSkipDraw && getVblankCount() == this->m_dwFrameCount_MAYBE) {}
+		while (!this->m_bSkipDraw && getVblankCount() == this->m_dwVblankCount) {}
 		this->m_DrawMode = eDRAWMODE_YES;
 		if (!this->m_bSkipDraw) g_pMGameGLInterface->swapDefault();
 	}
 
 	if (g_tick60) {
-		this->m_dwAnimCount_MAYBE++;
-		this->m_dwAnimStep_MAYBE++;
+		this->m_dwFrameCount++;
+		this->m_dwAnimFrame++;
 	}
 }
 
 // Address: 0x00013F80
-int CActMan::Idle() {
+int CActMan::RunMainLoop() {
 	if (this->m_InitState >= 0) while (true) {
-		if (!this->m_bFatal) this->IdleSub();
+		if (!this->m_bFatal) this->RunFrame();
 		else {
 			readInput();
 			Sleep(0x10);

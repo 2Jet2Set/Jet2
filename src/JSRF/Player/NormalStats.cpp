@@ -1,4 +1,4 @@
-// The stats that differ between characters, as in their .bin. The rest are defaultStats_MAYBE's, but for
+// The stats that differ between characters, as in their .bin. The rest are g_defaultStats's, but for
 // the speed while invincible.
 #include "CPlayer.hpp"
 
@@ -41,13 +41,13 @@ PlayerStats * NormalStats(UINT character, PlayerStats * file, BOOL mapped) {
 	static PlayerStats stats[24], localMappedStats;
 	if (character >= 24) return file;
 	PlayerStats * s = mapped ? &localMappedStats : &stats[character];
-	float voiceSeconds = file->voiceSeconds_MAYBE;
-	*s = defaultStats_MAYBE;
+	float voiceSeconds = file->voiceSeconds;
+	*s = g_defaultStats;
 	s->maxStamina = STATS[character].stamina;
-	s->voiceSeconds_MAYBE = voiceSeconds;
+	s->voiceSeconds = voiceSeconds;
 	s->maxCans = STATS[character].cans;
 	s->sprayDelay = STATS[character].sprayDelay;
-	memcpy(&s->damageMisc, STATS[character].damage, sizeof STATS[character].damage);
+	memcpy(&s->damageSlam, STATS[character].damage, sizeof STATS[character].damage);
 	s->move[0].skateAccel = STATS[character].accel;
 	s->move[0].uphillSpeedLoss = STATS[character].uphillLoss;
 	s->move[0].turnSpread = STATS[character].turnSpread;

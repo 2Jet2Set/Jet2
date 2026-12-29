@@ -85,7 +85,7 @@ void HostGameEvent(const char * format, ...);   // host/log.cpp
 extern "C" void HostScreen(const char * format, ...);   // host/script.cpp: what a test waits on
 void HostLog(const char * format, ...);          // host/log.cpp
 
-extern ePLAYERCHARID someCharIdArray[24];
+extern ePLAYERCHARID g_portraitCharIds[24];
 extern char ** charNames[5];
 
 // Each song plays once before the bag is reshuffled. The last bag combines all gameplay pools.
@@ -103,13 +103,14 @@ static int s_shuffleRequest = -1;   // the setMusic number it was drawn for
 static MusicShuffleBag s_chapterShuffleBags[11];
 static MusicShuffleBag s_allMusicShuffleBag;
 // Bags of the game's songs for draws mixed with custom music, in the same order (PickCustomSong)
-static MusicShuffleBag s_customChapterBags[11];
+static MusicShuffleBag s_customChapterBags[12];
 static MusicShuffleBag s_customAllBag;
 static MusicShuffleBag s_customGarageBag;
 static const int CUSTOM_SONG = 0x100;     // the music number of custom song 0
 static const int CUSTOM_LIMIT = 400;      // the most custom songs a bag holds
 static const int NO_SONG = -2;            // drawn when custom music is Only and has no songs
 static int s_silentRequest = -1;          // the setMusic number that drew NO_SONG, retried if the setting changes
+static const int SEWERS = 0x1A;           // Tokyo Underground's only song, asked for by its own number
 static const int WORLD_RADIO = 0x70;      // the request for the online world's music
 static BOOL s_picked;                     // the current request is a song picked in the garage (setMusicPicked)
 static double s_quietSince = -1.0;        // when the online world's music was found to have ended
@@ -159,7 +160,7 @@ static int Shuffling(int request) {
 // The songs a request draws from: only custom songs, every song, or the request's own. A drawn song keeps playing
 // when the next request would draw from the same songs.
 static int DrawPool(int id) {
-	BOOL stage = id >= 100 && id < CUSTOM_SONG, pool = id >= 0x50 && id < 100 && id != GARAGE_RADIO && id != WORLD_RADIO;
+	BOOL stage = (id >= 100 && id < CUSTOM_SONG) || (id == SEWERS && HostCustomMusicMode() != 0), pool = id >= 0x50 && id < 100 && id != GARAGE_RADIO && id != WORLD_RADIO;
 	if (HostCustomMusicMode() == 2 && ((stage && id < 108) || (pool && id < 0x53) || id == GARAGE_RADIO)) return -3;
 	if (MusicShuffleMode() == 2 && (stage || pool)) return -4;
 	return id;
@@ -251,7 +252,7 @@ static const int * AllMusicSongs(int * counted) {
 // Address: 0x00115FC0
 // Work area sizes follow CRI's formula for 44.1 kHz stereo: 16 streams for the music, 4 for the others
 CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
-	memset(&this->reserved_MAYBE, 0, sizeof(CTrtADXStreamManagerXbox) - sizeof(CActBase));
+	memset(&this->unused_0x44, 0, sizeof(CTrtADXStreamManagerXbox) - sizeof(CActBase));
 	this->handles[0] = ADXT_Create(2, this->workAreas[0] = (char *)operator new(ADXT_CALC_WORK(2, ADXT_PLY_STM, 16, 44100)), ADXT_CALC_WORK(2, ADXT_PLY_STM, 16, 44100));
 	for (int i = 1; i < 4; i++) {
 		this->handles[i] = ADXT_Create(2, this->workAreas[i] = (char *)operator new(ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100)), ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100));
@@ -262,7 +263,7 @@ CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase * lpParent, eACTID A
 	ADXT_SetAutoRcvr(this->handles[3], 2);
 	this->currentSongId = -1;
 	this->effectId = -1;
-	this->sameSongAllowed_MAYBE = 1;
+	this->sameSongAllowed = 1;
 	this->errorCode = 0;
 }
 
@@ -307,26 +308,26 @@ int CTrtADXStreamManagerXbox::getAdxIndex(AdxType type, int id) {
 }
 
 // Address: 0x00116170
-// Updates altSongFlag_MAYBE for the song number about to start
+// Updates altSongFlag for the song number about to start
 void CTrtADXStreamManagerXbox::UpdateSongFlag(int number) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		int song = mgr->currentSongId;
 		if (song != -1 && song != 0 && song != 0x14 && song != 0x15 && (song < 0x1E || (song >= 0x3C && song < CUSTOM_SONG))
 			&& number >= 0x1E && number < 0x3C) {
-			mgr->altSongFlag_MAYBE ^= 1;
+			mgr->altSongFlag ^= 1;
 		}
 		if (number == 0x1A) {
-			mgr->altSongFlag_MAYBE ^= 1;
+			mgr->altSongFlag ^= 1;
 		}
 		if (song == 0x43 && number >= 0x1E && number < 0x3C) {
-			mgr->altSongFlag_MAYBE = 1;
+			mgr->altSongFlag = 1;
 		}
 		if (number >= 0x14 && number <= 0x15) {
-			mgr->altSongFlag_MAYBE = 0;
+			mgr->altSongFlag = 0;
 		}
 		if (number == 0) {
-			mgr->altSongFlag_MAYBE = 0;
+			mgr->altSongFlag = 0;
 		}
 	}
 }
@@ -352,7 +353,7 @@ inline void CTrtADXStreamManagerXbox::SetPause(AdxType type, BOOL val) {
 	case ADXTYPE_VOICELINE2:
 		ADXT_Pause(this->handles[1], val);
 		break;
-	case ADXTYPE_UNKNOWN:
+	case ADXTYPE_VOICELINE3:
 		ADXT_Pause(this->handles[2], val);
 		break;
 	default:
@@ -367,7 +368,7 @@ inline void CTrtADXStreamManagerXbox::SetWaitPlayStart(AdxType type, BOOL val) {
 	case ADXTYPE_VOICELINE2:
 		ADXT_SetWaitPlayStart(this->handles[1], val);
 		break;
-	case ADXTYPE_UNKNOWN:
+	case ADXTYPE_VOICELINE3:
 		ADXT_SetWaitPlayStart(this->handles[2], val);
 		break;
 	default:
@@ -513,8 +514,8 @@ char * CTrtADXStreamManagerXbox::getVoiceLinePath(int mappingIndex) {
 
 // Address: 0x001165C0
 int ShutdownAdx() {
-	AdxxbShutdownThread();
-	FinishAdxDevices();
+	ADXT_Finish();
+	ADXXB_ShutdownDvdFs();
 	return 0;
 }
 
@@ -527,13 +528,13 @@ inline void startStreamFade(CTrtADXStreamManagerXbox * mgr, int slot, float targ
 
 // Address: 0x001165D0
 // Forgets the current song and stops both music streams, with a fade to silence if seconds isn't 0
-void FadeOutMusic(UINT seconds) {
+void FadeOutMusic(UINT frames) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		mgr->currentSongId = -1;
 		mgr->musicState = 0;
 		s_silentRequest = -1;   // the music was stopped, so a later settings change must not start any
-		if ((float)seconds > 0.0f) {
+		if ((float)frames > 0.0f) {
 			startStreamFade(mgr, 0, 0.0f);
 			mgr->fadeEnd = 1;
 			startStreamFade(mgr, 1, 0.0f);
@@ -554,7 +555,7 @@ void pauseMusicVoiceStreams(BOOL paused) {
 }
 
 // Address: 0x001166B0
-void PauseThirdADXTrack(Sint32 paused) {
+void PauseVoiceLine(Sint32 paused) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		ADXT_Pause(mgr->handles[2], paused);
@@ -608,7 +609,7 @@ UINT GetMusicState() {
 }
 
 // Address: 0x00116810
-void StopThirdADXTrack() {
+void StopVoiceLine() {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		mgr->voiceLine1State = 0;
@@ -617,7 +618,7 @@ void StopThirdADXTrack() {
 }
 
 // Address: 0x00116840
-void stopAdx1() {
+void StopJingle() {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		mgr->jingleState = 0;
@@ -745,7 +746,7 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 		}
 		break;
 	case ADXTYPE_VOICELINE1:
-	case ADXTYPE_UNKNOWN:
+	case ADXTYPE_VOICELINE3:
 		index = 0;
 		if (id != 1) {
 			do {
@@ -812,7 +813,7 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 	if (s_silentRequest >= 0 && this->otherMusicStarting == 0 && (HostCustomMusicMode() != 2 || HostCustomMusicCount() > 0)) {
 		int id = s_silentRequest;
 		s_silentRequest = -1;
-		this->sameSongAllowed_MAYBE = 1;
+		this->sameSongAllowed = 1;
 		setMusic(id, 0);
 		return;
 	}
@@ -820,14 +821,14 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 	// Next song (HostMusicSkip) ends the current song early, but not the title's, a jingle or a scene's
 	int skip = HostMusicSkip();
 	BOOL drawn = this->currentSongId >= 0 && this->currentSongId == s_shuffleSong && s_shuffleRequest >= 0;
-	if (this->otherMusicStarting == 0 && ((stat == 5 && (drawn || this->currentSongId >= CUSTOM_SONG)) || (skip && (drawn || (this->currentSongId >= 0x1E && s_songRequest >= 0))))) {
+	if (this->otherMusicStarting == 0 && ((stat == 5 && (drawn || this->currentSongId >= CUSTOM_SONG)) || (skip && (drawn || ((this->currentSongId >= 0x1E || this->currentSongId == SEWERS) && s_songRequest >= 0))))) {
 		// When a drawn song ends, draw the next for the same request. Next song does that at once. With the shuffle off
 		// it draws one song, and the request's own song follows. A picked custom song plays again.
 		int request = drawn ? s_shuffleRequest : s_songRequest;
 		MusicSays(skip ? "Next song: song %d ends, %.1f s since it began" : "song %d has ended, %.1f s since it began", this->currentSongId, HostGameSeconds() - s_songBegan);
 		this->musicState = 0;
 		this->currentSongId = -1;
-		this->sameSongAllowed_MAYBE = 1;
+		this->sameSongAllowed = 1;
 		s_nextAsked = skip;
 		setMusic(request, 0);
 		s_nextAsked = FALSE;
@@ -908,12 +909,12 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 	HostScreen("music song=%d custom=%d started=%d", this->currentSongId, this->currentSongId >= CUSTOM_SONG, s_songsStarted);   // for tests
 	this->StepMusicFades();
 	this->SetVolumes();
-	if (this->musicDucked_MAYBE != 0 && this->jingleState == 0) {
+	if (this->musicDucked != 0 && this->jingleState == 0) {
 		this->fadeEnd = 0;
 		this->fadeTarget[0] = 1.0f;
 		this->fadeStep[0] = (1.0f / 30.0f);
 		this->streamFading[0] = 1;
-		this->musicDucked_MAYBE = 0;
+		this->musicDucked = 0;
 	}
 	for (int i = 0; i < 4; i++) {
 		Sint32 err = ADXT_GetErrCode(this->handles[i]);
@@ -933,16 +934,16 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 HRESULT StartADX() {
 	LPDIRECTSOUND b;
 	ISoundDirectSound * a;
-	HRESULT hr = g_soundCOM_MAYBE->QueryInterface(&g_iidSoundDirectSound, (void * *)&a);
+	HRESULT hr = g_soundSystem->QueryInterface(&g_iidSoundDirectSound, (void * *)&a);
 	if (hr >= 0) {
 		hr = a->QueryDirectSound(&g_directSound8, (void * *)&b);
 		if (hr >= 0) {
 			hr = IDirectSound_SetCooperativeLevel(b, NULL, 2);
 			if (hr >= 0) {
-				initAdxDevices(NULL);
+				ADXXB_SetupDvdFs(NULL);
 				ADXXB_SetupSound(b);
-				ADXM_SetupThrd_MAYBE(0);
-				AdxxbSetupThrd();
+				ADXM_SetupThrd(0);
+				ADXT_Init();
 				if (b != NULL) {
 					IDirectSound_Release(b);
 					b = NULL;
@@ -959,7 +960,7 @@ HRESULT StartADX() {
 
 // Address: 0x00117350
 // Starts music number id: 10 to 19 are jingles, 0x50 to 0x5F pick a random song, 100 and up are stages
-// (altSongFlag_MAYBE picks the song). mode above 1 starts it on the other stream and leaves the playing one.
+// (altSongFlag picks the song). mode above 1 starts it on the other stream and leaves the playing one.
 void setMusic(int id, UINT mode) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
@@ -983,15 +984,15 @@ void setMusic(int id, UINT mode) {
 			}
 		}
 		if (id < 100 || id >= CUSTOM_SONG) {
-			mgr->sameSongAllowed_MAYBE = 0;
+			mgr->sameSongAllowed = 0;
 		}
-		if (mgr->sameSongAllowed_MAYBE == 0 && id == mgr->currentSongId) {
+		if (mgr->sameSongAllowed == 0 && id == mgr->currentSongId) {
 			// the radio had drawn it: now it is this request's, which goes on when it ends
 			if (id == s_shuffleSong) s_shuffleRequest = s_songRequest = id;
 			return;
 		}
 		// In shuffle, a request that would draw from the same songs (DrawPool) keeps the current drawn song
-		if (Shuffling(id) && mgr->sameSongAllowed_MAYBE == 0 && s_shuffleRequest >= 0 && DrawPool(id) == DrawPool(s_shuffleRequest) &&
+		if (Shuffling(id) && mgr->sameSongAllowed == 0 && s_shuffleRequest >= 0 && DrawPool(id) == DrawPool(s_shuffleRequest) &&
 		    mgr->currentSongId >= 0 && mgr->currentSongId == s_shuffleSong) {
 			s_shuffleRequest = s_songRequest = id;
 			return;
@@ -1012,9 +1013,14 @@ void setMusic(int id, UINT mode) {
 				song = PickAllMusicSong();
 			}
 			shuffled = TRUE;
-			mgr->sameSongAllowed_MAYBE = 0;
+			mgr->sameSongAllowed = 0;
 		} else if (id >= CUSTOM_SONG) {
 			// a picked custom song loops like any picked song
+		} else if (id == SEWERS && custom != 0) {
+			int count = 1;
+			const int * songs = MusicShuffleMode() == 2 ? AllMusicSongs(&count) : &SEWERS;
+			song = PickCustomSong(count == 1 ? &s_customChapterBags[11] : &s_customAllBag, songs, count);
+			shuffled = TRUE;
 		} else if (id == GARAGE_RADIO) {
 			// the garage's own music: the radio songs 0x1E to 0x3B and the custom ones
 			int radio[30];
@@ -1041,7 +1047,7 @@ void setMusic(int id, UINT mode) {
 			} else if (MusicShuffleMode() == 1 && stage >= 0 && stage < 8) {
 				song = PickStagePoolSong(stage);
 				shuffled = TRUE;
-			} else if (mgr->altSongFlag_MAYBE != 0) {
+			} else if (mgr->altSongFlag != 0) {
 				song = g_stageSongs[stage].alternative;
 			} else {
 				song = g_stageSongs[stage].normal;
@@ -1049,11 +1055,11 @@ void setMusic(int id, UINT mode) {
 			if (song < 0 && song != NO_SONG) {
 				song = g_stageSongs[id - 100].normal;
 			}
-			if (mgr->sameSongAllowed_MAYBE == 0 && song == mgr->currentSongId) {
+			if (mgr->sameSongAllowed == 0 && song == mgr->currentSongId) {
 				return;
 			}
-			mgr->stageSong_MAYBE = 1;
-			mgr->sameSongAllowed_MAYBE = 0;
+			mgr->stageSongPicked = 1;
+			mgr->sameSongAllowed = 0;
 		} else if (id >= 0x50) {
 			int choice = id - 0x50;
 			if (custom != 0 && choice >= 0 && choice < 3) {
@@ -1089,7 +1095,7 @@ void setMusic(int id, UINT mode) {
 		}
 		if (song == NO_SONG) {
 			// No custom song to play. Stay silent, UpdateStreamStates retries if the setting changes. A mission that
-			// waits for its music (WaitForMusic) goes on.
+			// waits for its music (WaitRaceResultsMusic) goes on.
 			s_shuffleSong = s_shuffleRequest = -1;
 			mgr->otherMusicStarting = 0;
 			FadeOutMusic(0);
@@ -1175,7 +1181,7 @@ void StartJingle(int id, UINT frames) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		if (id == 0xB) {
-			mgr->altSongFlag_MAYBE = 0;
+			mgr->altSongFlag = 0;
 		}
 		mgr->jingleState = 1;
 		mgr->streamState[1] = 1;
@@ -1190,13 +1196,19 @@ void StartJingle(int id, UINT frames) {
 			ADXT_StartFname(mgr->handles[1], musicMapping[index].path);
 		}
 		do {
-			mgr->musicDucked_MAYBE = 1;
+			mgr->musicDucked = 1;
 			mgr->fadeEnd = 0;
 			mgr->fadeTarget[0] = 0.0f;
 			mgr->fadeStep[0] = 1.0f / (float)frames;
 			mgr->streamFading[0] = 1;
 		} while (mgr == NULL);
 	}
+}
+
+BOOL VoiceLinePlaying() {
+	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
+	int state = mgr != NULL ? ADXT_GetStat(mgr->handles[2]) : 0;
+	return state == 3 || state == 4;   // playing, or its last bit
 }
 
 // Address: 0x00117140
@@ -1250,14 +1262,14 @@ void PlayStreamEffect(int id) {
 
 // Address: 0x00117280
 // Plays voice line id on one of the two voice line streams
-void RestartVoiceStream(BOOL slot, int id) {
+void PrepareVoiceStream(BOOL slot, int id) {
 	// Address: 0x001D7770
-	static const AdxType restartStreamTypes[2] = { (AdxType)4, (AdxType)5 };
+	static const AdxType prepareStreamTypes[2] = { (AdxType)4, (AdxType)5 };
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
-		mgr->Stop(restartStreamTypes[slot]);
-		mgr->SetPause(restartStreamTypes[slot], TRUE);
-		mgr->Play(restartStreamTypes[slot], id);
+		mgr->Stop(prepareStreamTypes[slot]);
+		mgr->SetPause(prepareStreamTypes[slot], TRUE);
+		mgr->Play(prepareStreamTypes[slot], id);
 		if (slot == 0) {
 			mgr->voiceLine2State = 1;
 		} else {
@@ -2007,10 +2019,10 @@ const FileMapping soundEffectMapping[17] = {
 
 // Address: 0x002588E0
 // Unused
-DWORD g_adxSpareWords_MAYBE[4] = { 0 };
+DWORD g_unusedAdxWords[4] = { 0 };
 
 // Address: 0x002588F0
 char g_voiceLinePathBuf[260] = { 0 };
 
 // Address: 0x002589F4
-ISoundSystem * g_soundCOM_MAYBE = 0;
+ISoundSystem * g_soundSystem = 0;

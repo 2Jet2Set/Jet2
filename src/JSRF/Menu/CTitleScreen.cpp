@@ -16,8 +16,8 @@
 #include "../Hud/ScreenVertex.hpp"
 
 extern BOOL g_fogEnable;
-extern UINT g_activeController_MAYBE;
-int getSomeUnknownAllocated_0x6Field();
+extern UINT g_activeController;
+int IsFadeOver();
 void setMusic(int id, UINT mode);
 void setGarageMusic(int id);   // Sound/CTrtADXStreamManagerXbox.cpp
 void OpenTitleSettingsShortcut();
@@ -90,9 +90,9 @@ CTitleScreen::CTitleScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 	this->state = 0;
 	this->frameCount = 0;
 	this->stateFrames = 0;
-	this->pressSeen_MAYBE = 0;
+	this->pressSeen = 0;
 	this->menuCursor = 0;
-	this->fadeAmount_MAYBE = 0;
+	this->unused_0x58 = 0;
 	this->animFrame = 0;
 	this->lastDirection = 0;
 	this->directionFrames = 0;
@@ -119,14 +119,14 @@ void CTitleScreen::Exec0Default() {
 	if (NetLobbyWaiting() && (this->state == 2 || this->state == 3 || this->state == 5 || this->state == 6)) {
 		this->state = 4;
 		this->stateFrames = 0;
-		this->pressSeen_MAYBE = 1;
+		this->pressSeen = 1;
 		this->animFrame = (float)(*this->animation)->frames - 1.0f;
 	}
 	// JSRF_START=menu or load (host/start.cpp) starts a test at the menu
 	if (this->state < 4 && HostTitleSkipPress()) {
 		this->state = 4;
 		this->stateFrames = 0;
-		this->pressSeen_MAYBE = 1;
+		this->pressSeen = 1;
 		this->fadeStep = 1.0f / 60.0f;
 		this->titleSprites->sprites[2]->alphaOverride = 0;
 		this->animFrame = (float)(*this->animation)->frames - 1.0f;
@@ -192,12 +192,12 @@ void CTitleScreen::WaitForPress() {
 		if (this->stateFrames++ >= 180) {
 			this->stateFrames = 0;
 			this->state = 3;
-			this->pressSeen_MAYBE = 0;
+			this->pressSeen = 0;
 		}
 	} else {
 		this->stateFrames = 0;
 		this->state = 3;
-		this->pressSeen_MAYBE = 1;
+		this->pressSeen = 1;
 	}
 }
 
@@ -209,13 +209,13 @@ void CTitleScreen::PulsePressStart() {
 			this->state = 5;
 			this->UpdateControllerConnections();
 			this->stateFrames = 0;
-			this->pressSeen_MAYBE = 1;
+			this->pressSeen = 1;
 			this->animFrame = (float)(*this->animation)->frames - 1.0f;
 		}
 	} else {
 		this->state = 4;
 		this->stateFrames = 0;
-		this->pressSeen_MAYBE = 1;
+		this->pressSeen = 1;
 		playSound(eSFXFILE_SYS, 0, NULL);
 	}
 	this->titleSprites->sprites[2]->alphaOverride = this->fadeStep + this->titleSprites->sprites[2]->alphaOverride;
@@ -275,7 +275,7 @@ void CTitleScreen::RunTitleMenu() {
 	}
 	for (UINT i = 0; i < 4 && QuitOffered(); i++) {
 		if (g_inputs[i].pressedButtonMask & 2) {
-			g_activeController_MAYBE = i;
+			g_activeController = i;
 			AskQuit(this, &s_quitClosed, &s_quitChoice);
 			s_quitAsked = TRUE;
 			return;
@@ -283,7 +283,7 @@ void CTitleScreen::RunTitleMenu() {
 	}
 	for (UINT i = 0; i < 4; i++) {
 		if (g_inputs[i].pressedButtonMask & (0x40 | 0x200)) {
-			g_activeController_MAYBE = i;
+			g_activeController = i;
 			PauseSettingsShow();
 			this->stateFrames = 0;
 			this->lastDirection = 0;
@@ -336,7 +336,7 @@ void CTitleScreen::RunTitleMenu() {
 			(g_inputs[2].pressedButtonMask & confirmMask) || (g_inputs[3].pressedButtonMask & confirmMask)) {
 			for (UINT i = 0; i < 4; i++) {
 				if (g_inputs[i].pressedButtonMask & confirmMask) {
-					g_activeController_MAYBE = i;
+					g_activeController = i;
 					break;
 				}
 			}
@@ -439,8 +439,8 @@ void CTitleScreen::PulseUntilPress() {
 
 // Address: 0x0007D850
 void CTitleScreen::DeleteDemoWhenReady() {
-	if (getSomeUnknownAllocated_0x6Field()) {
-		CActBase * demo = g_lpActMan->GetAction(eACTID_DEMOINITIALIZER);
+	if (IsFadeOver()) {
+		CActBase * demo = g_lpActMan->GetAction(eACTID_PLAYDEMO);
 		if (demo != NULL) {
 			demo->SetDelete(demo);
 			demo->SetDeleteChild(demo->m_lpChild);
@@ -516,7 +516,7 @@ void CTitleScreen::DrawMenuItems() {
 	// Entries are 25.6 by 4 title units, 10.667 pixels per unit from the picture's centre.
 	if (NetLobbyAvailable()) {
 		D3DCOLOR colour = this->menuCursor == 3 ? 0xFFFFA000 : 0xFF646464;
-		Progress * third = this->titleSprites->sprites[6];
+		CModel * third = this->titleSprites->sprites[6];
 		int sheet = -1;
 		for (UINT i = 0; i < third->matrixCount && sheet < 0; i++)
 			if (third->meshes[i].partCount) sheet = third->GetPartTexture(third->meshes[i].parts[0].partTextureIndex);
@@ -537,11 +537,11 @@ void CTitleScreen::DrawMenuItems() {
 				g_texIndexPerStage[1] = -1;
 				g_pMGameGLInterface->setTextureByIndex(1, -1);
 			}
-			g_quadBatch->SetScale(1.51f, 0);
+			g_quadBatch->SetDepth(1.51f, 0);
 			HostOnlineSheet(1);
 			g_quadBatch->DrawQuad(panel, 0);
 			HostOnlineSheet(0);
-			g_quadBatch->SetScale(5.0f, 0);
+			g_quadBatch->SetDepth(5.0f, 0);
 		}
 		if (sheet < 0) {
 			static char entry[] = "ONLINE";

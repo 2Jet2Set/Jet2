@@ -95,13 +95,12 @@ static void PreviewStats(int chosen, int profile) {
 	shownStatus = status;
 	shownPrice = price;
 	const char * skaters = profiles[profile].skaters;
-	const char * name = charNames[g_Language.Get()][chosen];
 	switch (status) {
-	case STAT_EQUIPPED: snprintf(description, sizeof description, "Give %s, %s stats (Equipped, Select to continue)", name, skaters); break;
-	case STAT_OWNED: snprintf(description, sizeof description, "Give %s, %s stats (Owned, Select to equip)", name, skaters); break;
-	case STAT_TOO_EXPENSIVE: snprintf(description, sizeof description, "Give %s, %s stats (Need $$%d)", name, skaters, price); break;
-	case STAT_DEFAULT: snprintf(description, sizeof description, "Give %s, %s stats (Default, free)", name, skaters); break;
-	default: snprintf(description, sizeof description, "Give %s, %s stats (%s$$%d)", name, skaters, HostNetStatShop() ? "Buy " : "", price); break;
+	case STAT_EQUIPPED: snprintf(description, sizeof description, "%s stats (Equipped, Select to continue)", skaters); break;
+	case STAT_OWNED: snprintf(description, sizeof description, "%s stats (Owned, Select to equip)", skaters); break;
+	case STAT_TOO_EXPENSIVE: snprintf(description, sizeof description, "%s stats (Need $$%d)", skaters, price); break;
+	case STAT_DEFAULT: snprintf(description, sizeof description, "%s stats (Default, free)", skaters); break;
+	default: snprintf(description, sizeof description, "%s stats (%s$$%d)", skaters, HostNetStatShop() ? "Buy " : "", price); break;
 	}
 }
 
@@ -120,20 +119,20 @@ CCharacterSelectOverlay::CCharacterSelectOverlay(CActBase * lpParent, eACTID Act
 	nextStatRequest = 0;
 	localShop = HostNetState() == 0 && getenv("JSRF_STAT_SHOP");
 	this->state = 0;
-	this->timer_MAYBE = 0;
+	this->unused_0x48 = 0;
 	g_lpActMan->SetGlobal((eGLOBAL)0x1AF, 0);
-	this->position.x = g_defaultPosition_MAYBE.x;
-	this->position.y = g_defaultPosition_MAYBE.y;
-	this->position.z = g_defaultPosition_MAYBE.z;
+	this->position.x = g_spriteOrigin.x;
+	this->position.y = g_spriteOrigin.y;
+	this->position.z = g_spriteOrigin.z;
 	UINT charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);
 	extern BOOL NetCharacterMine(int character);
 	extern int NetCharacterStart(void);
 	if (charId < 24 && !NetCharacterMine((int)charId)) charId = (UINT)NetCharacterStart();   // online: the gang's starting character
-	this->character = charId < 24 ? someCharIdMapping[charId] : (ePLAYERCHARID)0x29;
+	this->portrait = charId < 24 ? g_charPortraitIds[charId] : (ePLAYERCHARID)0x29;
 	this->InitCells();
 	this->cursor = 0;
 	for (int i = 0; i < 24; i++) {
-		if (this->cells[i].id == this->character) {
+		if (this->cells[i].id == this->portrait) {
 			if (this->cells[i].unlocked != 0) {
 				this->cursor = i;
 				goto found;
@@ -146,7 +145,7 @@ CCharacterSelectOverlay::CCharacterSelectOverlay(CActBase * lpParent, eACTID Act
 		this->cursor++;
 	}
 found:
-	g_lpActMan->SetGlobal(eGLOBAL_SOMECHARID, this->cursor);
+	g_lpActMan->SetGlobal(eGLOBAL_SELECTEDCHARID, this->cursor);
 	for (int i = 0; i < 10; i++) {
 		this->repeat[i].count = 0;
 		this->repeat[i].delay = 15;
@@ -154,20 +153,20 @@ found:
 	this->repeat[4].count = -1;
 	this->repeat[5].count = -1;
 	for (int i = 0; i < 24; i++) {
-		this->portraits[i] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0xD6 + i);
+		this->portraits[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0xD6 + i);
 		if (this->portraits[i] != NULL) {
 			this->portraits[i]->flags &= ~1;
 			this->portraits[i]->flags |= 1;
 		}
 	}
 	for (int i = 0; i < 7; i++) {
-		this->stats[i] = (Progress *)FileGet(eFILETYPE_MAP, 0, 1, 0x18 + i);
+		this->stats[i] = (CModel *)FileGet(eFILETYPE_MAP, 0, 1, 0x18 + i);
 		if (this->stats[i] != NULL) {
 			this->stats[i]->flags &= ~1;
 			this->stats[i]->flags |= 1;
 		}
 	}
-	this->frame = (Progress *)FileGet(eFILETYPE_MAP, 0, 1, 0x17);
+	this->frame = (CModel *)FileGet(eFILETYPE_MAP, 0, 1, 0x17);
 	if (this->frame != NULL) {
 		this->frame->flags &= ~1;
 		this->frame->flags |= 1;
@@ -194,7 +193,7 @@ void CCharacterSelectOverlay::Exec0Default() {
 	case 0:
 		this->state = 2;
 	case 1:
-		if (getSomeUnknownAllocated_0x6Field()) {
+		if (IsFadeOver()) {
 			this->state = 2;
 		}
 		break;
@@ -202,13 +201,13 @@ void CCharacterSelectOverlay::Exec0Default() {
 		this->state = 3;
 		break;
 	case 3:
-		if (g_inputs[g_activeController_MAYBE].connected == 0) {
-			showReconnectNMessage(g_activeController_MAYBE);
+		if (g_inputs[g_activeController].connected == 0) {
+			showReconnectNMessage(g_activeController);
 			this->state = 5;
 		} else {
 			extern BOOL NetCharacterMine(int character);
 			if (browsing >= 0) {
-				int chosen = someCharIdArray[this->cells[this->cursor].id];
+				int chosen = g_portraitCharIds[this->cells[this->cursor].id];
 				if (!localShop && !HostNetStatShop()) browsing = pendingEquip = -1;
 				else {
 					if (!localShop) PreviewStats(chosen, browsing);
@@ -219,8 +218,8 @@ void CCharacterSelectOverlay::Exec0Default() {
 					}
 				}
 			}
-			else HostScreen("character cursor=%d mine=%d", this->cursor, (int)NetCharacterMine(someCharIdArray[this->cells[this->cursor].id]));
-			this->State3();
+			else HostScreen("character cursor=%d mine=%d", this->cursor, (int)NetCharacterMine(g_portraitCharIds[this->cells[this->cursor].id]));
+			this->ReadInput();
 		}
 		break;
 	case 5:
@@ -229,7 +228,7 @@ void CCharacterSelectOverlay::Exec0Default() {
 		}
 		break;
 	case 6:
-		if (getSomeUnknownAllocated_0x6Field()) {
+		if (IsFadeOver()) {
 			g_lpActMan->SetGlobal((eGLOBAL)0x1AF, 2);
 			this->state = 7;
 		}
@@ -247,30 +246,30 @@ void CCharacterSelectOverlay::Exec0Default() {
 // or back (with global 0x1B0 set) fades out. The d-pad and the left stick move the cursor with
 // an auto-repeat: repeat[n].count counts the frames held and repeat[n].delay the frames to the
 // next step, which shrinks from 15 to 10 by one every step.
-void CCharacterSelectOverlay::State3() {
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 4) {
+void CCharacterSelectOverlay::ReadInput() {
+	if (g_activeControllerInput.pressedButtonMask & 4) {
 		this->ConfirmCharacter();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 1) {
+	if (g_activeControllerInput.pressedButtonMask & 1) {
 		this->ConfirmCharacter();
 		return;
 	}
-	if (browsing >= 0 && (g_activeControllerInput_MAYBE.pressedButtonMask & 10)) {
+	if (browsing >= 0 && (g_activeControllerInput.pressedButtonMask & 10)) {
 		browsing = pendingEquip = -1;
 		return;
 	}
 	if (g_lpActMan->GetGlobal((eGLOBAL)0x1B0) == 1) {
-		if (g_activeControllerInput_MAYBE.pressedButtonMask & 8) {
+		if (g_activeControllerInput.pressedButtonMask & 8) {
 			this->CancelSelect();
 			return;
 		}
-		if (g_activeControllerInput_MAYBE.pressedButtonMask & 2) {
+		if (g_activeControllerInput.pressedButtonMask & 2) {
 			this->CancelSelect();
 			return;
 		}
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x1000) {
+	if (g_activeControllerInput.heldButtonMask & 0x1000) {
 		this->repeat[0].count++;
 		if (this->repeat[0].count > this->repeat[0].delay) {
 			int delay = this->repeat[0].delay - 1;
@@ -284,7 +283,7 @@ void CCharacterSelectOverlay::State3() {
 		this->repeat[0].count = 0;
 		this->repeat[0].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickY <= -0.5f) {
+	if (g_activeControllerInput.lStickY <= -0.5f) {
 		if (this->repeat[4].count == -1) {
 			this->repeat[4].count = 0;
 		} else {
@@ -302,7 +301,7 @@ void CCharacterSelectOverlay::State3() {
 		this->repeat[4].count = -1;
 		this->repeat[4].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x2000) {
+	if (g_activeControllerInput.heldButtonMask & 0x2000) {
 		this->repeat[1].count++;
 		if (this->repeat[1].count > this->repeat[1].delay) {
 			int delay = this->repeat[1].delay - 1;
@@ -316,7 +315,7 @@ void CCharacterSelectOverlay::State3() {
 		this->repeat[1].count = 0;
 		this->repeat[1].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickY >= 0.5f) {
+	if (g_activeControllerInput.lStickY >= 0.5f) {
 		if (this->repeat[5].count == -1) {
 			this->repeat[5].count = 0;
 		} else {
@@ -334,10 +333,10 @@ void CCharacterSelectOverlay::State3() {
 		this->repeat[5].count = -1;
 		this->repeat[5].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x4000) {
 		this->MoveCursorPrev();
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x4000) {
+	if (g_activeControllerInput.heldButtonMask & 0x4000) {
 		this->repeat[3].count++;
 		if (this->repeat[3].count > this->repeat[3].delay) {
 			this->MoveCursorPrev();
@@ -351,7 +350,7 @@ void CCharacterSelectOverlay::State3() {
 		this->repeat[3].count = 0;
 		this->repeat[3].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickX <= -0.5f) {
+	if (g_activeControllerInput.lStickX <= -0.5f) {
 		if (this->repeat[7].count == -1) {
 			this->repeat[7].count = 0;
 			this->MoveCursorPrev();
@@ -370,10 +369,10 @@ void CCharacterSelectOverlay::State3() {
 		this->repeat[7].count = -1;
 		this->repeat[7].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x8000) {
 		this->MoveCursorNext();
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x8000) {
+	if (g_activeControllerInput.heldButtonMask & 0x8000) {
 		this->repeat[2].count++;
 		if (this->repeat[2].count > this->repeat[2].delay) {
 			this->MoveCursorNext();
@@ -387,7 +386,7 @@ void CCharacterSelectOverlay::State3() {
 		this->repeat[2].count = 0;
 		this->repeat[2].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickX >= 0.5f) {
+	if (g_activeControllerInput.lStickX >= 0.5f) {
 		if (this->repeat[6].count == -1) {
 			this->repeat[6].count = 0;
 			this->MoveCursorNext();
@@ -426,8 +425,8 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 	if (this->state == 3 || (this->state > 4 && this->state <= 6)) {
 		g_pMGameGLInterface->SetDepthBias(-25.0f);
 		PushIdentityMatrix();
-		SetTranslateTransformedCoord(&this->position.x);
-		LightSettings light = *g_lightStack.ptrIntoArray1;
+		TranslateCoord(&this->position.x);
+		LightSettings light = *g_lightStack.currentPart;
 		light.lightDirection1.x = 0.0f;
 		light.lightDirection1.y = 0.0f;
 		light.lightDirection1.z = 1.0f;
@@ -440,14 +439,14 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 		if (this->frame != NULL) {
 			this->frame->Draw(NULL, 0.0f);
 		}
-		int chosen = someCharIdArray[this->cells[this->cursor].id];
+		int chosen = g_portraitCharIds[this->cells[this->cursor].id];
 		int barId = this->cells[this->cursor].id;
 		for (int side = -1; side <= 1; side++) {
 			int id;
 			char * label;
 			if (browsing >= 0) {
 				int profile = (browsing + side + profileCount) % profileCount;
-				id = someCharIdMapping[HostStatSource(profile)];
+				id = g_charPortraitIds[HostStatSource(profile)];
 				label = profiles[profile].name;
 				if (!side) barId = id;
 			} else {
@@ -457,17 +456,17 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 					while (!this->cells[slot].unlocked);
 				}
 				id = this->cells[slot].id;
-				label = charNames[g_Language.Get()][someCharIdArray[id]];
+				label = charNames[g_Language.Get()][g_portraitCharIds[id]];
 			}
-			Progress * icon = this->portraits[id];
+			CModel * icon = this->portraits[id];
 			if (icon) {
 				PushMatrix();
-				TranslateTransformed(icon->meshes->nodeMatrix.m);
-				SetTranslateTransformed(32.0f + side * 19.0f, -39.0f, -2.0f);
+				TranslateNegativeCoord(icon->meshes->nodeMatrix.m);
+				Translate(32.0f + side * 19.0f, -39.0f, -2.0f);
 				if (side) {
-					SetTranslateTransformedCoord(icon->meshes->nodeMatrix.m);
+					TranslateCoord(icon->meshes->nodeMatrix.m);
 					Scale(0.6f, 0.6f, 1.0f);
-					TranslateTransformed(icon->meshes->nodeMatrix.m);
+					TranslateNegativeCoord(icon->meshes->nodeMatrix.m);
 				}
 				icon->SetPartColour(0xFF323232);
 				icon->Draw(NULL, 0.0f);
@@ -481,9 +480,9 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 		for (int i = 0; i < 7; i++) {
 			if (this->stats[i] != NULL) {
 				PushMatrix();
-				SetTranslateTransformedCoord(this->stats[i]->meshes->nodeMatrix.m);
+				TranslateCoord(this->stats[i]->meshes->nodeMatrix.m);
 				ScaleX(this->values[barId * 7 + i]);
-				TranslateTransformed(this->stats[i]->meshes->nodeMatrix.m);
+				TranslateNegativeCoord(this->stats[i]->meshes->nodeMatrix.m);
 				this->stats[i]->Draw(NULL, 0.0f);
 				PopMatrix();
 			}
@@ -508,7 +507,7 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 void CCharacterSelectOverlay::InitCells() {
 	memcpy(this->cells, g_charSelectCells, sizeof(this->cells));
 	for (int i = 0; i < 24; i++) {
-		if (g_SaveData.IsCharacterUnlocked(someCharIdArray[this->cells[i].id])) {
+		if (g_SaveData.IsCharacterUnlocked(g_portraitCharIds[this->cells[i].id])) {
 			this->cells[i].unlocked = 1;
 		}
 	}
@@ -519,7 +518,7 @@ void CCharacterSelectOverlay::InitCells() {
 // Confirm: keeps the character under the cursor in global 0xD and closes (state 7).
 BOOL NetCharacterTake(int character);
 void CCharacterSelectOverlay::ConfirmCharacter() {
-	int chosen = someCharIdArray[this->cells[this->cursor].id];
+	int chosen = g_portraitCharIds[this->cells[this->cursor].id];
 	if (!NetCharacterTake(chosen)) return;
 	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {
 		if (HostNetStatShop()) {
@@ -566,7 +565,7 @@ void CCharacterSelectOverlay::CancelSelect() {
 void CCharacterSelectOverlay::MoveCursorPrev() {
 	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {
 		if (browsing >= 0) {
-			PreviewStats(someCharIdArray[this->cells[this->cursor].id], (browsing + profileCount - 1) % profileCount);
+			PreviewStats(g_portraitCharIds[this->cells[this->cursor].id], (browsing + profileCount - 1) % profileCount);
 			return;
 		}
 		this->cursor--;
@@ -579,7 +578,7 @@ void CCharacterSelectOverlay::MoveCursorPrev() {
 				this->cursor = 23;
 			}
 		}
-		g_lpActMan->SetGlobal(eGLOBAL_SOMECHARID, this->cursor);
+		g_lpActMan->SetGlobal(eGLOBAL_SELECTEDCHARID, this->cursor);
 	}
 }
 
@@ -589,7 +588,7 @@ void CCharacterSelectOverlay::MoveCursorPrev() {
 void CCharacterSelectOverlay::MoveCursorNext() {
 	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {
 		if (browsing >= 0) {
-			PreviewStats(someCharIdArray[this->cells[this->cursor].id], (browsing + 1) % profileCount);
+			PreviewStats(g_portraitCharIds[this->cells[this->cursor].id], (browsing + 1) % profileCount);
 			return;
 		}
 		this->cursor++;
@@ -602,7 +601,7 @@ void CCharacterSelectOverlay::MoveCursorNext() {
 				this->cursor = 0;
 			}
 		}
-		g_lpActMan->SetGlobal(eGLOBAL_SOMECHARID, this->cursor);
+		g_lpActMan->SetGlobal(eGLOBAL_SELECTEDCHARID, this->cursor);
 	}
 }
 

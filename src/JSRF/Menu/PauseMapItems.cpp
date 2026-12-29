@@ -7,7 +7,7 @@
 // Deletes the map when object 0x1167 is gone. Pulses the fade between 0 and 1.5 and advances the path. While object
 // 0x1167 is in state 3 the right stick tilts the map (x clamps, y wraps).
 void CPauseMap::Exec0CoveredPause() {
-	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_UNKNOWN_0x1167);
+	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (owner == NULL) {
 		if (this != NULL) {
 			this->SetDelete(this);
@@ -26,7 +26,7 @@ void CPauseMap::Exec0CoveredPause() {
 		this->fadeStep = 1.0f;
 	}
 	if (owner->state == 3) {
-		float y = g_activeControllerInput_MAYBE.rStickY1;
+		float y = g_activeControllerInput.rStickY1;
 		if (FAbs(y) >= 0.5f) {
 			this->tiltX += y * 0.01f;
 			if (this->tiltX > 1.0f) {
@@ -36,7 +36,7 @@ void CPauseMap::Exec0CoveredPause() {
 				this->tiltX = -1.0f;
 			}
 		}
-		float x = g_activeControllerInput_MAYBE.rStickX2;
+		float x = g_activeControllerInput.rStickX2;
 		if (FAbs(x) >= 0.5f) {
 			this->tiltY += x * 0.01f;
 			if (this->tiltY > 1.0f) {
@@ -61,7 +61,7 @@ static inline MapObject & MapItem(PauseOptions * settings, UINT i) {
 void CPauseMap::DrawMapItems() {
 	float zero[3] = { 0.0f, 0.0f, 0.0f };
 	float position[3];
-	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_UNKNOWN_0x1167);
+	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	PauseOptions * settings;
 	if (owner != NULL && (settings = owner->pauseOptions) != NULL) {
 		D3DVECTOR projected;
@@ -71,15 +71,15 @@ void CPauseMap::DrawMapItems() {
 			position[0] = MapItem(settings, i).position.x * 0.01f;
 			position[1] = MapItem(settings, i).position.y * 0.01f;
 			position[2] = MapItem(settings, i).position.z * 0.01f;
-			SetTranslateTransformedCoord(position);
+			TranslateCoord(position);
 			switch (MapItem(settings, i).type) {
 			case 0xC: case 0xD: case 0xE: case 0xF: case 0x10: case 0x11: case 0x12: case 0x13:
 			case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x19: case 0x1A: case 0x1B:
 			case 0x1C: case 0x1D: case 0x1E: case 0x1F: case 0x20: case 0x21: case 0x22:
 				TransformVertex(&projected.x, zero);
-				g_pMGameGLInterface->projectHomogeneous(screen, &projected);
+				g_pMGameGLInterface->ProjectToScreen(screen, &projected);
 				PushIdentityMatrix();
-				SetTranslateTransformedCoord(&this->offset.x);
+				TranslateCoord(&this->offset.x);
 				TranslateX(screen[0] * 0.1f);
 				TranslateY(screen[1] * -0.1f);
 				TranslateZ(1.0f);
@@ -93,9 +93,9 @@ void CPauseMap::DrawMapItems() {
 				break;
 			case 1: case 2:
 				TransformVertex(&projected.x, zero);
-				g_pMGameGLInterface->projectHomogeneous(screen, &projected);
+				g_pMGameGLInterface->ProjectToScreen(screen, &projected);
 				PushIdentityMatrix();
-				SetTranslateTransformedCoord(&this->offset.x);
+				TranslateCoord(&this->offset.x);
 				TranslateX(screen[0] * 0.1f);
 				TranslateY(screen[1] * -0.1f);
 				g_pMGameGLInterface->SetDepthBias(-25.0f);
@@ -151,7 +151,7 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 	g_pMGameGLInterface->setViewport(&viewport);
 	g_pMGameGLInterface->SetProjection(0x3555, 1.0f, 4000.0f);
 	g_lpActMan->DrawChildren();
-	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_UNKNOWN_0x1167);
+	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (owner == NULL) {
 		return;
 	}
@@ -161,7 +161,7 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 	case 0x13: {
 		PushIdentityMatrix();
 		LookAt(&this->target.x, zero, 0);
-		SetTranslateTransformedCoord(&this->position.x);
+		TranslateCoord(&this->position.x);
 		RotateCoord(this->angles, 0);
 		if (StageIndex(owner->stageId) != 2 && StageIndex(owner->stageId) != 7) {
 			float tiltX = this->tiltX * 90.0f;
@@ -171,9 +171,9 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		}
 		PushMatrix();
 		if (this->map != NULL) {
-			SetTranslateTransformedCoord(this->map->meshes[1].nodeMatrix.m);
+			TranslateCoord(this->map->meshes[1].nodeMatrix.m);
 		}
-		LightSettings light = *g_lightStack.ptrIntoArray1;
+		LightSettings light = *g_lightStack.currentPart;
 		light.lightDirection1.x = 0.0f;
 		light.lightDirection1.y = 0.0f;
 		light.lightDirection1.z = 1.0f;
@@ -189,13 +189,13 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		this->DrawSoulMarkers();
 		this->DrawPath();
 		this->DrawBallMarker();
-		this->DrawTargetMarker();
+		this->DrawFlagMarker();
 		for (int i = 0; i < owner->mapObjectCnt; i++) {
 			PushMatrix();
 			position[0] = owner->mapObjects[i].position.x * 0.01f;
 			position[1] = owner->mapObjects[i].position.y * 0.01f;
 			position[2] = owner->mapObjects[i].position.z * 0.01f;
-			SetTranslateTransformedCoord(position);
+			TranslateCoord(position);
 			Scale(this->scale, this->scale, this->scale);
 			switch (owner->mapObjects[i].type) {
 			case 1: case 4: case 5: case 7: case 10: case 11: case 12: case 13: case 14:
@@ -214,10 +214,10 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 					position[0] = owner->players[i].position.x * 0.01f;
 				position[1] = owner->players[i].position.y * 0.01f;
 				position[2] = owner->players[i].position.z * 0.01f;
-				SetTranslateTransformedCoord(position);
+				TranslateCoord(position);
 				Scale(this->scale, this->scale, this->scale);
 				if (this->sprites[7] != NULL) this->sprites[7]->Draw(NULL, 0.0f);
-				if (owner->pauseOptions->showPauseIntro == 7 && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[6] != NULL) {
+				if (owner->pauseOptions->missionKind == 7 && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[6] != NULL) {
 					this->sprites[6]->Draw(NULL, 0.0f);
 				}
 				PopMatrix();
@@ -231,7 +231,7 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 			position[0] = at.x * 0.01f;
 			position[1] = at.y * 0.01f;
 			position[2] = at.z * 0.01f;
-			SetTranslateTransformedCoord(position);
+			TranslateCoord(position);
 			NetGhostMapName(i);
 			Scale(this->scale, this->scale, this->scale);
 			if (this->sprites[7] != NULL) this->sprites[7]->Draw(NULL, 0.0f);
@@ -243,11 +243,11 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 					position[0] = owner->players[i].position.x * 0.01f;
 				position[1] = owner->players[i].position.y * 0.01f;
 				position[2] = owner->players[i].position.z * 0.01f;
-				SetTranslateTransformedCoord(position);
+				TranslateCoord(position);
 				RotateY(owner->players[i].angle + 0x8000);
 				Scale(this->scale, this->scale, this->scale);
 				if (this->sprites[9] != NULL) this->sprites[9]->Draw(NULL, 0.0f);
-				if (owner->pauseOptions->showPauseIntro == 7 && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[6] != NULL) {
+				if (owner->pauseOptions->missionKind == 7 && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[6] != NULL) {
 					this->sprites[6]->Draw(NULL, 0.0f);
 				}
 				PopMatrix();

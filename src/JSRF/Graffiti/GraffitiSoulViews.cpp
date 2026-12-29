@@ -15,15 +15,15 @@ void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float fra
 // Address: 0x00042B00
 CGraffitiSoulSpawnView::CGraffitiSoulSpawnView(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, GraffitiSoul * soul) :
 	CDrawBase(lpParent, ActID, ActFlag) {
-	this->position_MAYBE.x   = soul->position_MAYBE.x;
-	this->position_MAYBE.y   = soul->position_MAYBE.y;
-	this->position_MAYBE.z   = soul->position_MAYBE.z;
-	this->cameraPos1_MAYBE.x = soul->appearCameraPos1_MAYBE.x;
-	this->cameraPos1_MAYBE.y = soul->appearCameraPos1_MAYBE.y;
-	this->cameraPos1_MAYBE.z = soul->appearCameraPos1_MAYBE.z;
-	this->cameraPos2_MAYBE.x = soul->appearCameraPos2_MAYBE.x;
-	this->cameraPos2_MAYBE.y = soul->appearCameraPos2_MAYBE.y;
-	this->cameraPos2_MAYBE.z = soul->appearCameraPos2_MAYBE.z;
+	this->position.x   = soul->position.x;
+	this->position.y   = soul->position.y;
+	this->position.z   = soul->position.z;
+	this->cameraPos1.x = soul->appearCameraPos1.x;
+	this->cameraPos1.y = soul->appearCameraPos1.y;
+	this->cameraPos1.z = soul->appearCameraPos1.z;
+	this->cameraPos2.x = soul->appearCameraPos2.x;
+	this->cameraPos2.y = soul->appearCameraPos2.y;
+	this->cameraPos2.z = soul->appearCameraPos2.z;
 
 	this->fieldOfView = 0x471C;
 	this->rollStart = 0x9BE;
@@ -53,7 +53,7 @@ CGraffitiSoulSpawnView::~CGraffitiSoulSpawnView() {
 // Address: 0x00042880
 void CGraffitiSoulSpawnView::Exec0FreezeCam() {
 	TICK_EVERY(this);
-	this->copySomeVectors();
+	this->SaveLastCamera();
 }
 
 // Address: 0x00042890
@@ -64,18 +64,18 @@ void CGraffitiSoulSpawnView::PlaceCamera() {
 	float s = 1.0f - t * t;
 
 	D3DVECTOR pos;
-	pos.x = (this->cameraPos2_MAYBE.x - this->cameraPos1_MAYBE.x) * s + this->cameraPos1_MAYBE.x;
-	pos.y = (this->cameraPos2_MAYBE.y - this->cameraPos1_MAYBE.y) * s + this->cameraPos1_MAYBE.y;
-	pos.z = (this->cameraPos2_MAYBE.z - this->cameraPos1_MAYBE.z) * s + this->cameraPos1_MAYBE.z;
+	pos.x = (this->cameraPos2.x - this->cameraPos1.x) * s + this->cameraPos1.x;
+	pos.y = (this->cameraPos2.y - this->cameraPos1.y) * s + this->cameraPos1.y;
+	pos.z = (this->cameraPos2.z - this->cameraPos1.z) * s + this->cameraPos1.z;
 
 	int roll = (int)(AngleDiff(this->rollStart, this->rollEnd) * s) + this->rollStart;
 
 	this->cameraPosition[0] = pos.x;
 	this->cameraPosition[1] = pos.y;
 	this->cameraPosition[2] = pos.z;
-	this->cameraTarget[0] = this->position_MAYBE.x;
-	this->cameraTarget[1] = this->position_MAYBE.y;
-	this->cameraTarget[2] = this->position_MAYBE.z;
+	this->cameraTarget[0] = this->position.x;
+	this->cameraTarget[1] = this->position.y;
+	this->cameraTarget[2] = this->position.z;
 	this->cameraFov    = this->fieldOfView;
 	this->cameraRoll    = roll;
 }
@@ -122,9 +122,9 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 		playSound(eSFXFILE_P_CMN, 0x17, NULL);
 		this->soundPlayed = TRUE;
 	}
-	this->copySomeVectors();
+	this->SaveLastCamera();
 
-	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN);
+	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN);
 	if (state == NULL) {
 		return;
 	}
@@ -137,10 +137,10 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	CameraBlock out;
 
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord(&player->position.x);
-	RotateX(player->someAngleYZ);
-	RotateZ(player->someAngleXY);
-	RotateY(player->someAngleXZ + 0x8000);
+	TranslateCoord(&player->position.x);
+	RotateX(player->drawAngleX);
+	RotateZ(player->drawAngleZ);
+	RotateY(player->drawAngleY + 0x8000);
 
 	void * file = this->m_lpvMiscFile;
 	in.position.x  = 0.0f;

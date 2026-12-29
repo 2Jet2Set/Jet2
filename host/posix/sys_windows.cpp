@@ -406,7 +406,8 @@ void Start() {
 	// Windows 11 slows processes in the background, and sound and frames fall behind
 	PROCESS_POWER_THROTTLING_STATE throttling = { PROCESS_POWER_THROTTLING_CURRENT_VERSION,
 		PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, 0 };
-	SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &throttling, sizeof throttling);
+	if (auto set = (decltype(&SetProcessInformation))(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetProcessInformation"))   // Windows 8
+		set(GetCurrentProcess(), ProcessPowerThrottling, &throttling, sizeof throttling);
 	timeBeginPeriod(1);
 	// if SDL loads this later from a game thread, it can deadlock on the loader lock
 	LoadLibraryW(L"xinput1_4.dll");

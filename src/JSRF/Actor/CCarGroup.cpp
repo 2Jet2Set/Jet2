@@ -142,7 +142,7 @@ void CCarGroup::SpawnGroupCars(int replaceCars) {
 			int slot = this->FindFreeCar();
 			if (slot != -1) {
 				int actId = g_lpActMan->GetFreeActionID(eACTID_CARGROUP_MIN, eACTID_CARGROUP_MAX);
-				this->AddCar(0, this->group.carIds[n], this->group.carSpeeds[n], 1.0f);
+				this->AddCar(0, this->group.carIds[n], this->group.carStartDistances[n], 1.0f);
 				this->cars[slot] = (eACTID)actId;
 				this->carCount++;
 			}
@@ -160,8 +160,8 @@ CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroup
 			this->tracks[i] = NULL;
 			this->pointCopies[i] = NULL;
 			this->curves[i] = NULL;
-			this->extraCurves_MAYBE[i] = NULL;
-			this->extraBuffers_MAYBE[i] = NULL;
+			this->extraCurves[i] = NULL;
+			this->extraBuffers[i] = NULL;
 		}
 		for (int i = 0; i < 10; i++) {
 			this->cars[i] = (eACTID)0;
@@ -197,7 +197,7 @@ CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroup
 }
 
 // Address: 0x000B46D0
-void CCarGroup::PointOnTrackAt_MAYBE(int lane, float distance, D3DVECTOR * out) {
+void CCarGroup::PointOnTrackAt(int lane, float distance, D3DVECTOR * out) {
 	this->PointOnTrack(lane, distance, out);
 }
 
@@ -384,11 +384,11 @@ CCarGroup::~CCarGroup() {
 		action->ForgetAction(this->m_ActID);
 	}
 	for (int i = 0; i < 2; i++) {
-		if (this->extraCurves_MAYBE[i] != NULL) {
-			this->extraCurves_MAYBE[i]->Release();
+		if (this->extraCurves[i] != NULL) {
+			this->extraCurves[i]->Release();
 		}
-		if (this->extraBuffers_MAYBE[i] != NULL) {
-			operator delete(this->extraBuffers_MAYBE[i]);
+		if (this->extraBuffers[i] != NULL) {
+			operator delete(this->extraBuffers[i]);
 		}
 		if (this->curves[i] != NULL) {
 			this->curves[i]->Release();

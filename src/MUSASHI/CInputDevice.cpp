@@ -14,7 +14,7 @@ static inline bool SameIID(const IID * a, const IID * b);
 CInputDevice::~CInputDevice() {
  if (this->native != NULL) this->native->vtbl->Unacquire(this->native);
  RemoveObject(NULL);
- this->interfaceList_MAYBE.clear();
+ this->unused_0x3B4.clear();
  if (this->tracker != NULL) { this->tracker->Release(); this->tracker = NULL; }
  if (this->native != NULL) { this->native->vtbl->Release(this->native); this->native = NULL; }
  if (this->native != NULL) { this->native->vtbl->Release(this->native); this->native = NULL; }
@@ -51,7 +51,7 @@ ULONG __stdcall CInputDevice::Release() {
 
 // Address: 0x00161C90
 // Buffer size of a device type, in units of its data format: 5 for a mouse, 6 for others
-HRESULT __stdcall CInputDevice::GetBufferSize(DWORD devType, DWORD * out) {
+HRESULT __stdcall CInputDevice::GetCooperativeFlags(DWORD devType, DWORD * out) {
 	switch ((BYTE)devType) {
 	case 0x12:
 		*out = 5;
@@ -354,9 +354,9 @@ HRESULT __stdcall CInputDevice::CreatePeriodicEffect(const IID * guid, DWORD dur
 
 // Address: 0x00162390
 // Creates a periodic effect of one of two types, by a flag
-HRESULT __stdcall CInputDevice::CreateSawtoothEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, BOOL downward_MAYBE, DWORD period, IUnknown * * out) {
+HRESULT __stdcall CInputDevice::CreateSawtoothEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, BOOL downward, DWORD period, IUnknown * * out) {
 	IID guid;
-	if (downward_MAYBE) {
+	if (downward) {
 		guid = GUID_SawtoothDown;
 	} else {
 		guid = GUID_SawtoothUp;
@@ -648,17 +648,17 @@ HRESULT __stdcall CInputDevice::GetDataFormat(DIDataFormat * format) {
 }
 
 // Address: 0x001629C0
-HRESULT __stdcall CInputDevice::SetRepeatThreshold(DWORD threshold) {
+HRESULT __stdcall CInputDevice::SetDoublePressTime(DWORD doublePressTime) {
 	if (this->tracker != NULL) {
-		return this->tracker->SetRepeatThreshold(threshold);
+		return this->tracker->SetDoublePressTime(doublePressTime);
 	}
 	return CO_E_NOTINITIALIZED;
 }
 
 // Address: 0x001629E0
-HRESULT __stdcall CInputDevice::GetRepeatThreshold(DWORD * out) {
+HRESULT __stdcall CInputDevice::GetDoublePressTime(DWORD * out) {
 	if (this->tracker != NULL) {
-		return this->tracker->GetRepeatThreshold(out);
+		return this->tracker->GetDoublePressTime(out);
 	}
 	return CO_E_NOTINITIALIZED;
 }
@@ -684,7 +684,7 @@ HRESULT __stdcall CInputDevice::PassStateToObjects() {
      mapped = *(DWORD *)(entry + mapping);
      value = *(DWORD *)(values + offset);
     }
-    object->vtbl->SetValues((IUnknown *)object, value, mapped);
+    object->vtbl->SetState((IUnknown *)object, value, mapped);
    }
   }
  }
@@ -938,7 +938,7 @@ HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectI
   this->stateMapping = g_joystickStateMapping;
   hr = device->vtbl->SetDataFormat(device, &this->info.format);
   if (hr >= 0) {
-   hr = GetBufferSize(this->info.caps.dwDevType, &this->cooperativeFlags);
+   hr = GetCooperativeFlags(this->info.caps.dwDevType, &this->cooperativeFlags);
    if (hr >= 0) {
     hr = device->vtbl->SetCooperativeLevel(device, this->window, this->cooperativeFlags);
     if (hr >= 0) {

@@ -1,6 +1,7 @@
 #include <string.h>
 #include "MissionObjectManager.hpp"
-#include "../Effect/CEffectList.hpp"
+#include "../Files/Files.hpp" // eENEMY
+#include "../Actor/CPeopleList.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
@@ -11,18 +12,18 @@ void CMissionObjectManager::Exec0Default() {
 	// animates (MissionPlayerState::tagFrame, half a frame per frame).
 	if (!g_frame) {
 		if (g_missionPlayer != NULL) {
-			addModOrClamp(g_missionPlayer->tagMotion, &g_missionPlayer->tagFrame, 0.5f * g_step, 0);
+			AdvanceMotionFrame(g_missionPlayer->tagMotion, &g_missionPlayer->tagFrame, 0.5f * g_step, 0);
 		}
 		return;
 	}
-	if (g_playerSnapshot != NULL) {
-		g_playerSnapshot->CopyPlayers();
+	if (g_peopleShared != NULL) {
+		g_peopleShared->CopyPlayers();
 	}
 	if (g_missionPlayer != NULL) {
 		g_missionPlayer->UpdateFromPlayer();
 		// UpdateFromPlayer advanced the marker by a whole frame, so cut that to this tick's share
 		if (g_step != 1.0f) {
-			addModOrClamp(g_missionPlayer->tagMotion, &g_missionPlayer->tagFrame, 0.5f * g_step - 0.5f, 0);
+			AdvanceMotionFrame(g_missionPlayer->tagMotion, &g_missionPlayer->tagFrame, 0.5f * g_step - 0.5f, 0);
 		}
 	}
 }
@@ -33,17 +34,17 @@ void CMissionObjectManager::Exec1Default() {
 		return;
 	}
 	if (g_missionPlayer != NULL) {
-		g_missionPlayer->Exec1_MAYBE();
+		g_missionPlayer->Exec1();
 	}
 }
 
 // Address: 0x000C04A0
 void CMissionObjectManager::DrawListDefault(unsigned phase) {
-	if (g_playerSnapshot != NULL) {
-		g_playerSnapshot->SetAngleFromDirection();
+	if (g_peopleShared != NULL) {
+		g_peopleShared->SetShadowAngle();
 	}
 	if (g_missionPlayer != NULL) {
-		g_missionPlayer->SetHeading();
+		g_missionPlayer->SetLightAngle();
 	}
 }
 
@@ -74,15 +75,15 @@ void CMissionObjectManager::SetGraph(BoxGraph * graph) {
 
 // Address: 0x000C05C0
 void CMissionObjectManager::ForcePlayerInRegion(eACTID ActID) {
-	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
+	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
 		object->flags |= 0x800;
 	}
 }
 
 // Address: 0x000C05F0
-BOOL CMissionObjectManager::IsTagged_MAYBE(eACTID ActID) {
-	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
+BOOL CMissionObjectManager::IsBeaten(eACTID ActID) {
+	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL && (object->flags & 0x2000) == 0) {
 		return 0;
 	}
@@ -91,7 +92,7 @@ BOOL CMissionObjectManager::IsTagged_MAYBE(eACTID ActID) {
 
 // Address: 0x000C0620
 BOOL CMissionObjectManager::IsDefeated(eACTID ActID) {
-	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
+	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL && (object->flags & 0x20) == 0) {
 		return 0;
 	}
@@ -99,8 +100,8 @@ BOOL CMissionObjectManager::IsDefeated(eACTID ActID) {
 }
 
 // Address: 0x000C0650
-void CMissionObjectManager::StopRoute_MAYBE(eACTID ActID) {
-	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
+void CMissionObjectManager::SendAway(eACTID ActID) {
+	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
 		object->flags |= 0x10;
 	}
@@ -113,13 +114,13 @@ void CMissionObjectManager::GetCounts(int * outDefeated, int * outTotal) {
 }
 
 // Address: 0x000C0690
-void CMissionObjectManager::AddToCount(int amount) {
+void CMissionObjectManager::AddDefeated(int amount) {
 	this->defeatedCount += amount;
 }
 
 // Address: 0x000C06A0
-BOOL CMissionObjectManager::IsKnockedOver_MAYBE(eACTID ActID) {
-	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
+BOOL CMissionObjectManager::IsPainted(eACTID ActID) {
+	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL && (object->flags & 0x10000) != 0) {
 		return 1;
 	}
@@ -128,8 +129,8 @@ BOOL CMissionObjectManager::IsKnockedOver_MAYBE(eACTID ActID) {
 
 // Address: 0x000C06D0
 // Whether the action has flag 0x10000. TRUE if it doesn't exist.
-BOOL CMissionObjectManager::IsKnockedOverOrGone_MAYBE(eACTID ActID) {
-	CFlock * object = (CFlock *)g_lpActMan->GetAction(ActID);
+BOOL CMissionObjectManager::IsPaintedOrGone(eACTID ActID) {
+	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
 		if ((object->flags & 0x10000) != 0) {
 			return TRUE;
@@ -140,14 +141,14 @@ BOOL CMissionObjectManager::IsKnockedOverOrGone_MAYBE(eACTID ActID) {
 }
 
 // Address: 0x000C0700
-// Makes the people file's singleton (g_playerSnapshot) if needed, and an action with a free ID in 0x12B2-0x13B2 for
+// Makes the people file's singleton (g_peopleShared) if needed, and an action with a free ID in 0x12B2-0x13B2 for
 // the kinds of objects in table. Returns its ID.
-int CMissionObjectManager::CreateEffectList(CActBase * lpParent, BYTE * table) {
-	if (g_playerSnapshot == NULL) {
-		g_playerSnapshot = new CPlayerSnapshot;
+int CMissionObjectManager::CreatePeopleList(CActBase * lpParent, BYTE * table) {
+	if (g_peopleShared == NULL) {
+		g_peopleShared = new CPeopleShared;
 	}
 	int ActID = g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX);
-	new CEffectList(lpParent, (eACTID)ActID, eACTFLAG_NONE, table);
+	new CPeopleList(lpParent, (eACTID)ActID, eACTFLAG_NONE, table);
 	return ActID;
 }
 
@@ -160,7 +161,7 @@ void CMissionObjectManager::Exec1FreezeCam() {
 }
 
 // Address: 0x000C07B0
-void CMissionObjectManager::SetupRoute(CFlock * object, MissionRecord * record) {
+void CMissionObjectManager::SetupRoute(CMissionObject * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->home = data->position;
 	object->position = data->position;
@@ -181,7 +182,7 @@ void CMissionObjectManager::SetupRoute(CFlock * object, MissionRecord * record) 
 }
 
 // Address: 0x000C0880
-void CMissionObjectManager::SetupStill(CFlock * object, MissionRecord * record) {
+void CMissionObjectManager::SetupStill(CMissionObject * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->memberCount = 1;
 	object->home = data->position;
@@ -191,7 +192,7 @@ void CMissionObjectManager::SetupStill(CFlock * object, MissionRecord * record) 
 }
 
 // Address: 0x000C08F0
-void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord * record) {
+void CMissionObjectManager::SetupRouteHeading(CMissionObject * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->home = data->position;
 	object->position = data->position;
@@ -208,7 +209,7 @@ void CMissionObjectManager::SetupRouteLift_MAYBE(CFlock * object, MissionRecord 
 }
 
 // Address: 0x000C0980
-void CMissionObjectManager::SetupFacing(CFlock * object, MissionRecord * record) {
+void CMissionObjectManager::SetupFacing(CMissionObject * object, MissionRecord * record) {
 	MissionRecordData * data = record->data;
 	object->memberCount = 1;
 	object->home = data->position;
@@ -223,7 +224,7 @@ void CMissionObjectManager::SetupFacing(CFlock * object, MissionRecord * record)
 }
 
 // Address: 0x000C0A20
-void CMissionObjectManager::SetCountFromRecord(CFlock * object, MissionRecord * record) {
+void CMissionObjectManager::SetCountFromRecord(CMissionObject * object, MissionRecord * record) {
 	object->memberCount = record->count;
 	if (object->memberCount <= 0) {
 		object->memberCount = 0;
@@ -233,9 +234,9 @@ void CMissionObjectManager::SetCountFromRecord(CFlock * object, MissionRecord * 
 
 // Address: 0x000C0AC0
 void CMissionObjectManager::FreeSingletons() {
-	if (g_playerSnapshot != NULL) {
-		delete g_playerSnapshot;
-		g_playerSnapshot = NULL;
+	if (g_peopleShared != NULL) {
+		delete g_peopleShared;
+		g_peopleShared = NULL;
 	}
 	if (g_missionPlayer != NULL) {
 		delete g_missionPlayer;
@@ -254,7 +255,7 @@ void CMissionObjectManager::FreeSingletons() {
 // Address: 0x000C0B30
 // Makes a mission object from a record (kinds 1 to 0x1B), appends it to its kind's list and finishes it with
 // g_missionSpawnFuncs. Returns the action ID, or -1 if the kind has no function or there is no data.
-int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord * record, BOOL flagged_MAYBE) {
+int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord * record, BOOL taggable) {
 	if (g_missionSpawnFuncs[record->kind] == NULL) {
 		return -1;
 	}
@@ -262,7 +263,7 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 		return -1;
 	}
 	int ActID = g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX);
-	CFlock * object = new CFlock(lpParent, (eACTID)ActID, eACTFLAG_NONE);
+	CMissionObject * object = new CMissionObject(lpParent, (eACTID)ActID, eACTFLAG_NONE);
 	if (g_missionPlayer == NULL) {
 		g_missionPlayer = new MissionPlayerState;
 	}
@@ -270,44 +271,44 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 	object->chainNext = 0;
 	object->flags = 0x101;
 	object->kind = record->kind;
-	object->regionKind = record->testIndex;
+	object->regionKind = record->regionKind;
 	object->region = record->region;
 	object->targetNode = -1;
-	if (flagged_MAYBE != 0) {
+	if (taggable != 0) {
 		object->flags = 0x4101;
 	}
 	switch (record->kind) {
-	case 2:
-	case 6:
-	case 7:
-	case 8:
-	case 9:
-	case 0xb:
+	case eENEMY_PATCAR:
+	case eENEMY_HELI:
+	case eENEMY_HARRIER:
+	case eENEMY_TANK:
+	case eENEMY_BENZ:
+	case eENEMY_ARMKAIJIN:
 		this->SetupStill(object, record);
 		break;
-	case 1:
-		this->SetupRouteLift_MAYBE(object, record);
+	case eENEMY_HAYASHI:
+		this->SetupRouteHeading(object, record);
 		break;
-	case 10:
-	case 0xc:
+	case eENEMY_FIREKAIJIN:
+	case eENEMY_ROBO:
 		this->SetupFacing(object, record);
 		break;
-	case 0xd:
-	case 0xf:
-	case 0x10:
-	case 0x12:
-	case 0x13:
-	case 0x16:
-	case 0x18:
-	case 0x19:
-	case 0x1b:
+	case eENEMY_TRAIN:
+	case eENEMY_NOISETANK:
+	case eENEMY_SEARCHLIGHT:
+	case eENEMY_EFFECT:
+	case eENEMY_AKUMU:
+	case eENEMY_SWITCH:
+	case eMISSIONKIND_PLACEDZAKO:
+	case eMISSIONKIND_PLACEDKIGURUMI:
+	case eMISSIONKIND_PLACEDROBO:
 		this->SetCountFromRecord(object, record);
 		break;
-	case 0x11:
-	case 0x14:
-	case 0x15:
-	case 0x17:
-	case 0x1a:
+	case eENEMY_BARRICADE:
+	case eENEMY_LASTSTAGE:
+	case eENEMY_TOWER:
+	case eENEMY_MANIKIN:
+	case eMISSIONKIND_PLACEDBARRICADE:
 		this->SetEmpty(object, record);
 		break;
 	default:
@@ -315,7 +316,7 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 		break;
 	}
 	this->totalCount += object->memberCount;
-	if (object->kind < 0x18) {
+	if (object->kind < eMISSIONKIND_PLACEDZAKO) {
 		MissionObjectNode * head = g_missionPlayer->lists[object->kind];
 		if (head == NULL) {
 			MissionObjectNode * node = new MissionObjectNode;
@@ -341,7 +342,7 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 }
 
 // Address: 0x000C0A60
-void CMissionObjectManager::SetEmpty(CFlock * object, MissionRecord * record) {
+void CMissionObjectManager::SetEmpty(CMissionObject * object, MissionRecord * record) {
 	object->memberCount = 0;
 	object->flags |= 0x2020;
 }
@@ -350,7 +351,7 @@ void CMissionObjectManager::SetEmpty(CFlock * object, MissionRecord * record) {
 CMissionObjectManager::CMissionObjectManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag)
 	: CActBase(lpParent, ActID, ActFlag) {
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 4);
-	this->spare_MAYBE = 0;
+	this->unused_0x4C = 0;
 }
 
 // Address: 0x000C0D90
@@ -376,4 +377,4 @@ MissionPlayerState * g_missionPlayer = 0;
 CMissionGeometry * g_missionGeometry = 0;
 
 // Address: 0x00257CEC
-CPlayerSnapshot * g_playerSnapshot = 0;
+CPeopleShared * g_peopleShared = 0;

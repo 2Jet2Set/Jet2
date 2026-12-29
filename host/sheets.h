@@ -36,6 +36,28 @@ static const uint8_t s_menuPlayStation[] = {
 static const uint8_t s_title[] = {
 #embed "../hd/4a91a3a993ca8fd4.png"
 };
+static const uint8_t s_titleFrench[] = {
+#embed "../hd/55b8fd2fa732d202.png"
+};
+static const uint8_t s_titleGerman[] = {
+#embed "../hd/c852ce7ae0e8b384.png"
+};
+static const uint8_t s_titleSpanish[] = {
+#embed "../hd/95f29a3ce9b35567.png"
+};
+static const uint8_t s_titleItalian[] = {
+#embed "../hd/4dbb4cc425ef5ed9.png"
+};
+// The menu sheet's L and R in the languages that have their own
+static const uint8_t s_lettersFrench[] = {
+#embed "../hd/e56bbf90eafbd575_lr.png"
+};
+static const uint8_t s_lettersSpanish[] = {
+#embed "../hd/2903604f609789db_lr.png"
+};
+static const uint8_t s_lettersItalian[] = {
+#embed "../hd/5e3071b924ade730_lr.png"
+};
 static const uint8_t s_hud[] = {
 #embed "../hd/59dbbffedf4c42fe.png"
 };

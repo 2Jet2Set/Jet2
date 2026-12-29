@@ -4,7 +4,7 @@
   python tools/package.py linux     dist/Jet2-vV-linux.tar.gz and .AppImage
   python tools/package.py macos     dist/Jet2-vV-macos.tar.gz, with Jet2.app signed ad hoc
 
-Fails if a Linux file needs glibc newer than 2.38 or an uncommon library, or if a Mac file needs a newer
+Fails if a Linux file needs glibc newer than 2.35 or an uncommon library, or if a Mac file needs a newer
 macOS than tools/fetch.py's DEPLOYMENT.
 """
 import argparse
@@ -105,7 +105,7 @@ def linux():
 # Libraries a Linux release may expect from the system: the C library and what every desktop and SteamOS has
 SYSTEM_LIBRARIES = {'libc.so.6', 'libm.so.6', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1', 'ld-linux-x86-64.so.2',
                     'libgcc_s.so.1', 'libstdc++.so.6', 'libz.so.1', 'libvulkan.so.1'}
-GLIBC_FLOOR = (2, 38)   # Ubuntu 24.04, Debian 13, Fedora 39, SteamOS. host/posix/glibc_compat.h keeps to it.
+GLIBC_FLOOR = (2, 35)   # Ubuntu 22.04, Debian 12, Fedora 36, SteamOS. host/posix/glibc_compat.h keeps to it.
 
 
 def elf_needs(path):

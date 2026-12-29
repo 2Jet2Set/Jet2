@@ -26,7 +26,7 @@ static int FollowSound(const CPlayer * player, int handle) {
 
 // Plays a one-shot that the other players hear too (NetSounds.cpp)
 void NetGhostSound(const CPlayer * player, UINT sound);   // Player/NetGhost.cpp
-static void PlayOnce(CPlayer * player, UINT bank, UINT cue) {
+static void PlayArmEnd(CPlayer * player, UINT bank, UINT cue) {
 	FollowSound(player, playSound(bank, cue, &player->position));
 	NetGhostSound(player, bank == player->playerSfxFileID ? 0x80 | cue : cue);
 }
@@ -40,22 +40,22 @@ void FollowPlayerSounds(CPlayer * player) {
 }
 
 // Address: 0x000A1CF0
-void CPlayer::StopLoopSound() {
-	if (this->loopSound >= 0) {
-		if (IsSoundPlaying(this->loopSound)) {
-			StopSound(this->loopSound);
-			this->loopSound = -1;
+void CPlayer::StopFallVoice() {
+	if (this->fallVoice >= 0) {
+		if (IsSoundPlaying(this->fallVoice)) {
+			StopSound(this->fallVoice);
+			this->fallVoice = -1;
 		}
 	}
 }
 
 // Address: 0x000A1D30
 void CPlayer::StopLoopSounds() {
-	if (this->moveLoopSound >= 0) {
-		if (IsSoundPlaying(this->moveLoopSound)) {
-			StopSound(this->moveLoopSound);
+	if (this->grindLoopSound >= 0) {
+		if (IsSoundPlaying(this->grindLoopSound)) {
+			StopSound(this->grindLoopSound);
 		}
-		this->moveLoopSound = -1;
+		this->grindLoopSound = -1;
 	}
 	if (this->boostLoopSound >= 0) {
 		if (IsSoundPlaying(this->boostLoopSound)) {
@@ -69,17 +69,17 @@ void CPlayer::StopLoopSounds() {
 		}
 		this->tiredLoopSound = -1;
 	}
-	if (this->loopSound >= 0) {
-		if (IsSoundPlaying(this->loopSound)) {
-			StopSound(this->loopSound);
+	if (this->fallVoice >= 0) {
+		if (IsSoundPlaying(this->fallVoice)) {
+			StopSound(this->fallVoice);
 		}
-		this->loopSound = -1;
+		this->fallVoice = -1;
 	}
-	if (this->animationLoopSound >= 0) {
-		if (IsSoundPlaying(this->animationLoopSound)) {
-			StopSound(this->animationLoopSound);
+	if (this->slideLoopSound >= 0) {
+		if (IsSoundPlaying(this->slideLoopSound)) {
+			StopSound(this->slideLoopSound);
 		}
-		this->animationLoopSound = -1;
+		this->slideLoopSound = -1;
 	}
 }
 
@@ -88,14 +88,14 @@ void CPlayer::StopLoopSounds() {
 void CPlayer::playShortVoice() {
 	UINT roll = playerRNG(100);
 	if (roll < 0x21) {
-		PlayOnce(this, this->playerSfxFileID, 1);
+		PlayArmEnd(this, this->playerSfxFileID, 1);
 		return;
 	}
 	if (roll < 0x42) {
-		PlayOnce(this, this->playerSfxFileID, 2);
+		PlayArmEnd(this, this->playerSfxFileID, 2);
 		return;
 	}
-	PlayOnce(this, this->playerSfxFileID, 3);
+	PlayArmEnd(this, this->playerSfxFileID, 3);
 }
 
 // Address: 0x000A1E90
@@ -103,27 +103,27 @@ void CPlayer::playShortVoice() {
 void CPlayer::playShortOrLongVoice() {
 	UINT roll = playerRNG(100);
 	if (roll < 0x14) {
-		PlayOnce(this, this->playerSfxFileID, 1);
+		PlayArmEnd(this, this->playerSfxFileID, 1);
 		return;
 	}
 	if (roll < 0x28) {
-		PlayOnce(this, this->playerSfxFileID, 2);
+		PlayArmEnd(this, this->playerSfxFileID, 2);
 		return;
 	}
 	if (roll < 0x3C) {
-		PlayOnce(this, this->playerSfxFileID, 3);
+		PlayArmEnd(this, this->playerSfxFileID, 3);
 		return;
 	}
 	if (roll < 0x50) {
-		PlayOnce(this, this->playerSfxFileID, 4);
+		PlayArmEnd(this, this->playerSfxFileID, 4);
 		return;
 	}
-	PlayOnce(this, this->playerSfxFileID, 5);
+	PlayArmEnd(this, this->playerSfxFileID, 5);
 }
 
 // Address: 0x000A1F30
 void CPlayer::playLongVoice3() {
-	PlayOnce(this, this->playerSfxFileID, 6);
+	PlayArmEnd(this, this->playerSfxFileID, 6);
 }
 
 // Address: 0x000A1F50
@@ -131,77 +131,77 @@ void CPlayer::playLongVoice3() {
 void CPlayer::playLongVoice() {
 	UINT roll = playerRNG(100);
 	if (roll < 0x21) {
-		PlayOnce(this, this->playerSfxFileID, 4);
+		PlayArmEnd(this, this->playerSfxFileID, 4);
 		return;
 	}
 	if (roll < 0x42) {
-		PlayOnce(this, this->playerSfxFileID, 5);
+		PlayArmEnd(this, this->playerSfxFileID, 5);
 		return;
 	}
-	PlayOnce(this, this->playerSfxFileID, 6);
+	PlayArmEnd(this, this->playerSfxFileID, 6);
 }
 
 // Address: 0x000A1FC0
-void CPlayer::PlayShoutVoice_MAYBE() {
-	PlayOnce(this, this->playerSfxFileID, 7);
+void CPlayer::PlayShoutVoice() {
+	PlayArmEnd(this, this->playerSfxFileID, 7);
 }
 
 // Address: 0x000A1FE0
 void CPlayer::PlayAnimationVoice() {
-	PlayOnce(this, this->playerSfxFileID, 8);
+	PlayArmEnd(this, this->playerSfxFileID, 8);
 }
 
 // Address: 0x000A2000
 void CPlayer::PlaySelectVoice() {
-	PlayOnce(this, this->playerSfxFileID, 9);
+	PlayArmEnd(this, this->playerSfxFileID, 9);
 }
 
 // Address: 0x000A2020
 void CPlayer::PlayDefeatVoice() {
-	PlayOnce(this, this->playerSfxFileID, 11);
+	PlayArmEnd(this, this->playerSfxFileID, 11);
 }
 
 // Address: 0x000A2040
 void CPlayer::PlayThrowVoice() {
-	PlayOnce(this, this->playerSfxFileID, 12);
+	PlayArmEnd(this, this->playerSfxFileID, 12);
 }
 
 // Address: 0x000A2060
 void CPlayer::PlayReactionVoice0() {
-	PlayOnce(this, this->playerSfxFileID, 14);
+	PlayArmEnd(this, this->playerSfxFileID, 14);
 }
 
 // Address: 0x000A2080
 void CPlayer::PlayReactionVoice1() {
-	PlayOnce(this, this->playerSfxFileID, 18);
+	PlayArmEnd(this, this->playerSfxFileID, 18);
 }
 
 // Address: 0x000A20A0
 void CPlayer::PlayReactionVoice2() {
 	if (playerRNG(100) < 0x32) {
-		PlayOnce(this, this->playerSfxFileID, 0x13);
+		PlayArmEnd(this, this->playerSfxFileID, 0x13);
 		return;
 	}
-	PlayOnce(this, this->playerSfxFileID, 0x14);
+	PlayArmEnd(this, this->playerSfxFileID, 0x14);
 }
 
 // Address: 0x000A20F0
 void CPlayer::PlayReactionVoice3() {
-	PlayOnce(this, this->playerSfxFileID, 21);
+	PlayArmEnd(this, this->playerSfxFileID, 21);
 }
 
 // Address: 0x000A2110
 void CPlayer::PlayReactionVoice4() {
-	PlayOnce(this, this->playerSfxFileID, 22);
+	PlayArmEnd(this, this->playerSfxFileID, 22);
 }
 
 // Address: 0x000A2130
 void CPlayer::PlayPlayerCue(UINT cue) {
-	PlayOnce(this, this->playerSfxFileID, cue);
+	PlayArmEnd(this, this->playerSfxFileID, cue);
 }
 
 // Address: 0x000A2150
-int CPlayer::PlayMoveLoop(UINT kind) {
+int CPlayer::StartGrindLoop(UINT kind) {
 	switch (kind) {
 	case 0:
 		return FollowSound(this, playSound(this->commonSfxFileID, 3, &this->position));
@@ -219,42 +219,42 @@ int CPlayer::StartBoostLoop() {
 }
 
 // Address: 0x000A21E0
-int CPlayer::StartAnimationLoop() {
+int CPlayer::StartSlideLoop() {
 	return FollowSound(this, playSound(this->commonSfxFileID, 4, &this->position));
 }
 
 // Address: 0x000A2200
 // Sound of a trick by the surface being ground (stageAttribute)
-void CPlayer::TrickSound(int kind) {
+void CPlayer::PlaySkateSound(int kind) {
 	if (this->onGround != 0 && (UINT)this->groundAttribute <= 1) {
-		PlayOnce(this, this->commonSfxFileID, 0x1A);
+		PlayArmEnd(this, this->commonSfxFileID, 0x1A);
 		return;
 	}
 	switch (kind) {
 	case 1:
 		switch (this->stageAttribute) {
 		case 1:
-			PlayOnce(this, this->commonSfxFileID, 7);
+			PlayArmEnd(this, this->commonSfxFileID, 7);
 			return;
 		default:
-			PlayOnce(this, this->commonSfxFileID, 8);
+			PlayArmEnd(this, this->commonSfxFileID, 8);
 			return;
 		}
 	default:
 		if (this->boostTimer == 0) {
 			if (this->dashTimer > 0) {
-				PlayOnce(this, this->commonSfxFileID, 1);
+				PlayArmEnd(this, this->commonSfxFileID, 1);
 				return;
 			}
 			switch (this->stageAttribute) {
 			case 2:
-				PlayOnce(this, this->commonSfxFileID, 0x1B);
+				PlayArmEnd(this, this->commonSfxFileID, 0x1B);
 				return;
 			case 6:
-				PlayOnce(this, this->commonSfxFileID, 0x1C);
+				PlayArmEnd(this, this->commonSfxFileID, 0x1C);
 				return;
 			default:
-				PlayOnce(this, this->commonSfxFileID, 1);
+				PlayArmEnd(this, this->commonSfxFileID, 1);
 				return;
 			}
 		}
@@ -262,63 +262,63 @@ void CPlayer::TrickSound(int kind) {
 }
 
 // Address: 0x000A22F0
-void CPlayer::PlaySlideSound_MAYBE() {
-	PlayOnce(this, this->commonSfxFileID, 2);
+void CPlayer::PlaySlideSound() {
+	PlayArmEnd(this, this->commonSfxFileID, 2);
 }
 
 // Address: 0x000A2310
 void CPlayer::playSpraySound() {
-	PlayOnce(this, this->commonSfxFileID, 9);
+	PlayArmEnd(this, this->commonSfxFileID, 9);
 }
 
 // Address: 0x000A2330
 void CPlayer::PlayGrindTrick() {
-	PlayOnce(this, this->commonSfxFileID, 10);
+	PlayArmEnd(this, this->commonSfxFileID, 10);
 }
 
 // Address: 0x000A2350
 void CPlayer::PlayCanPickup() {
-	PlayOnce(this, this->commonSfxFileID, 11);
+	PlayArmEnd(this, this->commonSfxFileID, 11);
 }
 
 // Address: 0x000A2370
 void CPlayer::PlayLanding() {
-	PlayOnce(this, this->commonSfxFileID, 14);
+	PlayArmEnd(this, this->commonSfxFileID, 14);
 }
 
 // Address: 0x000A2390
 void CPlayer::PlayHeavyLanding() {
-	PlayOnce(this, this->commonSfxFileID, 15);
+	PlayArmEnd(this, this->commonSfxFileID, 15);
 }
 
 // Address: 0x000A23B0
 void CPlayer::PlayLockOn() {
-	PlayOnce(this, this->commonSfxFileID, 16);
+	PlayArmEnd(this, this->commonSfxFileID, 16);
 }
 
 // Address: 0x000A23D0
 void CPlayer::PlayBump() {
-	PlayOnce(this, this->commonSfxFileID, 17);
+	PlayArmEnd(this, this->commonSfxFileID, 17);
 }
 
 // Address: 0x000A23F0
 void CPlayer::PlayVsItemPickup() {
-	PlayOnce(this, this->commonSfxFileID, 18);
+	PlayArmEnd(this, this->commonSfxFileID, 18);
 }
 
 // Address: 0x000A2410
 void CPlayer::PlayInvisibleEnable() {
-	PlayOnce(this, this->commonSfxFileID, 19);
+	PlayArmEnd(this, this->commonSfxFileID, 19);
 }
 
 // Address: 0x000A2430
 void CPlayer::PlayInvincibleEnable() {
-	PlayOnce(this, this->commonSfxFileID, 20);
+	PlayArmEnd(this, this->commonSfxFileID, 20);
 }
 
 // Address: 0x000A2450
 void CPlayer::PlayStaminaPickup() {
-	PlayOnce(this, this->commonSfxFileID, 22);
+	PlayArmEnd(this, this->commonSfxFileID, 22);
 }
 
 // Address: 0x000A2470
@@ -328,8 +328,8 @@ void CPlayer::PlayFlagGet() {
 }
 
 // Address: 0x000A2490
-void CPlayer::playDrownSound_MAYBE() {
-	PlayOnce(this, this->commonSfxFileID, 29);
+void CPlayer::PlayDrownSound() {
+	PlayArmEnd(this, this->commonSfxFileID, 29);
 }
 
 // Address: 0x000A24B0
@@ -345,22 +345,22 @@ void CPlayer::PlayTrickFail() {
 
 // Address: 0x000A24F0
 extern void HostLog(const char * format, ...);
-void CPlayer::wallride(int entryKind_MAYBE) {
+void CPlayer::wallride(int unused) {
 	// log which wall is ridden: a rail of the stage or of an object
-	if (this->wallObjectPath != NULL) HostLog("wallride: an object's rail %u (object %x), %u nodes, flags %x, at %.1f %.1f %.1f", this->wallObjectPath->id, this->wallObjectPath->objectId, this->wallObjectPath->nodeCnt, this->wallObjectPath->flags, this->position.x, this->position.y, this->position.z);
-	else if (this->wallPath != NULL) HostLog("wallride: the stage's rail, %u nodes, flags %x, from %.1f %.1f %.1f, at %.1f %.1f %.1f", this->wallPath->nodeCnt, this->wallPath->flags, this->wallPath->nodes[0].pos.x, this->wallPath->nodes[0].pos.y, this->wallPath->nodes[0].pos.z, this->position.x, this->position.y, this->position.z);
+	if (this->lipObjectPath != NULL) HostLog("wallride: an object's rail %u (object %x), %u nodes, flags %x, at %.1f %.1f %.1f", this->lipObjectPath->id, this->lipObjectPath->objectId, this->lipObjectPath->nodeCnt, this->lipObjectPath->flags, this->position.x, this->position.y, this->position.z);
+	else if (this->lipPath != NULL) HostLog("wallride: the stage's rail, %u nodes, flags %x, from %.1f %.1f %.1f, at %.1f %.1f %.1f", this->lipPath->nodeCnt, this->lipPath->flags, this->lipPath->nodes[0].pos.x, this->lipPath->nodes[0].pos.y, this->lipPath->nodes[0].pos.z, this->position.x, this->position.y, this->position.z);
 	else HostLog("wallride: no rail, at %.1f %.1f %.1f", this->position.x, this->position.y, this->position.z);
 	if (this->cameraMode != CAMMODE_LOCKON) {
 		this->cameraMode = CAMMODE_WALLRIDE;
 	}
 	this->wallrideTimer = this->params->wallrideTime;
-	this->someSpeed = 0.0f;
+	this->verticalSpeed = 0.0f;
 	this->speedForwards = this->stats->grindWallrideStartSpeedMultiplier * this->speedForwards;
-	this->requestedAnimation = (this->wallOnNegativeX != 0 ? -5 : 0) + 0x55;
-	PlaySlideSound_MAYBE();
-	StopLoopSound();
+	this->requestedAnimation = (this->wallOnLeft != 0 ? -5 : 0) + 0x55;
+	PlaySlideSound();
+	StopFallVoice();
 	ShowWallridePopup();
-	wallrideHandlplantScore();
+	wallrideHandplantScore();
 	this->wallrideCount++;
 	this->layersDisabled = 0;
 	this->movementState = MOVESTATE_WALLRIDE;
@@ -373,49 +373,49 @@ void CPlayer::UpdateWallrideState() {
 	int angle;
 	if (g_playerFrame) {
 		TakePickups();
-		spray_MAYBE();
+		Spray();
 		FollowTagStamina();
 	}
 	int kind = FindPriorityContact(&first, &second);
 	angle = 0;
-	int turn = MoveWallRide(&angle);
-	if (g_wallrideContactHandlers[kind] != NULL && (this->*g_wallrideContactHandlers[kind])(first, *(float *)&second)) {
+	int result = MoveWallRide(&angle);
+	if (g_wallrideContactMethods[kind] != NULL && (this->*g_wallrideContactMethods[kind])(first, *(float *)&second)) {
 		return;
 	}
-	if (g_wallrideMoveResultHandlers[turn] != NULL) {
-		(this->*g_wallrideMoveResultHandlers[turn])(angle);
+	if (g_wallrideMoveResultMethods[result] != NULL) {
+		(this->*g_wallrideMoveResultMethods[result])(angle);
 	}
 }
 
 // Address: 0x000A2610
-void CPlayer::WallrideMoveResult0(int angle) {
-	(this->*g_wallrideMoveResult0ByDirection[angle])();
+void CPlayer::DispatchWallrideInAir(int angle) {
+	(this->*g_wallrideInAirByDirection[angle])();
 }
 
 // Address: 0x000A2620
-void CPlayer::WallrideMoveResult1(int angle) {
-	(this->*g_wallrideMoveResult1ByDirection[angle])();
+void CPlayer::DispatchWallrideOnGround(int angle) {
+	(this->*g_wallrideOnGroundByDirection[angle])();
 }
 
 // Address: 0x000A2630
-void CPlayer::WallrideMoveResult2(int angle) {
-	(this->*g_wallrideMoveResult2ByDirection[angle])();
+void CPlayer::DispatchWallrideOnRail(int angle) {
+	(this->*g_wallrideOnRailByDirection[angle])();
 }
 
 // Address: 0x000A2640
-void CPlayer::WallrideMoveResult3(int angle) {
-	(this->*g_wallrideMoveResult3ByDirection[angle])();
+void CPlayer::DispatchWallrideOnWall(int angle) {
+	(this->*g_wallrideOnWallByDirection[angle])();
 }
 
 // Address: 0x000A2650
 int CPlayer::LandOnGround() {
-	NextState(2);
+	EnterSkate(2);
 	return 1;
 }
 
 // Address: 0x000A2660
 int CPlayer::LeaveWallride() {
-	jump_MAYBE(6);
+	Jump(6);
 	return 1;
 }
 
@@ -439,7 +439,7 @@ void CPlayer::ClampSpeed() {
 // Address: 0x000A26D0
 // Frame function of the wallride (movement state 4)
 void CPlayer::UpdateWallrideFrame() {
-	AddGroundStageQuery_MAYBE();
+	AddGroundStageQuery();
 	UpdateTalkTrigger(0);
 	QueueTagLookup();
 	PlaceBackTag();
@@ -459,12 +459,12 @@ int CPlayer::UpdateWallride() {
 			return 1;
 		}
 	} else {
-		if (getInputMask_MAYBE() & 0x10000) {
-			jump_MAYBE(1);
+		if (GetButtons() & 0x10000) {
+			Jump(1);
 			return 1;
 		}
 		if ((int)this->wallrideTimer <= 0) {
-			jump_MAYBE(6);
+			Jump(6);
 		} else {
 			useItem(1);
 			ClampSpeed();
@@ -481,12 +481,12 @@ int CPlayer::UpdateWallride() {
 
 // Address: 0x000A27C0
 int CPlayer::TickWallride() {
-	if (getInputMask_MAYBE() & 0x10000) {
-		jump_MAYBE(1);
+	if (GetButtons() & 0x10000) {
+		Jump(1);
 		return 1;
 	}
 	if ((int)this->wallrideTimer <= 0) {
-		jump_MAYBE(6);
+		Jump(6);
 		return 1;
 	}
 	useItem(1);
@@ -498,30 +498,30 @@ int CPlayer::TickWallride() {
 }
 
 // Address: 0x002152F4
-PlayerAngleMethod g_wallrideMoveResultHandlers[4] = {
-	&CPlayer::WallrideMoveResult0, &CPlayer::WallrideMoveResult1, &CPlayer::WallrideMoveResult2, &CPlayer::WallrideMoveResult3,
+PlayerAngleMethod g_wallrideMoveResultMethods[4] = {
+	&CPlayer::DispatchWallrideInAir, &CPlayer::DispatchWallrideOnGround, &CPlayer::DispatchWallrideOnRail, &CPlayer::DispatchWallrideOnWall,
 };
 
 // Address: 0x00215304
-PlayerMethod g_wallrideMoveResult0ByDirection[8] = {
+PlayerMethod g_wallrideInAirByDirection[8] = {
 	(PlayerMethod)&CPlayer::LeaveWallride, (PlayerMethod)&CPlayer::LeaveWallride, (PlayerMethod)&CPlayer::LeaveWallride, (PlayerMethod)&CPlayer::LeaveWallride,
 	(PlayerMethod)&CPlayer::LeaveWallride, (PlayerMethod)&CPlayer::LeaveWallride, (PlayerMethod)&CPlayer::LeaveWallride, (PlayerMethod)&CPlayer::LeaveWallride,
 };
 
 // Address: 0x00215324
-PlayerMethod g_wallrideMoveResult1ByDirection[8] = {
+PlayerMethod g_wallrideOnGroundByDirection[8] = {
 	(PlayerMethod)&CPlayer::LandOnGround, (PlayerMethod)&CPlayer::LandOnGround, (PlayerMethod)&CPlayer::LandOnGround, (PlayerMethod)&CPlayer::LandOnGround,
 	(PlayerMethod)&CPlayer::LandOnGround, (PlayerMethod)&CPlayer::LandOnGround, (PlayerMethod)&CPlayer::LandOnGround, (PlayerMethod)&CPlayer::LandOnGround,
 };
 
 // Address: 0x00215344
-PlayerMethod g_wallrideMoveResult2ByDirection[8] = {
+PlayerMethod g_wallrideOnRailByDirection[8] = {
 	(PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind,
 	(PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind, (PlayerMethod)&CPlayer::StartGrind,
 };
 
 // Address: 0x00215364
-PlayerMethod g_wallrideMoveResult3ByDirection[15] = {
+PlayerMethod g_wallrideOnWallByDirection[15] = {
 	(PlayerMethod)&CPlayer::UpdateWallride, (PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride,
 	(PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride, (PlayerMethod)&CPlayer::TickWallride,
 };

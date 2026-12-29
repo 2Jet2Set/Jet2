@@ -4,7 +4,7 @@
 
 // Address: 0x00156120
 // out = (red, green, blue), each times alpha / 255. Alpha is a signed byte, and 0 counts as 1.
-void __fastcall unpack3Scaled(D3DVECTOR * out, DWORD packed) {
+void __fastcall UnpackColourRGBScaled(D3DVECTOR * out, DWORD packed) {
 	DWORD alpha = packed >> 24;
 	if (alpha == 0) {
 		alpha = 1;

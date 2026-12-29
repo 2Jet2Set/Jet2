@@ -10,14 +10,14 @@
 #include "../Stage/CSysDeathWarpManager.hpp"
 #include "../Stage/CSysRouteSectionManager.hpp"
 #include "../Stage/GraphSearch.hpp"
-#include "../Actor/CStopWalker_MAYBE.hpp"
-#include "../Actor/CPathThrower_MAYBE.hpp"
-#include "../Effect/CEffectList.hpp"
-#include "../Effect/CScatterEffect_MAYBE.hpp"
+#include "../Actor/CFireKaijin.hpp"
+#include "../Actor/CSearchLight.hpp"
+#include "../Actor/CPeopleList.hpp"
+#include "../Actor/CPeople.hpp"
 #include "../Event/PlayerCameraModes.hpp"
 
 // Check the members that the file's records are copied into
-static_assert(sizeof(RoutePoint) >= 0x18 && offsetof(RoutePoint, length) == 0x0C && offsetof(RoutePoint, frames) == 0x10, "RoutePoint");
+static_assert(sizeof(RoutePoint) >= 0x18 && offsetof(RoutePoint, length) == 0x0C && offsetof(RoutePoint, targetCount) == 0x10, "RoutePoint");
 static_assert(sizeof(TalkCharacter) >= 0x170 && offsetof(TalkCharacter, entries) <= 0x168 + 4, "TalkCharacter");
 static_assert(sizeof(TagVolume) == 0x90, "TagVolume");
 static_assert(sizeof(D3DVECTOR) == 12 && sizeof(PlayerAngles) == 12 && sizeof(Angles) == 12, "vectors");
@@ -176,7 +176,7 @@ MissionBin * WideLoadMission(void * block) {
 
 	out->stageId = d->stageId;
 	for (int i = 0; i < 5; i++) out->missionFlags[i] = d->missionFlags[i];
-	out->global19FValue_MAYBE = d->global19FValue;
+	out->pickupRespawnSeconds = d->global19FValue;
 	out->multipleControllers = d->multipleControllers;
 	out->professorKMode = d->professorKMode;
 	memcpy(out->pad_0x24, d->pad_0x24, sizeof(out->pad_0x24));
@@ -196,8 +196,8 @@ MissionBin * WideLoadMission(void * block) {
 				res[i].conditions.count = r[i].conditions.count;
 				res[i].writes.offset.p = IfSet(base, r[i].writes.offset);
 				res[i].writes.count = r[i].writes.count;
-				res[i].unknown[0] = r[i].unknown[0];
-				res[i].unknown[1] = r[i].unknown[1];
+				res[i].unused_0x18[0] = r[i].unused_0x18[0];
+				res[i].unused_0x18[1] = r[i].unused_0x18[1];
 			}
 			items = res;
 		}
@@ -219,7 +219,7 @@ MissionBin * WideLoadMission(void * block) {
 					const TagEntryDisc * e = (const TagEntryDisc *)(base + l[i].items);
 					for (UINT j = 0; j < l[i].count; j++) {
 						entries[j].kind = e[j].kind;
-						entries[j].tagID_MAYBE = e[j].tagId;
+						entries[j].tagIndex = e[j].tagId;
 						entries[j].data = NULL;
 						if (e[j].data > 0) {
 							if (e[j].kind == 0) {
@@ -232,7 +232,7 @@ MissionBin * WideLoadMission(void * block) {
 								tag->type = (eTAGTYPE)t->type;
 								tag->idInMssnDat = t->idInMssnDat;
 								tag->pointsAndNormal.p = IfSet(base, t->points);
-								tag->secondVolume.p = IfSet(base, t->volume2);
+								tag->graffitiStopVolume.p = IfSet(base, t->volume2);
 								tag->matrix.p = IfSet(base, t->matrix);
 								entries[j].data = (BinTagData *)tag;
 							} else {
@@ -256,7 +256,7 @@ MissionBin * WideLoadMission(void * block) {
 			const EnemyDisc * e = (const EnemyDisc *)(base + d->enemies.offset);
 			for (UINT i = 0; i < d->enemies.count; i++) {
 				recs[i].kind = (UINT)e[i].kind;
-				recs[i].testIndex = e[i].testIndex;
+				recs[i].regionKind = e[i].regionKind;
 				recs[i].region = (MissionRegion *)IfSet(base, e[i].region);
 				recs[i].count = (int)e[i].count;
 				recs[i].data = (MissionRecordData *)IfSet(base, e[i].data);
@@ -266,8 +266,8 @@ MissionBin * WideLoadMission(void * block) {
 					for (UINT j = 0; j < e[i].count; j++) {
 						pts[j].position = Vec(p[j].position);
 						pts[j].length = p[j].length;
-						pts[j].frames = p[j].frames;
-						pts[j].route = (D3DVECTOR *)IfSet(base, p[j].places);
+						pts[j].targetCount = p[j].targetCount;
+						pts[j].targets = (D3DVECTOR *)IfSet(base, p[j].targets);
 					}
 					recs[i].data = (MissionRecordData *)pts;
 				} else if (e[i].data > 0 && e[i].kind == 0x10) {
@@ -315,13 +315,13 @@ MissionBin * WideLoadMission(void * block) {
 			}
 			items = graphs;
 		}
-		Header(out->enemyPaths_MAYBE, d->enemyPaths, items);
+		Header(out->enemyGraphs, d->enemyPaths, items);
 	}
 
 	// lists of plain items
-	Header(out->enemyGroupLists_MAYBE, d->enemyGroupLists, d->enemyGroupLists.offset > 0 ? BuildLists(a, base, d->enemyGroupLists, false) : NULL);
+	Header(out->enemyGroupLists, d->enemyGroupLists, d->enemyGroupLists.offset > 0 ? BuildLists(a, base, d->enemyGroupLists, false) : NULL);
 	Header(out->planeRegions, d->planeRegions, IfSet(base, d->planeRegions.offset));
-	Header(out->portals_MAYBE, d->portals, IfSet(base, d->portals.offset));
+	Header(out->portals, d->portals, IfSet(base, d->portals.offset));
 	Header(out->teleporters, d->teleporters, IfSet(base, d->teleporters.offset));
 	Header(out->boxRegionLists, d->boxRegionLists, d->boxRegionLists.offset > 0 ? BuildLists(a, base, d->boxRegionLists, false) : NULL);
 	Header(out->pickupLists, d->pickupLists, d->pickupLists.offset > 0 ? BuildLists(a, base, d->pickupLists, false) : NULL);
@@ -338,12 +338,12 @@ MissionBin * WideLoadMission(void * block) {
 				lists[i].offset.p = NULL;
 				lists[i].count = l[i].count;
 				if (l[i].items > 0) {
-					EffectPathRecord * recs = TakeArray<EffectPathRecord>(a, l[i].count + 1);
+					PeoplePathRecord * recs = TakeArray<PeoplePathRecord>(a, l[i].count + 1);
 					const EffectDisc * e = (const EffectDisc *)(base + l[i].items);
 					for (UINT j = 0; j < l[i].count; j++) {
 						recs[j].kind = e[j].kind;
 						recs[j].variant = e[j].variant;
-						recs[j].playOut_MAYBE = e[j].reserved;
+						recs[j].playLandingFirst = e[j].reserved;
 						recs[j].count = e[j].pointCount;
 						recs[j].path = (D3DVECTOR *)(e[j].path > 0 && (signed char)e[j].kind != -1 ? At(base, e[j].path) : NULL);
 						memcpy(&recs[j].angles, e[j].rest, sizeof(recs[j].angles));
@@ -399,7 +399,7 @@ MissionBin * WideLoadMission(void * block) {
 		}
 		Header(out->challengeRegionLists, d->challengeRegionLists, items);
 	}
-	Header(out->unused2, d->unused2, IfSet(base, d->unused2.offset));
+	Header(out->unused_0xBC, d->unused_0xBC, IfSet(base, d->unused_0xBC.offset));
 	Header(out->exitNameRegions, d->exitNameRegions, IfSet(base, d->exitNameRegions.offset));
 	Header(out->racePathLists, d->racePathLists, d->racePathLists.offset > 0 ? BuildLists(a, base, d->racePathLists, false) : NULL);
 	Header(out->cameraRegions, d->cameraRegions, IfSet(base, d->cameraRegions.offset));
@@ -468,17 +468,17 @@ MissionBin * WideLoadMission(void * block) {
 	{
 		void * items = NULL;
 		if (d->recordings.offset > 0) {
-			SomePerPlayerObjMember ** table = TakeArray<SomePerPlayerObjMember *>(a, d->recordings.count);
+			PlayerStart ** table = TakeArray<PlayerStart *>(a, d->recordings.count);
 			const UINT * offsets = (const UINT *)(base + d->recordings.offset);
 			for (UINT i = 0; i < d->recordings.count; i++) {
 				const PlayerRecordDisc * r = (const PlayerRecordDisc *)(base + offsets[i]);
-				SomePerPlayerObjMember * m = (SomePerPlayerObjMember *)Take(a, sizeof(SomePerPlayerObjMember));
+				PlayerStart * m = (PlayerStart *)Take(a, sizeof(PlayerStart));
 				m->state = r->state;
-				m->startFlags_MAYBE = r->startFlags;
+				m->startFlags = r->startFlags;
 				m->startSpeed = r->startSpeed;
-				m->startPosMaybe = Vec(r->startPos);
+				m->startPosition = Vec(r->startPos);
 				m->startAngleX = r->startAngleX;
-				m->startAngleMaybe = r->startAngleMaybe;
+				m->startAngleY = r->startAngleY;
 				m->startAngleZ = r->startAngleZ;
 				m->movementState = r->movementState;
 				m->recordOffset = r->recordOffset;

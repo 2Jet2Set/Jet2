@@ -1,5 +1,5 @@
-// The graphics API under the Xbox device: Vulkan (gpu_vulkan.cpp), or Metal on macOS (gpu_metal.mm). Only
-// CreateShader and ShaderCached may be called off the game's thread.
+// The graphics API under the Xbox device: Vulkan (gpu_vulkan.cpp), Direct3D 11 on Windows without it (gpu_d3d11.cpp), or
+// Metal on macOS (gpu_metal.mm). Only CreateShader and ShaderCached may be called off the game's thread.
 #pragma once
 #include <windows.h>
 #include <stdint.h>
@@ -139,6 +139,7 @@ public:
 };
 
 Device * CreateVulkan(SDL_Window * window, UINT width, UINT height);   // null without Vulkan 1.1 or DXC
+Device * CreateD3D11(SDL_Window * window, UINT width, UINT height);    // Windows; null without it
 Device * CreateMetal(SDL_Window * window, UINT width, UINT height);    // macOS: Metal 4 (gpu_metal.mm); null without it
 Device * CreateThreaded(Device * device);   // runs device on its own thread (gpu_thread.cpp)
 

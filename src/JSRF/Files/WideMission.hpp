@@ -43,7 +43,7 @@ struct MissionBinDisc {
 	MissionListDisc talkCharacters;         // 0xA4, TalkDisc
 	MissionListDisc graffitiSouls;          // 0xAC, plain
 	MissionListDisc challengeRegionLists;   // 0xB4, ListDisc of ChallengeDisc
-	MissionListDisc unused2;                // 0xBC, plain
+	MissionListDisc unused_0xBC;            // 0xBC, plain
 	MissionListDisc exitNameRegions;        // 0xC4, plain
 	MissionListDisc racePathLists;          // 0xCC, ListDisc of plain sections
 	MissionListDisc cameraRegions;          // 0xD4, plain
@@ -92,7 +92,7 @@ struct ResourceDisc {
 	UINT            resId;       // 0x04
 	MissionListDisc conditions;  // 0x08, offset 0: none
 	MissionListDisc writes;      // 0x10, offset 0: none
-	UINT            unknown[2];  // 0x18
+	UINT            unused_0x18[2];  // 0x18
 };
 static_assert(sizeof(ResourceDisc) == 0x20, "ResourceDisc");
 static_assert(offsetof(ResourceDisc, writes) == 0x10, "ResourceDisc::writes");
@@ -125,7 +125,7 @@ static_assert(offsetof(TagDisc, matrix) == 0xB4, "TagDisc::matrix");
 // and 0x10 have offsets in their data.
 struct EnemyDisc {
 	int  kind;          // 0x00
-	int  testIndex;     // 0x04
+	int  regionKind;     // 0x04
 	UINT region;        // 0x08, offset, 0: none
 	UINT count;         // 0x0C
 	UINT data;          // 0x10, offset, 0: none
@@ -134,8 +134,8 @@ static_assert(sizeof(EnemyDisc) == 0x14, "EnemyDisc");
 struct EnemyData10Disc {    // kind 10: a stop of a route
 	float position[3];  // 0x00
 	float length;       // 0x0C
-	UINT  frames;       // 0x10
-	UINT  places;       // 0x14, offset of the places of the stop (D3DVECTORs, unknown count), 0: none
+	UINT  targetCount;  // 0x10
+	UINT  targets;      // 0x14, offset of the places of the stop (D3DVECTORs), 0: none
 };
 static_assert(sizeof(EnemyData10Disc) == 0x18, "EnemyData10Disc");
 struct EnemyData16Disc {    // kind 0x10: a member of a group walking a path

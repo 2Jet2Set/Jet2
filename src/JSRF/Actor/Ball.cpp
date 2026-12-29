@@ -74,7 +74,7 @@ void CBall::SetRestPosition(D3DVECTOR * position) {
 }
 
 // Address: 0x000851E0
-void CBall::PlaceAt(int unused, D3DVECTOR * position) {
+void CBall::PickUp(int carrier, D3DVECTOR * position) {
 	this->flags &= ~FLAG_VISIBLE;
 	this->state = STATE_REST;
 	this->prevPosition = *position;
@@ -107,10 +107,10 @@ CBall::CBall(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	this->receiver = eACTID_NOTINDEXED;
 	this->flags = 0x11;
 	this->params = &g_ballParams;
-	this->hitCount_MAYBE = 0;
-	this->lastPlayerId_MAYBE = -1;
-	this->model = (Progress *)FileGet(eFILETYPE_MISC, 0, 1, 0xF);
-	this->shadowModel_MAYBE = (Progress *)FileGet(eFILETYPE_MISC, 0, 3, 0);
+	this->hitCount = 0;
+	this->lastPlayerId = -1;
+	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0xF);
+	this->shadowModel = (CModel *)FileGet(eFILETYPE_MISC, 0, 3, 0);
 	memset(&this->movementQuery, 0, sizeof(this->movementQuery));
 	this->movementQuery.mask = 0xFFFF;
 	this->sphereQuery.collider = g_collisionManager.createColliderSphere(&g_ballCollider);
@@ -188,7 +188,7 @@ void CBall::Exec1Default() {
 // Address: 0x000854E0
 void CBall::DrawListDefault(unsigned phase) {
 	if (this->flags & FLAG_VISIBLE) {
-		SetTranslateTransformedCoord(&this->prevPosition.x);
+		TranslateCoord(&this->prevPosition.x);
 		switch (phase) {
 		case 7: {
 			float out[3];
@@ -209,7 +209,7 @@ void CBall::DrawListDefault(unsigned phase) {
 			RotateY(this->yaw);
 			RotateX(this->pitch);
 			this->model->Animate(0, 0);
-			this->shadowModel_MAYBE->DrawAt(this->model);
+			this->shadowModel->DrawAt(this->model);
 			break;
 		}
 	}
@@ -234,7 +234,7 @@ void CBall::UpdateColliderQuery() {
 		} else {
 			this->sphereQuery.collider->parts->subtype = 2;
 		}
-		g_collisionManager.setupSphereCollider(this->sphereQuery.collider, &g_ballCollider);
+		g_collisionManager.TransformSphereCollider(this->sphereQuery.collider, &g_ballCollider);
 		g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 	} else {
 		if (g_frame) this->stateFrames++;
@@ -244,7 +244,7 @@ void CBall::UpdateColliderQuery() {
 
 // Address: 0x000856D0
 void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
-	BOOL plainSurface_MAYBE = TRUE;
+	BOOL canRest = TRUE;
 	D3DVECTOR up;
 	D3DVECTOR normal;
 	D3DVECTOR velocity;
@@ -257,7 +257,7 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 		vAddProd(&this->position, &hit->normal, 3.6f);
 		normal = hit->normal;
 		if (hit->flags & 0x200) {
-			plainSurface_MAYBE = FALSE;
+			canRest = FALSE;
 			if (vDot(&up, &normal) >= 0.999f) {
 				normal.x = g_fRng.get() * 0.1f + normal.x;
 				normal.z = g_fRng.get() * 0.1f + normal.z;
@@ -270,7 +270,7 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 		vAddProd(&this->position, &hit->tri.normal, 3.6f);
 		normal = hit->tri.normal;
 		if (hit->tri.flags & 0x200) {
-			plainSurface_MAYBE = FALSE;
+			canRest = FALSE;
 			if (vDot(&up, &normal) >= 0.999f) {
 				normal.x = g_fRng.get() * 0.1f + normal.x;
 				normal.z = g_fRng.get() * 0.1f + normal.z;
@@ -284,7 +284,7 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 	velocity.y = this->speedY;
 	velocity.z = velocity.z * this->speed;
 	float speed = vNormalizedEx(&velocity, &velocity) * this->params->bounceFactor;
-	if (speed < 0.46296296f && (!plainSurface_MAYBE || vDot(&up, &normal) < 0.7f)) {
+	if (speed < 0.46296296f && (!canRest || vDot(&up, &normal) < 0.7f)) {
 		speed = 0.46296296f;
 	}
 	this->moveDirection.x = velocity.x;
@@ -332,7 +332,7 @@ void CBall::FollowPlayer(CPlayer * player) {
 			if (FAbs(dot) < 0.999f) {
 				vVecProd((D3DVECTOR *)rotation.axis, heading, &direction);
 				vNormalized((D3DVECTOR *)rotation.axis, (D3DVECTOR *)rotation.axis);
-				int angle = ASin(dot) & 0xFFFF;
+				int angle = ACos(dot) & 0xFFFF;
 				int limit = turnLimit;
 				if ((short)angle > limit) {
 					rotation.angle = limit;
@@ -358,7 +358,7 @@ void CBall::FollowPlayer(CPlayer * player) {
 		float dot = vDot(&direction, heading);
 		if (FAbs(dot) < 0.999f) {
 			vVecProd((D3DVECTOR *)rotation.axis, heading, &direction);
-			int angle = ASin(dot) & 0xFFFF;
+			int angle = ACos(dot) & 0xFFFF;
 			int limit = turnLimit;
 			if ((short)angle > limit) {
 				rotation.angle = limit;
@@ -402,7 +402,7 @@ void CBall::EnterRest() {
 void CBall::RelaxPitch() {
 	if (this->flags & FLAG_VISIBLE) {
 		PushMatrix();
-		SetTranslateTransformedCoord(&this->prevPosition.x);
+		TranslateCoord(&this->prevPosition.x);
 		this->UpdateColliderQuery();
 		PopMatrix();
 		int angle = this->pitch;
@@ -460,7 +460,7 @@ void CBall::EnterLaunchAtPlayer() {
 }
 
 // Address: 0x00085EA0
-void CBall::MoveLaunched() {
+void CBall::MoveHoming() {
 	if (this->flags & FLAG_HOMING) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->receiver);
 		if (player != NULL) {
@@ -480,7 +480,7 @@ void CBall::MoveLaunched() {
 rotate:
 	this->Spin();
 	PushMatrix();
-	SetTranslateTransformedCoord(&this->position.x);
+	TranslateCoord(&this->position.x);
 	this->AddMovementQuery();
 	this->UpdateColliderQuery();
 	PopMatrix();
@@ -503,7 +503,7 @@ void CBall::MoveAirborne() {
 	this->speedY = this->speedY - this->params->gravity * g_step;
 	this->Spin();
 	PushMatrix();
-	SetTranslateTransformedCoord(&this->position.x);
+	TranslateCoord(&this->position.x);
 	this->AddMovementQuery();
 	this->UpdateColliderQuery();
 	PopMatrix();
@@ -512,7 +512,7 @@ void CBall::MoveAirborne() {
 // Address: 0x00086060
 void CBall::UpdateQueries() {
 	PushMatrix();
-	SetTranslateTransformedCoord(&this->position.x);
+	TranslateCoord(&this->position.x);
 	this->AddMovementQuery();
 	this->UpdateColliderQuery();
 	PopMatrix();
@@ -577,7 +577,7 @@ BallStateFunc g_ballEnterStates[5] = {
 // Address: 0x0020D9DC
 BallStateFunc g_ballMoveStates[5] = {
 	&CBall::RelaxPitch,
-	&CBall::MoveLaunched,
+	&CBall::MoveHoming,
 	&CBall::MoveAirborne,
 	&CBall::MoveAirborne,
 	&CBall::MoveAirborne

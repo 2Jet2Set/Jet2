@@ -22,17 +22,17 @@ inline void ApproachVector(D3DVECTOR * v, D3DVECTOR * target) {
 // Address: 0x000A5070
 // Picks and runs the camera mode (the player's cameraMode unless a special camera is on) and fades the overlay
 void PlayerCamera::Exec0Default() {
-	this->copySomeVectors();
+	this->SaveLastCamera();
 	this->m_Viewport = g_viewportsByPlayerCount[g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED)][this->viewportIndex];
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	UINT mode = player->cameraMode;
-	if (player->rightStickHeld_MAYBE != 0) {
+	if (player->lookingAround != 0) {
 		mode = 14;
 	}
 	if (player->cameraRegionActive != 0) {
 		mode = 10;
 	}
-	if (player->sprayPlaying != 0 && player->sprayingBigTag_MAYBE != 0) {
+	if (player->sprayPlaying != 0 && player->sprayingTag != 0) {
 		mode = 13;
 	}
 	if (mode != this->mode) {
@@ -68,7 +68,7 @@ void PlayerCamera::Exec0Default() {
 		if (done == 4) {
 			this->fadeDone = 1;
 		}
-		this->overlay = this->packVec4((D3DVECTOR4 *)this->fadeColour);
+		this->overlay = this->PackColour((D3DVECTOR4 *)this->fadeColour);
 	}
 }
 
@@ -106,7 +106,7 @@ void PlayerCamera::LockOnCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	D3DVECTOR e;
 	D3DVECTOR t;
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord(&player->position.x);
+	TranslateCoord(&player->position.x);
 	RotateY(this->lockOnYaw);
 	TransformVertex(&e.x, &eyeOffset.x);
 	TransformVertex(&t.x, &targetOffset.x);
@@ -134,7 +134,7 @@ void PlayerCamera::LockOnCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 		}
 	}
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord(&player->position.x);
+	TranslateCoord(&player->position.x);
 	TranslateY(g_lockOnOffsets[0].y);
 	RotateX(pitch);
 	TransformVertex(&e.x, &eyeOffset.x);
@@ -179,7 +179,7 @@ void PlayerCamera::GraffitiCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	D3DVECTOR e;
 	D3DVECTOR t;
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord(&player->position.x);
+	TranslateCoord(&player->position.x);
 	RotateY(this->graffitiYaw);
 	TransformVertex(&e.x, &eyeOffset.x);
 	TransformVertex(&t.x, &targetOffset.x);
@@ -207,7 +207,7 @@ void PlayerCamera::GraffitiCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 		}
 	}
 	PushIdentityMatrix();
-	SetTranslateTransformedCoord(&player->position.x);
+	TranslateCoord(&player->position.x);
 	TranslateY(g_graffitiOffsets[0].y);
 	RotateX(pitch);
 	TransformVertex(&e.x, &eyeOffset.x);
@@ -228,7 +228,7 @@ void PlayerCamera::EnterAnimation() {
 
 // Address: 0x000A58C0
 // EnterAnimation, drawing only child mask 4
-void PlayerCamera::EnterMode2() {
+void PlayerCamera::EnterGameOver() {
 	this->animationFrame = 0.0f;
 	this->m_dwDrawChildMask = 4;
 	this->hasKeptYaw = 0;
@@ -260,7 +260,7 @@ void PlayerCamera::EnterChase() {
 		this->KeepViewYaw();
 		break;
 	case 14:
-		if (player->cameraBehind_MAYBE != 0) {
+		if (player->placeCameraBehind != 0) {
 			this->PlaceBehindPlayer(&this->pos, &this->target);
 		}
 		break;
@@ -272,7 +272,7 @@ void PlayerCamera::EnterChase() {
 		}
 		break;
 	}
-	player->cameraBehind_MAYBE = 0;
+	player->placeCameraBehind = 0;
 }
 
 // Address: 0x000A59B0
@@ -298,9 +298,9 @@ void PlayerCamera::EnterLockOn() {
 
 // Address: 0x000A5A70
 // Keeps the current eye to blend from
-void PlayerCamera::EnterMode10() {
-	this->mode10EyeFrom = this->pos;
-	this->mode10Blend = 0.0f;
+void PlayerCamera::EnterCameraRegion() {
+	this->regionEyeFrom = this->pos;
+	this->regionBlend = 0.0f;
 	if (this->hasKeptYaw == 0) {
 		this->keptYaw = this->viewYaw;
 		this->hasKeptYaw = 1;
@@ -308,7 +308,7 @@ void PlayerCamera::EnterMode10() {
 }
 
 // Address: 0x000A5AC0
-void PlayerCamera::EnterMode12() {
+void PlayerCamera::EnterTalk() {
 	this->PlaceBehindPlayer(&this->pos, &this->target);
 	this->hasKeptYaw = 0;
 }
@@ -335,10 +335,10 @@ void PlayerCamera::UpdateMoving() {
 	D3DVECTOR target;
 	switch (this->mode) {
 	case 5:
-		this->WallCamera(&eye, &target);
+		this->GrindCamera(&eye, &target);
 		break;
 	case 4:
-		this->ChaseCamera(&eye, &target);
+		this->WallrideCamera(&eye, &target);
 		break;
 	case 9:
 		this->LockOnCamera(&eye, &target);
@@ -399,45 +399,45 @@ void PlayerCamera::UpdateMoving() {
 			this->cameraHeight = 0.0f;
 		}
 	}
-	if (player->cameraBehind_MAYBE != 0 && this->mode != 13) {
+	if (player->placeCameraBehind != 0 && this->mode != 13) {
 		this->PlaceBehindPlayer(&this->pos, &this->target);
-		this->trackingCameraPos = this->pos;
-		this->fpCameraPos = this->target;
+		this->finalEye = this->pos;
+		this->finalTarget = this->target;
 		eye = this->pos;
 		target = this->target;
 		if (this->hasKeptYaw == 0) {
 			this->keptYaw = this->viewYaw;
 			this->hasKeptYaw = 1;
 		}
-		player->cameraBehind_MAYBE = 0;
+		player->placeCameraBehind = 0;
 	}
 	ApproachVector(&this->target, &target);
-	CopyVector(&this->fpCameraPos, &this->target);
+	CopyVector(&this->finalTarget, &this->target);
 	D3DVECTOR last;
 	CopyVector(&last, &this->pos);
 	ApproachVector(&this->pos, &eye);
-	CopyVector(&this->trackingCameraPos, &this->pos);
-	this->trackingCameraPos.y += this->cameraHeight;
+	CopyVector(&this->finalEye, &this->pos);
+	this->finalEye.y += this->cameraHeight;
 	void * found;
 	if (this->eyePushedIn != 0) {
-		if (g_collisionManager.TraceSegment(&this->stageQuery.results, &this->fpCameraPos, &this->trackingCameraPos, &hit, 0x33B7, -1)) {
+		if (g_collisionManager.TraceSegment(&this->stageQuery.results, &this->finalTarget, &this->finalEye, &hit, 0x33B7, -1)) {
 			if (g_collisionManager.NearestContact(&hit, &found)) {
-				this->trackingCameraPos = ((SegmentObjectHit *)found)->point;
+				this->finalEye = ((SegmentObjectHit *)found)->point;
 			} else {
-				this->trackingCameraPos = ((SegmentStageHit *)found)->point;
+				this->finalEye = ((SegmentStageHit *)found)->point;
 			}
 		} else {
 			this->eyePushedIn = 0;
 		}
 	} else if (g_collisionManager.TraceSegment(&this->stageQuery.results, &last, &this->pos, &hit, 0x33B7, -1)
-		&& g_collisionManager.TraceSegment(&this->stageQuery.results, &this->fpCameraPos, &this->trackingCameraPos, &hit, 0x33B7, -1)) {
+		&& g_collisionManager.TraceSegment(&this->stageQuery.results, &this->finalTarget, &this->finalEye, &hit, 0x33B7, -1)) {
 		this->eyePushedIn = 1;
 		if (g_collisionManager.NearestContact(&hit, &found)) {
 			if (found != NULL) {
-				this->trackingCameraPos = ((SegmentObjectHit *)found)->point;
+				this->finalEye = ((SegmentObjectHit *)found)->point;
 			}
 		} else if (found != NULL) {
-			this->trackingCameraPos = ((SegmentStageHit *)found)->point;
+			this->finalEye = ((SegmentStageHit *)found)->point;
 		}
 	}
 	this->eyeDistanceXZ = DistanceXZ(&this->pos.x, &this->target.x);

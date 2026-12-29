@@ -92,7 +92,7 @@ void __fastcall PopMatrix() {
 
 // Address: 0x001BAA60
 // Set the translation to (x, y, z) taken through the matrix: row 3 + x * row 0 + (y * row 1 + z * row 2)
-void __cdecl SetTranslateTransformed(float p0, float p1, float p2) {
+void __cdecl Translate(float p0, float p1, float p2) {
 	float * m = CurrentMatrix();
 	__m128 x = _mm_mul_ps(Splat(p0), Row(m, 0));
 	__m128 y = _mm_mul_ps(Splat(p1), Row(m, 1));
@@ -103,7 +103,7 @@ void __cdecl SetTranslateTransformed(float p0, float p1, float p2) {
 }
 
 // Address: 0x001BAAA0
-void __fastcall SetTranslateTransformedCoord(float * p0) {
+void __fastcall TranslateCoord(float * p0) {
 	float * m = CurrentMatrix();
 	__m128 x = Splat(p0[0]), y = Splat(p0[1]), z = Splat(p0[2]);
 	x = _mm_mul_ps(x, Row(m, 0));
@@ -116,7 +116,7 @@ void __fastcall SetTranslateTransformedCoord(float * p0) {
 
 // Address: 0x001BAAE0
 // Subtract v, taken through the matrix, from the translation: row 3 - x * row 0 - (y * row 1 + z * row 2)
-void __fastcall TranslateTransformed(float * p0) {
+void __fastcall TranslateNegativeCoord(float * p0) {
 	float * m = CurrentMatrix();
 	__m128 x = Splat(p0[0]), y = Splat(p0[1]), z = Splat(p0[2]);
 	x = _mm_mul_ps(x, Row(m, 0));

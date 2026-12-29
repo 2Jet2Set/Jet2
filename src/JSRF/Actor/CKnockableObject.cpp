@@ -47,7 +47,7 @@ CKnockableObject::CKnockableObject(CActBase * lpParent, eACTID ActID, eACTFLAG F
 		this->blend = NULL;
 		this->collider.parts = NULL;
 		this->region = -1;
-		this->regionValue = 0.0f;
+		this->lightValue = 0.0f;
 		this->frame = 0.0f;
 		this->blendFrom = 0.0f;
 		this->blendAmount = 0.0f;
@@ -66,7 +66,7 @@ CKnockableObject::CKnockableObject(CActBase * lpParent, eACTID ActID, eACTFLAG F
 		this->flags = 0;
 		this->alpha = 0xFF;
 		this->radius = 0.0f;
-		this->model = (Progress *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 2, this->data.modelKey);
+		this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 2, this->data.modelKey);
 		if (this->model != NULL) {
 			this->radius = this->model->meshes->sphere.w;
 			if (this->data.motionKey != -1) {
@@ -99,7 +99,7 @@ CKnockableObject::~CKnockableObject() {
 		delete this->collider.parts;
 	}
 	if (this->blend != NULL) {
-		operator_delete_wrapper(this->blend);
+		FreeAnimation(this->blend);
 	}
 }
 
@@ -145,7 +145,7 @@ void CKnockableObject::Exec0Default() {
 			g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 		}
 		this->region = g_stageRegions.FindRegion(&this->position, this->region);
-		this->regionValue = g_stageRegions.GetRegionValue(&this->position, this->region);
+		this->lightValue = g_stageRegions.GetLightValue(&this->position, this->region);
 		// fall through
 	case 1:
 		if (Seen(this->drawn) && Seen(this->visible)) {
@@ -264,7 +264,7 @@ void CKnockableObject::Exec0Default() {
 // State 1: a hard enough hit sends the object off (state 3), a quarter turn from the hit's direction. States 3 and 4:
 // a stage contact pushes it out (back to state 1 on a floor), a hit adds to its speed.
 void CKnockableObject::Exec1Default() {
-	StageHitInfo hit;
+	CharacterHitInfo hit;
 	D3DVECTOR rotated;
 	switch ((UINT)this->state) {
 	case 3:
@@ -286,8 +286,8 @@ void CKnockableObject::Exec1Default() {
 				}
 			}
 		} else {
-			if (StageHitFromContacts(&this->sphereQuery.results, &hit) == 1) {
-				if (hit.sideTurn_MAYBE < 0.0f) {
+			if (CharacterHitFromContacts(&this->sphereQuery.results, &hit) == 1) {
+				if (hit.offCentre < 0.0f) {
 					RotateVectorY(&rotated.x, &hit.direction.x, 0x4000);
 				} else {
 					RotateVectorY(&rotated.x, &hit.direction.x, -0x4000);
@@ -312,15 +312,15 @@ void CKnockableObject::Exec1Default() {
 	}
 	case 1:
 		if (Seen(this->drawn) && Seen(this->visible)) {
-			if (StageHitFromContacts(&this->sphereQuery.results, &hit) == 1 && hit.strength > 0.5f) {
-				if (hit.sideTurn_MAYBE < 0.0f) {
+			if (CharacterHitFromContacts(&this->sphereQuery.results, &hit) == 1 && hit.strength > 0.5f) {
+				if (hit.offCentre < 0.0f) {
 					RotateVectorY(&rotated.x, &hit.direction.x, 0x4000);
 				} else {
 					RotateVectorY(&rotated.x, &hit.direction.x, -0x4000);
 				}
 				float vx = rotated.x * this->data.speedScale;
 				this->velocity.x = vx * hit.strength;
-				float side = 1.5f - FAbs(hit.sideTurn_MAYBE);
+				float side = 1.5f - FAbs(hit.offCentre);
 				if (hit.strength > 0.5f) {
 					this->velocity.y = FAbs(side * this->data.liftScale * hit.strength);
 				} else {
@@ -347,7 +347,7 @@ void CKnockableObject::Exec1Default() {
 // Address: 0x000BFD70
 // When in sight, phase 2 stores its matrix and depth and phase 3 draws it
 void CKnockableObject::DrawListDefault(unsigned phase) {
-	if (this->region != -1 && g_stageRegions.IsRegionMarked(this->region) != 0) {
+	if (this->region != -1 && g_stageRegions.IsVisible(this->region) != 0) {
 		this->drawn |= 1;
 		BOOL blend = g_alphaBlendEnabled;
 		switch (phase) {
@@ -363,8 +363,8 @@ void CKnockableObject::DrawListDefault(unsigned phase) {
 				}
 				PushMatrix();
 				LoadMatrix(this->matrix);
-				PassMeshTextures(this->model->meshes, -1);
-				this->model->stage1AlphaOffset = this->regionValue;
+				SetMeshPartColour(this->model->meshes, -1);
+				this->model->stage1VOffset = this->lightValue;
 				this->model->Draw(this->motion, this->frame);
 				PopMatrix();
 				if (this->visibility == 1) {
@@ -379,7 +379,7 @@ void CKnockableObject::DrawListDefault(unsigned phase) {
 		case 2:
 		case 7:
 			PushMatrix();
-			SetTranslateTransformedCoord(&this->position.x);
+			TranslateCoord(&this->position.x);
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
 			StoreMatrix(this->matrix);
@@ -412,7 +412,7 @@ inline void CKnockableObject::Exec1Event() {
 
 inline void CKnockableObject::DrawListEvent(unsigned phase) {
 	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
-	if (action == NULL || action->ready_MAYBE != 0) {
+	if (action == NULL || action->drawInEvents != 0) {
 		this->DrawListDefault(phase);
 	}
 }

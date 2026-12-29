@@ -39,14 +39,14 @@ void OpenTitleSettingsShortcut() {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	if (menu == NULL) return;
 	menu->SetState(3);
-	setStartButtonStatesToZero();
+	DisarmButtons();
 	s_titleSettingsSkipInput = TRUE;
 	// The title screen can run in the same frame. Drop its confirm press, or it would save and close the page at
 	// once.
 	for (UINT i = 0; i < 4; i++) {
 		g_inputs[i].pressedButtonMask = 0;
 	}
-	g_activeControllerInput_MAYBE.pressedButtonMask = 0;
+	g_activeControllerInput.pressedButtonMask = 0;
 	s_titleSettingsShortcut = TRUE;
 }
 
@@ -82,7 +82,7 @@ void CRoboyMenuFull::SelectItem() {
 			this->page = this->items[0][this->pages[0].selection].page;
 			music = g_SaveData.GetGarageMusic();
 			this->pages[this->page].selection = 0;   // Shuffle, when the song isn't in the list
-			for (i = 0; i < this->count; i++) {
+			for (i = 0; i < this->songCount; i++) {
 				if (music == (DWORD)this->items[this->page][i].value) {
 					this->pages[this->page].selection = i;
 					break;
@@ -168,13 +168,13 @@ void CRoboyMenuFull::SelectItem() {
 				playSound(eSFXFILE_SYS, 2, NULL);
 				break;
 			}
-			if (g_XboxSaveManager.CheckHeadersSigned(headers)) {
+			if (g_XboxSaveManager.CanSave(headers)) {
 				this->SetPageChild(this->page, FALSE);
 				this->page = 12;
 				CreateSaveMenu(0, headers);
 			} else {
 				this->state = 5;
-				showInsufficientMemory(g_activeController_MAYBE);
+				showInsufficientMemory(g_activeController);
 			}
 			this->pages[this->page].selection = 0;
 			break;
@@ -430,7 +430,7 @@ void CRoboyMenuFull::CursorLeft() {
 				this->items[this->page][this->pages[this->page].selection].value = 1;
 			}
 			if (this->items[this->page][this->pages[this->page].selection].value == 1) {
-				g_rumble.Start(g_activeController_MAYBE, 1, NULL);
+				g_rumble.Start(g_activeController, 1, NULL);
 			}
 			break;
 		case 1:
@@ -507,7 +507,7 @@ void CRoboyMenuFull::CursorRight() {
 				this->items[this->page][this->pages[this->page].selection].value = 0;
 			}
 			if (this->items[this->page][this->pages[this->page].selection].value == 1) {
-				g_rumble.Start(g_activeController_MAYBE, 1, NULL);
+				g_rumble.Start(g_activeController, 1, NULL);
 			}
 			break;
 		case 1:
@@ -590,28 +590,28 @@ void CRoboyMenuFull::PollController() {
 	}
 	// for test scripts (host/script.cpp)
 	HostScreen("garage page=%d item=%d", this->page, this->pages[this->page].selection);
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 4) {
+	if (g_activeControllerInput.pressedButtonMask & 4) {
 		this->SelectItem();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 1) {
+	if (g_activeControllerInput.pressedButtonMask & 1) {
 		this->SelectItem();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 8) {
+	if (g_activeControllerInput.pressedButtonMask & 8) {
 		this->GoBack();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 2) {
+	if (g_activeControllerInput.pressedButtonMask & 2) {
 		this->GoBack();
 		return;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x1000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x1000) {
 		this->CursorUp();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x1000) {
+	if (g_activeControllerInput.heldButtonMask & 0x1000) {
 		if (++this->timers[0].count > this->timers[0].delay) {
 			this->CursorUp();
 			this->timers[0].count = 0;
@@ -624,7 +624,7 @@ void CRoboyMenuFull::PollController() {
 		this->timers[0].count = 0;
 		this->timers[0].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickY <= -0.5f) {
+	if (g_activeControllerInput.lStickY <= -0.5f) {
 		if (this->timers[4].count == -1) {
 			this->timers[4].count = 0;
 			this->CursorUp();
@@ -643,11 +643,11 @@ void CRoboyMenuFull::PollController() {
 		this->timers[4].delay = 15;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x2000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x2000) {
 		this->CursorDown();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x2000) {
+	if (g_activeControllerInput.heldButtonMask & 0x2000) {
 		if (++this->timers[1].count > this->timers[1].delay) {
 			this->CursorDown();
 			this->timers[1].count = 0;
@@ -660,7 +660,7 @@ void CRoboyMenuFull::PollController() {
 		this->timers[1].count = 0;
 		this->timers[1].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickY >= 0.5f) {
+	if (g_activeControllerInput.lStickY >= 0.5f) {
 		if (this->timers[5].count == -1) {
 			this->timers[5].count = 0;
 			this->CursorDown();
@@ -679,11 +679,11 @@ void CRoboyMenuFull::PollController() {
 		this->timers[5].delay = 15;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x4000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x4000) {
 		this->CursorLeft();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x4000) {
+	if (g_activeControllerInput.heldButtonMask & 0x4000) {
 		if (++this->timers[3].count > this->timers[3].delay) {
 			this->CursorLeft();
 			this->timers[3].count = 0;
@@ -696,7 +696,7 @@ void CRoboyMenuFull::PollController() {
 		this->timers[3].count = 0;
 		this->timers[3].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickX <= -0.5f) {
+	if (g_activeControllerInput.lStickX <= -0.5f) {
 		if (this->timers[7].count == -1) {
 			this->timers[7].count = 0;
 			this->CursorLeft();
@@ -715,11 +715,11 @@ void CRoboyMenuFull::PollController() {
 		this->timers[7].delay = 15;
 	}
 
-	if (g_activeControllerInput_MAYBE.pressedButtonMask & 0x8000) {
+	if (g_activeControllerInput.pressedButtonMask & 0x8000) {
 		this->CursorRight();
 		return;
 	}
-	if (g_activeControllerInput_MAYBE.heldButtonMask & 0x8000) {
+	if (g_activeControllerInput.heldButtonMask & 0x8000) {
 		if (++this->timers[2].count > this->timers[2].delay) {
 			this->CursorRight();
 			this->timers[2].count = 0;
@@ -732,7 +732,7 @@ void CRoboyMenuFull::PollController() {
 		this->timers[2].count = 0;
 		this->timers[2].delay = 15;
 	}
-	if (g_activeControllerInput_MAYBE.lStickX >= 0.5f) {
+	if (g_activeControllerInput.lStickX >= 0.5f) {
 		if (this->timers[6].count == -1) {
 			this->timers[6].count = 0;
 			this->CursorRight();
@@ -882,6 +882,6 @@ RoboyMenuItem g_roboyMenuRootItems[6] = {
 };
 
 // Address: 0x0020D130
-DWORD g_roboyCounts_MAYBE[4] = {
+DWORD g_roboyCounts[4] = {
 	5, 5, 5, 5
 };

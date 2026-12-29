@@ -16,9 +16,9 @@ static inline WORD * WriteEdge(WORD * out, DWORD edge) {
 // Address: 0x0015AAC0
 // Adds g_lightVector to `stride / 2` vectors and writes them to every second vector of `dest`, starting with the
 // second
-void __fastcall ExtrudeVertices(float * dest, const float * source, int stride) {
+void __fastcall ExtrudeVertices(float * dest, const float * source, int vertexCount) {
 	__m128 light = _mm_loadu_ps(g_lightVector);
-	int count = stride >> 1;
+	int count = vertexCount >> 1;
 	dest += 4;
 	do {
 		_mm_storeu_ps(dest, _mm_add_ps(_mm_loadu_ps(source), light));

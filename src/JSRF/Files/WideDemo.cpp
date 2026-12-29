@@ -5,15 +5,15 @@
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Mission/CMission.hpp"
 
-void WidePlayerRecord(SomePerPlayerObjMember * out, const PlayerRecordDisc * disc, DWORD * stream) {
+void WidePlayerRecord(PlayerStart * out, const PlayerRecordDisc * disc, DWORD * stream) {
 	out->state = disc->state;
-	out->startFlags_MAYBE = disc->startFlags;
+	out->startFlags = disc->startFlags;
 	out->startSpeed = disc->startSpeed;
-	out->startPosMaybe.x = disc->startPos[0];
-	out->startPosMaybe.y = disc->startPos[1];
-	out->startPosMaybe.z = disc->startPos[2];
+	out->startPosition.x = disc->startPos[0];
+	out->startPosition.y = disc->startPos[1];
+	out->startPosition.z = disc->startPos[2];
 	out->startAngleX = disc->startAngleX;
-	out->startAngleMaybe = disc->startAngleMaybe;
+	out->startAngleY = disc->startAngleY;
 	out->startAngleZ = disc->startAngleZ;
 	out->movementState = disc->movementState;
 	out->recordOffset = disc->recordOffset;
@@ -21,15 +21,15 @@ void WidePlayerRecord(SomePerPlayerObjMember * out, const PlayerRecordDisc * dis
 	out->path = NULL;
 }
 
-void WidePlayerRecordDisc(PlayerRecordDisc * out, const SomePerPlayerObjMember * record) {
+void WidePlayerRecordDisc(PlayerRecordDisc * out, const PlayerStart * record) {
 	out->state = record->state;
-	out->startFlags = record->startFlags_MAYBE;
+	out->startFlags = record->startFlags;
 	out->startSpeed = record->startSpeed;
-	out->startPos[0] = record->startPosMaybe.x;
-	out->startPos[1] = record->startPosMaybe.y;
-	out->startPos[2] = record->startPosMaybe.z;
+	out->startPos[0] = record->startPosition.x;
+	out->startPos[1] = record->startPosition.y;
+	out->startPos[2] = record->startPosition.z;
 	out->startAngleX = record->startAngleX;
-	out->startAngleMaybe = record->startAngleMaybe;
+	out->startAngleY = record->startAngleY;
 	out->startAngleZ = record->startAngleZ;
 	out->movementState = record->movementState;
 	out->recordOffset = record->recordOffset;
@@ -37,8 +37,8 @@ void WidePlayerRecordDisc(PlayerRecordDisc * out, const SomePerPlayerObjMember *
 	out->path = 0;
 }
 
-DWORD * PlayerRecordStream(SomePerPlayerObjMember * record) {
-	return (DWORD *)((BYTE *)record + sizeof(SomePerPlayerObjMember));
+DWORD * PlayerRecordStream(PlayerStart * record) {
+	return (DWORD *)((BYTE *)record + sizeof(PlayerStart));
 }
 
 DemoEntry * WideLoadDemo(const DemoFileDisc * file) {
@@ -53,13 +53,13 @@ DemoEntry * WideLoadDemo(const DemoFileDisc * file) {
 		}
 		if (in[i].cameras != 0) cameras += in[i].cameraCount;
 	}
-	size_t bytes = (size_t)count * sizeof(DemoEntry) + (size_t)players * sizeof(SomePerPlayerObjMember) + (size_t)cameras * sizeof(DemoCamEntry);
+	size_t bytes = (size_t)count * sizeof(DemoEntry) + (size_t)players * sizeof(PlayerStart) + (size_t)cameras * sizeof(DemoCamEntry);
 	BYTE * block = (BYTE *)operator new(bytes ? bytes : 1);
 	if (block == NULL) {
 		return NULL;
 	}
 	DemoEntry * entries = (DemoEntry *)block;
-	SomePerPlayerObjMember * record = (SomePerPlayerObjMember *)(entries + count);
+	PlayerStart * record = (PlayerStart *)(entries + count);
 	DemoCamEntry * camera = (DemoCamEntry *)(record + players);
 	for (UINT i = 0; i < count; i++) {
 		DemoEntry * out = &entries[i];
@@ -88,8 +88,8 @@ DemoEntry * WideLoadDemo(const DemoFileDisc * file) {
 				camera->target.x = disc[t].target[0];
 				camera->target.y = disc[t].target[1];
 				camera->target.z = disc[t].target[2];
-				camera->projection_MAYBE = disc[t].projection;
-				camera->angle_MAYBE = disc[t].angle;
+				camera->fov = disc[t].fov;
+				camera->roll = disc[t].roll;
 			}
 		} else {
 			out->cameras = NULL;

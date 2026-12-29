@@ -21,7 +21,7 @@ unsigned int __cdecl Random() {
 float __cdecl FRandom() {
 	g_dwRandom = g_dwRandom * 0x55 + 0x7f;
 	*(unsigned int *)&g_floatResults[0] = g_dwRandom & 0xffff;
-	return (float)(int)(g_dwRandom & 0xffff) * g_inv65536;
+	return (float)(int)(g_dwRandom & 0xffff) * g_inv65535;
 }
 
 // Address: 0x0014C300
@@ -146,14 +146,14 @@ static inline int Fistp(double x) {
 
 // Address: 0x0014C770
 // Arcsine in 16-bit angle units, despite the name
-int __cdecl ACos(float x) {
+int __cdecl ASin(float x) {
 	double d = x;
 	return Fistp(atan2(d, sqrt(1.0 - d * d)) * g_radToU16Angle1);
 }
 
 // Address: 0x0014C7A0
 // Arccosine, despite the name
-int __cdecl ASin(float x) {
+int __cdecl ACos(float x) {
 	double d = x;
 	return Fistp(atan2(sqrt(1.0 - d * d), d) * g_radToU16Angle2);
 }
@@ -195,12 +195,12 @@ float __cdecl fmin(float x, float y) {
 
 // Address: 0x0014C890
 // (y - x) * z + x
-float __cdecl sub_scale_add(float x, float y, float z) {
+float __cdecl Lerp(float x, float y, float z) {
 	return (float)(((double)y - x) * z + x);
 }
 
 // Address: 0x0014C8B0
-void __fastcall vSubScaleAdd(D3DVECTOR * out, D3DVECTOR * u, D3DVECTOR * v, float a) {
+void __fastcall vLerp(D3DVECTOR * out, D3DVECTOR * u, D3DVECTOR * v, float a) {
 	float x = (v->x - u->x) * a + u->x;
 	float y = (v->y - u->y) * a + u->y;
 	float z = (v->z - u->z) * a + u->z;
@@ -305,7 +305,7 @@ void __fastcall RotateVectorY(float * out, float * v, int angle) {
 }
 
 // Address: 0x0014CD50
-void __fastcall vInverse(D3DVECTOR * out, D3DVECTOR * v) {
+void __fastcall vNegate(D3DVECTOR * out, D3DVECTOR * v) {
 	DWORD * s = (DWORD *)v, * d = (DWORD *)out;
 	DWORD x = s[0] ^ 0x80000000, y = s[1] ^ 0x80000000, z = s[2] ^ 0x80000000;
 	d[0] = x; d[1] = y; d[2] = z;

@@ -9,17 +9,17 @@ virtual. */
 // Runs the current state, then slot 8
 void CPointWalker::Update() {
 	(this->*this->states[this->state])();
-	this->Animate_MAYBE();
+	this->UpdatePose();
 }
 
 // Address: 0x000CD200
-void CPointWalker::LateUpdate_MAYBE() {
-	this->Settle_MAYBE();
+void CPointWalker::LateUpdate() {
+	this->UpdateContacts();
 }
 
 // Address: 0x000CD210
 // Puts the object on the first point, facing the second
-void CPointWalker::State0() {
+void CPointWalker::PlaceAtStart() {
 	this->index = 1;
 	this->step = 1;
 	this->nearest = 1;
@@ -222,10 +222,10 @@ CPointWalker::CPointWalker() {
 	this->nearest = 0;
 	this->index = 0;
 	this->counter = 0;
-	this->soundHandle_MAYBE = 0;
-	this->secondSoundHandle_MAYBE = 0;
+	this->soundHandle = 0;
+	this->secondSoundHandle = 0;
 	this->state = 0;
-	this->pointHeld = 0;
+	this->releasePoint = 0;
 	memset(&this->direction, 0, sizeof(this->direction));
 }
 
@@ -234,7 +234,7 @@ CPointWalker::~CPointWalker() {
 
 // Address: 0x000CD800
 // Starts the walk: takes the first point's speed and picks the direction
-void CPointWalker::State1() {
+void CPointWalker::WaitForPlayer() {
 	if (this->owner->IsPlayerInRegion()) {
 		this->owner->speed = this->points->speed;
 		this->owner->flags &= ~0x100;
@@ -247,7 +247,7 @@ void CPointWalker::State1() {
 
 // Address: 0x000CD850
 // Walks, picking the direction again every 61 frames
-void CPointWalker::State2() {
+void CPointWalker::Patrol() {
 	if (g_frame) {
 		int count = this->counter;
 		this->counter = count + 1;

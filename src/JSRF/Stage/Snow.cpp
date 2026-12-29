@@ -72,7 +72,7 @@ static bool Near(const D3DVECTOR & at) {
 	return fabsf(at.x - eye[0]) < 208 && fabsf(at.z - eye[2]) < 208;
 }
 
-// Someone in the crowd (CEffectList::Exec1Default)
+// Someone in the crowd (CPeopleList::Exec1Default)
 void SnowPerson(const void * who, const D3DVECTOR & at) {
 	if (HostSnow() == 2 && Near(at)) HostSnowWalk((int)(intptr_t)who, &at.x);
 }
@@ -125,7 +125,7 @@ static void Routes() {
 	}
 }
 
-// Runs after a tick's actions (CActMan::IdleSub)
+// Runs after a tick's actions (CActMan::RunFrame)
 void SnowTick() {
 	const bool high = HostSnow() == 2;
 	if (!HostSnow() || !g_lpActMan) return;

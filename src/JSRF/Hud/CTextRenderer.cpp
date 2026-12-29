@@ -56,20 +56,20 @@ CTextRenderer::CTextRenderer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 		this->alphas[i] = 0xFF;
 	}
 	this->strIndex = 0;
-	if (g_drawFactory->createChild(0x140, 0, &this->quad) < 0) {
+	if (g_drawFactory->CreateQuadBatch(0x140, 0, &this->quad) < 0) {
 		this->quad = NULL;
 	}
 	for (int sheet = 0; sheet < 2; sheet++) {
 		const FontSheet * font = &g_fontSheets[sheet];
 		for (int page = 0; page < font->pages; page++) {
 			this->buffers[0][sheet].count[page] = 0;
-			this->buffers[0][sheet].texture[page] = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_MARKFONTORDEFAULT, font->firstFile + page, 0, 0));
+			this->buffers[0][sheet].texture[page] = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_FONT, font->firstFile + page, 0, 0));
 			this->buffers[1][sheet].count[page] = 0;
-			this->buffers[1][sheet].texture[page] = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_MARKFONTORDEFAULT, font->firstFile + page, 0, 0));
+			this->buffers[1][sheet].texture[page] = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_FONT, font->firstFile + page, 0, 0));
 		}
 	}
-	this->queuedCount_MAYBE[0] = 0;
-	this->queuedCount_MAYBE[1] = 0;
+	this->unused_0x4B0E8[0] = 0;
+	this->unused_0x4B0E8[1] = 0;
 }
 
 // Address: 0x0003CA20
@@ -78,7 +78,7 @@ void CTextRenderer::AddJapaneseGlyph(WORD code) {
 	int glyph;
 	int range = CodeRange(code);
 	if (range == 4) {
-		glyph = FindGlyphAbove(code);
+		glyph = FindKanjiGlyph(code);
 	} else if (range == -1) {
 		glyph = -1;
 	} else {
@@ -199,7 +199,7 @@ int CTextRenderer::DrawMissingSouls(char * str) {
 	digits[1] = str[1];
 	digits[2] = 0;
 	int missing = atol(digits);
-	missing -= g_SaveData.GetSoulCount();
+	missing -= g_SaveData.GetHeldSoulCount();
 	if (missing < 0) {
 		missing = 0;
 	}
@@ -295,7 +295,7 @@ void CTextRenderer::DrawText(float x, float y, float depth, D3DCOLOR colour, flo
 
 // Address: 0x0003D210
 // Draws at once on string index 1
-void CTextRenderer::DrawTextEx(float x, float y, float depth, D3DCOLOR colour, float scaleX, float scaleY, char * str) {
+void CTextRenderer::DrawTextNow(float x, float y, float depth, D3DCOLOR colour, float scaleX, float scaleY, char * str) {
 	this->strIndex = 1;
 	this->positions[this->strIndex][0] = x;
 	this->xStart[this->strIndex] = x;
@@ -368,7 +368,7 @@ void CTextRenderer::DrawListDefault(unsigned drawPass) {
 					}
 					if (this->quad != NULL && this->quad->BeginBatch() >= 0) {
 						float z = this->buffers[this->strIndex][sheet].glyphs[page][0].z;
-						this->quad->SetScale(z, 0);
+						this->quad->SetDepth(z, 0);
 						for (int i = 0; i < this->buffers[this->strIndex][sheet].count[page]; i++) {
 							bool start = s_stringStart[this->strIndex][sheet][page][i];
 							s_stringStart[this->strIndex][sheet][page][i] = false;
@@ -379,7 +379,7 @@ void CTextRenderer::DrawListDefault(unsigned drawPass) {
 									break;
 								}
 								z = this->buffers[this->strIndex][sheet].glyphs[page][i].z;
-								this->quad->SetScale(z, 0);
+								this->quad->SetDepth(z, 0);
 							}
 							TextVertex vertices[4];
 							vertices[0].x = this->buffers[this->strIndex][sheet].glyphs[page][i].x;
@@ -417,7 +417,7 @@ void CTextRenderer::DrawListDefault(unsigned drawPass) {
 				}
 			}
 		}
-		this->queuedCount_MAYBE[this->strIndex] = 0;
+		this->unused_0x4B0E8[this->strIndex] = 0;
 		if (g_alphaBlendEnabled != alphaBlend) {
 			g_alphaBlendEnabled = alphaBlend;
 			g_pMGameGLInterface->setAlphaBlendEnabled(alphaBlend);
@@ -478,7 +478,7 @@ int CTextRenderer::FindGlyphInRange(int kind, WORD code) {
 
 // Address: 0x0003C830
 // Glyph of a code above the ranges, or -1
-inline int CTextRenderer::FindGlyphAbove(WORD code) {
+inline int CTextRenderer::FindKanjiGlyph(WORD code) {
 	int result = -1;
 	for (int i = 0; i < g_glyphRangeStart[2]; i++) {
 		if (code == g_fontCodes[i].code) {

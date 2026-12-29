@@ -34,7 +34,7 @@ struct PlayerTickState {
 	UINT fallWaitFrame; // frameCounter of the frame that ends the rise, the fall begins with the next
 	D3DVECTOR eventMove;   // the last 60 Hz frame's move in a cutscene (Exec1Event)
 	int surfaceId;              // the object stood on (SurfaceMove, MoveStep)
-	D3DVECTOR surfaceA[3], surfaceB[3];   // its triangle in its two poses, as of the last tick
+	D3DVECTOR canvasSurface[3], renderSurface[3];   // its triangle in its two poses, as of the last tick
 	BOOL surfacePosed;          // posed anew last tick (surfaceEveryTick: on every tick, not per frame)
 	BOOL surfaceEveryTick;
 	D3DVECTOR grindMove;        // the grind's last move along its rail (AdvanceGrind)

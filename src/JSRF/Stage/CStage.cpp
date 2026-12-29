@@ -15,7 +15,7 @@ CStage::CStage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, StageBin * s
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20810C);
 	this->stageFile = stageBin;
 	g_lpActMan->GetAction(eACTID_FILEMANAGER);
-	g_stageRegions.setFirstMember(this->stageFile->GetVisuals());
+	g_stageRegions.SetVisuals(this->stageFile->GetVisuals());
 }
 
 // Address: 0x00074C60
@@ -31,11 +31,11 @@ void CStage::Exec0Default() {
 	NetDoorsGuestTick(this->stageFile);   // the online world's Rokkaku Expo Stadium tower (NetDoors.cpp)
 	this->grindPaths.header = (GrindPathGroup * *)this->stageFile->GetRails();
 	g_collisionManager.registerStageGrindPath(&this->grindPaths);
-	// StageBin::AddTextureAnimations scaled to a tick, so scrolling textures move every tick
+	// StageBin::AdvanceBackdropMotions scaled to a tick, so scrolling textures move every tick
 	StageBin * file = this->stageFile;
 	for (UINT k = 0; k < 5; k++) {
-		if (file->textureAnims[file->animGroup][k] != NULL) {
-			addModOrClamp((Motion *)file->textureAnims[file->animGroup][k], &file->animFrames[file->animGroup][k], g_textureAnimIncrements[k] * g_step, FALSE);
+		if (file->backdropMotions[file->animGroup][k] != NULL) {
+			AdvanceMotionFrame((Motion *)file->backdropMotions[file->animGroup][k], &file->backdropFrames[file->animGroup][k], g_backdropMotionIncrements[k] * g_step, FALSE);
 		}
 	}
 }

@@ -75,7 +75,7 @@ static BOOL Wave(UINT bank, UINT cue, WAVEFORMATEX ** format, BYTE ** data, DWOR
 	CSoundManager * sounds = NULL;
 	SoundObject * sound = NULL;
 	BOOL found = FALSE;
-	if (g_soundCOM_MAYBE->GetManager(bank, &sounds) < 0) return FALSE;
+	if (g_soundSystem->GetManager(bank, &sounds) < 0) return FALSE;
 	if (sounds->GetSound(cue + 1, &sound) >= 0 && sound != NULL) {
 		CSoundBuffer * own = (CSoundBuffer *)sound;
 		void * first = NULL;
@@ -109,7 +109,7 @@ static void Start(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * position
 	DSBUFFERDESC desc;
 	memset(&desc, 0, sizeof(desc));
 	desc.dwSize = sizeof(desc);
-	desc.dwFlags = 0x40110;   // same as DescribeBank
+	desc.dwFlags = 0x40110;   // same as CreateBankSounds
 	desc.lpwfxFormat = format;
 	if (IDirectSound_CreateSoundBuffer(NULL, &desc, &v->buffer, NULL) < 0) { v->buffer = NULL; return; }
 	v->ghost = ghost;
@@ -125,7 +125,7 @@ static void Start(int ghost, int loop, UINT bank, UINT cue, D3DVECTOR * position
 	v->buffer->SetMinDistance(record.minDistance, 0);
 	v->buffer->SetMaxDistance(record.range, 0);
 	IDirectSoundBuffer_SetPosition(v->buffer, position->x, position->y, position->z, 0);
-	v->buffer->Play(0, 0, record.playMode_MAYBE == 0 ? 1 : 0);
+	v->buffer->Play(0, 0, record.oneShot == 0 ? 1 : 0);
 	TestHeard(ghost, bank, cue, sqrtf(distance));
 }
 
@@ -153,7 +153,7 @@ void NetSoundsTick(int ghost, D3DVECTOR * position, UINT bank, UINT voiceBank, B
 		Start(ghost, -1, sound & 0x80 ? voiceBank : bank, sound & 0x7F, position);
 	}
 
-	static const UINT moves[4] = { 0, 3, 4, 0x18 }, cues[LOOPS] = { 0, 6, 4, 15, 0x17 };   // same as CPlayer::PlayMoveLoop and the rest
+	static const UINT moves[4] = { 0, 3, 4, 0x18 }, cues[LOOPS] = { 0, 6, 4, 15, 0x17 };   // same as CPlayer::StartGrindLoop and the rest
 	for (int k = 0; k < LOOPS; k++) {
 		int now = k == LOOP_MOVE ? loops & 3 : loops >> (k + 1) & 1, before = k == LOOP_MOVE ? was & 3 : was >> (k + 1) & 1;
 		if (playing[k] && now != before)

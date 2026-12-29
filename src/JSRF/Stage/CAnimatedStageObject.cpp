@@ -30,12 +30,12 @@ CAnimatedStageObject::CAnimatedStageObject(CActBase * lpParent, eACTID ActID, eA
 	this->motion = NULL;
 	this->collider.parts = NULL;
 	this->regionHandle = -1;
-	this->regionValue = 0.0f;
+	this->lightValue = 0.0f;
 	for (int i = 0; i < 10; i++) {
 		this->models[i] = NULL;
 		this->motions[i] = NULL;
 	}
-	this->lastAnim_MAYBE = -1;
+	this->unused_0x198 = -1;
 	this->anim = 0;
 	if (placement == NULL) {
 		this->SetDelete(this);
@@ -63,12 +63,12 @@ CAnimatedStageObject::CAnimatedStageObject(CActBase * lpParent, eACTID ActID, eA
 		this->velocity.z = 0.0f;
 		this->state = 0;
 		this->counter = 0;
-		this->hitCount_MAYBE = 0;
+		this->unused_0x44 = 0;
 		this->alpha = 0xFF;
 		this->frame = 0.0f;
 		for (int i = 0; i < 10; i++) {
 			if (this->data.anims[i].model != -1) {
-				this->models[i] = (Progress *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 2, this->data.anims[i].model);
+				this->models[i] = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 2, this->data.anims[i].model);
 			}
 			if (this->data.anims[i].motion != -1) {
 				this->motions[i] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 3, this->data.anims[i].motion);
@@ -104,7 +104,7 @@ CAnimatedStageObject::~CAnimatedStageObject() {
 		delete this->collider.parts;
 	}
 	if (this->data.collisionKey != -1) {
-		g_collisionManager.RemoveNode(this->collisionObject);
+		g_collisionManager.RemoveObject(this->collisionObject);
 	}
 }
 
@@ -127,9 +127,9 @@ void CAnimatedStageObject::Exec0Default() {
 		this->sphereCenter.x = this->placement.position.x;
 		this->sphereCenter.y = this->placement.position.y;
 		this->sphereCenter.z = this->placement.position.z;
-		this->homePosition_MAYBE.x = this->placement.position.x;
-		this->homePosition_MAYBE.y = this->placement.position.y;
-		this->homePosition_MAYBE.z = this->placement.position.z;
+		this->homePosition.x = this->placement.position.x;
+		this->homePosition.y = this->placement.position.y;
+		this->homePosition.z = this->placement.position.z;
 		this->velocity.x = 0.0f;
 		this->velocity.y = 0.0f;
 		this->velocity.z = 0.0f;
@@ -148,16 +148,16 @@ void CAnimatedStageObject::Exec0Default() {
 		this->sphereQuery.collider = &this->collider;
 		PushMatrix();
 		IdentityMatrix();
-		SetTranslateTransformedCoord(&this->placement.position.x);
+		TranslateCoord(&this->placement.position.x);
 		RotateCoord(this->placement.angles, 0);
 		ScaleCoord(this->placement.scale);
 		g_collisionManager.PoseObject(this->collisionObject);
 		g_collisionManager.PoseObject(this->collisionObject);
 		PopMatrix();
 		this->regionHandle = g_stageRegions.FindRegion(&this->position, this->regionHandle);
-		this->regionValue = g_stageRegions.GetRegionValue(&this->position, this->regionHandle);
+		this->lightValue = g_stageRegions.GetLightValue(&this->position, this->regionHandle);
 		if (this->data.anims[0].model == 0x86B) {
-			g_lpActMan->m_dwAnimStep_MAYBE = 0x3B3760;
+			g_lpActMan->m_dwAnimFrame = 0x3B3760;
 		}
 		if (this->data.flags & 0x8000000) {
 			this->state = 3;
@@ -244,8 +244,8 @@ void CAnimatedStageObject::Exec1Default() {
 						this->state = 8;
 					}
 					this->frame = 0.0f;
-					if (this->data.effect != -1) {
-						this->soundHandle = PlayObjectSound(this->fileIndex, 0, this->data.effect, &this->position, this->soundHandle);
+					if (this->data.soundCue != -1) {
+						this->soundHandle = PlayObjectSound(this->fileIndex, 0, this->data.soundCue, &this->position, this->soundHandle);
 					}
 				}
 			}
@@ -265,7 +265,7 @@ inline void CAnimatedStageObject::Exec1Event() {
 
 inline void CAnimatedStageObject::DrawListEvent(unsigned phase) {
 	CStageObjectManager * action = (CStageObjectManager *)g_lpActMan->GetAction(eACTID_STAGEOBJECTMANAGER);
-	if (action == NULL || action->ready_MAYBE != 0) {
+	if (action == NULL || action->drawInEvents != 0) {
 		this->DrawListDefault(phase);
 	}
 }
@@ -282,7 +282,7 @@ inline void CAnimatedStageObject::DrawListUncoveredPause(unsigned phase) {
 // Passes 0 and 5 draw the animation's model. Passes 2 and 7 place the object and record whether it is visible. Passes
 // 3 and 8 draw it with that matrix (flag bit 31 blends alpha, bit 30 keeps the model's own frame).
 void CAnimatedStageObject::DrawListDefault(unsigned phase) {
-	if (this->regionHandle == -1 || !g_stageRegions.IsRegionMarked(this->regionHandle)) {
+	if (this->regionHandle == -1 || !g_stageRegions.IsVisible(this->regionHandle)) {
 		return;
 	}
 	this->drawn |= 1;
@@ -291,13 +291,13 @@ void CAnimatedStageObject::DrawListDefault(unsigned phase) {
 	case 0:
 	case 5:
 		if (this->models[this->anim] != NULL) {
-			this->models[this->anim]->stage1AlphaOffset = this->regionValue;
+			this->models[this->anim]->stage1VOffset = this->lightValue;
 			if ((this->data.flags & 0x80000000) && g_alphaBlendEnabled != TRUE) {
 				g_alphaBlendEnabled = TRUE;
 				g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
 			}
 			PushMatrix();
-			SetTranslateTransformedCoord(&this->position.x);
+			TranslateCoord(&this->position.x);
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
 			this->models[this->anim]->Draw(this->motions[this->anim], this->frame);
@@ -359,7 +359,7 @@ void CAnimatedStageObject::DrawListDefault(unsigned phase) {
 	case 2:
 	case 7:
 		PushMatrix();
-		SetTranslateTransformedCoord(&this->position.x);
+		TranslateCoord(&this->position.x);
 		RotateCoord(this->angles, 0);
 		ScaleCoord(this->scale);
 		StoreMatrix(this->matrix);
