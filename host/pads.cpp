@@ -42,19 +42,23 @@ bool s_started;
 
 // Gives a pad SDL doesn't know the usual layout: buttons A B X Y, bumpers, triggers, back, start, stick clicks. The
 // left stick is the first two axes, the right one the next two, or the two after a trigger's if there are five or
-// more. Skips wheels, flight sticks and throttles.
+// more. Skips wheels, flight sticks and throttles. A handbrake's or pedal's axes rest at an end: it stays open and
+// unmapped, as does a pad that has sent nothing yet, and is looked at again at the next scan.
 void MapUnknown(SDL_JoystickID id) {
 	static SDL_JoystickID seen[16];
 	static int next;
 	for (SDL_JoystickID s : seen)
 		if (s == id) return;
-	seen[next++ % 16] = id;
 	SDL_JoystickType type = SDL_GetJoystickTypeForID(id);
 	if (type == SDL_JOYSTICK_TYPE_WHEEL || type == SDL_JOYSTICK_TYPE_FLIGHT_STICK || type == SDL_JOYSTICK_TYPE_THROTTLE) return;
-	SDL_Joystick * stick = SDL_OpenJoystick(id);
-	if (!stick) return;
+	SDL_Joystick * stick = SDL_GetJoystickFromID(id);
+	if (!stick) stick = SDL_OpenJoystick(id);
 	int axes = SDL_GetNumJoystickAxes(stick), buttons = SDL_GetNumJoystickButtons(stick), hats = SDL_GetNumJoystickHats(stick);
 	if (axes >= 2 && buttons >= 4) {
+		for (int i = 0; i < 2; i++) {
+			Sint16 rest;
+			if (!SDL_GetJoystickAxisInitialState(stick, i, &rest) || abs(rest) > 24000) return;
+		}
 		static const char * const names[12] = { "a", "b", "x", "y", "leftshoulder", "rightshoulder", "lefttrigger", "righttrigger",
 		                                        "back", "start", "leftstick", "rightstick" };
 		char guid[33];
@@ -67,6 +71,7 @@ void MapUnknown(SDL_JoystickID id) {
 		HostLog("pads: SDL has no mapping for %s (%d axes, %d buttons, %d hats), using the default", name ? name : "a joystick", axes, buttons, hats);
 		if (SDL_AddGamepadMapping(map.c_str()) < 0) HostLog("pads: %s", SDL_GetError());
 	}
+	seen[next++ % 16] = id;
 	SDL_CloseJoystick(stick);
 }
 
