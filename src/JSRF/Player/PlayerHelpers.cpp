@@ -850,6 +850,9 @@ void CPlayer::Exec1Default() {
 
 	// The thrown or passed ball is released when its timer runs out
 	if (this->throwPending != 0) {
+		// no higher than the disc's characters throw from, for tall modded ones
+		D3DVECTOR hand = this->attachPointsWorld[12];
+		if (hand.y > this->position.y + 25.0f) hand.y = this->position.y + 25.0f;
 		if (this->throwTimer > 0) {
 			this->throwTimer--;
 		}
@@ -857,7 +860,7 @@ void CPlayer::Exec1Default() {
 			if (this->throwTimer == 0 || this->currentAnimation != this->throwAnimation) {
 				this->throwPending = 0;
 				if (this->throwsBall == 0) {
-					ThrowProjectile(&this->attachPointsWorld[12], &this->throwDirection, this->projectileTarget, this->projectileType);
+					ThrowProjectile(&hand, &this->throwDirection, this->projectileTarget, this->projectileType);
 				} else {
 					g_CarriedBall.ThrowBall(this->controllerIndex, this->ballTarget, &this->attachPointsWorld[12], &this->throwDirection, this->bodyPoints, this->ballMode);
 				}
@@ -866,7 +869,7 @@ void CPlayer::Exec1Default() {
 		} else if (this->actionFramesLeft == 0 || this->throwTimer == 0) {
 			this->throwPending = 0;
 			if (this->throwsBall == 0) {
-				ThrowProjectile(&this->attachPointsWorld[12], &this->throwDirection, this->projectileTarget, this->projectileType);
+				ThrowProjectile(&hand, &this->throwDirection, this->projectileTarget, this->projectileType);
 			} else {
 				g_CarriedBall.ThrowBall(this->controllerIndex, this->ballTarget, &this->attachPointsWorld[12], &this->throwDirection, this->bodyPoints, this->ballMode);
 			}
