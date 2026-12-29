@@ -103,13 +103,14 @@ static int s_shuffleRequest = -1;   // the setMusic number it was drawn for
 static MusicShuffleBag s_chapterShuffleBags[11];
 static MusicShuffleBag s_allMusicShuffleBag;
 // Bags of the game's songs for draws mixed with custom music, in the same order (PickCustomSong)
-static MusicShuffleBag s_customChapterBags[11];
+static MusicShuffleBag s_customChapterBags[12];
 static MusicShuffleBag s_customAllBag;
 static MusicShuffleBag s_customGarageBag;
 static const int CUSTOM_SONG = 0x100;     // the music number of custom song 0
 static const int CUSTOM_LIMIT = 400;      // the most custom songs a bag holds
 static const int NO_SONG = -2;            // drawn when custom music is Only and has no songs
 static int s_silentRequest = -1;          // the setMusic number that drew NO_SONG, retried if the setting changes
+static const int SEWERS = 0x1A;           // Tokyo Underground's only song, asked for by its own number
 static const int WORLD_RADIO = 0x70;      // the request for the online world's music
 static BOOL s_picked;                     // the current request is a song picked in the garage (setMusicPicked)
 static double s_quietSince = -1.0;        // when the online world's music was found to have ended
@@ -159,7 +160,7 @@ static int Shuffling(int request) {
 // The songs a request draws from: only custom songs, every song, or the request's own. A drawn song keeps playing
 // when the next request would draw from the same songs.
 static int DrawPool(int id) {
-	BOOL stage = id >= 100 && id < CUSTOM_SONG, pool = id >= 0x50 && id < 100 && id != GARAGE_RADIO && id != WORLD_RADIO;
+	BOOL stage = (id >= 100 && id < CUSTOM_SONG) || (id == SEWERS && HostCustomMusicMode() != 0), pool = id >= 0x50 && id < 100 && id != GARAGE_RADIO && id != WORLD_RADIO;
 	if (HostCustomMusicMode() == 2 && ((stage && id < 108) || (pool && id < 0x53) || id == GARAGE_RADIO)) return -3;
 	if (MusicShuffleMode() == 2 && (stage || pool)) return -4;
 	return id;
@@ -820,7 +821,7 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 	// Next song (HostMusicSkip) ends the current song early, but not the title's, a jingle or a scene's
 	int skip = HostMusicSkip();
 	BOOL drawn = this->currentSongId >= 0 && this->currentSongId == s_shuffleSong && s_shuffleRequest >= 0;
-	if (this->otherMusicStarting == 0 && ((stat == 5 && (drawn || this->currentSongId >= CUSTOM_SONG)) || (skip && (drawn || (this->currentSongId >= 0x1E && s_songRequest >= 0))))) {
+	if (this->otherMusicStarting == 0 && ((stat == 5 && (drawn || this->currentSongId >= CUSTOM_SONG)) || (skip && (drawn || ((this->currentSongId >= 0x1E || this->currentSongId == SEWERS) && s_songRequest >= 0))))) {
 		// When a drawn song ends, draw the next for the same request. Next song does that at once. With the shuffle off
 		// it draws one song, and the request's own song follows. A picked custom song plays again.
 		int request = drawn ? s_shuffleRequest : s_songRequest;
@@ -1015,6 +1016,11 @@ void setMusic(int id, UINT mode) {
 			mgr->sameSongAllowed_MAYBE = 0;
 		} else if (id >= CUSTOM_SONG) {
 			// a picked custom song loops like any picked song
+		} else if (id == SEWERS && custom != 0) {
+			int count = 1;
+			const int * songs = MusicShuffleMode() == 2 ? AllMusicSongs(&count) : &SEWERS;
+			song = PickCustomSong(count == 1 ? &s_customChapterBags[11] : &s_customAllBag, songs, count);
+			shuffled = TRUE;
 		} else if (id == GARAGE_RADIO) {
 			// the garage's own music: the radio songs 0x1E to 0x3B and the custom ones
 			int radio[30];
