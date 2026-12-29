@@ -231,7 +231,7 @@ void NetGraffitiReset() {
 		}
 }
 
-// Whether a disc graffiti can't be picked: another gang's, or not bought yet (CGraffitiEditor, state 3)
+// Whether a disc graffiti can't be picked: another gang's, or not bought yet (CGraffitiPicker, state 3)
 extern "C" int HostNetOwnsTag(int tag);
 BOOL NetGraffitiLocked(int tag) {
 	if (HostNetGraffitiId() == 0) return FALSE;
@@ -315,7 +315,7 @@ void NetGraffitiTick() {
 	s_frame++;
 	// The game reloaded its graffiti textures, which it frees between missions: send the player's choice again and
 	// upload our textures again
-	BOOL loaded = g_lpActMan->GetGlobal(eGLOBAL_MARKDEFAULTLOADED_MAYBE) != 0;
+	BOOL loaded = g_lpActMan->GetGlobal(eGLOBAL_MARKDEFAULTLOADED) != 0;
 	if (loaded && !s_loaded) {
 		TellMine();
 		for (UINT set = 0; set < SETS; set++) {
@@ -374,7 +374,7 @@ void NetGraffitiTick() {
 			}
 		}
 		if (changed) {
-			tag->backTagState2_MAYBE = tag->frontTagState;
+			tag->delayedFrontTagState = tag->frontTagState;
 			g_SaveData.SetTagState(tag->stageID, tag->tagIndex, 0, tag->frontTagState);
 		}
 	}

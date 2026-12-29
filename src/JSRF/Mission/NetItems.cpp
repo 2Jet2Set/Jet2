@@ -20,7 +20,7 @@ Also handles ITEM_ADMIN: pickups, bombs, mines, knock downs, powers and moves se
 
 enum { TAKEN = 1, BLAST, MINE, RAM = 6, ADMIN };   // netwire.h
 enum { ADMIN_DROP = 0, ADMIN_BOMB = 8, ADMIN_MINE, ADMIN_SLAP, ADMIN_POWER, ADMIN_FILL, ADMIN_MOVE, DROP_MOST = 20, DROP_ROUND = 0x80 };
-extern "C" int HostPlayerPlace(const float * at, int angleY);   // Player/CPlayer.cpp
+extern "C" int HostPlayerPlace(const float * at, int angleY);   // Player/Pickups.cpp
 void NetRaceMove(int stage, const float at[3]);   // NetRace.cpp
 BOOL NetRaceWatching();
 BOOL NetRaceApart();
@@ -29,7 +29,7 @@ extern "C" void HostNetItemAt(int kind, const float at[3], int ghost);
 extern "C" int  HostNetItemNext(int * a, int * b, float at[3], int * mine);
 extern void HostLog(const char * format, ...);
 BOOL NetDoorsInWorld();                                                // NetDoors.cpp
-UINT CanHideFrames();                                                  // Player/CPlayer.cpp
+UINT CanHideFrames();                                                  // Player/Pickups.cpp
 int  NetGhostNear(const D3DVECTOR * at, float within, BOOL bots);      // Player/NetGhost.cpp
 
 // How close another player must be to have taken a pickup: their reach plus how far they move while the packet
@@ -57,12 +57,12 @@ static void Keep(CProjectile * projectile) {
 		if (one == NULL) { one = projectile; return; }
 }
 
-// Our player took a pickup (PickupList::Exec1Default)
-void NetItemTaken(PickupList * list, UINT item) {
+// Our player took a pickup (CPickupList::Exec1Default)
+void NetItemTaken(CPickupList * list, UINT item) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission == NULL || mission->pickupListsAllocated == NULL || !NetDoorsInWorld()) return;
 	if (NetRaceWatching()) return;
-	for (UINT i = 0; i < mission->layout->pickupLists.count; i++)
+	for (UINT i = 0; i < mission->bin->pickupLists.count; i++)
 		if ((int)mission->pickupListsAllocated[i] > 0 && g_lpActMan->GetAction((eACTID)mission->pickupListsAllocated[i]) == list) {
 			HostNetItemTaken((int)i, (int)item);
 			HostLog("items: this player took pickup %u of list %u", item, i);
@@ -155,17 +155,17 @@ static void Admin(CMission * mission, CPlayer * me, int what, int b, const float
 		me->powerupTimer = 600;
 		me->invincible = b == 0, me->invisible = b != 0;
 		if (b == 0) {
-			new CPickupEffect(me, eACTID_NOTINDEXED, eACTFLAG_NONE, 0x15, 0xB);
+			new CAttachedEffect(me, eACTID_NOTINDEXED, eACTFLAG_NONE, 0x15, 0xB);
 			me->PlayInvincibleEnable();
 		} else me->PlayInvisibleEnable();
 		HostLog("items: an admin made this player %s", b == 0 ? "invincible" : "invisible");
 		break;
 	case ADMIN_FILL:
 		if (!mine) break;
-		me->setQuantities(me->cansMax, -1, -1);
+		me->SetCansStaminaItem(me->cansMax, -1, -1);
 		me->stamina = me->staminaMax;
 		me->PlayCanPickup();
-		new CPickupEffect(me, eACTID_NOTINDEXED, eACTFLAG_NONE, 0x13, 0xB);
+		new CAttachedEffect(me, eACTID_NOTINDEXED, eACTFLAG_NONE, 0x13, 0xB);
 		HostLog("items: an admin filled this player's cans and health");
 		break;
 	case ADMIN_MOVE:
@@ -199,8 +199,8 @@ void NetItemsTick(CPlayer * me) {
 		D3DVECTOR place = { at[0], at[1], at[2] }, none = { 0.0f, 0.0f, 0.0f };
 		switch (kind) {
 		case TAKEN: {
-			if (mission->pickupListsAllocated == NULL || (UINT)a >= mission->layout->pickupLists.count || (int)mission->pickupListsAllocated[a] <= 0) break;
-			PickupList * list = (PickupList *)g_lpActMan->GetAction((eACTID)mission->pickupListsAllocated[a]);
+			if (mission->pickupListsAllocated == NULL || (UINT)a >= mission->bin->pickupLists.count || (int)mission->pickupListsAllocated[a] <= 0) break;
+			CPickupList * list = (CPickupList *)g_lpActMan->GetAction((eACTID)mission->pickupListsAllocated[a]);
 			if (list == NULL || (UINT)b >= list->count || !list->allocatedPickups[b].visible) break;
 			Pickup & pickup = list->allocatedPickups[b];
 			float dx = pickup.position.x - at[0], dy = pickup.position.y - at[1], dz = pickup.position.z - at[2];
@@ -209,7 +209,7 @@ void NetItemsTick(CPlayer * me) {
 				break;
 			}
 			pickup.visible = FALSE;
-			// same times as PickupList::Exec1Default
+			// same times as CPickupList::Exec1Default
 			pickup.hideFrames = pickup.type == 5 ? 120 : pickup.type <= 1 ? CanHideFrames() : 7200;
 			HostLog("items: another player took pickup %d of list %d", b, a);
 			break;

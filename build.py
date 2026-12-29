@@ -35,10 +35,10 @@ COMPILE_FLAGS = re.compile(r'^[ \t]*(?://|;)[ \t]*CompileFlags:[ \t]*(.+?)[ \t]*
 # Functions that write a pointer through an argument before they return. A 32-bit member's address is passed to them
 # through OUTP (ptr32.h).
 X64_OUT_FUNCTIONS = [
-    'createChild', 'CreateEntryList', 'CreateBuffers', 'MakeNamedEvent', 'MakeCubicCurve', 'MakeLinearCurve',
+    'CreateQuadBatch', 'CreateGammaRamp', 'CreateEntryList', 'CreateBuffers', 'MakeEventGroup', 'MakeCubicCurve', 'MakeLinearCurve',
     'CreatePixelShader', 'CreateQuadBuffer', 'LockVertices', 'Lock', 'OpenStream', 'OpenWave', 'GetFormat',
     'D3DDevice_GetBackBuffer', 'D3DDevice_GetDepthStencilSurface', 'CreateSurface', 'CreateManager',
-    'CreateInputWrapperManager', 'StartAlertableThread', 'BuildTree', 'StageHitFromContacts', 'ContactSide',
+    'DirectInput8Create', 'StartAlertableThread', 'BuildTree', 'CharacterHitFromContacts', 'ContactSide',
     'RetainEffectBin', 'LoadEffects', 'NearestContact', 'FindFarthestContact', 'QueryInterface',
     'CreateVertexShader', 'CreateMemStreamFromBuffer', 'Direct3D_CreateDevice',
 ]
@@ -78,7 +78,7 @@ X64_REWRITES = [
 # Units with string literals in 32-bit `char *` tables. clang needs a cast (literal_elements in x64rewrite.py).
 X64_LITERAL_TABLES = {
     'JSRF/data_001CC118.cpp', 'JSRF/data_0021D5D0.cpp', 'JSRF/Files/EventFiles.cpp', 'JSRF/Files/TalkEventFiles.cpp',
-    'JSRF/Graffiti/GraffitiEditor.cpp', 'JSRF/Menu/CharacterGridMenu.cpp', 'JSRF/Menu/VersusModeSelect.cpp',
+    'JSRF/Graffiti/GraffitiPicker.cpp', 'JSRF/Menu/CharacterGridMenu.cpp', 'JSRF/Menu/VersusModeSelect.cpp',
     'JSRF/Menu/VersusTagSaves.cpp', 'JSRF/Sound/CTrtADXStreamManagerXbox.cpp',
 }
 

@@ -370,14 +370,14 @@ int HostFlowState() {
 
 // The main sequence's steps (eSEQUENCE, Jet2Decomp/src/JSRF/Event/ActSequence.hpp)
 static const char * const SEQUENCE_STEPS[] = {
-	"Init", "LoadSprNorm", "WaitLoadSprNorm", "StartBuildCache", "WaitDestructAct0x1", "SwitchOnGlobal0x5", "LoadLogos",
-	"StartLogos", "WaitDestructLogos", "FreeLogos", "PrepareTitle", "SetNextMethod", "WaitEndTitle",
+	"Init", "LoadSprNorm", "WaitSaveLoadErr", "StartBuildCache", "WaitStartupGone", "SwitchOnGlobal0x5", "LoadLogos",
+	"StartLogos", "WaitDestructLogos", "FreeLogos", "PrepareTitle", "SetMethodAfterTitle", "WaitEndTitle",
 	"SwitchOnGlobal0xd", "PrepareHandleTitleMenuSelection", "PrepareLoadGameMenu", "WaitEndLoadGameMenu",
-	"LoadTags_MAYBE", "WaitLoadTags_MAYBE", "StartHandleTitleMenuSelection", "LoadFullRoboyMenu", "StartFullRoboyMenu",
+	"LoadMarks", "WaitLoadMarks", "StartHandleTitleMenuSelection", "LoadFullRoboyMenu", "StartFullRoboyMenu",
 	"WaitEndFullRoboyMenu", "ReturnFromFullRoboyMenu", "nop0x18", "nop0x19", "nop0x1a", "nop0x1b",
 	"PrepareStoryOrVsMission", "NopStoryOrVsMission", "WaitEndStoryOrVsMission", "ReturnFromStoryOrVsMission",
 	"PrepareTutorial", "NopTutorial", "WaitEndTutorial", "ReturnFromTutorial", "PrepareTestRun", "NopTestRun",
-	"WaitEndTestRun", "ReturnFromTestRun", "PrepareUnused", "NopUnused", "WaitEndUnused", "ReturnFromUnused",
+	"WaitEndTestRun", "ReturnFromTestRun", "PrepareVsMission", "NopVsMission", "WaitEndVsMission", "ReturnFromVsMission",
 	"PrepareGraffitiMenu", "WaitLoadGraffitiMenu", "WaitEndGraffitiMenu", "ReturnFromGraffitiMenu", "NopStinger",
 	"PrepareStinger", "WaitEndStinger", "ReturnFromStinger", "PrepareEnding", "WaitLoadEnding", "WaitEndEnding",
 	"ReturnFromEnding", "PrepareVsMenu", "WaitLoadVsMenu", "WaitEndVsMenu", "ReturnFromVsMenu", "PrepareEndingSaveMenu",

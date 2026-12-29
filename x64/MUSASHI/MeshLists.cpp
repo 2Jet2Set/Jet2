@@ -78,34 +78,34 @@ void __cdecl CopyRows(void *dest, const void *source, UINT rows, int stride) {
 }
 
 // One outline segment of six corner pairs: source -+ scale / 2, with table[selector & 1] in the middle
-void __cdecl WriteOutlineSegment(float *dest, const float *source, UINT selector, const float *table, float scale) {
+void __cdecl WriteWidePointX(float *dest, const float *source, UINT selector, const float *table, float width) {
 	__m128 m = MeshLoad((const BYTE *)table + ((selector & 1) << 4));
-	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalf(scale), m);
+	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalf(width), m);
 }
 
-void __cdecl WriteOutlineSegmentSwapped(float *dest, const float *source, UINT selector, const float *table, float scale) {
+void __cdecl WriteWidePointY(float *dest, const float *source, UINT selector, const float *table, float width) {
 	__m128 m = MeshLoad((const BYTE *)table + ((selector & 1) << 4));
-	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalfSwapped(scale), m);
+	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalfSwapped(width), m);
 }
 
-// WriteOutlineSegment with table[0], then adds table[1] to it
-void __cdecl WriteOutlineSegmentAdvance(float *dest, const float *source, UINT selector, const float *table, float scale) {
+// WriteWidePointX with table[0], then adds table[1] to it
+void __cdecl WriteWidePointAdvanceX(float *dest, const float *source, UINT selector, const float *table, float width) {
 	__m128 m = MeshLoad(table);
-	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalf(scale), m);
+	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalf(width), m);
 	_mm_store_ps((float *)table, _mm_add_ps(m, MeshLoad((const BYTE *)table + 0x10)));
 }
 
-void __cdecl WriteOutlineSegmentAdvanceSwapped(float *dest, const float *source, UINT selector, const float *table, float scale) {
+void __cdecl WriteWidePointAdvanceY(float *dest, const float *source, UINT selector, const float *table, float width) {
 	__m128 m = MeshLoad(table);
-	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalfSwapped(scale), m);
+	MeshSegment((BYTE *)dest, MeshLoad(source), MeshHalfSwapped(width), m);
 	_mm_store_ps((float *)table, _mm_add_ps(m, MeshLoad((const BYTE *)table + 0x10)));
 }
 
 // `count` segments, alternating table[0] and table[1] in the middle
-void __cdecl WriteOutlineSegments(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
+void __cdecl WriteWidePointsX(float *dest, const float *source, UINT count, int stride, const float *table, float width) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
-	__m128 h = MeshHalf(scale);
+	__m128 h = MeshHalf(width);
 	__m128 m[2] = { MeshLoad(table), MeshLoad((const BYTE *)table + 0x10) };
 	for (UINT i = 0; i < count; i++) {
 		MeshSegment(d, MeshLoad(s), h, m[i & 1]);
@@ -114,10 +114,10 @@ void __cdecl WriteOutlineSegments(float *dest, const float *source, UINT count, 
 	}
 }
 
-void __cdecl WriteOutlineSegmentsSwapped(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
+void __cdecl WriteWidePointsY(float *dest, const float *source, UINT count, int stride, const float *table, float width) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
-	__m128 h = MeshHalfSwapped(scale);
+	__m128 h = MeshHalfSwapped(width);
 	__m128 m[2] = { MeshLoad(table), MeshLoad((const BYTE *)table + 0x10) };
 	for (UINT i = 0; i < count; i++) {
 		MeshSegment(d, MeshLoad(s), h, m[i & 1]);
@@ -127,10 +127,10 @@ void __cdecl WriteOutlineSegmentsSwapped(float *dest, const float *source, UINT 
 }
 
 // `count` segments, adding table[1] to table[0] after each
-void __cdecl WriteOutlineSegmentsAdvance(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
+void __cdecl WriteWidePointsAdvanceX(float *dest, const float *source, UINT count, int stride, const float *table, float width) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
-	__m128 h = MeshHalf(scale);
+	__m128 h = MeshHalf(width);
 	__m128 m = MeshLoad(table);
 	__m128 step = MeshLoad((const BYTE *)table + 0x10);
 	for (UINT i = 0; i < count; i++) {
@@ -141,10 +141,10 @@ void __cdecl WriteOutlineSegmentsAdvance(float *dest, const float *source, UINT 
 	}
 }
 
-void __cdecl WriteOutlineSegmentsAdvanceSwapped(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
+void __cdecl WriteWidePointsAdvanceY(float *dest, const float *source, UINT count, int stride, const float *table, float width) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
-	__m128 h = MeshHalfSwapped(scale);
+	__m128 h = MeshHalfSwapped(width);
 	__m128 m = MeshLoad(table);
 	__m128 step = MeshLoad((const BYTE *)table + 0x10);
 	for (UINT i = 0; i < count; i++) {
@@ -157,10 +157,10 @@ void __cdecl WriteOutlineSegmentsAdvanceSwapped(float *dest, const float *source
 
 // Outline of a polyline of `count` points, two segments per edge. The width goes along x, or y where the edge is
 // mostly horizontal.
-void __cdecl WriteOutlineEdges(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
+void __cdecl WriteWideSegments(float *dest, const float *source, UINT count, int stride, const float *table, float width) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
-	__m128 along = MeshHalf(scale), across = MeshHalfSwapped(scale);
+	__m128 along = MeshHalf(width), across = MeshHalfSwapped(width);
 	__m128 m0 = MeshLoad(table), m1 = MeshLoad((const BYTE *)table + 0x10);
 	for (UINT i = 1; i < count; i++) {
 		const float * p = (const float *)s;
@@ -173,11 +173,11 @@ void __cdecl WriteOutlineEdges(float *dest, const float *source, UINT count, int
 	}
 }
 
-// WriteOutlineEdges, adding table[1] to table[0] after each segment
-void __cdecl WriteOutlineEdgesAdvance(float *dest, const float *source, UINT count, int stride, const float *table, float scale) {
+// WriteWideSegments, adding table[1] to table[0] after each segment
+void __cdecl WriteWideSegmentsAdvance(float *dest, const float *source, UINT count, int stride, const float *table, float width) {
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
-	__m128 along = MeshHalf(scale), across = MeshHalfSwapped(scale);
+	__m128 along = MeshHalf(width), across = MeshHalfSwapped(width);
 	__m128 m = MeshLoad(table), step = MeshLoad((const BYTE *)table + 0x10);
 	for (UINT i = 1; i < count; i++) {
 		const float * p = (const float *)s;
@@ -246,10 +246,10 @@ void __cdecl SkinVertices(float *dest, const float *source, const float *matrice
 		__m128 direction0 = MeshDirection(v + 5, first);
 		__m128 position1 = MeshPoint(v, second);
 		__m128 direction1 = MeshDirection(v + 5, second);
-		__m128 weight = MeshSplat(v + 3);
-		position1 = _mm_add_ps(position1, _mm_mul_ps(_mm_sub_ps(position0, position1), weight));
+		__m128 width = MeshSplat(v + 3);
+		position1 = _mm_add_ps(position1, _mm_mul_ps(_mm_sub_ps(position0, position1), width));
 		MeshStore3(d, position1);
-		direction1 = _mm_add_ps(direction1, _mm_mul_ps(_mm_sub_ps(direction0, direction1), weight));
+		direction1 = _mm_add_ps(direction1, _mm_mul_ps(_mm_sub_ps(direction0, direction1), width));
 		MeshStore3(d + 0xc, direction1);
 		d += (ptrdiff_t)stride - 8;
 		s += stride;
@@ -268,8 +268,8 @@ void __cdecl SkinPositions(float *dest, const float *source, const float *matric
 		const BYTE * second = bones + (((index >> 8) & 0xff) << 6);
 		__m128 position0 = MeshPoint(v, first);
 		__m128 position1 = MeshPoint(v, second);
-		__m128 weight = MeshSplat(v + 3);
-		position1 = _mm_add_ps(position1, _mm_mul_ps(_mm_sub_ps(position0, position1), weight));
+		__m128 width = MeshSplat(v + 3);
+		position1 = _mm_add_ps(position1, _mm_mul_ps(_mm_sub_ps(position0, position1), width));
 		MeshStore3(d, position1);
 		d += (ptrdiff_t)stride - 8;
 		s += stride;

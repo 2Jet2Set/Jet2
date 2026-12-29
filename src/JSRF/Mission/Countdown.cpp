@@ -3,7 +3,7 @@
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-extern D3DVECTOR g_defaultPosition_MAYBE;
+extern D3DVECTOR g_spriteOrigin;
 
 // Address: 0x0010E120
 // Mode 0 loads all four countdown sprites and blocks the mission timer. Modes 1 and 2 load one word. Other modes
@@ -11,22 +11,22 @@ extern D3DVECTOR g_defaultPosition_MAYBE;
 CCountdown::CCountdown(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int mode, UINT flags) : CActBase(lpParent, ActID, Flags) {
     this->flags = flags;
     this->mode = mode;
-    this->reserved_MAYBE = 0;
+    this->unused_0x48 = 0;
     if (mode == 0) g_lpActMan->SetGlobal((eGLOBAL)0x1B4, 1);
-    this->position.x = g_defaultPosition_MAYBE.x;
-    this->position.y = g_defaultPosition_MAYBE.y;
-    this->position.z = g_defaultPosition_MAYBE.z;
+    this->position.x = g_spriteOrigin.x;
+    this->position.y = g_spriteOrigin.y;
+    this->position.z = g_spriteOrigin.z;
     this->state = 0;
     this->counter = 0;
     for (int i = 0; i < 4; i++) {
         this->alpha[i] = 0.0f;
-        this->frames_MAYBE[i] = 0;
+        this->unused_0x7C[i] = 0;
         this->size[i] = 1.0f;
     }
     this->index = 0;
     switch (this->mode) {
     case 2:
-        this->sprites[0] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x68);
+        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x68);
         this->sprites[1] = NULL;
         this->sprites[2] = NULL;
         this->sprites[3] = NULL;
@@ -36,7 +36,7 @@ CCountdown::CCountdown(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int mo
         this->animations[3] = NULL;
         break;
     case 1:
-        this->sprites[0] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x67);
+        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x67);
         this->sprites[1] = NULL;
         this->sprites[2] = NULL;
         this->sprites[3] = NULL;
@@ -46,10 +46,10 @@ CCountdown::CCountdown(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int mo
         this->animations[3] = NULL;
         break;
     case 0:
-        this->sprites[0] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x63);
-        this->sprites[1] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x64);
-        this->sprites[2] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x65);
-        this->sprites[3] = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x66);
+        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x63);
+        this->sprites[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x64);
+        this->sprites[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x65);
+        this->sprites[3] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x66);
         this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xA);
         this->animations[1] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xB);
         this->animations[2] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xC);
@@ -79,7 +79,7 @@ void CCountdown::Exec0Default() {
         this->counter = 0;
         for (i = 0; i < 4; i++) {
             this->alpha[i] = 0.0f;
-            this->frames_MAYBE[i] = 0;
+            this->unused_0x7C[i] = 0;
             this->size[i] = 1.0f;
         }
         if (this->mode != 0) this->state = 2;
@@ -215,16 +215,16 @@ void CCountdown::DrawListDefault(unsigned phase) {
         if (this->state != 5) {
             g_pMGameGLInterface->SetDepthBias(-24.9f);
             PushIdentityMatrix();
-            SetTranslateTransformedCoord(&this->position.x);
+            TranslateCoord(&this->position.x);
             for (int i = 0; i < 4; i++) {
                 PushMatrix();
                 if (this->sprites[i] != NULL) {
                     if (0.0f < alpha[i]) {
                         if (alpha[i] < 1.0f) this->sprites[i]->SetPartColour(rint(alpha[i] * 255.0f) << 24 | 0xFFFFFF);
                         if (alpha[i] > 0.0f) {
-                            SetTranslateTransformedCoord(this->sprites[i]->meshes->nodeMatrix.m);
+                            TranslateCoord(this->sprites[i]->meshes->nodeMatrix.m);
                             Scale(size[i] * 3.0f + 1.5f, size[i] * 3.0f + 1.5f, size[i] * 3.0f + 1.5f);
-                            TranslateTransformed(this->sprites[i]->meshes->nodeMatrix.m);
+                            TranslateNegativeCoord(this->sprites[i]->meshes->nodeMatrix.m);
                             this->sprites[i]->Draw(NULL, 0.0f);
                         }
                     }

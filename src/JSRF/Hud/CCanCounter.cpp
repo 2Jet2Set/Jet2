@@ -19,20 +19,20 @@ CCanCounter::CCanCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	this->position[1] = 24.0f;
 	this->position[2] = 1220.0f;
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(ownerId);
-	this->startCans_MAYBE = this->shown = this->value = owner->GetPlayerWord(5);
+	this->startCans = this->shown = this->value = owner->GetPlayerWord(5);
 	this->down = 0;
 	this->up = 0;
 	WriteDigits(this->value, 2, this->digits, 0);
 	this->limit = owner->GetPlayerWord(4);
-	this->player = owner->PlayerCursor();
+	this->player = owner->GetViewportIndex();
 	this->pending = 0;
-	g_drawFactory->createChild(0x14, 0, &this->quad);
+	g_drawFactory->CreateQuadBatch(0x14, 0, &this->quad);
 	for (int i = 0; i < 4; i++) {
 		this->vertices[i].colour = -1;
-		this->vertices[i].specular_MAYBE = 0xFFFFFF;
+		this->vertices[i].specular = 0xFFFFFF;
 	}
 	this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));
-	this->sprite = (Progress *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x3C);
+	this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x3C);
 	if (this->sprite != NULL) {
 		this->sprite->flags &= ~1;
 		this->sprite->flags |= 1;
@@ -89,7 +89,7 @@ void CCanCounter::Exec0Default() {
 		}
 		return;
 	case 0:
-		this->player = owner->PlayerCursor();
+		this->player = owner->GetViewportIndex();
 		if (g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) > 1) {
 			this->scale = 1.4f;
 		}
@@ -156,7 +156,7 @@ void CCanCounter::DrawListDefault(unsigned phase) {
 						this->vertices[3].v = g_hudDigitGlyphs[this->digits[i]].v1;
 						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(1));
 					}
-					this->quad->SetScale(1.4f, 0.0f);
+					this->quad->SetDepth(1.4f, 0.0f);
 					this->saved = this->quad->EndBatch();
 					this->quad->DrawQuads(this->saved);
 				}
@@ -165,7 +165,7 @@ void CCanCounter::DrawListDefault(unsigned phase) {
 				this->sprite->entryList->ResetTextureTransform(0);
 				g_pMGameGLInterface->SetDepthBias(-24.9f);
 				PushIdentityMatrix();
-				LightSettings light = *g_lightStack.ptrIntoArray1;
+				LightSettings light = *g_lightStack.currentPart;
 				light.lightDirection1.x = 0.0f;
 				light.lightDirection1.y = 0.0f;
 				light.lightDirection1.z = 1.0f;
@@ -175,7 +175,7 @@ void CCanCounter::DrawListDefault(unsigned phase) {
 				g_lightStack.PushPart();
 				g_lightStack.SetPart(&light);
 				g_lightStack.ApplyPartLights(FALSE);
-				SetTranslateTransformedCoord(this->position);
+				TranslateCoord(this->position);
 				HudTranslate(HudDx(1), this->position[2]);
 				if (this->value <= 0) {
 					this->sprite->SetPartColour(0xFFFF0000);
@@ -186,10 +186,10 @@ void CCanCounter::DrawListDefault(unsigned phase) {
 				}
 				PushMatrix();
 				if (this->scale > 1.0f) {
-					SetTranslateTransformedCoord(g_canSpriteOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4]);
-					SetTranslateTransformedCoord(this->sprite->meshes->nodeMatrix.m);
+					TranslateCoord(g_canSpriteOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4]);
+					TranslateCoord(this->sprite->meshes->nodeMatrix.m);
 					Scale(this->scale, this->scale, this->scale);
-					TranslateTransformed(this->sprite->meshes->nodeMatrix.m);
+					TranslateNegativeCoord(this->sprite->meshes->nodeMatrix.m);
 				}
 				this->sprite->Draw(this->animation, this->frame);
 				PopMatrix();
@@ -222,7 +222,7 @@ void CCanCounter::PlayCanAnimation() {
 
 // Address: 0x0010E0A0
 // Adds cans that appear one by one
-void CCanCounter::UseCanPowerUp_overlaychild_MAYBE(int count) {
+void CCanCounter::AddCans(int count) {
 	this->pending += count;
 }
 

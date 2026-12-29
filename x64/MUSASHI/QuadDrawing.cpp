@@ -8,8 +8,8 @@
 #define STORE(p, x) _mm_storeu_ps((float *)(p), x)
 
 // (0, 0, u, v)
-static inline __m128 UV(float u, float v) {
-	__m128 x = _mm_unpacklo_ps(_mm_set_ss(u), _mm_set_ss(v));
+static inline __m128 UV(float depth, float rhw) {
+	__m128 x = _mm_unpacklo_ps(_mm_set_ss(depth), _mm_set_ss(rhw));
 	return _mm_shuffle_ps(x, x, 0x4e);
 }
 
@@ -67,9 +67,9 @@ void __fastcall CopyGlyphColours(float * dest, const BYTE * indices, const float
 // Address: 0x0015A3A0
 // Builds `count` quads of four 8-float vertices from 6-float ones, inserting (u, v) after the first two floats. u
 // advances by du per quad.
-void __fastcall BuildQuads(float * dest, const float * source, float u, float v, int count, float du) {
-	__m128 step = _mm_setr_ps(0.0f, 0.0f, du, 0.0f);
-	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
+void __fastcall BuildQuads(float * dest, const float * source, float depth, float rhw, int count, float depthStep) {
+	__m128 step = _mm_setr_ps(0.0f, 0.0f, depthStep, 0.0f);
+	__m128 x0 = UV(depth, rhw), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
 	do {
@@ -85,9 +85,9 @@ void __fastcall BuildQuads(float * dest, const float * source, float u, float v,
 
 // Address: 0x0015A430
 // BuildQuads from two corners per quad (12 floats)
-void __fastcall BuildCornerQuads(float * dest, const float * source, float u, float v, int count, float du) {
-	__m128 step = _mm_setr_ps(0.0f, 0.0f, du, 0.0f);
-	__m128 x0 = UV(u, v);
+void __fastcall BuildCornerQuads(float * dest, const float * source, float depth, float rhw, int count, float depthStep) {
+	__m128 step = _mm_setr_ps(0.0f, 0.0f, depthStep, 0.0f);
+	__m128 x0 = UV(depth, rhw);
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
 	do {
@@ -100,9 +100,9 @@ void __fastcall BuildCornerQuads(float * dest, const float * source, float u, fl
 
 // Address: 0x0015A4D0
 // BuildQuads from three vertices (18 floats), repeating the third
-void __fastcall BuildTriangleQuads(float * dest, const float * source, float u, float v, int count, float du) {
-	__m128 step = _mm_setr_ps(0.0f, 0.0f, du, 0.0f);
-	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
+void __fastcall BuildTriangleQuads(float * dest, const float * source, float depth, float rhw, int count, float depthStep) {
+	__m128 step = _mm_setr_ps(0.0f, 0.0f, depthStep, 0.0f);
+	__m128 x0 = UV(depth, rhw), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
 	do {
@@ -118,8 +118,8 @@ void __fastcall BuildTriangleQuads(float * dest, const float * source, float u, 
 }
 
 // Address: 0x0015A6A0
-void __fastcall BuildQuad(float * dest, const float * source, float u, float v) {
-	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
+void __fastcall BuildQuad(float * dest, const float * source, float depth, float rhw) {
+	__m128 x0 = UV(depth, rhw), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
 	Vertex(d, s, x0, x1);
@@ -129,14 +129,14 @@ void __fastcall BuildQuad(float * dest, const float * source, float u, float v) 
 }
 
 // Address: 0x0015A720
-void __fastcall BuildCornerQuad(float * dest, const float * source, float u, float v) {
-	__m128 x0 = UV(u, v);
+void __fastcall BuildCornerQuad(float * dest, const float * source, float depth, float rhw) {
+	__m128 x0 = UV(depth, rhw);
 	CornerQuad((BYTE *)dest, (const BYTE *)source, x0);
 }
 
 // Address: 0x0015A7B0
-void __fastcall BuildTriangle(float * dest, const float * source, float u, float v) {
-	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
+void __fastcall BuildTriangle(float * dest, const float * source, float depth, float rhw) {
+	__m128 x0 = UV(depth, rhw), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
 	Vertex(d, s, x0, x1);
@@ -145,8 +145,8 @@ void __fastcall BuildTriangle(float * dest, const float * source, float u, float
 }
 
 // Address: 0x0015A810
-void __fastcall BuildTriangleQuad(float * dest, const float * source, float u, float v) {
-	__m128 x0 = UV(u, v), x1 = _mm_setzero_ps();
+void __fastcall BuildTriangleQuad(float * dest, const float * source, float depth, float rhw) {
+	__m128 x0 = UV(depth, rhw), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;
 	const BYTE * s = (const BYTE *)source;
 	Vertex(d, s, x0, x1);

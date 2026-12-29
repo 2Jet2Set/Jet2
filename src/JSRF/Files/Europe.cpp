@@ -19,7 +19,7 @@ Kinds of table:
 #include <string.h>
 #include <stdlib.h>
 #include "Europe.hpp"
-#include "../Hud/CFramedTransmission.hpp"   // DJKTransmissionInfo
+#include "../Hud/CScrollingTransmission.hpp"   // DJKTransmissionInfo
 
 extern "C" int HostLanguage(void);         // host/window.cpp: the language the game uses, 0 to 4
 extern "C" int HostLanguageChosen(void);   // the chosen language, 0 to 5
@@ -226,7 +226,7 @@ static void FillRadio(const Table & t) {
 	for (int i = 0; i < t.n; i++) {
 		UINT at = row + 20 * i;   // four words and the text's address
 		if (!Word(at, &lines[i].type) || !Word(at + 4, &lines[i].index) || !Word(at + 8, (UINT *)&lines[i].soundBank)
-		    || !Word(at + 12, &lines[i].field) || !Text(at + 16, &lines[i].text, true)) {
+		    || !Word(at + 12, &lines[i].priority) || !Text(at + 16, &lines[i].text, true)) {
 			free(lines);
 			return;
 		}

@@ -1611,7 +1611,7 @@ static void Present() {
 	next += 1.0 / (REFRESH * g_options.logic / 60) * net::Pace() / (s_fast && s_fastTimes > 1 ? s_fastTimes : 1);
 	s_swapCount = s_swapCount + 1;
 	if (s_fast) {
-		// one vblank per frame, which the game counts to wait (CActMan::IdleSub)
+		// one vblank per frame, which the game counts to wait (CActMan::RunFrame)
 		s_vblankCount = s_vblankCount + 1;
 		if (auto callback = s_vblankCallback) {
 			XVBlankData data = { s_vblankCount, s_swapCount, 0 };

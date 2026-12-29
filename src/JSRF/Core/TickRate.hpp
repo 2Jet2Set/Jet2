@@ -23,7 +23,7 @@ works for both kinds. Rules:
 - Queries and colliders (addQuery, addColliderSphereQuery, ...) last one tick. Add them and read their results
   every tick.
 - A collider's offset (its move since the last setup, read by others as hit strength) is in 60 Hz frame units at
-  every rate. setupSphereCollider and setupCylinderCollider divide it by g_colliderStep. Code that computes such a
+  every rate. TransformSphereCollider and TransformCylinderCollider divide it by g_colliderStep. Code that computes such a
   move itself divides by g_step.
 - Between frames a converted class only meets other converted classes. It meets the rest on the 60 Hz frames.
 - Tags, talk, points and regions are cleared and run on the 60 Hz frames. Register with them and read them under

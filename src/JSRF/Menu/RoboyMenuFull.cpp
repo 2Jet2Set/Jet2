@@ -36,17 +36,17 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	// nothing is saved online, so disable Save. The settings open from the pause screen there.
 	if (HostNetState() == 3) this->items[0][0].enabled = FALSE;
 	this->items[3] = (RoboyMenuItem *)operator new(13 * sizeof(RoboyMenuItem));
-	this->FillFlagItems();
+	this->FillTutorialItems();
 	this->items[13] = (RoboyMenuItem *)operator new(6 * sizeof(RoboyMenuItem));
 	this->FillOptionItems();
 	// The music list has Shuffle, the game's 30 songs, then custom ones (Mixed), or only custom ones (Only). With Only and no
 	// encoded songs it shows the game's, but picking any plays the radio, which is silent.
 	int customMode = HostCustomMusicMode();
 	s_gameSongs = customMode == 2 && HostCustomMusicCount() > 0 ? 0 : 30;
-	this->count = 1 + s_gameSongs + (customMode != 0 ? HostCustomMusicCount() : 0);
-	if (this->count > 400) this->count = 400;
-	this->pages[5].count = this->count;
-	this->items[5] = (RoboyMenuItem *)operator new(this->count * sizeof(RoboyMenuItem));
+	this->songCount = 1 + s_gameSongs + (customMode != 0 ? HostCustomMusicCount() : 0);
+	if (this->songCount > 400) this->songCount = 400;
+	this->pages[5].count = this->songCount;
+	this->items[5] = (RoboyMenuItem *)operator new(this->songCount * sizeof(RoboyMenuItem));
 	this->FillMusicItems();
 	this->items[6] = (RoboyMenuItem *)operator new(4 * sizeof(RoboyMenuItem));
 	this->items[8] = (RoboyMenuItem *)operator new(13 * sizeof(RoboyMenuItem));
@@ -103,7 +103,7 @@ void CRoboyMenuFull::Exec0Default() {
 	}
 	switch (this->state) {
 	case 0:
-		if (getSomeUnknownAllocated_0x6Field()) {
+		if (IsFadeOver()) {
 			g_lpActMan->setCoveredPauseNextFrame(TRUE);
 			SetFadeEndColour(0, 1/12.f);
 			StopAllSounds();
@@ -111,7 +111,7 @@ void CRoboyMenuFull::Exec0Default() {
 		}
 		break;
 	case 5:
-		if (getSomeUnknownAllocated_0x6Field()) {
+		if (IsFadeOver()) {
 			g_lpActMan->setCoveredPauseNextFrame(TRUE);
 			SetFadeEndColour(0, 1/12.f);
 		}
@@ -183,7 +183,7 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	case 0:
 		if (create) {
 			if (this->children[0] == 0) {
-				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
+				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
 				new CMainPage(this, this->children[0], (eACTFLAG)0x100);
 			}
 		} else {
@@ -198,8 +198,8 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	case 6:
 		if (create) {
 			if (this->children[1] == 0) {
-				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
-				new CStageListPage(this, this->children[1], (eACTFLAG)0x100);
+				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CTestRunPage(this, this->children[1], (eACTFLAG)0x100);
 			}
 		} else {
 			child = g_lpActMan->GetAction(this->children[1]);
@@ -213,8 +213,8 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	case 1:
 		if (create) {
 			if (this->children[3] == 0) {
-				this->children[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
-				new CSaveSettingsPage_MAYBE(this, this->children[3], (eACTFLAG)0x100);
+				this->children[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CSystemPage(this, this->children[3], (eACTFLAG)0x100);
 			}
 		} else {
 			child = g_lpActMan->GetAction(this->children[3]);
@@ -228,7 +228,7 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	case 3:
 		if (create) {
 			if (this->children[4] == 0) {
-				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
+				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
 				new CTutorialPage(this, this->children[4], (eACTFLAG)0x100);
 			}
 		} else {
@@ -246,7 +246,7 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	case 11:
 		if (create) {
 			if (this->children[2] == 0) {
-				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
+				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
 				new CStageScores(this, this->children[2], (eACTFLAG)0x100);
 			}
 		} else {
@@ -258,7 +258,7 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	case 13:
 		if (create) {
 			if (this->children[8] == 0) {
-				this->children[8] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
+				this->children[8] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
 				new COptionsPage(this, this->children[8], (eACTFLAG)0x100);
 			}
 		} else {
@@ -270,7 +270,7 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	case 5:
 		if (create) {
 			if (this->children[9] == 0) {
-				this->children[9] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
+				this->children[9] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
 				new CGarageMusicPage(this, this->children[9], (eACTFLAG)0x100);
 			}
 		} else {
@@ -285,7 +285,7 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 // Address: 0x00075490
 // Fills page 3's 13 items: enabled by special flag 0x180 + n, value from flag 0x1A0 + n. Any enabled item enables
 // page 0's item 2.
-void CRoboyMenuFull::FillFlagItems() {
+void CRoboyMenuFull::FillTutorialItems() {
 	int i;
 	if (this->items[3] != NULL) {
 		for (i = 0; i < 13; i++) {
@@ -295,10 +295,10 @@ void CRoboyMenuFull::FillFlagItems() {
 			this->items[3][i].value = -1;
 		}
 		for (i = 0; i < 13; i++) {
-			if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_SPECIAL, 0x1A0 + i - 0x20)) {
+			if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, 0x1A0 + i - 0x20)) {
 				this->items[0][2].enabled = TRUE;
 				this->items[3][i].enabled = TRUE;
-				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_SPECIAL, 0x1A0 + i)) {
+				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, 0x1A0 + i)) {
 					this->items[3][i].value = 1;
 				} else {
 					this->items[3][i].value = 0;
@@ -352,7 +352,7 @@ void CRoboyMenuFull::FillOptionItems() {
 void CRoboyMenuFull::FillMusicItems() {
 	UINT i;
 	if (this->items[5] != NULL) {
-		for (i = 0; i < this->count; i++) {
+		for (i = 0; i < this->songCount; i++) {
 			this->items[5][i].id = i - 1;
 			this->items[5][i].page = 0;
 			this->items[5][i].value = i == 0 ? GARAGE_RADIO : i <= (UINT)s_gameSongs ? i - 1 + 0x1E : 0x100 + (i - 1 - s_gameSongs);

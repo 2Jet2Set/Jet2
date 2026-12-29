@@ -52,11 +52,11 @@ struct CameraDisc {
 // The four key arrays and their counts
 struct CameraPathDisc {
 	UINT  position;       // 0x00, offset of positionCount CameraKeyVectorDisc
-	UINT  direction;      // 0x04, offset of directionCount CameraKeyVectorDisc
+	UINT  direction;      // 0x04, offset of targetCount CameraKeyVectorDisc
 	UINT  angleA;         // 0x08, offset of angleACount CameraKeyValueDisc
 	UINT  angleB;         // 0x0C, offset of angleBCount CameraKeyValueDisc
 	UINT  positionCount;  // 0x10
-	UINT  directionCount; // 0x14
+	UINT  targetCount; // 0x14
 	UINT  angleACount;    // 0x18
 	UINT  angleBCount;    // 0x1C
 };
@@ -190,7 +190,7 @@ static_assert(offsetof(ModelPartDisc, sphere) == 0x1C, "ModelPartDisc sphere");
 // A model file's nodes as the game's records. `table` is the section with the node count, `models` the first node.
 // Only needed until the model is created. Vertices, indices, materials and part spheres point into the file's block.
 struct ModelNodes {
-	struct ProgressNode * nodes;
+	struct ModelNode * nodes;
 	ModelNodes(const void * table, const void * models);
 	~ModelNodes();
 private:
@@ -208,14 +208,14 @@ struct StageHeaderDisc {
 	UINT visuals;             // 0x10, offset of the visuals
 	UINT unused14;            // 0x14
 	UINT modelCount;          // 0x18
-	UINT groupModelSets[33];  // 0x1C
+	UINT modelSetStarts[33];  // 0x1C
 };
 static_assert(sizeof(StageHeaderDisc) == 0xA0, "StageHeaderDisc");
 static_assert(offsetof(StageHeaderDisc, rails) == 0x08, "StageHeaderDisc rails");
 static_assert(offsetof(StageHeaderDisc, railOffsetLimit) == 0x0C, "StageHeaderDisc railOffsetLimit");
 static_assert(offsetof(StageHeaderDisc, visuals) == 0x10, "StageHeaderDisc visuals");
 static_assert(offsetof(StageHeaderDisc, modelCount) == 0x18, "StageHeaderDisc modelCount");
-static_assert(offsetof(StageHeaderDisc, groupModelSets) == 0x1C, "StageHeaderDisc groupModelSets");
+static_assert(offsetof(StageHeaderDisc, modelSetStarts) == 0x1C, "StageHeaderDisc modelSetStarts");
 
 // Collisions: a header of 0x20 bytes, then count sets (CollisionModelGroup) of models (CollisionModel). A model's
 // vertices (3 floats each) and triangles (CollisionTriangleDisc) are plain arrays. An offset of 0 means no array.

@@ -38,40 +38,40 @@ static int CurrentSong() {
 CGarageMusicPage::CGarageMusicPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
-	this->count = menu->count;
+	this->count = menu->songCount;
 	this->position.x = -32.0f;
 	this->position.y = 24.0f;
 	this->position.z = 1220.0f;
 	this->state = 0;
-	this->timer_MAYBE = 0;
+	this->unused_0x9C = 0;
 	this->movable = TRUE;
 	this->selected = menu->PageSelection(5);
 	this->previous = this->selected;
 	this->playing = this->selected;
-	this->songSprite = (Progress *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x40);
+	this->songSprite = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x40);
 	if (this->songSprite != NULL) {
 		this->songSprite->flags &= ~1;
 	}
-	this->closing = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 2);
-	this->opening = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 3);
-	this->anim = this->opening;
+	this->changeAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 2);
+	this->idleAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 3);
+	this->anim = this->idleAnim;
 	this->frame = 0.0f;
-	this->animSprite_MAYBE = (Progress *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3F);
-	if (this->animSprite_MAYBE != NULL) {
-		this->animSprite_MAYBE->flags &= ~1;
-		this->animSprite_MAYBE->flags |= 1;
+	this->background = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3F);
+	if (this->background != NULL) {
+		this->background->flags &= ~1;
+		this->background->flags |= 1;
 	}
-	this->animSpriteAnim_MAYBE = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 0);
-	this->animSpriteFrame_MAYBE = 0.0f;
-	this->staticSprite_MAYBE = (Progress *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x41);
-	if (this->staticSprite_MAYBE != NULL) {
-		this->staticSprite_MAYBE->flags &= ~1;
-		this->staticSprite_MAYBE->flags |= 1;
-		this->staticSprite_MAYBE->flags &= ~8;
+	this->backgroundAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 0);
+	this->backgroundFrame = 0.0f;
+	this->pageTitle = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x41);
+	if (this->pageTitle != NULL) {
+		this->pageTitle->flags &= ~1;
+		this->pageTitle->flags |= 1;
+		this->pageTitle->flags &= ~8;
 	}
-	this->amount_MAYBE = 0;
-	this->step_MAYBE = 1.0f;
-	this->flash_MAYBE = 0.5f;
+	this->amount = 0;
+	this->step = 1.0f;
+	this->flash = 0.5f;
 }
 
 // Address: 0x0011F7D0
@@ -82,7 +82,7 @@ void CGarageMusicPage::DrawListDefault(unsigned phase) {
 	switch (phase) {
 	case 0:
 	case 8: {
-		LightSettings light = *g_lightStack.ptrIntoArray1;
+		LightSettings light = *g_lightStack.currentPart;
 		char credit[64];
 		char title[64];
 		char number[128];
@@ -97,12 +97,12 @@ void CGarageMusicPage::DrawListDefault(unsigned phase) {
 		g_lightStack.ApplyPartLights(FALSE);
 		g_pMGameGLInterface->SetDepthBias(-25.0f);
 		PushIdentityMatrix();
-		SetTranslateTransformedCoord(&this->position.x);
-		if (this->animSprite_MAYBE) {
-			this->animSprite_MAYBE->Draw(this->animSpriteAnim_MAYBE, this->animSpriteFrame_MAYBE);
+		TranslateCoord(&this->position.x);
+		if (this->background) {
+			this->background->Draw(this->backgroundAnim, this->backgroundFrame);
 		}
-		if (this->staticSprite_MAYBE) {
-			this->staticSprite_MAYBE->Draw(NULL, 0.0f);
+		if (this->pageTitle) {
+			this->pageTitle->Draw(NULL, 0.0f);
 		}
 		if (this->songSprite) {
 			this->songSprite->Draw(this->anim, this->frame);
@@ -142,7 +142,7 @@ void CGarageMusicPage::Exec0Default() {
 		this->selected = menu->PageSelection(5);
 		this->previous = this->selected;
 		this->frame = 0.0f;
-		this->animSpriteFrame_MAYBE = 0.0f;
+		this->backgroundFrame = 0.0f;
 	case 1:
 		this->selected = menu->PageSelection(5);
 		if (this->selected != this->previous) {
@@ -155,24 +155,24 @@ void CGarageMusicPage::Exec0Default() {
 				if (menu->ItemValue(5, i) == song) this->playing = i;
 		}
 		this->frame = this->frame + 1.0f;
-		if (this->frame >= (float)this->opening->frames - 1.0f) {
+		if (this->frame >= (float)this->idleAnim->frames - 1.0f) {
 			this->frame = 0.0f;
 		}
 		break;
 	case 2:
 		this->frame = this->frame + 1.0f;
-		if (this->frame >= (float)this->opening->frames - 1.0f) {
+		if (this->frame >= (float)this->idleAnim->frames - 1.0f) {
 			this->frame = 0.0f;
-			this->anim = this->closing;
+			this->anim = this->changeAnim;
 			FadeOutMusic(0x1E);
 			this->state = 3;
 		}
 		break;
 	case 3:
 		this->frame = this->frame + 1.0f;
-		if (this->frame >= (float)this->closing->frames - 1.0f) {
+		if (this->frame >= (float)this->changeAnim->frames - 1.0f) {
 			this->frame = 0.0f;
-			this->anim = this->opening;
+			this->anim = this->idleAnim;
 			this->playing = this->selected;
 			this->movable = TRUE;
 			setMusicPicked(menu->ItemValue(5, this->selected));   // the online world's radio also continues from it
@@ -180,10 +180,10 @@ void CGarageMusicPage::Exec0Default() {
 		}
 		break;
 	}
-	if (this->animSpriteAnim_MAYBE != NULL) {
-		this->animSpriteFrame_MAYBE = this->animSpriteFrame_MAYBE + 1.0f;
-		if (this->animSpriteFrame_MAYBE >= (float)this->animSpriteAnim_MAYBE->frames) {
-			this->animSpriteFrame_MAYBE = 0.0f;
+	if (this->backgroundAnim != NULL) {
+		this->backgroundFrame = this->backgroundFrame + 1.0f;
+		if (this->backgroundFrame >= (float)this->backgroundAnim->frames) {
+			this->backgroundFrame = 0.0f;
 		}
 	}
 }

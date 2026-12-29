@@ -178,7 +178,7 @@ CameraAnim * WideLoadCamera(const CameraDisc * disc) {
 	const BYTE * base = (const BYTE *)disc;
 	const CameraPathDisc * in = (const CameraPathDisc *)(base + disc->path);
 	UINT positions = in->positionCount;
-	UINT directions = in->directionCount;
+	UINT directions = in->targetCount;
 	BYTE * block = (BYTE *)operator new(sizeof(CameraAnim) + sizeof(CameraPath) + ((size_t)positions + directions) * sizeof(CameraKeyVector));
 	if (block == NULL) {
 		return NULL;
@@ -197,23 +197,23 @@ CameraAnim * WideLoadCamera(const CameraDisc * disc) {
 	}
 	if (directions != 0) {
 		WideVectorKeys(directionKeys, (const CameraKeyVectorDisc *)(base + in->direction), directions);
-		path->direction = directionKeys;
+		path->target = directionKeys;
 	} else {
-		path->direction = (CameraKeyVector *)(base + in->direction);
+		path->target = (CameraKeyVector *)(base + in->direction);
 	}
-	path->angleA_MAYBE = (CameraKeyValue *)(base + in->angleA);
-	path->angleB_MAYBE = (CameraKeyValue *)(base + in->angleB);
+	path->roll = (CameraKeyValue *)(base + in->angleA);
+	path->fov = (CameraKeyValue *)(base + in->angleB);
 	path->positionCount = positions;
-	path->directionCount = directions;
-	path->angleACount_MAYBE = in->angleACount;
-	path->angleBCount_MAYBE = in->angleBCount;
+	path->targetCount = directions;
+	path->rollCount = in->angleACount;
+	path->fovCount = in->angleBCount;
 	WideOwn(disc, anim);
 	return anim;
 }
 
 #include <xtl.h>
 
-#include "../Effect/CLensFlare.hpp"   // ProgressNode, ProgressMeshPart, MeshDescription, PackedMaterial
+#include "../Effect/CLensFlare.hpp"   // ModelNode, ModelMeshPart, MeshDescription, PackedMaterial
 #include "../Mission/RacePathManager.hpp"   // StageVisuals, StageVisual, StageObjectGroup, StageObject
 #include "../Stage/CSysColiManager.hpp"   // Collisions, GrindPath
 #include <map>
@@ -244,10 +244,10 @@ ModelNodes::ModelNodes(const void * table, const void * models) {
 			partTotal += d.partCount;
 		}
 	}
-	BYTE * block = (BYTE *)operator new(count * sizeof(ProgressNode) + headers * sizeof(MeshDescription) + partTotal * sizeof(ProgressMeshPart));
-	ProgressNode * out = (ProgressNode *)block;
+	BYTE * block = (BYTE *)operator new(count * sizeof(ModelNode) + headers * sizeof(MeshDescription) + partTotal * sizeof(ModelMeshPart));
+	ModelNode * out = (ModelNode *)block;
 	MeshDescription * descs = (MeshDescription *)(out + count);
-	ProgressMeshPart * parts = (ProgressMeshPart *)(descs + headers);
+	ModelMeshPart * parts = (ModelMeshPart *)(descs + headers);
 	nodes = out;
 	for (UINT i = 0; i < count; i++, out++) {
 		ModelNodeDisc d;
@@ -281,7 +281,7 @@ ModelNodes::ModelNodes(const void * table, const void * models) {
 		if (d.parts == 0) {
 			out->parts = NULL;
 		} else if (d.partCount == 0) {
-			out->parts = (ProgressMeshPart *)(base + d.parts);   // never read: a node without parts is drawn whole
+			out->parts = (ModelMeshPart *)(base + d.parts);   // never read: a node without parts is drawn whole
 		} else {
 			out->parts = parts;
 			for (UINT j = 0; j < d.partCount; j++, parts++) {
@@ -289,7 +289,7 @@ ModelNodes::ModelNodes(const void * table, const void * models) {
 				memcpy(&p, base + d.parts + j * sizeof(ModelPartDisc), sizeof(p));
 				parts->triangles = p.triangles;
 				parts->firstIndex = p.firstIndex;
-				parts->vertexStart_MAYBE = p.vertexStart;
+				parts->unused_0x08 = p.vertexStart;
 				parts->partTextureIndex = p.partTextureIndex;
 				parts->texture = p.texture;
 				parts->unused_0x14 = p.unused14;
@@ -450,9 +450,9 @@ static BYTE * BuildVisuals(const BYTE * base) {
 		r->visibleCount = d.visibleCount;
 		memcpy(&r->direction, d.direction, sizeof(d.direction));
 		r->colour = d.colour;
-		r->specular1_MAYBE = d.specular1;
+		r->shadowSpecular1 = d.specular1;
 		r->colour2 = d.colour2;
-		r->specular2_MAYBE = d.specular2;
+		r->shadowSpecular2 = d.specular2;
 		memcpy(&r->direction2, d.direction2, sizeof(d.direction2));
 		r->lightColour = d.lightColour;
 		r->ambient = d.ambient;
@@ -470,7 +470,7 @@ static BYTE * BuildVisuals(const BYTE * base) {
 		r->colourZoneCount2 = d.colourZoneCount2;
 		r->lightZones.p = (void *)(base + d.lightZones);
 		r->lightZoneCount = d.lightZoneCount;
-		r->missionValue_MAYBE = d.missionValue;
+		r->animGroup = d.missionValue;
 		memcpy(r->pad_0x114, d.pad114, sizeof(d.pad114));
 	}
 	return block;

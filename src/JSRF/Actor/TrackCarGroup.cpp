@@ -5,7 +5,7 @@
 
 // Address: 0x000ACDB0
 // Tilts the car (partAngles[1][0]) while it brakes, then levels it once it has stopped and clears bit 30 of the flags
-void CTrackCar::TurnBack(CCarGroup * owner) {
+void CTrackCar::Brake(CCarGroup * owner) {
 	owner->MoveAlongTrack(this);
 	this->speed = this->speed - this->deceleration * g_step;
 	if (this->speed > 0.0f && this->deceleration > 0.0f) {
@@ -39,13 +39,13 @@ void CTrackCar::Accelerate(CCarGroup * owner) {
 		this->flags &= 0xF7FFFFFF;
 	}
 	this->distance = this->speed * g_step + this->distance;
-	this->TurnByDistanceMoved();
+	this->RollWheels();
 }
 
 // Address: 0x000ACEF0
-// Moves along the track while frontBlend rises, and rearBlend too once past blendStartDistance_MAYBE. Clears bit 31
+// Moves along the track while frontBlend rises, and rearBlend too once past blendStartDistance. Clears bit 31
 // of the flags when both reach 1.
-void CTrackCar::MoveAlongTrack(CCarGroup * owner) {
+void CTrackCar::ChangeLane(CCarGroup * owner) {
 	owner->MoveAlongBlendedTrack(this);
 	int stopped = this->distance == 0.0f;
 	if (stopped) {
@@ -57,11 +57,11 @@ void CTrackCar::MoveAlongTrack(CCarGroup * owner) {
 	this->distance = distance;
 	float fade = this->frontBlend + this->blendStep * g_step;
 	this->frontBlend = fade;
-	if (this->blendStartDistance_MAYBE < distance) {
+	if (this->blendStartDistance < distance) {
 		this->rearBlend = this->rearBlend + this->blendStep * g_step;
 	}
 	if (fade >= 1.0f && this->rearBlend >= 1.0f) {
 		this->flags &= 0x7FFFFFFF;
 	}
-	this->TurnByDistanceMoved();
+	this->RollWheels();
 }

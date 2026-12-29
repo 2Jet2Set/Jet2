@@ -2,7 +2,7 @@
 bursts after the collider touched something, 4 deletes the action. */
 
 #include <string.h>
-#include "RailModel.hpp"
+#include "CRailSlider.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
@@ -18,22 +18,22 @@ ColliderSphere g_railSliderBody = { g_railSliderBodyParts, 3, { 8.27f, 6.0f, 10.
 
 // Indexed by state (0x0021B2DC)
 static void (CRailSlider::* g_railSliderStates[5])() = {
-	&CRailSlider::State0,
-	&CRailSlider::State1,
-	&CRailSlider::State2,
-	&CRailSlider::State3,
-	&CRailSlider::State4
+	&CRailSlider::Start,
+	&CRailSlider::LookForRail,
+	&CRailSlider::Slide,
+	&CRailSlider::Burst,
+	&CRailSlider::WaitForDelete
 };
 
 // Address: 0x000F4480
 void CRailSlider::Exec0Default() {
 	TICK_EVERY(this);
 	(this->*g_railSliderStates[this->state])();
-	addModOrClamp(this->animation, &this->frame, 0.5f * g_step, FALSE);
+	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	if (this->state < 3) {
 		this->UpdateCollider();
 		if (g_frame) {
-			g_missionPlayer->MoveRequest(this->handle, &this->position);
+			g_missionPlayer->MoveRequest(this->sound, &this->position);
 		}
 	}
 }
@@ -46,15 +46,15 @@ void CRailSlider::Exec1Default() {
 }
 
 // Address: 0x000F4500
-void CRailSlider::State0() {
+void CRailSlider::Start() {
 	this->angle = ATan(this->direction.x, this->direction.z);
 	this->SearchRail();
 	this->state = 1;
-	this->handle = g_missionPlayer->RequestSound(0x30, 8, &this->position);
+	this->sound = g_missionPlayer->RequestSound(0x30, 8, &this->position);
 }
 
 // Address: 0x000F4540
-void CRailSlider::State2() {
+void CRailSlider::Slide() {
 	this->FollowRail();
 	if (g_frame) {
 		this->counter++;
@@ -87,7 +87,7 @@ BOOL CRailSlider::FindRail() {
 }
 
 // Address: 0x000F4680
-void CRailSlider::State1() {
+void CRailSlider::LookForRail() {
 	if (this->FindRail()) {
 		this->FollowRail();
 		this->state = 2;

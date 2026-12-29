@@ -15,7 +15,7 @@ extern void SVM_CallErr1(const char *msg);
 extern void SVM_ExecSvrVsync0(void);
 extern void SVM_ExecSvrVsync1(void);
 extern Sint32 SVM_ExecSvrMwIdle(void);
-extern void svm_reset_variable(void);
+extern void SVM_Init(void);
 extern void SVM_SetCbLock(void (*func)(void), void *obj);
 extern void SVM_SetCbUnlock(void (*func)(void), void *obj);
 extern void SVM_SetCbBdr(Sint32 id, void (*func)(void), void *obj);
@@ -33,8 +33,8 @@ extern volatile Sint32 adxm_safe_loop;
 extern volatile Sint32 adxm_safe_exit;
 extern volatile Sint32 adxm_vsync_loop;
 extern volatile Sint32 adxm_vsync_exit;
-extern volatile Sint32 adxm_vsync_loop2_MAYBE;
-extern volatile Sint32 adxm_vsync_exit2_MAYBE;
+extern volatile Sint32 adxm_vsync1_loop;
+extern volatile Sint32 adxm_vsync1_exit;
 extern volatile Sint32 adxm_mwidle_loop;
 extern volatile Sint32 adxm_mwidle_exit;
 extern HANDLE adxm_safe_thrdhn;
@@ -45,12 +45,12 @@ extern HANDLE adxm_main_thrdhn;
 extern DWORD adxm_mwidle_tid;
 extern int adxm_cur_prio;
 extern HANDLE adxm_vsync_thrdhn;
-extern DWORD adxm_vsync_tid2_MAYBE;
-extern HANDLE adxm_vsync_thrdhn2_MAYBE;
+extern DWORD adxm_vsync1_tid;
+extern HANDLE adxm_vsync1_thrdhn;
 
 void __stdcall adxm_safe_proc(void);
-void __stdcall AdxmVsyncProc(void);
-void __stdcall AdxmVsyncProc2_MAYBE(void);
+void __stdcall adxm_vsync_proc(void);
+void __stdcall adxm_vsync1_proc(void);
 void __stdcall adxm_mwidle_proc(void);
 void adxm_goto_mwidle_border(void);
 void adxm_lock(void);
@@ -123,12 +123,12 @@ void __stdcall adxm_safe_proc(void)
 // Address: 0x0013B1C0
 // The servers run inside the lock. On the Xbox's single core they never overlapped the game's thread, on several
 // cores ADXSJD_ExecServer could read a decoder that ADXSJD_Destroy had just cleared, and crash.
-void __stdcall AdxmVsyncProc(void)
+void __stdcall adxm_vsync_proc(void)
 {
 	while (adxm_vsync_loop == 0) {
 		D3DDevice_BlockUntilVerticalBlank();
 		adxm_vsync_cnt++;
-		EnterCriticalSection(&adxm_lock_section);   // see AdxmVsyncProc
+		EnterCriticalSection(&adxm_lock_section);   // see adxm_vsync_proc
 		SVM_ExecSvrVsync0();
 		LeaveCriticalSection(&adxm_lock_section);
 		ResumeThread(adxm_mwidle_thrdhn);
@@ -140,19 +140,19 @@ void __stdcall AdxmVsyncProc(void)
 }
 
 // Address: 0x0013B230
-void __stdcall AdxmVsyncProc2_MAYBE(void)
+void __stdcall adxm_vsync1_proc(void)
 {
-	while (adxm_vsync_loop2_MAYBE == 0) {
+	while (adxm_vsync1_loop == 0) {
 		D3DDevice_BlockUntilVerticalBlank();
 		adxm_vsync_cnt++;
-		EnterCriticalSection(&adxm_lock_section);   // see AdxmVsyncProc
+		EnterCriticalSection(&adxm_lock_section);   // see adxm_vsync_proc
 		SVM_ExecSvrVsync1();
 		LeaveCriticalSection(&adxm_lock_section);
 		ResumeThread(adxm_mwidle_thrdhn);
 		if (adxm_mwidle_sleep_cb != 0)
 			adxm_mwidle_sleep_cb(adxm_mwidle_sleep_obj);
 	}
-	adxm_vsync_exit2_MAYBE = 1;
+	adxm_vsync1_exit = 1;
 	ExitThread(0xf0000001);
 }
 
@@ -176,18 +176,18 @@ void __stdcall adxm_mwidle_proc(void)
 }
 
 // Address: 0x0013B330
-void ADXM_SetupThrd_MAYBE(ADXM_TPRM *tprm)
+void ADXM_SetupThrd(ADXM_TPRM *tprm)
 {
 	if (adxm_init_level == 0) {
 		adxm_safe_loop = 0;
 		adxm_safe_exit = 0;
 		adxm_vsync_loop = 0;
 		adxm_vsync_exit = 0;
-		adxm_vsync_loop2_MAYBE = 0;
-		adxm_vsync_exit2_MAYBE = 0;
+		adxm_vsync1_loop = 0;
+		adxm_vsync1_exit = 0;
 		adxm_mwidle_loop = 0;
 		adxm_mwidle_exit = 0;
-		svm_reset_variable();
+		SVM_Init();
 		InitializeCriticalSection(&adxm_lock_section);
 		SVM_SetCbLock(adxm_lock, 0);
 		SVM_SetCbUnlock(adxm_unlock, 0);
@@ -203,18 +203,18 @@ void ADXM_SetupThrd_MAYBE(ADXM_TPRM *tprm)
 		adxm_safe_thrdhn = CreateThread(0, 0, (void *)adxm_safe_proc, 0, 4, &adxm_safe_tid);
 		SetThreadPriority(adxm_safe_thrdhn, adxm_save_tprm.prio_safe);
 		SetThreadPriorityBoost(adxm_safe_thrdhn, 1);
-		adxm_vsync_thrdhn = CreateThread(0, 0, (void *)AdxmVsyncProc, 0, 4, &adxm_vsync_tid);
+		adxm_vsync_thrdhn = CreateThread(0, 0, (void *)adxm_vsync_proc, 0, 4, &adxm_vsync_tid);
 		SetThreadPriority(adxm_vsync_thrdhn, adxm_save_tprm.prio_vsync);
 		SetThreadPriorityBoost(adxm_vsync_thrdhn, 1);
-		adxm_vsync_thrdhn2_MAYBE = CreateThread(0, 0, (void *)AdxmVsyncProc2_MAYBE, 0, 4, &adxm_vsync_tid2_MAYBE);
-		SetThreadPriority(adxm_vsync_thrdhn2_MAYBE, adxm_save_tprm.prio_vsync);
-		SetThreadPriorityBoost(adxm_vsync_thrdhn2_MAYBE, 1);
+		adxm_vsync1_thrdhn = CreateThread(0, 0, (void *)adxm_vsync1_proc, 0, 4, &adxm_vsync1_tid);
+		SetThreadPriority(adxm_vsync1_thrdhn, adxm_save_tprm.prio_vsync);
+		SetThreadPriorityBoost(adxm_vsync1_thrdhn, 1);
 		adxm_mwidle_thrdhn = CreateThread(0, 0, (void *)adxm_mwidle_proc, 0, 4, &adxm_mwidle_tid);
 		SetThreadPriority(adxm_mwidle_thrdhn, adxm_save_tprm.prio_mwidle);
 		SetThreadPriorityBoost(adxm_mwidle_thrdhn, 1);
 		adxm_main_thrdhn = (HANDLE)-2;
 		ResumeThread(adxm_vsync_thrdhn);
-		ResumeThread(adxm_vsync_thrdhn2_MAYBE);
+		ResumeThread(adxm_vsync1_thrdhn);
 		ResumeThread(adxm_mwidle_thrdhn);
 		SetThreadPriorityBoost((HANDLE)-2, 1);
 		SVM_SetCbBdr(5, adxm_goto_mwidle_border, 0);
@@ -244,7 +244,7 @@ volatile Sint32 adxm_vsync_cnt = 0;
 volatile Sint32 adxm_mwidle_cnt = 0;
 
 // Address: 0x0025EFB4
-Sint32 adxm_mwidle_exec_flag_MAYBE = 0;
+Sint32 adxm_mwidle_exec_flag = 0;
 
 // Address: 0x0025EFB8
 void (*adxm_mwidle_sleep_cb)(void *obj) = 0;
@@ -266,10 +266,10 @@ volatile Sint32 adxm_vsync_loop = 0;
 volatile Sint32 adxm_vsync_exit = 0;
 
 // Address: 0x0025EFD0
-volatile Sint32 adxm_vsync_loop2_MAYBE = 0;
+volatile Sint32 adxm_vsync1_loop = 0;
 
 // Address: 0x0025EFD4
-volatile Sint32 adxm_vsync_exit2_MAYBE = 0;
+volatile Sint32 adxm_vsync1_exit = 0;
 
 // Address: 0x0025EFD8
 volatile Sint32 adxm_mwidle_loop = 0;

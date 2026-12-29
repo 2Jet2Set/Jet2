@@ -42,7 +42,7 @@ extern "C" int  HostNetEventRank(int lap, int section, float gate);
 extern "C" void HostNetEventLeave(void);
 extern "C" int  HostInStory(void);             // host/start.cpp
 double HostGameSeconds();                      // host/device.cpp
-extern "C" int  HostPlayerPlace(const float * at, int angleY);   // Player/CPlayer.cpp
+extern "C" int  HostPlayerPlace(const float * at, int angleY);   // Player/Pickups.cpp
 float HudWindowDx(int side);   // Hud/HudEdge.hpp: from the 4:3 picture's edge to the window's on that side
 float HudDx(int side);         // Hud/HudEdge.hpp: how far the HUD gauges on that side are moved out
 float HudDy(int end);
@@ -65,14 +65,14 @@ static double s_apartAt;
 // their cans.
 static void Fresh(CPlayer * me, int cans) {
 	if (me->dead) return;
-	if ((cans >= 0 && me->cans != cans) || me->stamina != me->staminaMax || me->heldItem != ITEM_NONE) me->setQuantities(cans, 100, 0);
+	if ((cans >= 0 && me->cans != cans) || me->stamina != me->staminaMax || me->heldItem != ITEM_NONE) me->SetCansStaminaItem(cans, 100, 0);
 	if (me->powerupTimer > 0) me->powerupTimer = 0, me->invincible = me->invisible = FALSE;
 	CSysTagManagerChild * tag = me->hasBackTag ? g_lpTagManager.FindTag(me->backTagId) : NULL;
 	if (tag != NULL && tag->stamina != tag->maxStamina) {
 		if (tag->stamina <= 0.0f) tag->frontTagState = (DWORD)-1, tag->rivalOwners = (DWORD)-1;
 		tag->stamina = tag->maxStamina;
 		me->gStamina = tag->stamina;
-		me->gStaminaMax_MAYBE = 1;
+		me->gStaminaFalling = 1;
 	}
 }
 
@@ -99,10 +99,10 @@ BOOL NetRaceApart() { return NetRaceHeld() || (s_apart && HostNetState() == 3 &&
 // Moves the player to the start position nearest to from, after a death
 static void NearestStart(const float from[3]) {
 	CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
-	if (running == NULL || running->layout == NULL) return;
-	const Coordinates * places = (const Coordinates *)running->layout->coordinates.offset.p, * best = NULL;
+	if (running == NULL || running->bin == NULL) return;
+	const Coordinates * places = (const Coordinates *)running->bin->coordinates.offset.p, * best = NULL;
 	float least = 0.0f;
-	for (UINT i = 0; i < running->layout->coordinates.count; i++) {
+	for (UINT i = 0; i < running->bin->coordinates.count; i++) {
 		if (places[i].type == COORDTYPE_DEST) continue;   // only a destination
 		// A skate-in begins outside the stage, so use its end
 		const D3DVECTOR & at = places[i].type == COORDTYPE_STARTDEST ? places[i].endPos : places[i].startPos;
@@ -161,7 +161,7 @@ static double s_watchAt;
 BOOL NetRaceWatching() { return s_watching && HostNetState() == 3 && HostGameSeconds() - s_watchAt < 0.5; }
 BOOL NetRaceWatchView(D3DVECTOR * at, int * angleY) { return NetRaceWatching() && NetGhostPlace(HostNetWatch(0), at, angleY); }
 
-static CPlayerInput * Input() { return (CPlayerInput *)g_lpActMan->GetAction(eACTID_SOMEPLAYERSTATE_MIN); }
+static CPlayerInput * Input() { return (CPlayerInput *)g_lpActMan->GetAction(eACTID_PLAYERINPUT_MIN); }
 
 // Once the first racer is in, the others have a minute. Shown by the game's mission countdown (CMissionClock kind 2,
 // made by the overlay), which counts frames and turns red for the last thirty seconds.
@@ -212,8 +212,8 @@ static void TagTick(CPlayer * me, int phase, float left, UINT mission, int at, i
 		Fresh(me, 0);   // start with no cans
 		// Bring back every can taken before the start. They would stay gone for two minutes.
 		CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
-		for (UINT i = 0; running != NULL && running->pickupListsAllocated != NULL && i < running->layout->pickupLists.count; i++) {
-			PickupList * list = (int)running->pickupListsAllocated[i] > 0 ? (PickupList *)g_lpActMan->GetAction((eACTID)running->pickupListsAllocated[i]) : NULL;
+		for (UINT i = 0; running != NULL && running->pickupListsAllocated != NULL && i < running->bin->pickupLists.count; i++) {
+			CPickupList * list = (int)running->pickupListsAllocated[i] > 0 ? (CPickupList *)g_lpActMan->GetAction((eACTID)running->pickupListsAllocated[i]) : NULL;
 			for (UINT n = 0; list != NULL && n < list->count; n++)
 				if (!list->allocatedPickups[n].visible && list->allocatedPickups[n].hideFrames > 60) list->allocatedPickups[n].hideFrames = 60;
 		}
@@ -323,7 +323,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			s_back.mission = to;
 			memcpy(s_back.at, at, sizeof at);
 			s_back.angle = (int)me->angleY;
-			me->setQuantities(-1, 100, -1);   // also the health the next stage's player starts with
+			me->SetCansStaminaItem(-1, 100, -1);   // also the health the next stage's player starts with
 			since = 0.0, went = now;
 			s_apart = FALSE;
 			*place = 0;
@@ -379,7 +379,7 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			s_watching = TRUE;
 			s_watchAt = now;
 			s_apart = TRUE, s_apartAt = now;   // no collisions
-			if (input != NULL) input->setSomeFieldToOne();   // held, ignores the pad
+			if (input != NULL) input->SkipInput();   // held, ignores the pad
 			static double clicked;
 			BOOL click = HostMouseClicked() || (g_inputs[0].pressedButtonMask & 4) != 0;
 			if (click && !HostFreeCam() && now - clicked > 0.2) clicked = now, HostNetWatch(1);
@@ -407,17 +407,17 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 	{
 		CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 		static UINT of = (UINT)-1, own;
-		if (running != NULL && running->layout != NULL) {
-			if (running->missionId != of) of = running->missionId, own = running->layout->missionFlags[0];
+		if (running != NULL && running->bin != NULL) {
+			if (running->missionId != of) of = running->missionId, own = running->bin->missionFlags[0];
 			BOOL here = (int)mission == track || (track == 0 && (mission == 94 || mission == 95 || mission == 97));
 			BOOL playing = racing && phase >= COUNT && here;
 			UINT want = !playing ? own | 0x40000 : (HostNetEventKind() == 1 ? 0x8D640200 : 0x8DE70600) | 0x2000000;
 			// Cans normally take two minutes to come back. In a Tagger's Tag any number of players take the same
-			// ones, so use fifteen seconds (PickupList::Exec1Default).
-			DWORD back = playing && HostNetEventKind() == 1 ? 15 : running->layout->global19FValue_MAYBE;
+			// ones, so use fifteen seconds (CPickupList::Exec1Default).
+			DWORD back = playing && HostNetEventKind() == 1 ? 15 : running->bin->pickupRespawnSeconds;
 			if (g_lpActMan->GetGlobal((eGLOBAL)0x19F) != back) g_lpActMan->SetGlobal((eGLOBAL)0x19F, back);
-			if (running->layout->missionFlags[0] != want) {
-				running->layout->missionFlags[0] = want;
+			if (running->bin->missionFlags[0] != want) {
+				running->bin->missionFlags[0] = want;
 				if (g_lpActMan->GetGlobal(eGLOBAL_MISSIONFLAGS1) != 0) running->SetGameFlags();
 				HostLog("mode: the mission's flags are %08x", want);
 			}
@@ -493,14 +493,14 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 		if (path->lap >= HostNetEventLaps()) s_time = (unsigned)(since * 1000.0) + 1;
 		HostNetEventRun(path->lap, path->section, s_time);
 	} else if (s_time != 0 && !me->dead && me->stamina < me->staminaMax) {
-		me->setQuantities(-1, 100, -1);   // nobody is knocked out of a race they have finished
+		me->SetCansStaminaItem(-1, 100, -1);   // nobody is knocked out of a race they have finished
 	}
 	if (phase >= COUNT && path != NULL) {   // for the versus HUD: place, lap and number of laps
 		CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
-		if (running != NULL) running->pauseOptions.pauseGameType = HostNetEventLaps();
+		if (running != NULL) running->pauseOptions.lapCount = HostNetEventLaps();
 		float gate = 0.0f;
-		if (running != NULL && running->layout->racePathLists.count > 0) {
-			RacePathSource * source = (RacePathSource *)running->layout->racePathLists.offset.p;
+		if (running != NULL && running->bin->racePathLists.count > 0) {
+			RacePathSource * source = (RacePathSource *)running->bin->racePathLists.offset.p;
 			if (source->count > 0) {
 				const RaceSectionSource & g = source->sections[(UINT)path->section % source->count];
 				float dx = (g.p0.x + g.p1.x + g.p2.x + g.p3.x) * 0.25f - me->position.x, dy = (g.p0.y + g.p1.y + g.p2.y + g.p3.y) * 0.25f - me->position.y;

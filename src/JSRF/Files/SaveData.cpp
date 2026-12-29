@@ -57,7 +57,7 @@ unsigned g_defaultSelectedTags[4][5] = {
 };
 
 // Address: 0x001EFEB8
-char * g_unusedDebugStrings[62] = {
+char * g_saveDebugNames[62] = {
 	"Mission Flag",
 	"Chapter Flag",
 	"Global Flag",
@@ -148,8 +148,8 @@ BOOL CSaveData::CheckFlagCondition(DWORD dwCond) {
 			case eFLAGLIST_GLOBAL:
 				lpFlags = this->m_SaveData.m_dwGlobalFlags;
 				break;
-			case eFLAGLIST_SPECIAL:
-				lpFlags = this->m_SaveData.m_dwSpecialFlags;
+			case eFLAGLIST_RIDDLETAPE:
+				lpFlags = this->m_SaveData.m_dwRiddleTapeFlags;
 				break;
 		}
 
@@ -177,8 +177,8 @@ void CSaveData::WriteStateFlag(DWORD dwFlagVal) {
 			case eFLAGLIST_GLOBAL:
 				lpFlags = this->m_SaveData.m_dwGlobalFlags;
 				break;
-			case eFLAGLIST_SPECIAL:
-				lpFlags = this->m_SaveData.m_dwSpecialFlags;
+			case eFLAGLIST_RIDDLETAPE:
+				lpFlags = this->m_SaveData.m_dwRiddleTapeFlags;
 				break;
 		}
 
@@ -214,7 +214,7 @@ DWORD CSaveData::GetSpawnPosIndex() {
 void CSaveData::UnlockCharacter(ePLAYERCHARID CharId) {
 	if ((unsigned)CharId < 0x20) {
 		m_SaveData.m_dwUnlockedChars |= 1 << CharId;
-		g_lpActMan->SetGlobal((eGLOBAL)(CharId + eGLOBAL_SOMESTAMINA_BASE), 0xffffffff);
+		g_lpActMan->SetGlobal((eGLOBAL)(CharId + eGLOBAL_STAMINA_BASE), 0xffffffff);
 	}
 }
 
@@ -327,7 +327,7 @@ void CSaveData::RestoreHeldSouls() {
 }
 
 // Address: 0x00039FD0
-DWORD CSaveData::GetSoulCount() {
+DWORD CSaveData::GetHeldSoulCount() {
 	DWORD count = 0;
 	for (int i = 0; i < 8; i++) {
 		DWORD bits = m_SaveData.m_dwHeldSouls[i];
@@ -361,7 +361,7 @@ DWORD CSaveData::GetTotalSoulsInStage(DWORD dwStageId) {
 	DWORD count = 0;
 	for (DWORD soulId = 0; soulId < 256; soulId++)
 	{
-		if (g_soullIdToStageIndex[soulId] == stageIndex)
+		if (g_soulIdToStageIndex[soulId] == stageIndex)
 		{
 			count++;
 		}
@@ -380,14 +380,14 @@ DWORD CSaveData::GetHeldSoulsInStage(DWORD dwStageId) {
 	for (UINT i = 0; i < 8; i++) {
 		DWORD bits = m_SaveData.m_dwHeldSouls[i];
 		for (UINT bit = 0; bit < 32; bit += 8) {
-			if ((bits & (1 << (bit + 0))) && g_soullIdToStageIndex[i * 32 + bit + 0] == dwStageIndex) count++;
-			if ((bits & (1 << (bit + 1))) && g_soullIdToStageIndex[i * 32 + bit + 1] == dwStageIndex) count++;
-			if ((bits & (1 << (bit + 2))) && g_soullIdToStageIndex[i * 32 + bit + 2] == dwStageIndex) count++;
-			if ((bits & (1 << (bit + 3))) && g_soullIdToStageIndex[i * 32 + bit + 3] == dwStageIndex) count++;
-			if ((bits & (1 << (bit + 4))) && g_soullIdToStageIndex[i * 32 + bit + 4] == dwStageIndex) count++;
-			if ((bits & (1 << (bit + 5))) && g_soullIdToStageIndex[i * 32 + bit + 5] == dwStageIndex) count++;
-			if ((bits & (1 << (bit + 6))) && g_soullIdToStageIndex[i * 32 + bit + 6] == dwStageIndex) count++;
-			if ((bits & (1 << (bit + 7))) && g_soullIdToStageIndex[i * 32 + bit + 7] == dwStageIndex) count++;
+			if ((bits & (1 << (bit + 0))) && g_soulIdToStageIndex[i * 32 + bit + 0] == dwStageIndex) count++;
+			if ((bits & (1 << (bit + 1))) && g_soulIdToStageIndex[i * 32 + bit + 1] == dwStageIndex) count++;
+			if ((bits & (1 << (bit + 2))) && g_soulIdToStageIndex[i * 32 + bit + 2] == dwStageIndex) count++;
+			if ((bits & (1 << (bit + 3))) && g_soulIdToStageIndex[i * 32 + bit + 3] == dwStageIndex) count++;
+			if ((bits & (1 << (bit + 4))) && g_soulIdToStageIndex[i * 32 + bit + 4] == dwStageIndex) count++;
+			if ((bits & (1 << (bit + 5))) && g_soulIdToStageIndex[i * 32 + bit + 5] == dwStageIndex) count++;
+			if ((bits & (1 << (bit + 6))) && g_soulIdToStageIndex[i * 32 + bit + 6] == dwStageIndex) count++;
+			if ((bits & (1 << (bit + 7))) && g_soulIdToStageIndex[i * 32 + bit + 7] == dwStageIndex) count++;
 		}
 	}
 
@@ -407,11 +407,11 @@ BOOL CSaveData::GetSoulCollectedByType(eTAGTYPE Type, DWORD dwIndex) {
 }
 
 // Address: 0x0003A2F0
-void CSaveData::SetUnusedPerStageBitmask(DWORD dwStageId, DWORD dwIndex) {
+void CSaveData::SetTrialBit(DWORD dwStageId, DWORD dwIndex) {
 	DWORD dwStageIndex = g_stageIdToStageIndex[
 		(dwStageId & 0xffff) % 10 + ((dwStageId >> 0x10) % 10) * 10
 	];
-	DWORD *lpBitmask = &this->m_SaveData.m_dwUnusedPerStageBitmask[dwStageIndex];
+	DWORD *lpBitmask = &this->m_SaveData.m_dwTrials[dwStageIndex];
 	*lpBitmask = *lpBitmask | 1 << dwIndex;
 }
 
@@ -487,12 +487,12 @@ BOOL CSaveData::GetRumbleEnabled() {
 // Stored in an unused settings word to keep the save layout
 void CSaveData::SetMusicShuffle(DWORD mode) {
 	if (mode > 2) mode = 0;
-	this->m_SaveData.m_Settings.m_dwUnused[0] = mode;
+	this->m_SaveData.m_Settings.unused_0x0C[0] = mode;
 	HostSoundSettingSet(2, (int)mode);
 }
 
 DWORD CSaveData::GetMusicShuffle() {
-	DWORD mode = this->m_SaveData.m_Settings.m_dwUnused[0];
+	DWORD mode = this->m_SaveData.m_Settings.unused_0x0C[0];
 	if (HostSoundSetting(2) >= 0) mode = (DWORD)HostSoundSetting(2);
 	return mode <= 2 ? mode : 0;
 }
@@ -513,23 +513,23 @@ DWORD CSaveData::GetGarageMusic() {
 }
 
 // Address: 0x0003A520
-void CSaveData::SetUnusedBitfield(DWORD dwIndex) {
+void CSaveData::SetBgmEnabled(DWORD dwIndex) {
 	if (dwIndex < 0x100) {
-		this->m_SaveData.m_dwUnusedBitfield[dwIndex >> 5] |= 1 << (dwIndex & 0x1f);
+		this->m_SaveData.m_dwBgmEnabled[dwIndex >> 5] |= 1 << (dwIndex & 0x1f);
 	}
 }
 
 // Address: 0x0003A550
-void CSaveData::SetMiscObjective(DWORD dwIndex) {
+void CSaveData::SetNoiseTankDone(DWORD dwIndex) {
 	if (dwIndex < 0x400) {
-		this->m_SaveData.m_dwMiscObjectives[dwIndex >> 5] |= 1 << (dwIndex & 0x1f);
+		this->m_SaveData.m_dwNoiseTanks[dwIndex >> 5] |= 1 << (dwIndex & 0x1f);
 	}
 }
 
 // Address: 0x0003A580
-BOOL CSaveData::GetMiscObjective(DWORD dwIndex) {
+BOOL CSaveData::GetNoiseTankDone(DWORD dwIndex) {
 	if (dwIndex < 0x400 &&
-		(m_SaveData.m_dwMiscObjectives[dwIndex >> 5] &
+		(m_SaveData.m_dwNoiseTanks[dwIndex >> 5] &
 		(1 << (dwIndex & 0x1F)))) {
 		return TRUE;
 	}
@@ -537,10 +537,10 @@ BOOL CSaveData::GetMiscObjective(DWORD dwIndex) {
 }
 
 // Address: 0x0003A5C0
-DWORD CSaveData::CountMiscObjectives() {
+DWORD CSaveData::CountNoiseTanksDone() {
 	DWORD count = 0;
 	for (int i = 0; i < 32; i++) {
-		DWORD bits = m_SaveData.m_dwMiscObjectives[i];
+		DWORD bits = m_SaveData.m_dwNoiseTanks[i];
 		int bit = 0;
 
 		for (int j = 0; j < 4; j++) {
@@ -589,14 +589,14 @@ BOOL CSaveData::GetHighScore(DWORD dwStageId, eTESTRUN Type, DWORD dwRank, STest
 // Address: 0x0003A750
 void CSaveData::IncreaseTimer(eTIMER Timer) {
 	switch (Timer) {
-		case eTIMER_DEATHBALLPRACTICE:
-			this->m_dwDeathBallPracticeTimer++;
+		case eTIMER_MISSION:
+			this->m_dwMissionTimer++;
 			return;
-		case eTIMER_CLUTCH:
-			this->m_SaveData.m_dwClutchTimer++;
+		case eTIMER_CHAPTER:
+			this->m_SaveData.m_dwChapterTimer++;
 			return;
-		case eTIMER_UNUSED:
-			this->m_SaveData.m_dwUnusedTimer++;
+		case eTIMER_GLOBAL:
+			this->m_SaveData.m_dwGlobalTimer++;
 			return;
 	}
 }
@@ -604,12 +604,12 @@ void CSaveData::IncreaseTimer(eTIMER Timer) {
 // Address: 0x0003A780
 DWORD CSaveData::GetTimer(eTIMER Timer) {
 	switch (Timer) {
-		case eTIMER_DEATHBALLPRACTICE:
-			return this->m_dwDeathBallPracticeTimer;
-		case eTIMER_CLUTCH:
-			return this->m_SaveData.m_dwClutchTimer;
-		case eTIMER_UNUSED:
-			return this->m_SaveData.m_dwUnusedTimer;
+		case eTIMER_MISSION:
+			return this->m_dwMissionTimer;
+		case eTIMER_CHAPTER:
+			return this->m_SaveData.m_dwChapterTimer;
+		case eTIMER_GLOBAL:
+			return this->m_SaveData.m_dwGlobalTimer;
 		default:
 			return 0;
 	}
@@ -618,14 +618,14 @@ DWORD CSaveData::GetTimer(eTIMER Timer) {
 // Address: 0x0003A7B0
 void CSaveData::SetTimer(eTIMER Timer, DWORD dwFrames) {
 	switch (Timer) {
-		case eTIMER_DEATHBALLPRACTICE:
-			this->m_dwDeathBallPracticeTimer = dwFrames;
+		case eTIMER_MISSION:
+			this->m_dwMissionTimer = dwFrames;
 			return;
-		case eTIMER_CLUTCH:
-			this->m_SaveData.m_dwClutchTimer = dwFrames;
+		case eTIMER_CHAPTER:
+			this->m_SaveData.m_dwChapterTimer = dwFrames;
 			return;
-		case eTIMER_UNUSED:
-			this->m_SaveData.m_dwUnusedTimer = dwFrames;
+		case eTIMER_GLOBAL:
+			this->m_SaveData.m_dwGlobalTimer = dwFrames;
 			return;
 		default:
 			return;
@@ -862,8 +862,8 @@ void CSaveData::ClearStateFlags(DWORD FlagList) {
 		case eFLAGLIST_GLOBAL:
 			lpFlags = m_SaveData.m_dwGlobalFlags;
 			break;
-		case eFLAGLIST_SPECIAL:
-			lpFlags = m_SaveData.m_dwSpecialFlags;
+		case eFLAGLIST_RIDDLETAPE:
+			lpFlags = m_SaveData.m_dwRiddleTapeFlags;
 			break;
 	}
 	for (int i = 0; i < 16; i++) lpFlags[i] = 0;
@@ -873,14 +873,14 @@ void CSaveData::ClearStateFlags(DWORD FlagList) {
 // Address: 0x0003AEA0
 void CSaveData::ResetTimer(eTIMER Timer) {
 	switch (Timer) {
-		case eTIMER_DEATHBALLPRACTICE:
-			m_dwDeathBallPracticeTimer = 0;
+		case eTIMER_MISSION:
+			m_dwMissionTimer = 0;
 			return;
-		case eTIMER_CLUTCH:
-			m_SaveData.m_dwClutchTimer = 0;
+		case eTIMER_CHAPTER:
+			m_SaveData.m_dwChapterTimer = 0;
 			return;
-		case eTIMER_UNUSED:
-			m_SaveData.m_dwUnusedTimer = 0;
+		case eTIMER_GLOBAL:
+			m_SaveData.m_dwGlobalTimer = 0;
 			return;
 		default:
 			return;
@@ -898,7 +898,7 @@ void CSaveData::Reset() {
 		m_dwMissionFlags[i] = 0;
 		m_SaveData.m_dwChapterFlags[i] = 0;
 		m_SaveData.m_dwGlobalFlags[i] = 0;
-		m_SaveData.m_dwSpecialFlags[i] = 0;
+		m_SaveData.m_dwRiddleTapeFlags[i] = 0;
 	}
 
 	for (int i = 0; i < 8; i++) {
@@ -924,7 +924,7 @@ void CSaveData::Reset() {
 	}
 
 	for (int i = 0; i < 16; i++) {
-		m_SaveData.m_dwUnusedPerStageBitmask[i] = 0;
+		m_SaveData.m_dwTrials[i] = 0;
 	}
 
 	for (int i = 0; i < 16; i++) {
@@ -943,7 +943,7 @@ void CSaveData::Reset() {
 	m_SaveData.m_dwGarageMusic = 0x1e;
 
 	for (int i = 0; i < 32; i++) {
-		m_SaveData.m_dwMiscObjectives[i] = 0;
+		m_SaveData.m_dwNoiseTanks[i] = 0;
 	}
 
 	// Default test run scores
@@ -969,8 +969,8 @@ void CSaveData::Reset() {
 	}
 	resetHighScores();
 
-	m_SaveData.m_dwClutchTimer = 0;
-	m_SaveData.m_dwUnusedTimer = 0;
+	m_SaveData.m_dwChapterTimer = 0;
+	m_SaveData.m_dwGlobalTimer = 0;
 }
 
 // Address: 0x0003B3C0
@@ -996,7 +996,7 @@ void CSaveData::SaveDataResetTutorial() {
 
 	sdData * lpSaved = &g_scratchPad.saveData;
 	for (UINT i = 0; i < 16; i++) {
-		m_SaveData.m_dwSpecialFlags[i] = lpSaved->m_dwSpecialFlags[i];
+		m_SaveData.m_dwRiddleTapeFlags[i] = lpSaved->m_dwRiddleTapeFlags[i];
 	}
 
 	for (int i = 0; i < 8; i++) {
@@ -1030,7 +1030,7 @@ void CSaveData::SaveDataResetTestRun() {
 }
 
 // Address: 0x0003B640
-void CSaveData::SaveDataResetUnused() {
+void CSaveData::SaveDataResetVsMission() {
 	g_scratchPad.saveData = m_SaveData;
 
 	Reset();
@@ -1051,7 +1051,7 @@ void CSaveData::SaveDataRestoreTutorial() {
 
 	sdData * lpSaved = &g_scratchPad.saveData;
 	for (UINT i = 0; i < 16; i++) {
-		m_SaveData.m_dwSpecialFlags[i] = lpSaved->m_dwSpecialFlags[i];
+		m_SaveData.m_dwRiddleTapeFlags[i] = lpSaved->m_dwRiddleTapeFlags[i];
 	}
 
 	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
@@ -1076,7 +1076,7 @@ void CSaveData::SaveDataRestoreTestRun() {
 }
 
 // Address: 0x0003B790
-void CSaveData::SaveDataRestoreUnused() {
+void CSaveData::SaveDataRestoreVsMission() {
 	g_scratchPad.saveData = m_SaveData;
 
 	m_SaveData = m_SaveBack;

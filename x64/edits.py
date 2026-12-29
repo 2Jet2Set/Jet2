@@ -4,21 +4,6 @@ build.py's X64_REWRITES.
 """
 
 EDITS = {
-    # Combo levels go up to 8 but the table has 8 rows. The Xbox read { 8, 16 } from whatever came next.
-    'JSRF/Player/PlayerCombo.hpp': [('extern int comboMultipliers[8][2];', 'extern int comboMultipliers[9][2];')],
-    'JSRF/Player/PlayerCombo.cpp': [(
-        'int comboMultipliers[8][2] = { { 1, 1 }, { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 0x10 }, { 8, 0x10 }, { 8, 0x10 }, { 8, 0x10 } };',
-        'int comboMultipliers[9][2] = { { 1, 1 }, { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 0x10 }, { 8, 0x10 }, { 8, 0x10 }, { 8, 0x10 }, { 8, 0x10 } };')],
-    # The first trick of a grind indexes two adjacent tables of six by side and character (0 to 5), so make them one
-    # table. g_missionSpawnFuncs likewise needs a 29th entry for kind 28, a flock's birds
-    # (src/JSRF/Stage/CStageObjectSet.cpp).
-    'JSRF/Mission/MissionObjectManager.hpp': [
-        ('extern MissionSpawnFunc g_missionSpawnFuncs[0x1c];', 'extern MissionSpawnFunc g_missionSpawnFuncs[0x1d];')],
-    'JSRF/Player/PlayerStateTables.hpp': [(
-        'extern UINT g_comboSideAnimations_MAYBE[6];', 'extern UINT g_comboSideAnimations_MAYBE[12];')],
-    'JSRF/Player/PlayerStateTables.cpp': [(
-        'UINT g_comboSideAnimations_MAYBE[6] = { 0x19, 0x1a, 0x21, 0x22, 0x29, 0x2a };',
-        'UINT g_comboSideAnimations_MAYBE[12] = { 0x19, 0x1a, 0x21, 0x22, 0x29, 0x2a, 0x31, 0x32, 0x39, 0x3a, 0x41, 0x42 };')],
     # Original bug: the sun shone through walls. Each piece of the line to the sun was tested from its box's smallest
     # corner to its largest, which is only the real line when the sun is ahead on all three axes.
     'JSRF/Effect/CLensFlare.cpp': [(
@@ -30,28 +15,28 @@ EDITS = {
 			if (g_collisionManager.TraceSegment(&query->results, &from, &to, &out, 0xFFFF, -1)) {''')],
     # Getters the Xbox's linker folded into another class's. That body reads the wrong offset on x64, where the vtable
     # pointer is larger.
-    'JSRF/Mission/CTalkRegistry.hpp': [('	TalkCharacterNode * GetCharacters();   // the body is CCarriedBall::GetFirstDWORDMember\'s, folded with it',
+    'JSRF/Mission/CTalkRegistry.hpp': [('	TalkCharacterNode * GetCharacters();   // the body is CCarriedBall::IsActive\'s, folded with it',
                                         '	TalkCharacterNode * GetCharacters() { return this->characters; }')],
-    'JSRF/Mission/RacePathManager.hpp': [('	StageCollisions * GetCollisions();   // the body is CCarriedBall::GetSecondDWORDMember\'s, folded with it',
+    'JSRF/Mission/RacePathManager.hpp': [('	StageCollisions * GetCollisions();   // the body is CCarriedBall::GetState\'s, folded with it',
                                           '	StageCollisions * GetCollisions() { return this->collisions; }'),
                                          # reads 0x0C on the Xbox, after CSaveData's vtable pointer
                                          ("	StageRails * GetRails();             // the body is CSaveData::GetSpawnPosIndex's, folded with it",
                                           '	StageRails * GetRails() { return this->fileRails; }')],
     # second DWORD of g_Language (videoMode)
-    'JSRF/Files/Language.hpp': [("	UINT GetId_MAYBE(); // the body is CCarriedBall::GetFirstDWORDMember's, folded with it",
-                                 '	UINT GetId_MAYBE() { return ((UINT *)this)[1]; }'),
+    'JSRF/Files/Language.hpp': [("	UINT GetId();       // the body is CCarriedBall::IsActive's, folded with it",
+                                 '	UINT GetId() { return ((UINT *)this)[1]; }'),
                                 # the language set in the launcher (host/window.cpp HostLanguage), else English
                                 ('extern const int g_videoModeByStandard[4]; // by video standard: 2 for PAL, else 0',
                                  'extern const int g_videoModeByStandard[4]; // by video standard: 2 for PAL, else 0\nextern "C" int HostLanguage(void);\n'
                                  '#include "Europe.hpp"   // a European disc\'s texts'),
-                                ('	Language() : id(eLANGUAGE_EN), reserved_MAYBE(0) {',
-                                 '	Language() : id((eLANGUAGE)HostLanguage()), reserved_MAYBE(0) {')],
+                                ('	Language() : id(eLANGUAGE_EN), unused_0x08(0) {',
+                                 '	Language() : id((eLANGUAGE)HostLanguage()), unused_0x08(0) {')],
     # clang miscompiles casting a 32-bit base pointer straight to a class whose base isn't at offset 0 (CActBase,
-    # CPathNode). Go through a native pointer.
-    'JSRF/Mission/CObjectiveTarget.cpp': [('				member = (CObjectiveTarget *)member->next;',
-                                           '				member = (CObjectiveTarget *)(CPathNode *)member->next;')],
-    'JSRF/Effect/ShadowVolumes.cpp': [('			node = static_cast<CPathThrower_MAYBE *>(node->next);',
-                                       '			node = static_cast<CPathThrower_MAYBE *>((CPathNode *)node->next);')],
+    # CMissionMember). Go through a native pointer.
+    'JSRF/Mission/CNoiseTank.cpp': [('				member = (CNoiseTank *)member->next;',
+                                           '				member = (CNoiseTank *)(CMissionMember *)member->next;')],
+    'JSRF/Actor/LightBeams.cpp': [('			node = static_cast<CSearchLight *>(node->next);',
+                                       '			node = static_cast<CSearchLight *>((CMissionMember *)node->next);')],
     # ADXPD_GetNumBlk is also called on an ADXB (ADXSJD_GetBlkSmpl) and reads 0x10 for both. pd must be 32 bits to
     # keep smplblk there, or no ADX stream plays.
     'CRI/cri_adxb.h': [('	void *pd;', '	void * __ptr32 pd;')],
@@ -96,9 +81,9 @@ EDITS = {
         ('					readSize = GetFileSize(file, NULL);\n', '					readSize = this->fileSize = GetFileSize(file, NULL);\n'),
     ],
     'MUSASHI/CAlertableThread.cpp': [
-        ('			hr = MakeNamedEvent(0, 1, 1, 0, (void * *)&this->lock, NULL);',
-         '			void * lockOut = NULL;\n			hr = MakeNamedEvent(0, 1, 1, 0, &lockOut, NULL);\n			this->lock = (CEventGroup *)lockOut;'),
-        ('					SafeRelease((void * *)&this->lock);', '					SafeRelease(&lockOut);\n					this->lock = NULL;'),
+        ('			hr = MakeEventGroup(0, 1, 1, 0, (void * *)&this->doneEvent, NULL);',
+         '			void * lockOut = NULL;\n			hr = MakeEventGroup(0, 1, 1, 0, &lockOut, NULL);\n			this->doneEvent = (CEventGroup *)lockOut;'),
+        ('					SafeRelease((void * *)&this->doneEvent);', '					SafeRelease(&lockOut);\n					this->doneEvent = NULL;'),
     ],
     # The frame's collision buffers were sized for four players with no bounds checks, and 20 players on a start line
     # overflowed them. 8 times the room (32 for collider results), and counts that stop at the end (ColiCount in
@@ -154,10 +139,10 @@ EDITS = {
         ('	this->nearZ = nearZ;\n	this->fieldOfView = angle;', '	farZ *= DrawFarScale();\n	this->nearZ = nearZ;\n	this->fieldOfView = angle;'),
     ],
     'JSRF/Files/EventFiles.cpp': [
-        ('	if (info->lookModelCnts[kind] > 0) {\n		Progress ** models;', '	if (info->lookModelCnts[kind] > 0) {\n		Progress * __ptr32 * models;'),
+        ('	if (info->lookModelCnts[kind] > 0) {\n		CModel ** models;', '	if (info->lookModelCnts[kind] > 0) {\n		CModel * __ptr32 * models;'),
     ],
     # The original reuses the last frame's buffer after the last logo (logoIndex 5). Do it on purpose.
-    'JSRF/Menu/Opening.cpp': [
+    'JSRF/Menu/CLogoScreen.cpp': [
         ('	const void * logoBuf;\n	switch (logoIndex) {', '	const void * logoBuf = legalLogoBufs[this->language];\n	switch (logoIndex) {'),
     ],
     # the first word of a file entry, a 32-bit pointer
@@ -171,7 +156,7 @@ EDITS = {
         ('(MeshDescription **)&mesh->first);', '(MeshDescription * __ptr32 *)&mesh->first);'),
     ],
     'MUSASHI/Thread.cpp': [('			hr = MakeEvent(1, 1, &this->doneEvent, NULL);', '			hr = MakeEvent(1, 1, OUTP() * &this->doneEvent, NULL);')],
-    'JSRF/Effect/SkinShaders.cpp': [('		source->CreateList(modelCount, 1, device);', '		source->CreateList(modelCount, 1, OUTP() * device);')],
+    'JSRF/Effect/ModelShaders.cpp': [('		source->CreateShadowVolumeList(modelCount, 1, device);', '		source->CreateShadowVolumeList(modelCount, 1, OUTP() * device);')],
 
     # Draw distance: every fade and cull distance is times DrawScale() (src/JSRF/Core/DrawDistance.hpp). Not scaled:
     # distances that affect gameplay (off-screen enemies, 0x1000000, and effect sequences past 300).
@@ -186,10 +171,10 @@ EDITS = {
         ('\t\t\tif (i < region->count) {\n\t\t\t\tregion->hits[region->hitCount].kind', '\t\t\tif (i < region->count && this->used < 4096) {\n\t\t\t\tregion->hits[region->hitCount].kind'),
     ],
     'JSRF/Files/StageBin.cpp': [
-        ('#include <string.h>\n', '#include <string.h>\nvoid NetDoorsModel(struct StageBin * stage, struct ProgressNode * node, const void * textures);   // JSRF/Mission/NetDoors.cpp\nvoid NetDoorsHalls(struct StageBin * stage);\nvoid NetDoorsStageGone(struct StageBin * stage);\n#include "../Core/DrawDistance.hpp"\nunsigned g_regionsInSight[8];\nextern "C" void HostBackdrop(int on);\nextern "C" void HostSnowView(const float * view);   // host/snow.cpp\nextern "C" int HostFreeCam(void);\n'),
+        ('#include <string.h>\n', '#include <string.h>\nvoid NetDoorsModel(struct StageBin * stage, struct ModelNode * node, const void * textures);   // JSRF/Mission/NetDoors.cpp\nvoid NetDoorsHalls(struct StageBin * stage);\nvoid NetDoorsStageGone(struct StageBin * stage);\n#include "../Core/DrawDistance.hpp"\nunsigned g_regionsInSight[8];\nextern "C" void HostBackdrop(int on);\nextern "C" void HostSnowView(const float * view);   // host/snow.cpp\nextern "C" int HostFreeCam(void);\n'),
         # the parks' exits (JSRF/Mission/NetDoors.cpp) are cut out as models load and drawn after them
-        ('\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].progress->Create(',
-         '\t\t\t\tNetDoorsModel(this, node, this->models[model].textures);\n\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].progress->Create('),
+        ('\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].model->Create(',
+         '\t\t\t\tNetDoorsModel(this, node, this->models[model].textures);\n\t\t\t\tif (mode != 0) {\n\t\t\t\t\tthis->models[model].model->Create('),
         ('\tif (g_specularEnable != FALSE) {\n\t\tg_specularEnable = FALSE;\n\t\tg_pMGameGLInterface->setSpecularEnable(FALSE);\n\t}\n}\n\n// Address: 0x0006B8F0',
          '\tNetDoorsHalls(this);\n\tif (g_specularEnable != FALSE) {\n\t\tg_specularEnable = FALSE;\n\t\tg_pMGameGLInterface->setSpecularEnable(FALSE);\n\t}\n}\n\n// Address: 0x0006B8F0'),
         ('\tif (this->models != NULL) {\n\t\toperator delete(this->models);',
@@ -225,10 +210,10 @@ EDITS = {
          '\t\t\t\treturn;\n'),
         ('\tStoreMatrix(matrix);\n\tmatrix[12] = 0.0f;', '\tStoreMatrix(matrix);\n\tfloat view[16];\n\tmemcpy(view, matrix, sizeof view);\n\tmatrix[12] = 0.0f;'),
         # the sky must not hide the farther draw distance (host/device.cpp)
-        ('\tfor (k = 0; k < 5; k++) {\n\t\tif (this->progresses[this->animGroup][k] != NULL) {\n',
-         '\tHostSnowView(view);\n\tHostBackdrop(1);\n\tfor (k = 0; k < 5; k++) {\n\t\tif (this->progresses[this->animGroup][k] != NULL) {\n'),
-        ('this->animFrames[this->animGroup][k]);\n\t\t}\n\t}\n\tPopMatrix();\n',
-         'this->animFrames[this->animGroup][k]);\n\t\t}\n\t}\n\tHostBackdrop(0);\n\tPopMatrix();\n'),
+        ('\tfor (k = 0; k < 5; k++) {\n\t\tif (this->backdropModels[this->animGroup][k] != NULL) {\n',
+         '\tHostSnowView(view);\n\tHostBackdrop(1);\n\tfor (k = 0; k < 5; k++) {\n\t\tif (this->backdropModels[this->animGroup][k] != NULL) {\n'),
+        ('this->backdropFrames[this->animGroup][k]);\n\t\t}\n\t}\n\tPopMatrix();\n',
+         'this->backdropFrames[this->animGroup][k]);\n\t\t}\n\t}\n\tHostBackdrop(0);\n\tPopMatrix();\n'),
     ],
     # stage objects, cars, doors, shards, sparks: fade from 400 to 500
     'JSRF/Stage/StageObjectHelpers.cpp': [
@@ -245,30 +230,30 @@ EDITS = {
          '	float depth = position->z;\n	nearLimit *= DrawScale();\n	fadeStart *= DrawScale();\n	farLimit *= DrawScale();\n	if (!(depth > farLimit)'),
     ],
     # pickups, graffiti souls, tapes: fade from 450 to 500
-    'JSRF/Player/CPlayer.cpp': [
+    'JSRF/Player/Pickups.cpp': [
         ('#include "CPlayer.hpp"\n', '#include "CPlayer.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
         ('	if (!(v.z > 500.0f)) {', '	if (!(v.z > 500.0f * DrawScale())) {'),
         ('			if (v.z < 450.0f) {', '			if (v.z < 450.0f * DrawScale()) {'),
         ('			*out = (500.0f - v.z) * 0.02f;', '			*out = (500.0f * DrawScale() - v.z) * (0.02f / DrawScale());'),
     ],
     # flags: fade from 300 to 400
-    'JSRF/Files/CFlagListAllocated.cpp': [
-        ('#include "CFlagListAllocated.hpp"\n', '#include "CFlagListAllocated.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+    'JSRF/Files/CFlagList.cpp': [
+        ('#include "CFlagList.hpp"\n', '#include "CFlagList.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
         ('	if (!(v.z > 400.0f)) {', '	if (!(v.z > 400.0f * DrawScale())) {'),
         ('			if (v.z < 300.0f) {', '			if (v.z < 300.0f * DrawScale()) {'),
         ('			*out = (400.0f - v.z) * 0.01f;', '			*out = (400.0f * DrawScale() - v.z) * (0.01f / DrawScale());'),
     ],
     # litter: fade from 300 to 400
-    'JSRF/Effect/ScatterEffect.cpp': [
-        ('#include "CScatterEffect_MAYBE.hpp"\n', '#include "CScatterEffect_MAYBE.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+    'JSRF/Actor/CPeople.cpp': [
+        ('#include "CPeople.hpp"\n', '#include "CPeople.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
         ('			object->alphaOverride = (400.0f - this->cameraDistance) * 0.01f;',
          '			object->alphaOverride = (400.0f * DrawScale() - this->cameraDistance) * (0.01f / DrawScale());'),
         ('	if (depth < 400.0f) {', '	if (depth < 400.0f * DrawScale()) {'),
         ('				if (this->cameraDistance < 300.0f) {', '				if (this->cameraDistance < 300.0f * DrawScale()) {'),
     ],
     # effects up to 400, their second pass to 50
-    'JSRF/Effect/CEffectList.cpp': [
-        ('#include "CEffectList.hpp"\n', '#include "CEffectList.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
+    'JSRF/Actor/CPeopleList.cpp': [
+        ('#include "CPeopleList.hpp"\n', '#include "CPeopleList.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
         ('		if (element->cameraDistance < 400.0f) {', '		if (element->cameraDistance < 400.0f * DrawScale()) {'),
         ('		if (element->cameraDistance <= 400.0f && ', '		if (element->cameraDistance <= 400.0f * DrawScale() && '),
         ('element->cameraDistance <= 50.0f) {', 'element->cameraDistance <= 50.0f * DrawScale()) {'),
@@ -281,25 +266,25 @@ EDITS = {
         ('#include "../Musashi.hpp"\n', '#include "../Musashi.hpp"\n#include "../Core/DrawDistance.hpp"\n'),
         ('	this->fadeNear = 800.0f;\n	this->fadeFar = 1200.0f;', '	this->fadeNear = 800.0f * DrawScale();\n	this->fadeFar = 1200.0f * DrawScale();'),
     ],
-    # sprayers' outlines up to 600, in Draw and DrawEvent_MAYBE
-    'JSRF/Graffiti/CSprayer.cpp': [
+    # sprayers' outlines up to 600, in Draw and DrawFreezeCam
+    'JSRF/Graffiti/CRobo.cpp': [
         ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\n'),
-        ('void CSprayer::Draw(unsigned phase) {\n\tSetTranslateTransformedCoord(&this->owner->position.x);\n\tRotateY(this->owner->angles.y + 0x8000);\n'
-         '\tRotateX(this->owner->angles.x);\n\tRotateZ(this->owner->angles.z);\n\tswitch (phase) {\n\tcase 0: {\n\t\tProgress * model = this->model;\n'
-         '\t\tTransformVertex(&this->position4.x, &model->secondMesh->sphere.x);\n\t\tif (this->position4.z < 600.0f) {',
-         'void CSprayer::Draw(unsigned phase) {\n\tSetTranslateTransformedCoord(&this->owner->position.x);\n\tRotateY(this->owner->angles.y + 0x8000);\n'
-         '\tRotateX(this->owner->angles.x);\n\tRotateZ(this->owner->angles.z);\n\tswitch (phase) {\n\tcase 0: {\n\t\tProgress * model = this->model;\n'
-         '\t\tTransformVertex(&this->position4.x, &model->secondMesh->sphere.x);\n\t\tif (this->position4.z < 600.0f * DrawScale()) {'),
-        ('\t\tif (this->position4.z < 600.0f) {', '\t\tif (this->position4.z < 600.0f * DrawScale()) {'),
+        ('void CRobo::Draw(unsigned phase) {\n\tTranslateCoord(&this->owner->position.x);\n\tRotateY(this->owner->angles.y + 0x8000);\n'
+         '\tRotateX(this->owner->angles.x);\n\tRotateZ(this->owner->angles.z);\n\tswitch (phase) {\n\tcase 0: {\n\t\tCModel * model = this->model;\n'
+         '\t\tTransformVertex(&this->viewSphere.x, &model->wholeMesh->sphere.x);\n\t\tif (this->viewSphere.z < 600.0f) {',
+         'void CRobo::Draw(unsigned phase) {\n\tTranslateCoord(&this->owner->position.x);\n\tRotateY(this->owner->angles.y + 0x8000);\n'
+         '\tRotateX(this->owner->angles.x);\n\tRotateZ(this->owner->angles.z);\n\tswitch (phase) {\n\tcase 0: {\n\t\tCModel * model = this->model;\n'
+         '\t\tTransformVertex(&this->viewSphere.x, &model->wholeMesh->sphere.x);\n\t\tif (this->viewSphere.z < 600.0f * DrawScale()) {'),
+        ('\t\tif (this->viewSphere.z < 600.0f) {', '\t\tif (this->viewSphere.z < 600.0f * DrawScale()) {'),
     ],
-    'JSRF/Graffiti/CSprayMember.cpp': [
+    'JSRF/Graffiti/CPlacedRobo.cpp': [
         ('#include <string.h>\n', '#include <string.h>\n#include "../Core/DrawDistance.hpp"\n'),
-        ('void CSprayMember::DrawListDefault(unsigned phase) {\n\tswitch (phase) {\n\tcase 0: {\n\t\tProgress * model = this->model;\n'
+        ('void CPlacedRobo::DrawListDefault(unsigned phase) {\n\tswitch (phase) {\n\tcase 0: {\n\t\tCModel * model = this->model;\n'
          '\t\tmodel->Animate(this->pose, 0.0f);\n\t\tmodel->LoadMeshMatrix(0);\n'
-         '\t\tTransformVertex(&this->sphere.x, &this->models[0]->secondMesh->sphere.x);\n\t\tif (this->sphere.z < 600.0f) {',
-         'void CSprayMember::DrawListDefault(unsigned phase) {\n\tswitch (phase) {\n\tcase 0: {\n\t\tProgress * model = this->model;\n'
+         '\t\tTransformVertex(&this->sphere.x, &this->models[0]->wholeMesh->sphere.x);\n\t\tif (this->sphere.z < 600.0f) {',
+         'void CPlacedRobo::DrawListDefault(unsigned phase) {\n\tswitch (phase) {\n\tcase 0: {\n\t\tCModel * model = this->model;\n'
          '\t\tmodel->Animate(this->pose, 0.0f);\n\t\tmodel->LoadMeshMatrix(0);\n'
-         '\t\tTransformVertex(&this->sphere.x, &this->models[0]->secondMesh->sphere.x);\n\t\tif (this->sphere.z < 600.0f * DrawScale()) {'),
+         '\t\tTransformVertex(&this->sphere.x, &this->models[0]->wholeMesh->sphere.x);\n\t\tif (this->sphere.z < 600.0f * DrawScale()) {'),
         ('\t\tif (this->sphere.z < 600.0f) {', '\t\tif (this->sphere.z < 600.0f * DrawScale()) {'),
     ],
     # tag marks within 200
@@ -312,7 +297,7 @@ EDITS = {
                                              'extern unsigned g_regionsInSight[8];   // JSRF/Files/StageBin.cpp\n'),
         ('					if (dist < 200.0f) {', '					if (dist < 200.0f * DrawScale()) {'),
         # collision and sound follow the stage's lists, not what is drawn
-        ('	case 1:\n		if (this->handle != -1 && g_stageRegions.IsRegionMarked(this->handle)) {',
+        ('	case 1:\n		if (this->handle != -1 && g_stageRegions.IsVisible(this->handle)) {',
          '	case 1:\n		if (this->handle != -1 && (g_regionsInSight[this->handle >> 5] >> (this->handle & 31) & 1)) {'),
     ],
     # Original bug: NT 3000 (YoyoB) uses Yoyo's voice file, and Yoyo went silent when NT 3000 was freed. Every disc
@@ -353,11 +338,11 @@ EDITS = {
          '			if (this->readAttempts > 60) this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_ADDTOLINKEDLIST;\n'
          '			return FALSE;\n		}\n		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;\n	}\n'),
         ('makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &this->currentPlayerTempFileBuf)) {\n			return FALSE;\n		}\n'
-         '		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;\n',
+         '		this->nextCurrentCharReadSwitch = eREADCURRENTPLAYERPROGRESS_PARSEPV;\n',
          'makeSoundEffectFilepath(g_PlayerSoundFileMap[charId]), &this->currentPlayerTempFileBuf)) {\n'
          '			if (this->readAttempts > 60) {\n				this->pendingCharacter->pvFileId = g_PlayerSoundFileMap[charId];\n'
-         '				this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_PARSEPV;\n			}\n'
-         '			return FALSE;\n		}\n		this->nextCurrentCharReadSwitch = eREADPLAYERPROGRESS_READPV;\n'),
+         '				this->nextCurrentCharReadSwitch = eREADCURRENTPLAYERPROGRESS_ADDTOLINKEDLIST;\n			}\n'
+         '			return FALSE;\n		}\n		this->nextCurrentCharReadSwitch = eREADCURRENTPLAYERPROGRESS_PARSEPV;\n'),
         ('		AddWavInfo(g_PlayerSoundFileMap[this->characterId & 0xFF], this->currentPlayerTempFileBuf);\n'
          '		virtualFree(this->currentPlayerTempFileBuf);\n		UINT charId = this->characterId & 0xFF;\n',
          '		AddWavInfo(VoiceFile(this->characterId), this->currentPlayerTempFileBuf);\n'
@@ -386,10 +371,10 @@ EDITS = {
     ],
     # SJUNI's vtable with 32-bit pointers in static data, which clang won't do from a cast
     'CRI/mw_snd.c': [
-        ('unsigned long sjuni_class_MAYBE[16] = {\n	0x4b52414d, 0x63736c3a, 0x6a626f5f, 0, 0, 0, 0, (unsigned long)SJUNI_Destroy,\n'
+        ('unsigned long lsc_mark_sjuni_vtbl[16] = {\n	0x4b52414d, 0x63736c3a, 0x6a626f5f, 0, 0, 0, 0, (unsigned long)SJUNI_Destroy,\n'
          '	(unsigned long)SJUNI_GetUuid, (unsigned long)SJUNI_Reset, (unsigned long)SJUNI_GetChunk, (unsigned long)SJUNI_UngetChunk, (unsigned long)SJUNI_PutChunk, (unsigned long)SJUNI_GetNumData, (unsigned long)SJUNI_IsGetChunk, (unsigned long)SJUNI_EntryErrFunc\n',
          '#define P32V (void * __ptr32)\n'
-         'void * __ptr32 sjuni_class_MAYBE[16] = {\n	P32V 0x4b52414d, P32V 0x63736c3a, P32V 0x6a626f5f, 0, 0, 0, 0, P32V SJUNI_Destroy,\n'
+         'void * __ptr32 lsc_mark_sjuni_vtbl[16] = {\n	P32V 0x4b52414d, P32V 0x63736c3a, P32V 0x6a626f5f, 0, 0, 0, 0, P32V SJUNI_Destroy,\n'
          '	P32V SJUNI_GetUuid, P32V SJUNI_Reset, P32V SJUNI_GetChunk, P32V SJUNI_UngetChunk, P32V SJUNI_PutChunk, P32V SJUNI_GetNumData, P32V SJUNI_IsGetChunk, P32V SJUNI_EntryErrFunc\n'),
     ],
     # Banks 57 (NT 3000's voice, above) and 60 to 83 (other players' voices, Sound/NetSounds.cpp) are ours
@@ -402,8 +387,8 @@ EDITS = {
     # don't write past the table when full.
     'JSRF/Core/CTextureSlots.cpp': [
         ('			return node->slot;', '			return node->slot < 500 ? node->slot : -1;'),
-        ('				this->slotUsed[node->slot] = FALSE;\n				g_pMGameGLInterface->freeOneOrAllOfSomeTextureArray(node->slot);',
-         '				if (node->slot < 500) {\n					this->slotUsed[node->slot] = FALSE;\n					g_pMGameGLInterface->freeOneOrAllOfSomeTextureArray(node->slot);\n				}'),
+        ('				this->slotUsed[node->slot] = FALSE;\n				g_pMGameGLInterface->FreeTextures(node->slot);',
+         '				if (node->slot < 500) {\n					this->slotUsed[node->slot] = FALSE;\n					g_pMGameGLInterface->FreeTextures(node->slot);\n				}'),
     ],
     'MUSASHI/MGameGL.cpp': [
         ('	wvsprintfA(g_buf, fmt, (char *)((&fmt) + 1));',
@@ -420,23 +405,23 @@ EDITS = {
         ('	D3DMATERIAL8 * m = &g_materialSlots[index].material;', '	D3DMATERIAL8 * m = &Slot(index)->material;'),
     ],
     # Clutch's ear was drawn with the other class's pixel shader, which lays the graffiti sheet over it
-    'JSRF/Mission/CWeightedProgress_MAYBE.cpp': [
+    'JSRF/Mission/CPaintModel.cpp': [
         ('		if (vertex->SelectShader() >= 0) {\n			if (!constantsSet) {\n				D3DVECTOR4 extra;',
          '		if (pixel == g_lpMusashi->pixelShaders[5]) pixel = g_lpMusashi->pixelShaders[1];\n'
          '		if (vertex->SelectShader() >= 0) {\n			if (!constantsSet) {\n				D3DVECTOR4 extra;'),
     ],
     # the map shows R from the menu sheet, not a PlayStation R2 (host/textures.cpp)
-    'JSRF/Hud/SoulCounters.cpp': [
+    'JSRF/Hud/CityPausePanel.cpp': [
         ('#include "../Files/Files.hpp"\n', '#include "../Files/Files.hpp"\nextern "C" void HostPlainSheet(int plain);\n'),
-        ('                    this->bonusSprite_MAYBE->Draw(this->animation3, this->frame3);',
-         '                    HostPlainSheet(1);\n                    this->bonusSprite_MAYBE->Draw(this->animation3, this->frame3);\n                    HostPlainSheet(0);'),
+        ('                    this->stick->Draw(this->stickAnim, this->stickFrame);',
+         '                    HostPlainSheet(1);\n                    this->stick->Draw(this->stickAnim, this->stickFrame);\n                    HostPlainSheet(0);'),
     ],
-    'JSRF/Hud/StageCounters.cpp': [
+    'JSRF/Hud/MissionPausePanel.cpp': [
         ('#include "../Files/Files.hpp"\n', '#include "../Files/Files.hpp"\nextern "C" void HostPlainSheet(int plain);\n'),
-        ('                this->bonusSprite_MAYBE->Draw(this->animation2, this->frame2);',
-         '                HostPlainSheet(1);\n                this->bonusSprite_MAYBE->Draw(this->animation2, this->frame2);\n                HostPlainSheet(0);'),
+        ('                this->stick->Draw(this->stickAnim, this->stickFrame);',
+         '                HostPlainSheet(1);\n                this->stick->Draw(this->stickAnim, this->stickFrame);\n                HostPlainSheet(0);'),
     ],
-    'JSRF/Player/PlayerPartSettings.cpp': [
+    'JSRF/Player/PlayerItems.cpp': [
         ('void CPlayer::die(int animation) {\n',
          'void CPlayer::die(int animation) {\n	extern void HostLog(const char * format, ...);\n'
          '	if (this->cameraActID > 0) HostLog("player: goes down at %.0f %.0f %.0f, %d health left", this->position.x, this->position.y, this->position.z, (int)this->stamina);\n'),
@@ -448,7 +433,7 @@ EDITS = {
          '\textern int VoiceOfOther(UINT id);\n\tint own = VoiceOfOther(id);\n'
          '\twsprintf(g_soundEffectFilepathBuf, "%s%s", own != id ? "A:\\\\$disc\\\\Media\\\\Sounds\\\\SE\\\\" : g_soundEffectDir, own == 57 ? "pv_yoyob.dat" : g_pczSoundEffectFilenames[language][own]);'),
         # other players' sounds too (Sound/NetSounds.cpp)
-        ('\t\tthis->voices[id]->Release();\n', '\t\textern void NetSoundsRelease(UINT bank);\n\t\tNetSoundsRelease(id);\n\t\tthis->voices[id]->Release();\n'),
+        ('\t\tthis->managers[id]->Release();\n', '\t\textern void NetSoundsRelease(UINT bank);\n\t\tNetSoundsRelease(id);\n\t\tthis->managers[id]->Release();\n'),
         ('BOOL PauseAllSounds(int paused) {\n', 'BOOL PauseAllSounds(int paused) {\n\textern void NetSoundsPause(BOOL paused);\n\tNetSoundsPause(paused);\n'),
         ('void StopAllSounds() {\n', 'void StopAllSounds() {\n\textern void NetSoundsStop();\n\tNetSoundsStop();\n'),
     ],
@@ -457,9 +442,9 @@ EDITS = {
     #
     # Also the online world's gangs in the graffiti menu (Hud/GangWar.cpp, Graffiti/NetGraffiti.cpp): cells, name, and
     # only your gang's graffiti.
-    'JSRF/Graffiti/CGraffitiEditor.cpp': [
+    'JSRF/Graffiti/CGraffitiPicker.cpp': [
         # arrows and WASD act as the D-pad here (host/input.cpp HostCrossMenu)
-        ('void CGraffitiEditor::Exec0Default() {\n', 'extern "C" void HostCrossMenu(void);\nvoid CGraffitiEditor::Exec0Default() {\n\tHostCrossMenu();\n'),
+        ('void CGraffitiPicker::Exec0Default() {\n', 'extern "C" void HostCrossMenu(void);\nvoid CGraffitiPicker::Exec0Default() {\n\tHostCrossMenu();\n'),
         ('\tstate = this->state;\n\tif (state == 3 || state == 0xC || state == 0x12 || state == 0x10 || state == 0x11 || state == 4) {',
          '\tstate = this->state;\n\textern void NetGangMenu(CGraffitiMenu * menu, BOOL board);\n\tif (menu->padState == 0 && state == 2) NetGangMenu(menu, FALSE);\n'
          '\tif (menu->padState == 0 && state == 3) NetGangMenu(menu, TRUE);\n'
@@ -473,10 +458,10 @@ EDITS = {
     'JSRF/Graffiti/GraffitiListModels.cpp': [
         ('g_listMotion2Frame += 1.0f;',
          '{ extern float g_drawStep; g_listMotion2Frame += g_drawStep; }'),
-        ('g_firstPointerFrame += 1.0f;',
-         '{ extern float g_drawStep; g_firstPointerFrame += g_drawStep; }'),
-        ('g_secondPointerFrame += 1.0f;',
-         '{ extern float g_drawStep; g_secondPointerFrame += g_drawStep; }'),
+        ('g_okIconFrame += 1.0f;',
+         '{ extern float g_drawStep; g_okIconFrame += g_drawStep; }'),
+        ('g_backIconFrame += 1.0f;',
+         '{ extern float g_drawStep; g_backIconFrame += g_drawStep; }'),
         ('\tif (g_cursorPulseFalling == FALSE) {',
          '\textern BOOL g_draw60;\n\tif (!g_draw60) {\n\t} else if (g_cursorPulseFalling == FALSE) {'),
     ],
@@ -485,8 +470,8 @@ EDITS = {
          '{ extern float g_drawStep; g_wallMotionFrame += g_drawStep; }'),
     ],
     'JSRF/Graffiti/GraffitiMenuTypes.cpp': [
-        ('g_cursorMotionFrame_MAYBE += 1.0f;',
-         '{ extern float g_drawStep; g_cursorMotionFrame_MAYBE += g_drawStep; }'),
+        ('g_cursorMotionFrame += 1.0f;',
+         '{ extern float g_drawStep; g_cursorMotionFrame += g_drawStep; }'),
         ('menu->scroll += 1.0f;',
          '{ extern float g_drawStep; menu->scroll += g_drawStep; }'),
         ('\tif (g_pulseRising == 0) {',
@@ -510,7 +495,7 @@ EDITS = {
         # labels from a European disc (src/JSRF/Files/Europe.cpp). These tables are function statics, so swap them
         # where they are used.
         ('kindLabels[this->kind + g_Language.Get() * 2]', 'EuropeFlat(EUROPE_kindLabels, kindLabels)[this->kind + g_Language.Get() * 2]'),
-        ('choiceLabels[g_Language.Get() * 5 + this->choice]', 'EuropeFlat(EUROPE_choiceLabels, choiceLabels)[g_Language.Get() * 5 + this->choice]'),
+        ('gameLabels[g_Language.Get() * 5 + this->game]', 'EuropeFlat(EUROPE_gameLabels, gameLabels)[g_Language.Get() * 5 + this->game]'),
         ('stageLabels[g_Language.Get() * 9 + this->stage]', 'EuropeFlat(EUROPE_stageLabels, stageLabels)[g_Language.Get() * 9 + this->stage]'),
         ('playerCountLabels[g_Language.Get() * 2 + 1]', 'EuropeFlat(EUROPE_playerCountLabels, playerCountLabels)[g_Language.Get() * 2 + 1]'),
         ('backLabels[g_Language.Get()]', 'EuropeFlat(EUROPE_backLabels, backLabels)[g_Language.Get()]'),
@@ -523,75 +508,75 @@ EDITS = {
         ('\t\tif (this->fadingOut != 0) {\n\t\t\tif (this->fadeAlpha > 8) {',
          '\t\textern BOOL g_draw60;\n\t\tif (!g_draw60) {\n\t\t} else if (this->fadingOut != 0) {\n\t\t\tif (this->fadeAlpha > 8) {'),
     ],
-    'JSRF/Mission/CGizaProgress_MAYBE.cpp': [
+    'JSRF/Mission/CGizaModel.cpp': [
         ('\t\tthis->frame++;\n\t\tif (this->frame >= 3) {',
          '\t\t{ extern BOOL g_draw60; if (g_draw60) this->frame++; }\n\t\tif (this->frame >= 3) {'),
     ],
-    'JSRF/Effect/CRibbon.cpp': [
-        ('\t\t\tg_pMGameGLInterface->SetBlendFunc(0x302, 0x303);\n\t\t\taddModOrClamp(this->animation, &this->frame, 0.5f, FALSE);',
-         '\t\t\tg_pMGameGLInterface->SetBlendFunc(0x302, 0x303);\n\t\t\t{ extern float g_drawStep; addModOrClamp(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }'),
+    'JSRF/Actor/CRibbon.cpp': [
+        ('\t\t\tg_pMGameGLInterface->SetBlendFunc(0x302, 0x303);\n\t\t\tAdvanceMotionFrame(this->animation, &this->frame, 0.5f, FALSE);',
+         '\t\t\tg_pMGameGLInterface->SetBlendFunc(0x302, 0x303);\n\t\t\t{ extern float g_drawStep; AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }'),
     ],
-    'JSRF/Effect/CPlacedEffect.cpp': [
-        ('\tcase 0xD:\n\t\taddModOrClamp(this->animation, &this->frame, 0.5f, FALSE);',
-         '\tcase 0xD:\n\t\t{ extern float g_drawStep; addModOrClamp(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }'),
+    'JSRF/Stage/CPlacedBarricade.cpp': [
+        ('\tcase 0xD:\n\t\tAdvanceMotionFrame(this->animation, &this->frame, 0.5f, FALSE);',
+         '\tcase 0xD:\n\t\t{ extern float g_drawStep; AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }'),
     ],
-    'JSRF/Stage/CPlacedModel.cpp': [
-        ('\tthis->model->Draw(this->animation, this->frame);\n\taddModOrClamp(this->animation, &this->frame, 0.5f, FALSE);',
-         '\tthis->model->Draw(this->animation, this->frame);\n\t{ extern float g_drawStep; addModOrClamp(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }'),
+    'JSRF/Stage/CBarricade.cpp': [
+        ('\tthis->model->Draw(this->animation, this->frame);\n\tAdvanceMotionFrame(this->animation, &this->frame, 0.5f, FALSE);',
+         '\tthis->model->Draw(this->animation, this->frame);\n\t{ extern float g_drawStep; AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }'),
     ],
-    'JSRF/Actor/CPathEnemy.cpp': [
-        ('addModOrClamp(this->file->entries[15], &this->frame, 0.5f, FALSE);',
-         '{ extern float g_drawStep; addModOrClamp(this->file->entries[15], &this->frame, 0.5f * g_drawStep, FALSE); }'),
+    'JSRF/Actor/CSquadEnemy.cpp': [
+        ('AdvanceMotionFrame(this->file->entries[15], &this->frame, 0.5f, FALSE);',
+         '{ extern float g_drawStep; AdvanceMotionFrame(this->file->entries[15], &this->frame, 0.5f * g_drawStep, FALSE); }'),
     ],
-    'JSRF/Actor/HoverMember_MAYBE.cpp': [
-        ('addModOrClamp(this->file->entries[15], &this->frame, 0.5f, FALSE);',
-         '{ extern float g_drawStep; addModOrClamp(this->file->entries[15], &this->frame, 0.5f * g_drawStep, FALSE); }'),
+    'JSRF/Actor/CPlacedEnemy.cpp': [
+        ('AdvanceMotionFrame(this->file->entries[15], &this->frame, 0.5f, FALSE);',
+         '{ extern float g_drawStep; AdvanceMotionFrame(this->file->entries[15], &this->frame, 0.5f * g_drawStep, FALSE); }'),
     ],
     'JSRF/Player/RailModel.cpp': [
-        ('addModOrClamp(this->animation, &this->frame, 0.5f, FALSE);',
-         '{ extern float g_drawStep; addModOrClamp(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }'),
+        ('AdvanceMotionFrame(this->animation, &this->frame, 0.5f, FALSE);',
+         '{ extern float g_drawStep; AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }'),
     ],
     # Contact functions take a float speed but are called through a table typed with int, which x64 passes in another
     # register.
     'JSRF/Player/CPlayer.hpp': [
-        ('\tvoid DispatchDamage(int kind, float hitSpeed);',
-         '\tint DispatchDamage(int kind, float hitSpeed);'),
-        ('\tvoid DispatchContact(int kind, float hitSpeed);',
-         '\tint DispatchContact(int kind, float hitSpeed);'),
-        ('\tvoid GrindTimedContact_MAYBE(int animation, int hitSpeed);',
-         '\tint GrindTimedContact_MAYBE(int animation, float hitSpeed);'),
-        ('\tvoid GunContact(int animation, int hitSpeed);',
-         '\tint GunContact(int animation, float hitSpeed);'),
-        ('\tvoid AirGunContact(int animation, int hitSpeed);',
-         '\tint AirGunContact(int animation, float hitSpeed);'),
-        ('\tvoid GroundTimedContact_MAYBE(int animation, int hitSpeed);',
-         '\tint GroundTimedContact_MAYBE(int animation, float hitSpeed);'),
-        ('\tvoid AirTimedContact_MAYBE(int animation, int hitSpeed);',
-         '\tint AirTimedContact_MAYBE(int animation, float hitSpeed);'),
-        ('\tvoid MiscContact(int kind, int unused);',
-         '\tint MiscContact(int kind, float unused);'),
-        ('\tvoid damageMisc1(int kind, int unused);',
-         '\tint damageMisc1(int kind, float unused);'),
-        ('\tvoid ExplosionContact(int kind, int unused);',
-         '\tint ExplosionContact(int kind, float unused);'),
-        ('\tvoid damageExplosion(int kind, int unused);',
-         '\tint damageExplosion(int kind, float unused);'),
-        ('\tvoid FenceContact(int kind, int unused);',
-         '\tint FenceContact(int kind, float unused);'),
-        ('\tvoid damageMisc2(int kind, int unused);',
-         '\tint damageMisc2(int kind, float unused);'),
-        ('\tint ResetBoost(int animation, int hitSpeed);',
-         '\tint ResetBoost(int animation, float hitSpeed);'),
-        ('\tint ResetBoostToFlatSkate(int animation, int hitSpeed);',
-         '\tint ResetBoostToFlatSkate(int animation, float hitSpeed);'),
-        ('\tint damageFire(int kind, int unused);',
-         '\tint damageFire(int kind, float unused);'),
+        ('\tvoid GroundPlayerContact(int side, float hitSpeed);',
+         '\tint GroundPlayerContact(int side, float hitSpeed);'),
+        ('\tvoid AirPlayerContact(int side, float hitSpeed);',
+         '\tint AirPlayerContact(int side, float hitSpeed);'),
+        ('\tvoid GrindRammedContact(int side, int hitSpeed);',
+         '\tint GrindRammedContact(int side, float hitSpeed);'),
+        ('\tvoid GunContact(int side, int hitSpeed);',
+         '\tint GunContact(int side, float hitSpeed);'),
+        ('\tvoid AirGunContact(int side, int hitSpeed);',
+         '\tint AirGunContact(int side, float hitSpeed);'),
+        ('\tvoid GroundRammedContact(int side, int hitSpeed);',
+         '\tint GroundRammedContact(int side, float hitSpeed);'),
+        ('\tvoid AirRammedContact(int side, int hitSpeed);',
+         '\tint AirRammedContact(int side, float hitSpeed);'),
+        ('\tvoid SlamContact(int side, int unused);',
+         '\tint SlamContact(int side, float unused);'),
+        ('\tvoid AirSlamContact(int side, int unused);',
+         '\tint AirSlamContact(int side, float unused);'),
+        ('\tvoid ExplosionContact(int side, int unused);',
+         '\tint ExplosionContact(int side, float unused);'),
+        ('\tvoid AirExplosionContact(int side, int unused);',
+         '\tint AirExplosionContact(int side, float unused);'),
+        ('\tvoid BarricadeContact(int side, int unused);',
+         '\tint BarricadeContact(int side, float unused);'),
+        ('\tvoid AirBarricadeContact(int side, int unused);',
+         '\tint AirBarricadeContact(int side, float unused);'),
+        ('\tint ResetBoost(int side, int hitSpeed);',
+         '\tint ResetBoost(int side, float hitSpeed);'),
+        ('\tint ResetBoostToFlatSkate(int side, int hitSpeed);',
+         '\tint ResetBoostToFlatSkate(int side, float hitSpeed);'),
+        ('\tint FireContact(int side, int unused);',
+         '\tint FireContact(int side, float unused);'),
     ],
-    'JSRF/Player/PlayerLandState.hpp': [
-        ('(CPlayer::*PlayerContactMethod)(int animation, int hitSpeed);',
-         '(CPlayer::*PlayerContactMethod)(int animation, float hitSpeed);'),
+    'JSRF/Player/PlayerHits.hpp': [
+        ('(CPlayer::*PlayerContactMethod)(int side, int hitSpeed);',
+         '(CPlayer::*PlayerContactMethod)(int side, float hitSpeed);'),
     ],
-    'JSRF/Player/PlayerAirState.hpp': [
+    'JSRF/Player/AirborneState.hpp': [
         ('(CPlayer::*PlayerContactMethod)(int first, int second);',
          '(CPlayer::*PlayerContactMethod)(int animation, float hitSpeed);'),
     ],
@@ -631,8 +616,8 @@ EDITS = {
          'void ADXT_Stop(ADXT adxt)\n{\n\tADXCRS_Lock();\n'),
         ('\tADXT_StopWithoutLsc(adxt);\n}\n\n// Address: 0x0013A720',
          '\tADXT_StopWithoutLsc(adxt);\n\tADXCRS_Unlock();\n}\n\n// Address: 0x0013A720'),
-        ('\t\tadxt_detach_func_MAYBE(adxt);\n\tif (adxt->used == 1)',
-         '\t\tadxt_detach_func_MAYBE(adxt);\n\tADXCRS_Lock();\n\tif (adxt->used == 1)'),
+        ('\t\tahxdetachfunc(adxt);\n\tif (adxt->used == 1)',
+         '\t\tahxdetachfunc(adxt);\n\tADXCRS_Lock();\n\tif (adxt->used == 1)'),
         ('\t\tLSC_Destroy(adxt->lsc);\n\tADXCRS_Lock();\n',
          '\t\tLSC_Destroy(adxt->lsc);\n'),
     ],
@@ -697,8 +682,8 @@ EDITS = {
 # Test hooks and PC-only fixes
 HOOKS = {
     # JSRF_AUTO=1 skips scenes and text boxes (host/start.cpp). Holding start also skips scenes (HostSkipEvent).
-    'JSRF/Input/PadHost.hpp': [('extern int g_controllerReconnected_MAYBE;',
-                                'extern int g_controllerReconnected_MAYBE;\nextern "C" int HostAutoSkip(void);\nextern "C" int HostSkipEvent(int startHeld);\n'
+    'JSRF/Input/PadHost.hpp': [('extern int g_inputManagerRecreated;',
+                                'extern int g_inputManagerRecreated;\nextern "C" int HostAutoSkip(void);\nextern "C" int HostSkipEvent(int startHeld);\n'
                                 'extern "C" void HostScreen(const char * format, ...);')],
     # with JSRF_FAST the game outruns the sound, so don't show the disc error for a stream that waits (-2). x64 has
     # this in its own CTrtADXStreamManagerXbox.
@@ -708,12 +693,12 @@ HOOKS = {
     ],
     # src/JSRF/Mission/CMission.cpp has its own copy
     'JSRF/Mission/CMission.cpp': [
-        ('				if (g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {',
-         '				if (HostSkipEvent(g_activeControllerInput_MAYBE.heldButtonMask & 1) || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {'),
+        ('				if (g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput.pressedButtonMask & 5)) {',
+         '				if (HostSkipEvent(g_activeControllerInput.heldButtonMask & 1) || g_SaveData.GetEventSeen(calls[i].args[0].i) && (g_activeControllerInput.pressedButtonMask & 5)) {'),
     ],
     'JSRF/Event/CEventPlayer.cpp': [
-        ('		if (g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {',
-         '		if (HostSkipEvent(g_activeControllerInput_MAYBE.heldButtonMask & 1) || g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput_MAYBE.pressedButtonMask & 5)) {'),
+        ('		if (g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput.pressedButtonMask & 5)) {',
+         '		if (HostSkipEvent(g_activeControllerInput.heldButtonMask & 1) || g_SaveData.GetEventSeen(this->eventId) && (g_activeControllerInput.pressedButtonMask & 5)) {'),
     ],
     # On a keyboard, text shows keys instead of buttons (MenuKeyText, src/JSRF/Menu/MenuKeys.cpp). Done where text is
     # drawn and where it is measured.
@@ -744,8 +729,8 @@ HOOKS = {
          'char * MenuKeyText(char * text);\n'
          'void drawText(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str) {\n'
          '	str = MenuKeyText(str);\n'),
-        ('void drawTextEx(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str) {\n',
-         'void drawTextEx(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str) {\n'
+        ('void drawTextNow(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str) {\n',
+         'void drawTextNow(float x, float y, float z, D3DCOLOR colour, float scaleX, float scaleY, char * str) {\n'
          '	str = MenuKeyText(str);\n'),
         ('float TextStringWidth(float scaleFactor, char * text) {\n',
          'float TextStringWidth(float scaleFactor, char * text) {\n'
@@ -773,22 +758,22 @@ HOOKS = {
     #
     # bars=0 in jsrf.ini hides the black bars in scenes and talks (host/window.cpp).
     'JSRF/Menu/ScreenBars.cpp': [
-        ('\t\tthis->child->SetScale(this->scale, 0);\n\t\tif (this->child->BeginBatch() >= 0) {',
-         '\t\tthis->child->SetScale(this->scale, 0);\n\t\tif (HostCutsceneBars() && this->child->BeginBatch() >= 0) {'),
+        ('\t\tthis->quads->SetDepth(this->depth, 0);\n\t\tif (this->quads->BeginBatch() >= 0) {',
+         '\t\tthis->quads->SetDepth(this->depth, 0);\n\t\tif (HostCutsceneBars() && this->quads->BeginBatch() >= 0) {'),
         ('void CScreenBars::DrawListDefault(unsigned phase) {',
          'extern "C" int HostCutsceneBars(void);   // host/window.cpp\nvoid CScreenBars::DrawListDefault(unsigned phase) {'),
     ],
     'JSRF/Menu/CSaveMenu.cpp': [
-        ('''		if (this->inputEnabled_MAYBE) {
-			InputMenu();''', '''		if (this->inputEnabled_MAYBE) {
+        ('''		if (this->inputEnabled) {
+			InputMenu();''', '''		if (this->inputEnabled) {
 			HostScreen("save:%s mode=%s cursor=%d used=%d%d%d", this->current == 0 ? "devices" : this->current == 1 ? "slots" : "confirm",
 			           this->mode == 0 ? "save" : "load", this->menus[this->current].cursor, this->slots[0].used == TRUE, this->slots[1].used == TRUE, this->slots[2].used == TRUE);
 			InputMenu();'''),
     ],
     # the logos (coming in, shown, going out), then the legal screen, which can't be skipped for seven seconds
-    'JSRF/Menu/Opening.cpp': [
-        ('''void Opening::Exec0Default() {
-	g_lpActMan->DrawChildren();''', '''void Opening::Exec0Default() {
+    'JSRF/Menu/CLogoScreen.cpp': [
+        ('''void CLogoScreen::Exec0Default() {
+	g_lpActMan->DrawChildren();''', '''void CLogoScreen::Exec0Default() {
 	if (this->logoDisplayState < 12) HostScreen("logos logo=%d %s", (int)this->logoDisplayState / 3, this->logoDisplayState % 3 == 0 ? "in" : this->logoDisplayState % 3 == 1 ? "shown" : "out");
 	else HostScreen("logos legal");
 	g_lpActMan->DrawChildren();'''),
@@ -805,8 +790,8 @@ HOOKS = {
     # two-choice box, cursor 0 is Yes
     'JSRF/Menu/CChoiceBox.cpp': [
         # Quit to Desktop on the title uses this without a mission, and any pad answers
-        ('		if (!this->ShowMissingPad() && mission != NULL) {\n			if (((CMission *)mission)->layout->multipleControllers == 0) {',
-         '		if (mission == NULL) {\n			this->ReadChoiceAnyPad();\n		} else if (!this->ShowMissingPad()) {\n			if (((CMission *)mission)->layout->multipleControllers == 0) {'),
+        ('		if (!this->ShowMissingPad() && mission != NULL) {\n			if (((CMission *)mission)->bin->multipleControllers == 0) {',
+         '		if (mission == NULL) {\n			this->ReadChoiceAnyPad();\n		} else if (!this->ShowMissingPad()) {\n			if (((CMission *)mission)->bin->multipleControllers == 0) {'),
         ('void CChoiceBox::ReadChoiceAnyPad() {\n', 'void CChoiceBox::ReadChoiceAnyPad() {\n	HostScreen("choice cursor=%d", *this->choice);\n'),
         ('void CChoiceBox::ReadChoiceInput() {\n', 'void CChoiceBox::ReadChoiceInput() {\n	HostScreen("choice cursor=%d", *this->choice);\n'),
     ],
@@ -821,9 +806,9 @@ HOOKS = {
     'JSRF/Files/EventFiles.cpp': [
         ('#include "../Core/CTextureSlots.hpp"\n',
          '#include "../Core/CTextureSlots.hpp"\nextern "C" void __cdecl HostEventDialogue(void * section, unsigned size);   // host/files.cpp\n'),
-        ('				if (entry->size != 0) parseEventDatDialogue_LTCG(info, (UINT *)(entry + 1), this->eventState.language);',
+        ('				if (entry->size != 0) parseEventDatDialogue(info, (UINT *)(entry + 1), this->eventState.language);',
          '				if (entry->size != 0) HostEventDialogue(entry + 1, entry->size);\n'
-         '				if (entry->size != 0) parseEventDatDialogue_LTCG(info, (UINT *)(entry + 1), this->eventState.language);'),
+         '				if (entry->size != 0) parseEventDatDialogue(info, (UINT *)(entry + 1), this->eventState.language);'),
     ],
     # Menu text from a European disc (src/JSRF/Files/Europe.cpp). Globals are set before the game starts, function
     # statics where they are used.
@@ -845,10 +830,10 @@ HOOKS = {
         ('#include "Language.hpp"\n',
          '#include "Language.hpp"\nextern "C" const char * HostTalkEventFile(const char * name);   // host/files.cpp\n'
          'extern "C" int HostTalkEventLanguage(void * file, unsigned size, int language);\n'),
-        ('		strcat(path, filename);\n		if (this->BeginReadFromPath(path, &this->eventBin)) {',
-         '		strcat(path, HostTalkEventFile(filename));\n		if (this->BeginReadFromPath(path, &this->eventBin)) {'),
-        ('			parseTalkEvent_LTCG((UINT *)this->eventBin, *link, (eLANGUAGE)this->eventState.language);',
-         '			parseTalkEvent_LTCG((UINT *)this->eventBin, *link, (eLANGUAGE)HostTalkEventLanguage(this->eventBin, this->fileSize, this->eventState.language));'),
+        ('		strcat(path, filename);\n		if (this->BeginReadFromPath(path, &this->eventFileBuf)) {',
+         '		strcat(path, HostTalkEventFile(filename));\n		if (this->BeginReadFromPath(path, &this->eventFileBuf)) {'),
+        ('			parseTalkEvent((UINT *)this->eventFileBuf, *link, (eLANGUAGE)this->eventState.language);',
+         '			parseTalkEvent((UINT *)this->eventFileBuf, *link, (eLANGUAGE)HostTalkEventLanguage(this->eventFileBuf, this->fileSize, this->eventState.language));'),
     ],
     # the thread may be inside the heap when it is suspended (host/threads.cpp HostSuspendThread)
     'MUSASHI/CAlertableThread.hpp': [
@@ -981,15 +966,15 @@ HOOKS = {
 }
 '''),
     ],
-    # controller 4 reads g_inputs[4], which is g_activeControllerInput_MAYBE. host/globals.asm keeps them adjacent.
+    # controller 4 reads g_inputs[4], which is g_activeControllerInput. host/globals.asm keeps them adjacent.
     'JSRF/Input/PadHost.cpp': [
         ('Inputs g_inputs[4] = { 0 };\n',
          '// g_inputs[4]: host/globals.asm\ntypedef char InputsSize[sizeof(Inputs) == 0x40];   // must match globals.asm\n'),
-        ('Inputs g_activeControllerInput_MAYBE = { 0 };\n',
-         '// g_activeControllerInput_MAYBE: host/globals.asm, right after g_inputs\n'),
+        ('Inputs g_activeControllerInput = { 0 };\n',
+         '// g_activeControllerInput: host/globals.asm, right after g_inputs\n'),
     ],
     # accept saves signed by an Xbox or xemu (host/files.cpp HostSignatureCompare)
-    'JSRF/Mission/Progress.cpp': [('#include "../../MUSASHI/CMGameGL.hpp"\n', '#include "../../MUSASHI/CMGameGL.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
+    'JSRF/Mission/CModel.cpp': [('#include "../../MUSASHI/CMGameGL.hpp"\n', '#include "../../MUSASHI/CMGameGL.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     'JSRF/Menu/VersusTagSaves.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     'JSRF/Files/FileManager.cpp': [
         # online arenas load versus missions (src/JSRF/Mission/NetDoors.cpp)
@@ -1017,60 +1002,55 @@ HOOKS = {
     # names of the online doors (src/JSRF/Mission/NetDoors.cpp)
     'JSRF/Mission/MissionWindowInterface.cpp': [('\t\t\tif (entry < 0x17) {', '\t\t\tif (entry < 0x17 || entry >= 0x100) {')],
     'JSRF/Graffiti/GraffitiTagSave.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
-    # Loading a save sets characters to -1, and this indexes someCharIdMapping with it. The Xbox read the word before
+    # Loading a save sets characters to -1, and this indexes g_charPortraitIds with it. The Xbox read the word before
     # the array (0x29, no cell), x64 crashed 4 GB past it.
     'JSRF/Menu/CCharacterSelectOverlay.cpp': [
         # for test scripts, like the save menu
         ('''		} else {
-			this->State3();''', '''		} else {
-			extern BOOL NetCharacterMine(int character);
-			HostScreen("character cursor=%d mine=%d", this->cursor, (int)NetCharacterMine(someCharIdArray[this->cells[this->cursor].id]));
-			this->State3();'''),
-        ('	this->character = someCharIdMapping[g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1)];',
+			this->ReadInput();''', '''		} else {
+			extern BOOL NetCharacterMine(int portrait);
+			HostScreen("character cursor=%d mine=%d", this->cursor, (int)NetCharacterMine(g_portraitCharIds[this->cells[this->cursor].id]));
+			this->ReadInput();'''),
+        ('	this->portrait = g_charPortraitIds[g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1)];',
          '	UINT charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);\n'
-         '	extern BOOL NetCharacterMine(int character);\n'
+         '	extern BOOL NetCharacterMine(int portrait);\n'
          '	extern int NetCharacterStart(void);\n'
          '	if (charId < 24 && !NetCharacterMine((int)charId)) charId = (UINT)NetCharacterStart();   // online: the gang\'s starting character\n'
-         '	this->character = charId < 24 ? someCharIdMapping[charId] : (ePLAYERCHARID)0x29;'),
+         '	this->portrait = charId < 24 ? g_charPortraitIds[charId] : (ePLAYERCHARID)0x29;'),
         # online characters are bought (Hud/GangWar.cpp). Shows the price under the name.
         ('void CCharacterSelectOverlay::ConfirmCharacter() {\n	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {\n',
-         'BOOL NetCharacterTake(int character);\nvoid NetCharacterPrice(int character);\n'
-         'void CCharacterSelectOverlay::ConfirmCharacter() {\n	if (!NetCharacterTake(someCharIdArray[this->cells[this->cursor].id])) return;\n'
+         'BOOL NetCharacterTake(int portrait);\nvoid NetCharacterPrice(int portrait);\n'
+         'void CCharacterSelectOverlay::ConfirmCharacter() {\n	if (!NetCharacterTake(g_portraitCharIds[this->cells[this->cursor].id])) return;\n'
          '	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {\n'),
-        ('		drawText(320.0f - width, 416.0f, 1.1f, 0xFF000064, 0.8f, 0.8f, charNames[g_Language.Get()][someCharIdArray[this->cells[this->cursor].id]]);\n',
-         '		drawText(320.0f - width, 416.0f, 1.1f, 0xFF000064, 0.8f, 0.8f, charNames[g_Language.Get()][someCharIdArray[this->cells[this->cursor].id]]);\n'
-         '		extern void NetCharacterPrice(int character);\n'
-         '		NetCharacterPrice(someCharIdArray[this->cells[this->cursor].id]);\n'),
+        ('		drawText(320.0f - width, 416.0f, 1.1f, 0xFF000064, 0.8f, 0.8f, charNames[g_Language.Get()][g_portraitCharIds[this->cells[this->cursor].id]]);\n',
+         '		drawText(320.0f - width, 416.0f, 1.1f, 0xFF000064, 0.8f, 0.8f, charNames[g_Language.Get()][g_portraitCharIds[this->cells[this->cursor].id]]);\n'
+         '		extern void NetCharacterPrice(int portrait);\n'
+         '		NetCharacterPrice(g_portraitCharIds[this->cells[this->cursor].id]);\n'),
     ],
     # the save points' character page online: characters you don't own are dark, with the price at the bottom.
     # CPauseScreen::SelectItem does the buying.
     'JSRF/Menu/CharacterPortraits.cpp': [
         ('				if (menu->GetItemValue(1, i) == 0) {\n',
          '				extern BOOL NetCharacterMine(int character);\n'
-         '				if (menu->GetItemValue(1, i) == 0 && NetCharacterMine(someCharIdArray[menu->GetItemId(1, i)])) {\n'),
+         '				if (menu->GetItemValue(1, i) == 0 && NetCharacterMine(g_portraitCharIds[menu->GetItemId(1, i)])) {\n'),
         ('		drawText(576.0f - width, 410.0f, 1.1f, 0xFFFFFFFF, 0.7f, 0.7f, g_backLineTexts[g_Language.Get()]);\n',
          '		drawText(576.0f - width, 410.0f, 1.1f, 0xFFFFFFFF, 0.7f, 0.7f, g_backLineTexts[g_Language.Get()]);\n'
          '		extern void NetCharacterPrice(int character);\n'
-         '		NetCharacterPrice(someCharIdArray[menu->GetItemId(1, menu->GetPageSelection(1))]);\n'),
+         '		NetCharacterPrice(g_portraitCharIds[menu->GetItemId(1, menu->GetPageSelection(1))]);\n'),
     ],
-    # Versus effects (file 5) read entry 25 of g_effectPaths, which has 25. The Xbox read g_effectPathPtcl00_MAYBE
-    # next to it, so use that by name. Enemies without effects release file -1, which read zeros on the Xbox and
-    # another table here.
-    'JSRF/Effect/EffectView.cpp': [
+    # Enemies without effects release file -1, which read zeros on the Xbox and another table here.
+    'JSRF/Files/EffectAndStageObjFiles.cpp': [
         ('	if (!g_effectFileStates[id].loaded) return;', '	if (id < 0 || !g_effectFileStates[id].loaded) return;'),
-        ('	strcpy(g_effectPathBuffer, g_effectPaths[id]);',
-         '	extern char * g_effectPathPtcl00_MAYBE[1];\n'
-         '	strcpy(g_effectPathBuffer, id == 25 ? g_effectPathPtcl00_MAYBE[0] : g_effectPaths[id]);'),
     ],
     # JSRF_TRACE logs the first player once per 60 Hz frame to compare builds and tick rates: position, speeds,
     # angles, movement state and random number. 0 when there is no player.
-    'JSRF/Player/CPlayer.cpp': [('#include "../../MUSASHI/CMGameGL.hpp"\n', '''#include "../../MUSASHI/CMGameGL.hpp"
+    'JSRF/Player/Pickups.cpp': [('#include "../../MUSASHI/CMGameGL.hpp"\n', '''#include "../../MUSASHI/CMGameGL.hpp"
 extern "C" int HostPlayerState(float * f, int * i) {
 	if (!g_lpActMan) return 0;
 	CPlayer * p = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 	if (!p) return 0;
 	f[0] = p->position.x; f[1] = p->position.y; f[2] = p->position.z;
-	f[3] = p->speedForwards; f[4] = p->someSpeed;
+	f[3] = p->speedForwards; f[4] = p->verticalSpeed;
 	i[0] = p->angleX; i[1] = (int)p->angleY; i[2] = p->angleZ; i[3] = (int)p->movementState; i[4] = (int)g_dwRandom;
 	return 1;
 }
@@ -1089,7 +1069,7 @@ extern "C" unsigned HostStateHash(unsigned * parts) {
 	parts[0] = HashWords(2166136261u, random, sizeof random);
 	parts[1] = 2166136261u;
 	for (int g = 0; g < GLOBAL_CNT; g++) {
-		if (g >= eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER && g < eGLOBAL_SOMEPERPLAYERALLOCATEDMEMBER + 4) continue;   // addresses
+		if (g >= eGLOBAL_PLAYERSTART_BASE && g < eGLOBAL_PLAYERSTART_BASE + 4) continue;   // addresses
 		DWORD value = g_lpActMan->GetGlobal((eGLOBAL)g);
 		parts[1] = HashWords(parts[1], &value, sizeof value);
 	}
@@ -1097,7 +1077,7 @@ extern "C" unsigned HostStateHash(unsigned * parts) {
 	for (int id = eACTID_PLAYER_MIN; id <= eACTID_PLAYER_MAX; id++) {
 		CPlayer * p = (CPlayer *)g_lpActMan->GetAction((eACTID)id);
 		if (!p) continue;
-		float f[5] = { p->position.x, p->position.y, p->position.z, p->speedForwards, p->someSpeed };
+		float f[5] = { p->position.x, p->position.y, p->position.z, p->speedForwards, p->verticalSpeed };
 		int i[6] = { id, (int)p->angleX, (int)p->angleY, (int)p->angleZ, (int)p->movementState, (int)p->cans };
 		parts[2] = HashWords(HashWords(parts[2], f, sizeof f), i, sizeof i);
 	}

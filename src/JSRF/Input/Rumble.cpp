@@ -11,7 +11,7 @@ extern UINT g_objectCount;
 void CRumble::Start(UINT controller, int pattern, RumblePattern * custom) {
 	if (g_SaveData.GetRumbleEnabled()) {
 		if (controller == 4) {
-			controller = g_activeController_MAYBE;
+			controller = g_activeController;
 		}
 		if (pattern != 3) {
 			this->pattern[controller] = g_rumblePatterns[pattern];
@@ -118,8 +118,8 @@ void CSaveMenu::ShowMenu(int which, BOOL create) {
 	case 0:
 		if (create) {
 			if (this->children[0] == 0) {
-				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
-				new CSaveFileMenu(this, this->children[0], (eACTFLAG)0x100, this->mode);
+				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CSaveMediaMenu(this, this->children[0], (eACTFLAG)0x100, this->mode);
 			}
 		} else {
 			child = g_lpActMan->GetAction(this->children[0]);
@@ -133,7 +133,7 @@ void CSaveMenu::ShowMenu(int which, BOOL create) {
 	case 1:
 		if (create) {
 			if (this->children[1] == 0) {
-				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
+				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
 				if (this->menus[0].cursor == 0) {
 					new CSaveSlots(this, this->children[1], (eACTFLAG)0x100, this->mode, 0);
 				} else {
@@ -152,7 +152,7 @@ void CSaveMenu::ShowMenu(int which, BOOL create) {
 	case 2:
 		if (create) {
 			if (this->children[2] == 0) {
-				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MAYBE_MIN, eACTID_MENUCHILD_MAYBE_MAX);
+				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
 				new CSaveConfirmMenu(this, this->children[2], (eACTFLAG)0x100);
 			}
 		} else {
@@ -172,13 +172,13 @@ void CSaveMenu::InitMenus() {
 	memset(this->menus, 0, 3 * sizeof(SaveMenuList));
 	this->menus[0].id = 0;
 	this->menus[0].count = 9;
-	this->menus[0].parentMenu_MAYBE = -1;
+	this->menus[0].parentMenu = -1;
 	this->menus[1].id = 1;
 	this->menus[1].count = 3;
-	this->menus[1].parentMenu_MAYBE = 0;
+	this->menus[1].parentMenu = 0;
 	this->menus[2].id = 2;
 	this->menus[2].count = 2;
-	this->menus[2].parentMenu_MAYBE = 1;
+	this->menus[2].parentMenu = 1;
 }
 
 // Address: 0x00067730
@@ -199,7 +199,7 @@ void CSaveMenu::FillSlotMenu(int source) {
 					} else if (data->slots[i].used == TRUE) {
 						this->lists[1][i].enabled = TRUE;
 					}
-					this->lists[1][i].slotUsed_MAYBE = data->slots[i].used;
+					this->lists[1][i].slotUsed = data->slots[i].used;
 				}
 			}
 			break;
@@ -209,7 +209,7 @@ void CSaveMenu::FillSlotMenu(int source) {
 				this->lists[1][i].index = i;
 				this->lists[1][i].next = 2;
 				this->lists[1][i].enabled = TRUE;
-				this->lists[1][i].slotUsed_MAYBE = 0;
+				this->lists[1][i].slotUsed = 0;
 			}
 			break;
 		}

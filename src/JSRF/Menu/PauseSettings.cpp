@@ -2,8 +2,8 @@
 effect at once and are kept in the save data, like the garage's Options page. */
 
 #include <stdio.h>
-#include "../Menu/RoboyMenuFull.hpp"
-#include "../Menu/CChoiceBox.hpp"
+#include "RoboyMenuFull.hpp"
+#include "CChoiceBox.hpp"
 #include "../Input/PadHost.hpp"
 #include "../Files/SaveData.hpp"
 #include "../Files/Language.hpp"
@@ -80,7 +80,7 @@ static void Change(int direction) {
 	switch (item) {
 	case 0:
 		g_SaveData.SetRumbleEnabled(!g_SaveData.GetRumbleEnabled());
-		if (g_SaveData.GetRumbleEnabled()) g_rumble.Start(g_activeController_MAYBE, 1, NULL);
+		if (g_SaveData.GetRumbleEnabled()) g_rumble.Start(g_activeController, 1, NULL);
 		break;
 	case 1:
 	case 2: {
@@ -126,7 +126,7 @@ static void Change(int direction) {
 BOOL PauseSettingsInput() {
 	if (!s_open) return FALSE;
 	HostScreen("settings row=%d item=%d", s_selected, s_order[s_selected]);   // for test scripts (host/script.cpp)
-	const Inputs & in = g_activeControllerInput_MAYBE;
+	const Inputs & in = g_activeControllerInput;
 	if (in.pressedButtonMask & (0x40 | 8 | 2 | 4 | 1)) {   // close on Y, B, Back, A or Start
 		s_open = FALSE;
 		playSound(eSFXFILE_SYS, 2, NULL);
@@ -184,9 +184,9 @@ void PauseSettingsBackdrop() {
 		g_texIndexPerStage[1] = -1;
 		g_pMGameGLInterface->setTextureByIndex(1, -1);
 	}
-	g_quadBatch->SetScale(1.51f, 0);
+	g_quadBatch->SetDepth(1.51f, 0);
 	g_quadBatch->DrawQuad(box, 1);
-	g_quadBatch->SetScale(5.0f, 0);
+	g_quadBatch->SetDepth(5.0f, 0);
 }
 
 // host/input.cpp: a control's key (3 Y, 1 B, 16 to 19 left stick up, down, left, right), or NULL on a pad.
@@ -242,7 +242,7 @@ void DrawQuitBox(int choice) {
 		g_texIndexPerStage[stage] = -1;
 		g_pMGameGLInterface->setTextureByIndex(stage, -1);
 	}
-	g_quadBatch->SetScale(1.51f, 0);
+	g_quadBatch->SetDepth(1.51f, 0);
 	for (UINT i = 0; i < sizeof parts / sizeof *parts; i++) {
 		ScreenVertex box[2] = {
 			{ parts[i].left, parts[i].top, parts[i].colour, 0.0f, 0.0f, 0.0f },
@@ -250,7 +250,7 @@ void DrawQuitBox(int choice) {
 		};
 		g_quadBatch->DrawQuad(box, 1);
 	}
-	g_quadBatch->SetScale(5.0f, 0);
+	g_quadBatch->SetDepth(5.0f, 0);
 	Text(270.0f - TextStringWidth(1.0f, "YES") * 0.5f, 243.0f, choice == 0 ? 0xFFFF2020 : 0xFFFFFFFF, 1.0f, "YES");
 	Text(370.0f - TextStringWidth(1.0f, "NO") * 0.5f, 243.0f, choice == 1 ? 0xFFFF2020 : 0xFFFFFFFF, 1.0f, "NO");
 }

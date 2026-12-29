@@ -1,7 +1,7 @@
 /* CRailSlider's setup, drawing and movement along the rail (see CRailSlider.cpp for its states) */
 
 #include <string.h>
-#include "RailModel.hpp"
+#include "CRailSlider.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
@@ -10,7 +10,7 @@ extern ColliderSphere g_railSliderBody;
 // Address: 0x000F3E60
 CRailSlider::CRailSlider(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
 	: CActBase(lpParent, ActID, Flags) {
-	RailSliderFile * file = (RailSliderFile *)FileGet(eFILETYPE_ENEMY, 0xD, 0, 0);
+	RailSliderFile * file = (RailSliderFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
 	this->state = 0;
 	this->position = *position;
 	this->target = *position;
@@ -30,7 +30,7 @@ CRailSlider::CRailSlider(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DV
 
 // Address: 0x000F3F70
 CRailSlider::~CRailSlider() {
-	StopSound(this->handle);
+	StopSound(this->sound);
 	if (this->body.collider != NULL) {
 		g_collisionManager.freeCollider(this->body.collider);
 	}
@@ -44,12 +44,12 @@ inline void CRailSlider::DrawListUncoveredPause(unsigned phase) {
 void CRailSlider::DrawListDefault(unsigned phase) {
 	if (phase == 8) {
 		if (this->state > 0) {
-			SetTranslateTransformedCoord(&this->position.x);
+			TranslateCoord(&this->position.x);
 			RotateY(this->angle + 0x8000);
 			this->model->Draw(this->animation, this->frame);
 		}
 	} else {
-		SetTranslateTransformedCoord(&this->position.x);
+		TranslateCoord(&this->position.x);
 		D3DVECTOR place;
 		TransformVertex(&place.x, NULL);
 		this->m_fZ = place.z;
@@ -60,13 +60,13 @@ void CRailSlider::DrawListDefault(unsigned phase) {
 void CRailSlider::DrawListFreezeCam(unsigned phase) {
 	if (phase == 8) {
 		if (this->state > 0) {
-			SetTranslateTransformedCoord(&this->position.x);
+			TranslateCoord(&this->position.x);
 			RotateY(this->angle + 0x8000);
 			this->model->Draw(this->animation, this->frame);
 		}
-		{ extern float g_drawStep; addModOrClamp(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }
+		{ extern float g_drawStep; AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }
 	} else {
-		SetTranslateTransformedCoord(&this->position.x);
+		TranslateCoord(&this->position.x);
 		D3DVECTOR place;
 		TransformVertex(&place.x, NULL);
 		this->m_fZ = place.z;
@@ -75,17 +75,17 @@ void CRailSlider::DrawListFreezeCam(unsigned phase) {
 
 // Address: 0x000F40E0
 // State 3: a burst at the middle of the collider
-void CRailSlider::State3() {
-	MakeMissionObject(NULL, (D3DVECTOR *)&this->body.collider->parts[1], 1);
+void CRailSlider::Burst() {
+	MakeExplosion(NULL, (D3DVECTOR *)&this->body.collider->parts[1], 1);
 	this->state = 4;
 	this->counter = 0;
-	StopSound(this->handle);
+	StopSound(this->sound);
 	g_missionPlayer->RequestSound(0x30, 9, (D3DVECTOR *)&this->body.collider->parts[1]);
 }
 
 // Address: 0x000F4140
 // State 4: deletes itself after six frames
-void CRailSlider::State4() {
+void CRailSlider::WaitForDelete() {
 	if (!g_frame) {
 		return;
 	}
@@ -99,9 +99,9 @@ void CRailSlider::State4() {
 // Address: 0x000F4170
 void CRailSlider::UpdateCollider() {
 	PushMatrix();
-	SetTranslateTransformedCoord(&this->position.x);
+	TranslateCoord(&this->position.x);
 	RotateY(this->angle + 0x8000);
-	g_collisionManager.setupSphereCollider(this->body.collider, &g_railSliderBody);
+	g_collisionManager.TransformSphereCollider(this->body.collider, &g_railSliderBody);
 	g_collisionManager.addColliderSphereQuery(&this->body);
 	PopMatrix();
 }
