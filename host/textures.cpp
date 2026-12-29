@@ -216,10 +216,19 @@ struct Sheet {
 	uint64_t hash;
 	const uint8_t * file;
 	size_t size;
+	int languages = 63;   // a bit for each that uses it (HostLanguage)
+	const uint8_t * letters = nullptr;   // the menu sheet's L and R
+	size_t lettersSize = 0;
 	std::once_flag once;
 	std::vector<uint32_t> pixels;
 	UINT width = 0, height = 0;
-	void Load() { HostPngLoad(file, size, pixels, width, height); }
+	void Load() {
+		HostPngLoad(file, size, pixels, width, height);
+		std::vector<uint32_t> part;
+		UINT w, h;
+		if (letters && HostPngLoad(letters, lettersSize, part, w, h))
+			for (UINT y = 0; y < h; y++) memcpy(&pixels[(239 * 4 + y) * width + 202 * 4], &part[y * w], w * 4);
+	}
 	void Ahead() { std::call_once(once, [this] { Load(); }); }
 	gpu::Texture * Texture(bool keep = false) {
 		Ahead();
@@ -242,12 +251,19 @@ static Sheet s_sheets[] = {
 	{ 0xba8795473a6be39dull, s_font1, sizeof s_font1 },
 	{ 0x9f22cbf97cb32e28ull, s_font1Europe, sizeof s_font1Europe },
 	{ 0x035d700dbaf4912aull, s_font2, sizeof s_font2 },
-	{ 0xdec548745d15a0ccull, s_font3, sizeof s_font3 },
-	{ 0x126f660752d74a52ull, s_font4, sizeof s_font4 },
-	{ 0x3b19af53b889b390ull, s_font5, sizeof s_font5 },
-	{ 0x471a6a264441a034ull, s_menuJapanese, sizeof s_menuJapanese },
-	{ MENU_SHEET, s_menu, sizeof s_menu },
+	{ 0xdec548745d15a0ccull, s_font3, sizeof s_font3, 1 },
+	{ 0x126f660752d74a52ull, s_font4, sizeof s_font4, 1 },
+	{ 0x3b19af53b889b390ull, s_font5, sizeof s_font5, 1 },
+	{ 0x471a6a264441a034ull, s_menuJapanese, sizeof s_menuJapanese, 1 },
+	{ MENU_SHEET, s_menu, sizeof s_menu, 2 | 8 },
+	{ 0xe56bbf90eafbd575ull, s_menu, sizeof s_menu, 4, s_lettersFrench, sizeof s_lettersFrench },
+	{ 0x2903604f609789dbull, s_menu, sizeof s_menu, 16, s_lettersSpanish, sizeof s_lettersSpanish },
+	{ 0x5e3071b924ade730ull, s_menu, sizeof s_menu, 32, s_lettersItalian, sizeof s_lettersItalian },
 	{ TITLE_SHEET, s_title, sizeof s_title },
+	{ 0x55b8fd2fa732d202ull, s_titleFrench, sizeof s_titleFrench, 4 },
+	{ 0xc852ce7ae0e8b384ull, s_titleGerman, sizeof s_titleGerman, 8 },
+	{ 0x95f29a3ce9b35567ull, s_titleSpanish, sizeof s_titleSpanish, 16 },
+	{ 0x4dbb4cc425ef5ed9ull, s_titleItalian, sizeof s_titleItalian, 32 },
 	{ 0x59dbbffedf4c42feull, s_hud, sizeof s_hud },
 	{ 0xf56173a73cbd7111ull, s_copyright, sizeof s_copyright },
 };
@@ -260,9 +276,7 @@ static Sheet * SheetOf(uint64_t hash) {
 extern "C" int HostLanguage(void);   // host/window.cpp
 void HostDecodeSheets() {
 	std::thread([] {
-		static const uint64_t japanese[] = { 0x126f660752d74a52, 0x3b19af53b889b390, 0x471a6a264441a034, 0xdec548745d15a0cc };
-		for (Sheet & sheet : s_sheets)
-			if (!HostLanguage() || std::find(std::begin(japanese), std::end(japanese), sheet.hash) == std::end(japanese)) sheet.Ahead();
+		for (Sheet & sheet : s_sheets) if (sheet.languages >> HostLanguage() & 1) sheet.Ahead();
 	}).detach();
 }
 
@@ -486,6 +500,7 @@ struct CacheHash {
 struct CacheEntry {
 	gpu::Texture * texture = nullptr;
 	uint64_t hash = 0;
+	bool menu = false;   // the menu sheet, in any language but Japanese
 	uint64_t seen = 0;      // HostHashBytes of the source, much faster than Hash, which names the hd files
 	uint64_t probe = 0;     // from HostProbeBytes
 	bool changed = false;   // modified after it was made
@@ -702,6 +717,8 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 			g_spentCount[SPENT_CREATE]++;
 			if (!made) return false;
 			entry.hash = hash;
+			const Sheet * sheet = SheetOf(hash);
+			entry.menu = sheet && sheet->file == s_menu;
 			entry.glow = GlowOf(hash);
 			MakeGlowMap(entry.glow, info, data);
 			entry.skin = info.cube || info.volume ? -1 : HostSkinPictureOf(data, bytes, info.width, info.height, info.format);
@@ -716,7 +733,7 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 	out.solid = entry.solid && entry.skin < 0;
 	out.made = entry.made;
 	out.glow = entry.glow;
-	if (entry.hash == MENU_SHEET && !s_plainSheet && HostPlayStation())
+	if (entry.menu && !s_plainSheet && HostPlayStation())
 		if (gpu::Texture * sheet = PadTexture()) out.texture = sheet, out.hd = true;
 	if (s_onlineSheet)
 		if (gpu::Texture * sheet = OnlineTexture()) out.texture = sheet, out.hd = true;
