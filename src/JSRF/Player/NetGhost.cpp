@@ -303,7 +303,9 @@ static const float NAME_SCALE = 0.5f;
 
 extern "C" int HostNamesHidden(void);   // host/input.cpp, the H key
 extern "C" int HostNetGhostCash(int index);       // host/online.cpp
+BOOL NetRaceBracket();   // Mission/NetRace.cpp
 static void Nameplate(int i, const D3DVECTOR & position) {
+	if (NetRaceBracket()) return;
 	if (HostNamesHidden()) return;
 	char name[32];
 	if (!HostNetGhostName(i, name, sizeof name)) return;

@@ -27,7 +27,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
     static native void nativeDrag(float down);   // in screen heights, for scrolling the chat while a line is typed
     static native void nativeShown(boolean shown, float keyboard);   // the keyboard's height, in screen heights
     static native boolean nativeMenu();
-    static native int nativeJoin();   // 1: an event can be joined, 2: left again, 3: also started late
+    static native int nativeJoin();   // 1: an event can be joined, 2: left again, 3: also started late, 4: the tournament can be watched, 5: is watched
 
     private static class Button {
         final int id;
@@ -59,9 +59,10 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
         new Button(LB, "FLY", 0.540f, TOP, 0.046f, WHITE),
     };
     // D-pad down in play, while a race or a Tag gathers its players
-    private static final Button JOIN = new Button(DOWN, "JOIN", 0.655f, TOP, 0.046f, 0x7AD04A), LEAVE = new Button(DOWN, "LEAVE", 0.655f, TOP, 0.046f, WHITE);
+    private static final Button JOIN = new Button(DOWN, "JOIN", 0.655f, TOP, 0.046f, 0x7AD04A), LEAVE = new Button(DOWN, "LEAVE", 0.655f, TOP, 0.046f, WHITE),
+        WATCH = new Button(DOWN, "WATCH", 0.655f, TOP, 0.046f, 0x7AD04A);
     // D-pad right, for a race's handicap
-    private static final Button HCAP = new Button(RIGHT, "HCAP", 0.770f, TOP, 0.046f, 0xF2C230);
+    private static final Button HCAP = new Button(RIGHT, "HCAP", 0.770f, TOP, 0.046f, 0xF2C230), NEXT = new Button(RIGHT, "NEXT", 0.770f, TOP, 0.046f, 0xF2C230);
     private static final float PAD_X = 0.16f, PAD_Y = 0.26f, PAD_R = 0.11f, STICK_R = 0.16f;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -70,8 +71,8 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
     private float moveX, moveY, moveToX, moveToY, lookX, lookY;
     private int padBits;
     private boolean moving, shown = true, chatDown, startHeld;
-    private Button join;   // JOIN, LEAVE or null
-    private boolean handicap;   // HCAP is there
+    private Button join;   // JOIN, LEAVE, WATCH or null
+    private Button late;   // HCAP, NEXT or null
     private boolean menu = true;   // the D-pad is only there in menus: in play the score and the race are in its place
     private float keyboard;
     private boolean pad, always = true;   // pad: a gamepad is connected; always: a touch still brings the controls back
@@ -112,10 +113,10 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
                 invalidate();
             }
             int event = nativeJoin();
-            Button now = event == 1 ? JOIN : event >= 2 ? LEAVE : null;
-            if (now != join || handicap != (event == 3)) {
+            Button now = event == 1 ? JOIN : event == 4 ? WATCH : event >= 2 ? LEAVE : null, right = event == 3 ? HCAP : event == 5 ? NEXT : null;
+            if (now != join || right != late) {
                 join = now;
-                handicap = event == 3;
+                late = right;
                 invalidate();
             }
             postDelayed(this, 100);
@@ -185,7 +186,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
         for (Button b : BUTTONS)
             if (on(b, x, y)) return b.id;
         if (join != null && on(join, x, y)) return DOWN;
-        if (handicap && on(HCAP, x, y)) return RIGHT;
+        if (late != null && on(late, x, y)) return RIGHT;
         if (menu && Math.hypot(x - PAD_X * h, y - PAD_Y * h) < PAD_R * h * 1.1f) return PAD;
         return x < getWidth() / 2f ? MOVE : LOOK;
     }
@@ -334,7 +335,7 @@ public class TouchPad extends View implements InputManager.InputDeviceListener {
         for (Button b : BUTTONS)
             if (there(b)) draw(canvas, b);
         if (join != null) draw(canvas, join);
-        if (handicap) draw(canvas, HCAP);
+        if (late != null) draw(canvas, late);
         if (menu) circle(canvas, PAD_X * h, PAD_Y * h, PAD_R * h, WHITE, false);
         int[] bits = { RIGHT, DOWN, LEFT, UP };
         for (int i = 0; menu && i < 4; i++) {

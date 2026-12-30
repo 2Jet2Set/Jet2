@@ -37,6 +37,15 @@ extern "C" void HostNetEventTitle(char * text, int size);
 extern "C" int  HostNetEventRacer(int index, char * name, int size, int * lap, unsigned * time);
 extern "C" void HostNetEventJoin(void);
 extern "C" void HostNetEventLate(void);
+extern "C" int  HostNetJoinable(void);
+extern "C" int  HostNetEventId(void);
+extern "C" int  HostNetClimbed(int index);
+extern "C" int  HostNetSpectating(void);
+extern "C" int  HostNetCup(float * left, int * heats, int * watching);   // the tournament: 0 none, 1 between rounds, 2 heats on, 3 over
+extern "C" int  HostNetCupMine(void);
+extern "C" void HostNetCupTurn(void);
+extern "C" int  HostNetCupHeat(int heat, int * round, int * over, int * watched, const char ** track);
+extern "C" int  HostNetCupRacer(int heat, int racer, char * name, int size, int * place, int * through);
 extern "C" int  HostNetEventHandicap(int index, int * quarters);
 extern "C" int  HostTouchShown(void);          // host/pads.cpp
 extern "C" void HostNetEventRun(int lap, int section, unsigned time);
@@ -61,6 +70,8 @@ static struct { int outs, left, out; double outAt, hitAt, voiceAt; } s_tag;
 static unsigned s_time;    // race time in ms, once finished
 
 static BOOL s_quit;        // died in the current event, so out of it
+static BOOL s_climbs;      // on the tower's start line or on the way up
+static double s_climbAt = -10.0;   // when this player was last in the stage of a climb
 static BOOL s_apart;       // no collisions between players (NetRaceApart)
 static double s_apartAt;
 
@@ -91,7 +102,7 @@ static double Since() {
 BOOL NetRaceHeld() {
 	int track, racers, mine;
 	float left;
-	if (!s_back.away || s_quit || HostNetState() != 3 || HostNetEventKind() != 0) return FALSE;
+	if ((!s_back.away && !s_climbs) || s_quit || HostNetState() != 3 || HostNetEventKind() != 0) return FALSE;
 	int phase = HostNetEvent(&track, &left, &racers, &mine);
 	return mine >= 0 && (phase == TRAVEL || phase == COUNT || (phase == PLAY && Since() < 0.0));
 }
@@ -188,12 +199,16 @@ static void LastMinute(BOOL on, float left) {
 	shown = on;
 }
 
+enum { TOWER = 65 };
+static const float FOOT = -42.0f, TOP = 470.0f;   // netwire.h's TOWER_FOOT, TOWER_TOP
+
 #ifdef JET2_TESTS
 #include "race.inc"
 #else
 static void TestRun(CPlayer *) {}
 static void TestRacer(CMission *, CPlayerInput *, CPlayer *) {}
 static BOOL TestLine(CPlayer *, int) { return FALSE; }
+static void TestClimb(CPlayer *) {}
 static void TestJoin(int, int) {}
 #endif
 
@@ -269,6 +284,47 @@ static void TagTick(CPlayer * me, int phase, float left, UINT mission, int at, i
 	s_tag.outs = outs, s_tag.left = mine, s_tag.out = out;
 }
 
+// A tournament's final, in the Rokkaku Expo Stadium site: the first on the tower's top deck wins. Whoever watches is
+// taken there once and skates around as they like, and nobody goes back after it. Returns the mission to go to, or -1.
+static int Climb(UINT mission, CPlayer * me, CPlayerInput * input, int phase, int mine, int * place) {
+	static int of, step;   // step: 1 on the way there, 2 there
+	if (HostNetEventId() != of) of = HostNetEventId(), step = 0;
+	BOOL racing = mine >= 0 && !s_quit, here = mission == TOWER;
+	s_climbs = racing && here;
+	if (here) s_climbAt = s_apartAt = HostGameSeconds(), s_apart = TRUE;
+	if (phase >= RESULTS || (!racing && !HostNetSpectating())) return -1;
+	if (step < 2 && !here) {
+		step = 1;
+		s_back.away = s_back.placing = FALSE;
+		*place = 0;
+		HostLog("climb: to mission %d", TOWER);
+		return TOWER;
+	}
+	if (step < 2) {
+		int n = racing ? mine : HostNetGraffitiId() % 40;
+		// between the three poles that go up, so everyone picks one
+		float line[3] = { n & 1 ? 380.0f : 370.0f, FOOT + 2.0f, n & 2 ? -415.0f : -425.0f }, crowd[3] = { 700.0f + 14.0f * (float)(n % 8), FOOT + 2.0f, -340.0f + 14.0f * (float)(n / 8) };
+		if (racing || step == 1) HostPlayerPlace(racing ? line : crowd, racing ? 16384 : 49152);
+		step = 2;
+	}
+	if (!racing) return -1;
+	double since = Since();
+	if (phase <= COUNT || since < 0.0) {
+		s_time = 0;
+		HostNetEventRun(0, 0, 0);
+		Fresh(me, 0);
+		return -1;
+	}
+	TestClimb(me);
+	float up = me->position.y - FOOT;
+	if (s_time == 0 && me->position.y > TOP) {
+		s_time = (unsigned)(since * 1000.0) + 1;
+		HostLog("climb: at the top after %.3f s", since);
+	}
+	HostNetEventRun(s_time != 0, up > 0.0f ? (int)up : 0, s_time);
+	return -1;
+}
+
 // Each tick in a stage of the online world (NetDoorsExit). Returns the mission to go to, or -1.
 void NetItemsTick(CPlayer * me);   // NetItems.cpp
 int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
@@ -286,10 +342,10 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 	}
 	static BOOL held;
 	BOOL down = input != NULL && (g_inputs[0].heldButtonMask & 0x2000) != 0;
-	if (down && !held && phase == GATHER) HostNetEventJoin();
+	if (down && !held && HostNetJoinable()) HostNetEventJoin();
 	static BOOL heldLate;
 	BOOL late = input != NULL && (g_inputs[0].heldButtonMask & 0x8000) != 0;
-	if (late && !heldLate && phase == GATHER) HostNetEventLate();
+	if (late && !heldLate) phase == GATHER ? HostNetEventLate() : HostNetCupTurn();
 	heldLate = late;
 	TestJoin(phase, mine);
 	held = down;
@@ -363,6 +419,8 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 			}
 		}
 	}
+	s_climbs = FALSE;
+	if (phase >= TRAVEL && HostNetEventKind() == 0 && track == TOWER) return Climb(mission, me, input, phase, mine, place);
 	{
 		BOOL watch = HostNetSpectating() && mine < 0;
 		int here = mission == 94 || mission == 95 || mission == 97 ? 0 : (int)mission;   // all Garage missions are one place
@@ -548,22 +606,151 @@ static void Row(float x, float y, float scale, DWORD colour, int racer, char * b
 
 static void Clock(char * text, unsigned ms) { sprintf(text, "%u:%02u.%02u", ms / 60000, ms / 1000 % 60, ms / 10 % 100); }
 
+// The tournament's bracket: a column for each round from one on, those not drawn yet with empty places. Who goes on is
+// green, who doesn't grey, this player yellow. x, y: its top left, or centred on the picture for x below 0.
+static void Bracket(float x, float y, float height, int from) {
+	enum { ROUNDS = 8 };
+	const float WIDTH = 148.0f;
+	int over, watched, round = 0, count = 0, last = from, through = 0, sizes[ROUNDS][8] = { { 0 } }, heats[ROUNDS] = { 0 };
+	const char * track;
+	for (int n; (n = HostNetCupHeat(count, &round, &over, &watched, &track)) > 0; count++) {
+		if (round >= ROUNDS || heats[round] >= 8) return;
+		if (round > last) last = round;
+		sizes[round][heats[round]++] = n;
+	}
+	int drawn = last;
+	while (heats[last] > 1 && last + 1 < ROUNDS) {   // the rounds to come
+		through = 0;
+		for (int i = 0; i < heats[last]; i++) through += sizes[last][i] > 2 ? 2 : 1;
+		last++;
+		heats[last] = (through + 3) / 4;
+		for (int i = 0; i < through; i++) sizes[last][i % heats[last]]++;
+	}
+	float most = 1.0f;
+	for (int r = from; r <= last; r++) {
+		float rows = 1.5f;
+		for (int i = 0; i < heats[r]; i++) rows += (float)sizes[r][i] + 1.6f;
+		if (rows > most) most = rows;
+	}
+	float step = height / most < 14.0f ? height / most : 14.0f, scale = step * 0.034f, width = WIDTH * (float)(last - from + 1);
+	float edge = x < 0.0f ? 320.0f - width * 0.5f : x + HudWindowDx(-1), top = y + HudDy(-1);
+	NetHudBar(edge - 8.0f, top - 6.0f, width + 8.0f, most * step + 6.0f, 0.0f, 0);
+	x = edge - HudWindowDx(-1);   // At adds it
+	char text[64], name[40];
+	for (int r = from, first = 0; r <= last; r++) {
+		float left = x + WIDTH * (float)(r - from), at = y;
+		if (heats[r] == 1 && r == last) strcpy(text, "FINAL");
+		else sprintf(text, "ROUND %d", r);
+		At(left, at, scale, 0xFFFFE040, text);
+		at += step * 1.5f;
+		if (r == from) while (HostNetCupHeat(first, &round, &over, &watched, &track) > 0 && round < from) first++;
+		for (int i = 0; i < heats[r]; i++, first += r <= drawn) {
+			if (r <= drawn) {
+				HostNetCupHeat(first, &round, &over, &watched, &track);
+				sprintf(text, "%.24s", strncmp(track, "the ", 4) == 0 ? track + 4 : track);
+			} else strcpy(text, "-");
+			At(left, at, scale, watched ? 0xFFFFFFFF : 0xFF80C0FF, text);
+			at += step;
+			for (int n = 0; n < sizes[r][i]; n++, at += step) {
+				if (r > drawn) { strcpy(text, "?"); At(left + 6.0f, at, scale, 0xFF909090, text); continue; }
+				int place, on;
+				BOOL me = HostNetCupRacer(first, n, name, sizeof name, &place, &on);
+				if (place) sprintf(text, "%d  %s", place, name);
+				else strcpy(text, name);
+				At(left + 6.0f, at, scale, over && !on ? 0xFF909090 : me ? 0xFFFFE040 : on ? 0xFF60E070 : 0xFFFFFFFF, text);
+			}
+			at += step * 0.6f;
+		}
+	}
+}
+
+static double s_bracketAt = -10.0;
+BOOL NetRaceBracket() { return HostGameSeconds() - s_bracketAt < 0.1; }   // no names over it
+
+// Returns whether it has the screen
+static BOOL CupHud() {
+	float left = 0.0f;
+	int heats = 0, watching = 0, round = 0, over, watched;
+	const char * track;
+	char text[160];
+	static int was;
+	static double since;
+	int cup = HostNetCup(&left, &heats, &watching);
+	if (cup != was) was = cup, since = HostGameSeconds();
+	if (cup == 0) return FALSE;
+	for (int i = 0; i < heats; i++) HostNetCupHeat(i, &round, &over, &watched, &track);
+	if (cup == 2) {
+		if (NetRaceWatching()) Bracket(24.0f, 70.0f, 290.0f, round);
+		else if (!watching && HostGameSeconds() - since < 10.0) {
+			strcpy(text, HostTouchShown() ? "The tournament is on: tap WATCH to watch" : "The tournament is on: press J or D-pad down to watch");
+			if (HostNetJoinable() == 4) Centred(132.0f, 0.55f, 0xFFFFE040, text);
+		}
+		return FALSE;
+	}
+	if (!HostNetCupMine() && !watching) return FALSE;
+	if (cup == 1) {
+		int seconds = (int)left + 1;
+		int now = 0;
+		for (int i = 0, r; i < heats; i++) HostNetCupHeat(i, &r, &over, &watched, &track), now += r == round;
+		if (now == 1) sprintf(text, "THE FINAL   0:%02d", seconds);
+		else sprintf(text, "TOURNAMENT ROUND %d   0:%02d", round, seconds);
+	} else {
+		if (HostGameSeconds() - since > 25.0) return FALSE;
+		strcpy(text, "TOURNAMENT RESULTS");
+	}
+	s_bracketAt = HostGameSeconds();
+	Centred(50.0f, 0.75f, 0xFFFFE040, text);
+	Bracket(-1.0f, 86.0f, 300.0f, 1);
+	return TRUE;
+}
+
 void NetRaceHud() {
 	static const DWORD WHITE = 0xFFFFFFFF, YELLOW = 0xFFFFE040;
 	int track, racers, mine;
 	float left;
 	if (HostNetState() != 3 || !HostInStory()) return;
 	int phase = HostNetEvent(&track, &left, &racers, &mine);
-	if (phase == NONE || (mine < 0 && phase != GATHER && !NetRaceWatching())) return;
 	if (Input() == NULL || g_lpActMan->GetAction((eACTID)0x1167) != NULL) return;   // not in play; the pause screen
+	if (!(phase >= COUNT && mine >= 0) && CupHud()) return;
+	if (phase >= COUNT && HostGameSeconds() - s_climbAt < 0.5) {   // the final: how far up everyone is
+		char text[80], name[40], after[24];
+		double run = Since();
+		if (run < 0.0 && run > -100.0) {
+			int seconds = (int)-run + 1;
+			sprintf(text, seconds > 3 ? "GET READY" : "%d", seconds);
+			Centred(150.0f, seconds > 3 ? 1.6f : 3.0f, YELLOW, text);
+			strcpy(text, "First to the top of the tower wins");
+			Centred(222.0f, 0.65f, WHITE, text);
+		} else if (run >= 0.0 && run < 1.2) {
+			strcpy(text, "GO!");
+			Centred(150.0f, 3.0f, YELLOW, text);
+		}
+		strcpy(text, "THE FINAL");
+		At(24.0f, 70.0f, 0.7f, YELLOW, text);
+		for (int i = 0, lap; i < racers && i < 16; i++) {
+			unsigned time = 0;
+			if (!HostNetEventRacer(i, name, sizeof name, &lap, &time)) break;
+			strcpy(after, "  ");
+			if (time) Clock(after + 2, time);
+			else sprintf(after, "  %d%%", HostNetClimbed(i));
+			sprintf(text, "%d  ", i + 1);
+			Row(24.0f, 94.0f + 17.0f * (float)i, 0.55f, i == mine ? YELLOW : WHITE, i, text, name, after);
+		}
+		return;
+	}
+	if (phase == NONE || (mine < 0 && phase != GATHER && !NetRaceWatching())) return;
 	char text[160], clock[32], name[40];
 	if (NetRaceWatching()) {   // spectating
 		if (HostNetGhostName(HostNetWatch(0), name, sizeof name)) sprintf(text, "SPECTATING %s", name);
 		else strcpy(text, "SPECTATING");
 		Centred(392.0f, 0.7f, 0xFFFFE040, text);
-		strcpy(text, "Click or A: next player    /spectate: leave");
+		float rest;
+		int heats, cup = 0;
+		HostNetCup(&rest, &heats, &cup);
+		if (cup) strcpy(text, HostTouchShown() ? "A: next player" : "Click or A: next player    K or D-pad right: next race    J or D-pad down: leave");
+		else strcpy(text, "Click or A: next player    /spectate: leave");
 		Centred(414.0f, 0.45f, 0xFFFFFFFF, text);
-		if (phase == RESULTS) {
+		if (phase == RESULTS && !cup) {
 			strcpy(text, HostNetEventKind() == 1 ? "TAGGER'S TAG RESULTS" : "CITY RUSH RESULTS");
 			At(24.0f, 70.0f, 0.7f, 0xFFFFE040, text);
 			for (int i = 0; i < racers && i < 16; i++) {
@@ -580,7 +767,7 @@ void NetRaceHud() {
 		}
 		return;
 	}
-	BOOL tag = HostNetEventKind() == 1;
+	BOOL tag = HostNetEventKind() == 1, cup = HostNetEventKind() == 2;
 	if (phase == GATHER) {
 		int seconds = (int)left + 1;
 		HostNetEventTitle(text, sizeof text);
@@ -590,7 +777,7 @@ void NetRaceHud() {
 		Centred(150.0f, 0.65f, YELLOW, text);
 		int stake = 0, bets = 0, in = 0;
 		BOOL bet = HostNetEventBet(&stake, &bets, &in);
-		int quarters = 4, late = mine < 0 || tag ? -1 : HostNetEventHandicap(mine, &quarters);
+		int quarters = 4, late = mine < 0 || tag || cup ? -1 : HostNetEventHandicap(mine, &quarters);
 		if (late == 0) strcpy(text, HostTouchShown() ? "Tap HCAP for a handicap: start late for a bigger prize" : "K or D-pad right for a handicap: start late for a bigger prize");
 		else if (late > 0) sprintf(text, "You start %d seconds late. A top three prize is x%g", late, quarters * 0.25);
 		if (late >= 0) Centred(bet ? 214.0f : 190.0f, 0.5f, late ? YELLOW : WHITE, text);
@@ -598,6 +785,7 @@ void NetRaceHud() {
 		// swells and flashes for a second when raised.
 		static int seen;
 		static double raisedAt = -10.0;
+		if (cup) return;
 		if (!bet) {
 			seen = 0;
 			strcpy(text, "Type /bet AMOUNT to bet on yourself");

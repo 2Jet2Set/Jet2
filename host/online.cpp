@@ -424,6 +424,45 @@ double s_ownSkinLooked, s_ownSkinSent;
 // go: when play starts, on the server's clock (0: not known yet)
 struct { int phase, id, race, me; double until, heard; std::string by; std::vector<Racer> racers; int kind, mission; uint32_t stake; int bets, laps; double go; std::vector<uint8_t> handicaps; } s_event;
 int s_eventWish;                  // this player's request for event s_eventWishId (WISH_IN)
+// The tournament (netwire.h CUP). Its players watch the others' heats when they have none of their own.
+struct CupHeat { int round, race, event; bool over; std::vector<std::pair<int, int>> racers; };   // index in Cup::players, place
+struct Cup { int state = CUP_NONE; double until = 0; std::vector<std::pair<std::string, int>> players; std::vector<CupHeat> heats; };   // name, slot
+Cup s_cup;
+bool s_cupWatch, s_spectate;      // wants to watch it; is spectating
+int s_cupEvent;                   // the heat watched
+double s_cupOverAt;               // when that ended, 0 before
+
+const CupHeat * CupOn(int event) {
+	for (const CupHeat & h : s_cup.heats) if (h.event == event && !h.over) return &h;
+	return nullptr;
+}
+// The heat on after this one, or 0
+int CupNext(int event) {
+	int first = 0;
+	bool past = false;
+	for (const CupHeat & h : s_cup.heats) {
+		if (h.event == event) past = true;
+		else if (h.event && !h.over) {
+			if (past) return h.event;
+			if (!first) first = h.event;
+		}
+	}
+	return first ? first : CupOn(event) ? event : 0;
+}
+bool CupMine() {
+	for (auto & p : s_cup.players) if (p.second == s_slot) return true;
+	return false;
+}
+void CupHeard(const Cup & cup, double now) {
+	bool begins = cup.state != CUP_NONE && s_cup.state == CUP_NONE;
+	s_cup = cup;
+	if (begins) s_cupWatch = CupMine();
+	if (cup.state == CUP_NONE) s_cupWatch = false;
+	// a heat's results are shown for a moment before the next heat
+	if (CupOn(s_cupEvent)) s_cupOverAt = 0;
+	else if (!s_cupOverAt) s_cupOverAt = now;
+	if (!s_cupEvent || (s_cupOverAt && now - s_cupOverAt > 8)) s_cupEvent = CupNext(s_cupEvent), s_cupOverAt = 0;
+}
 int s_eventWishId, s_eventLap, s_eventSection;
 uint32_t s_eventTime;
 
@@ -437,6 +476,7 @@ void WorldReset() {
 	s_event = {};
 	s_event.me = -1;
 	s_eventWish = s_eventWishId = 0;
+	s_cup = {}, s_cupWatch = false, s_cupEvent = 0;
 	memset(s_paint, 0, sizeof s_paint);
 	s_paintRevision = 0;
 	s_sprays.clear();
@@ -1124,7 +1164,7 @@ void Receive(double now) {
 				for (Racer & racer : racers) racer.backFrames = r.u16();
 			std::vector<uint8_t> handicaps(kind == EVENT_RACE && r.left >= racers.size() ? racers.size() : 0);
 			for (uint8_t & h : handicaps) h = std::min<uint8_t>(r.u8(), HANDICAP_COUNT - 1);
-			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES) || kind > EVENT_TAG || mission > 99) break;
+			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES) || kind > EVENT_CUP || mission > 99) break;
 			// A player who is out of a Tagger's Tag goes back to the world after a moment (Mission/NetRace.cpp). The
 			// server keeps their place and bet.
 			{
@@ -1140,6 +1180,28 @@ void Receive(double now) {
 			if (phase != s_event.phase) Log("the event is in phase %d, this player %s", phase, me < 0 ? "not in it" : "in it");
 			if (id != s_event.id) s_eventLap = s_eventSection = 0, s_eventTime = 0;
 			s_event = { phase, id, race, me, until, now, PlainText(by, NAME_MAX) ? by : "Someone", racers, kind, mission, stake, bets, std::max(1, laps), go, handicaps };
+			break;
+		}
+		case CUP: {
+			Cup cup;
+			cup.state = r.u8(), cup.until = now + r.u32() / 1000.0;
+			for (int n = r.u8(); n > 0 && r.ok; n--) {
+				std::string name = r.str();
+				int slot = r.u8();
+				cup.players.push_back({ PlainText(name, NAME_MAX) ? name : "?", slot });
+			}
+			for (int n = r.u8(); n > 0 && r.ok; n--) {
+				CupHeat h;
+				h.round = r.u8(), h.race = r.u8(), h.event = r.u16(), h.over = r.u8() != 0;
+				for (int i = r.u8(); i > 0 && r.ok; i--) {
+					int who = r.u8(), place = r.u8();
+					if (who >= (int)cup.players.size()) r.ok = false;
+					h.racers.push_back({ who, place });
+				}
+				if (h.race > RACE_TOWER) r.ok = false;
+				cup.heats.push_back(h);
+			}
+			if (r.ok) CupHeard(cup, now);
 			break;
 		}
 		case PIECEASK: SendPieces(r); break;
@@ -1259,8 +1321,9 @@ void Poll() {
 		w.u8(s_ownChosen ? 1 : 0);
 		PutChoice(w, s_ownChoice);
 		w.u8((uint8_t)s_gang);
-		w.u16((uint16_t)s_event.id);
-		w.u8((uint8_t)(s_eventWishId == s_event.id ? s_eventWish : 0));
+		bool watch = s_cupWatch && s_cupEvent && s_event.me < 0;
+		w.u16((uint16_t)(watch ? s_cupEvent : s_event.id));
+		w.u8((uint8_t)(watch ? WISH_WATCH : s_eventWishId == s_event.id ? s_eventWish : 0));
 		w.u8((uint8_t)s_eventLap);
 		w.u16((uint16_t)s_eventSection);
 		w.u32(s_eventTime);
@@ -1450,6 +1513,9 @@ void HostNetGhostSend(const GhostState * mine) {
 		place = mine->place;
 		if (Connected()) Log(place < 0 ? "this player is not in play" : "this player is in chapter %d mission %d", place / 1000, place % 1000);
 	}
+	if (Connected() && s_cup.state) HostScreen("online:cup state=%d watch=%d", s_cup.state, s_cupWatch);
+	if (Connected() && s_spectate && RACES[s_event.race].mission == place % 1000)
+		for (size_t i = 0; i < s_cup.heats.size(); i++) if (s_cup.heats[i].event == s_event.id) HostScreen("online:watching heat=%d", (int)i);
 	if (Connected() && place >= 0) HostScreen("online:stage mission=%d", place % 1000);   // flows wait for the stage a player came to
 	// velocity from the position a tick ago, in units per second of the game's clock, and a leap when the player was
 	// put somewhere else
@@ -1923,7 +1989,8 @@ int HostNetEventLaps(void) { return std::max(1, s_event.laps); }
 // Whether a mission is a race track, which only a race leads to
 int HostNetTrack(int mission) { return RaceOfMission(mission) >= 0; }
 void HostNetEventTitle(char * text, int size) {
-	if (s_event.kind == EVENT_TAG) snprintf(text, size, "%s started a Tagger's Tag", s_event.by.c_str());
+	if (s_event.kind == EVENT_CUP) snprintf(text, size, "%s started a tournament", s_event.by.c_str());
+	else if (s_event.kind == EVENT_TAG) snprintf(text, size, "%s started a Tagger's Tag", s_event.by.c_str());
 	else snprintf(text, size, "%s started a City Rush at %s, %d lap%s", s_event.by.c_str(), RACES[s_event.race].name, s_event.laps, s_event.laps == 1 ? "" : "s");
 }
 
@@ -1937,8 +2004,46 @@ int HostNetEventRacer(int index, char * name, int size, int * lap, unsigned * ti
 	return 1;
 }
 
-// Joins the event or leaves it again (J, or D-pad down)
+// How far up the tower a racer is, 0 to 100
+int HostNetClimbed(int index) {
+	if (index < 0 || index >= (int)s_event.racers.size()) return 0;
+	const Racer & racer = s_event.racers[index];
+	int section = racer.slot == s_slot ? s_eventSection : racer.section;
+	return racer.time ? 100 : std::min(99, (int)(section * 100 / (TOWER_TOP - TOWER_FOOT)));
+}
+int HostNetEventId(void) { return s_event.phase != EVENT_NONE ? s_event.id : 0; }
+
+// The tournament, for its screen (Mission/NetRace.cpp): its state (CupState), the seconds left, how many heats
+int HostNetCup(float * left, int * heats, int * watching) {
+	if (!Connected()) return CUP_NONE;
+	*left = (float)std::max(0.0, s_cup.until - Now());
+	*heats = (int)s_cup.heats.size();
+	*watching = s_cupWatch;
+	return s_cup.state;
+}
+int HostNetCupHeat(int heat, int * round, int * over, int * watched, const char ** track) {
+	if (heat < 0 || heat >= (int)s_cup.heats.size()) return 0;
+	const CupHeat & h = s_cup.heats[heat];
+	*round = h.round, *over = h.over, *watched = h.event && h.event == s_event.id && s_event.phase != EVENT_NONE, *track = RACES[h.race].name;
+	return (int)h.racers.size();
+}
+// 1 if it is this player
+int HostNetCupRacer(int heat, int racer, char * name, int size, int * place, int * through) {
+	const CupHeat & h = s_cup.heats[heat];
+	auto & p = s_cup.players[h.racers[racer].first];
+	snprintf(name, size, "%s", p.first.c_str());
+	*place = h.racers[racer].second;
+	*through = *place > 0 && *place <= CupThrough((int)h.racers.size());
+	return p.second == s_slot;
+}
+int HostNetCupMine(void) { return Connected() && s_cup.state != CUP_NONE && CupMine(); }
+// The next heat, for a spectator (K, or D-pad right)
+void HostNetCupTurn(void) { if (s_cupWatch && !s_cupOverAt) s_cupEvent = CupNext(s_cupEvent); }
+static bool CupWatchable() { return s_cup.state == CUP_RACING && s_event.me < 0 && s_event.phase != EVENT_GATHER; }
+
+// Joins the event or leaves it again (J, or D-pad down). While the tournament's heats are on, watches them or stops.
 void HostNetEventJoin(void) {
+	if (CupWatchable()) { s_cupWatch = !s_cupWatch; return; }
 	if (s_event.phase != EVENT_GATHER) return;
 	s_eventWish = s_event.me < 0 ? WISH_IN : WISH_OUT;
 	s_eventWishId = s_event.id;
@@ -1946,7 +2051,9 @@ void HostNetEventJoin(void) {
 
 // For the touch controls: 1 if there's an event to join, 2 if this player is in it and can still leave, 3 if they can
 // also start late
+// 4: the tournament can be watched, 5: this player watches it
 int HostNetJoinable(void) {
+	if (Connected() && CupWatchable()) return s_cupWatch ? 5 : 4;
 	if (!Connected() || PhaseNow() != EVENT_GATHER) return 0;
 	return s_event.me < 0 ? 1 : s_event.kind == EVENT_RACE && !s_event.handicaps.empty() ? 3 : 2;
 }
@@ -1960,9 +2067,13 @@ void HostNetEventLeave(void) {
 
 // /spectate: watches the current event without being in it. The player is hidden, and the camera follows a racer, the
 // next one at each click (Mission/NetRace.cpp). /spectate again goes back.
-static bool s_spectate;
 static int s_watchSlot;   // slot of the player watched, 0 for the first of the event
 extern "C" int HostNetSpectating(void) {
+	static bool cup;
+	bool watch = s_cupWatch && s_cup.state == CUP_RACING && s_event.me < 0 && s_cupEvent;
+	if (watch && !s_spectate && CupOn(s_event.id)) s_cupEvent = s_event.id, s_spectate = true;
+	if (!watch && cup) s_spectate = false;
+	cup = watch;
 	if (!Connected() || s_event.phase == EVENT_NONE || s_event.me >= 0) s_spectate = false;
 	return s_spectate && s_event.phase >= EVENT_TRAVEL;
 }
@@ -2099,7 +2210,8 @@ int HostNetKey(unsigned message, unsigned long long key) {
 	if (!Connected()) { s_typingOpen = false; return 0; }
 	if (message == WM_KEYDOWN) {
 		if (!s_typingOpen) {
-			if (key == 'J' && s_event.phase == EVENT_GATHER) { HostNetEventJoin(); return 1; }
+			if (key == 'J' && (s_event.phase == EVENT_GATHER || CupWatchable())) { HostNetEventJoin(); return 1; }
+			if (key == 'K' && s_cupWatch && CupWatchable()) { HostNetCupTurn(); return 1; }
 			if (key == 'K' && s_event.phase == EVENT_GATHER) { HostNetEventLate(); return 1; }
 			if (key != 'T' && key != VK_RETURN) return 0;
 			s_typingOpen = true;
@@ -2159,7 +2271,7 @@ int HostNetChatName(int line, unsigned * colour) {
 // the secret a friend joins them by. Returns 0 when not in the world.
 int HostNetPresence(char * state, int stateSize, char * secret, int secretSize, int * players, int * most, int * mission) {
 	if (!Connected() || !s_followed) return 0;
-	const char * event = s_event.kind == EVENT_TAG ? "a Tagger's Tag" : "a City Rush";
+	const char * event = s_cup.state != CUP_NONE && CupMine() ? "the tournament" : s_event.kind == EVENT_TAG ? "a Tagger's Tag" : s_event.kind == EVENT_CUP ? "the tournament" : "a City Rush";
 	if (HostNetSpectating()) snprintf(state, stateSize, "Spectating %s", event);
 	else if (s_event.phase != EVENT_NONE && s_event.me >= 0) snprintf(state, stateSize, "In %s", event);
 	else snprintf(state, stateSize, "Online");

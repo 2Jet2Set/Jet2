@@ -30,6 +30,7 @@ enum Type : uint8_t {
 	LINK, SAVE,                                            // 0.9.16, dropped by older servers
 	CLOCK, DID,                                            // both below
 	SKIN, SKINASK, SKINS,                                  // skins (below); older servers drop these
+	CUP,                                                   // the tournament (CupState)
 	TYPES
 };
 inline bool Sealed(int type) { return type >= JOIN && type < TYPES; }
@@ -494,8 +495,10 @@ const Arena RACES[] = {
 	{ 92, "dogenzaka", "Dogenzaka Hill", 3, 4 },
 	{ 98, "kibogaoka", "Kibogaoka Hill (Jet Dash)", 3, 1 },
 	{ 99, "dino", "Sky Dinosaurian Square (Jet Dash)", 1, 1 },
+	{ 65, "tower", "Akumu's tower", 1, 4 },   // a tournament's final: up the tower in the stage itself, no track
 };
-const int RACE_COUNT = sizeof RACES / sizeof *RACES;
+const int RACE_COUNT = sizeof RACES / sizeof *RACES - 1, RACE_TOWER = RACE_COUNT;
+const float TOWER_FOOT = -42, TOWER_TOP = 470;   // a racer's section there is how far up they are
 // place: 0 if they didn't finish. alone: only bots raced them.
 const float RACE_IDLE = 1000;
 inline uint32_t RacePrize(int place, bool alone, int laps) {
@@ -508,7 +511,7 @@ inline uint32_t RacePrize(int place, bool alone, int laps) {
 struct Handicap { int seconds, quarters; };
 const Handicap HANDICAPS[] = { { 0, 4 }, { 5, 5 }, { 10, 7 }, { 15, 9 } };
 const int HANDICAP_COUNT = sizeof HANDICAPS / sizeof *HANDICAPS;
-enum { WISH_IN = 1, WISH_OUT, WISH_HANDICAP };   // STATUS, from WISH_HANDICAP on: in, with HANDICAPS[wish - WISH_HANDICAP]
+enum { WISH_IN = 1, WISH_OUT, WISH_HANDICAP, WISH_WATCH = 64 };   // STATUS, from WISH_HANDICAP on: in, with HANDICAPS[wish - WISH_HANDICAP]. WATCH: shows them that event
 const int TAG_LAPS = 2;   // Tagger's Tag pays like a race of this many laps
 inline int RaceOfMission(int mission) {   // from a mission in chapter 9, or -1
 	for (int i = 0; i < RACE_COUNT; i++)
@@ -560,7 +563,15 @@ inline int CityPiece(int mission) {
 // spray, and is out when it's full. The last one in wins, or when time is up, the one with the most left. For a
 // Racer, lap is then how many they put out, section what their back has left in thousandths, and RACER_OUT that
 // they're out.
-enum { EVENT_RACE, EVENT_TAG };
+enum { EVENT_RACE, EVENT_TAG, EVENT_CUP };
+// A tournament (/tournament). Players sign up as for a race (EVENT_CUP, which only gathers), then race in heats of up to
+// CUP_HEAT at the same time. The best of each heat go on, and the last heat is the final. The server sends all of it to
+// everyone (CUP): the state, its seconds left in ms, the players' names and slots (0: not here), then every heat so far:
+// round, race, event (0: not begun), whether it is over, and its players with their places (0: none).
+enum CupState : uint8_t { CUP_NONE, CUP_WAIT, CUP_RACING, CUP_OVER };
+const int CUP_MOST = 32, CUP_HEAT = 4;
+const uint32_t CUP_PRIZE[] = { 1000, 500, 250 };
+inline int CupThrough(int racers) { return racers > 2 ? 2 : 1; }   // how many of a heat go on
 const int TAG_MINUTES = 10;
 enum { RACER_THERE = 1, RACER_DONE = 2, RACER_OUT = 4, RACER_BET = 8 };   // BET: in the event's bet
 struct Racer { uint8_t slot, flags, lap; uint16_t section; uint32_t time; uint16_t backFrames; };   // in order of standing, time in ms
