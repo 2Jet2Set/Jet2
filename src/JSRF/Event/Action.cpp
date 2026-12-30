@@ -152,16 +152,11 @@ void CActBase::drawManyDefault(
 			PushMatrix();
 			if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
 				PushMatrix();
-				if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
-					PushMatrix();
-					TranslateCoord(&lpAct->m_vPortalOffset);
-					{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg2); }
-					PopMatrix();
-				}
+				TranslateCoord(&lpAct->m_vPortalOffset);
 				{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg2); }
 				PopMatrix();
 			}
-			lpAct->DrawListDefault(drawArg2);
+			{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg2); }
 			PopMatrix();
 		}
 	} else {
