@@ -263,6 +263,7 @@ void CPeople::TryFlee() {
 	// once a frame
 	if (this->state > 1 && g_frame) {
 		if (this->IsPlayerComing()) {
+			this->frame = 0.0f;   // the old one may be past the new animation's end
 			this->state = 5;
 			if (this->distance < 18.0f) {
 				add = 2;

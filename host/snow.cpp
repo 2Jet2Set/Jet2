@@ -246,7 +246,8 @@ extern "C" void HostSnowStageDone(void) {
 // Height of the ground under open sky
 static float Ground(float x, float z) {
 	if (!s_map) return -1e6f;
-	float u = std::clamp((x - s_map->x) * s_map->scale - 0.5f, 0.0f, MAP - 2.0f), v = std::clamp((z - s_map->z) * s_map->scale - 0.5f, 0.0f, MAP - 2.0f);
+	auto cell = [](float at) { return std::max(0.0f, std::min(at, MAP - 2.0f)); };   // 0 for NaN, which std::clamp keeps
+	float u = cell((x - s_map->x) * s_map->scale - 0.5f), v = cell((z - s_map->z) * s_map->scale - 0.5f);
 	int i = (int)u, j = (int)v;
 	const float * h = &s_map->height[(size_t)j * MAP + i];
 	return Mix(Mix(h[0], h[1], u - i), Mix(h[MAP], h[MAP + 1], u - i), v - j);
