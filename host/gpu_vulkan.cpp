@@ -917,7 +917,7 @@ class Vulkan : public Device {
 		bi.pInheritanceInfo = &from;
 		vkBeginCommandBuffer(pass, &bi);
 		bound = {};
-		covered = { LONG_MAX, LONG_MAX, 0, 0 };
+		covered = { INT32_MAX, INT32_MAX, 0, 0 };   // LONG_MAX has 64 bits outside Windows, -1 in a LONG
 	}
 
 	// Starts recording a pass to these targets, unless it's the current one
