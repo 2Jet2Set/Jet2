@@ -72,8 +72,3 @@ void __fastcall InterpolateCubic(CurveKeys * keys, D3DVECTOR4 * out, float t) {
 		           _mm_mul_ps(_mm_loadu_ps((float *)keys->key3), _mm_set1_ps(w[3]))));
 	_mm_storeu_ps(&out->x, r);
 }
-
-// Address: 0x0015FA20
-ULONGLONG __cdecl rdtsc() {
-	return __rdtsc();
-}
