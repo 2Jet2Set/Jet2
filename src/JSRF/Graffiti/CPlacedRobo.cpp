@@ -9,7 +9,7 @@
 
 // Address: 0x0021A0EC
 // The four bodies' collider sphere
-static ColliderSpherePart g_bodySpherePart = { { { 0.0f, 0.0f, 0.0f }, 1.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, 0x13 };
+static ColliderSpherePart g_bodySpherePart = { { { 0.0f, 0.0f, 0.0f }, 1.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, 19 };
 // Address: 0x0021A110
 static ColliderSphere g_placedRoboFootSphere = { &g_bodySpherePart, 1, { { 0.0f, 0.0f, 0.0f }, 1.5f } };
 
@@ -23,7 +23,7 @@ static D3DVECTOR g_placedRoboFootOffsets[4] = {
 	{ 0.846f, -12.0f, 0.4178f }
 };
 // Address: 0x0021A158
-static UINT g_placedRoboFootNodes[4] = { 5, 9, 0xD, 0x11 };
+static UINT g_placedRoboFootNodes[4] = { 5, 9, 13, 17 };
 
 // Address: 0x0021A168
 // Where state 2's effect starts, in model space
@@ -219,7 +219,7 @@ void CPlacedRobo::DrawListDefault(unsigned phase) {
 			this->models[2]->DrawAt(this->model);
 			g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 			LoadMatrix(this->model->matrices);
-			this->models[4]->Draw(this->animations[0x13], this->glowFrame);
+			this->models[4]->Draw(this->animations[19], this->glowFrame);
 			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		}
@@ -264,7 +264,7 @@ void CPlacedRobo::DrawListFreezeCam(unsigned phase) {
 			this->models[2]->DrawAt(this->model);
 			g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 			LoadMatrix(this->model->matrices);
-			this->models[4]->Draw(this->animations[0x13], this->glowFrame);
+			this->models[4]->Draw(this->animations[19], this->glowFrame);
 			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		}
@@ -369,7 +369,7 @@ void CPlacedRobo::WaitToLaunch() {
 	if (g_frame) {
 		this->counter++;
 	}
-	if (this->counter > 0x1E0) {
+	if (this->counter > 480) {
 		if ((float)this->animation->frames - 1.0f <= this->frame) {
 			this->state = STATE_LAUNCH_BOMBS;
 			this->animation2 = this->animations[2];
@@ -387,7 +387,7 @@ void CPlacedRobo::WaitToLaunch() {
 // Address: 0x000EC650
 // After a second hides the object, takes the last model and releases the effects and sounds
 void CPlacedRobo::BecomeWreck() {
-	if (g_frame && ++this->counter > 0x3C) {
+	if (g_frame && ++this->counter > 60) {
 		this->state = 6;
 		this->flags |= eMEMBERFLAG_BEATEN;
 		this->RemoveFromOwner();
@@ -415,7 +415,7 @@ void CPlacedRobo::PoseAnimations() {
 	}
 	if (!(this->flags & FLAG_PAINTED)) {
 		AdvanceMotionFrame(this->animations[6], &this->idleFrame, 0.5f * g_step, FALSE);
-		AdvanceMotionFrame(this->animations[0x13], &this->glowFrame, 0.5f * g_step, FALSE);
+		AdvanceMotionFrame(this->animations[19], &this->glowFrame, 0.5f * g_step, FALSE);
 	}
 }
 

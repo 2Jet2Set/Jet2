@@ -85,11 +85,11 @@ void CPlayer::StopLoopSounds() {
 // One of voice cues 1 to 3
 void CPlayer::playShortVoice() {
 	UINT roll = playerRNG(100);
-	if (roll < 0x21) {
+	if (roll < 33) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_SHORT1);
 		return;
 	}
-	if (roll < 0x42) {
+	if (roll < 66) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_SHORT2);
 		return;
 	}
@@ -100,19 +100,19 @@ void CPlayer::playShortVoice() {
 // One of voice cues 1 to 5
 void CPlayer::playShortOrLongVoice() {
 	UINT roll = playerRNG(100);
-	if (roll < 0x14) {
+	if (roll < 20) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_SHORT1);
 		return;
 	}
-	if (roll < 0x28) {
+	if (roll < 40) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_SHORT2);
 		return;
 	}
-	if (roll < 0x3C) {
+	if (roll < 60) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_SHORT3);
 		return;
 	}
-	if (roll < 0x50) {
+	if (roll < 80) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_LONG1);
 		return;
 	}
@@ -128,11 +128,11 @@ void CPlayer::PlayLargeTagVoice() {
 // One of voice cues 4 to 6
 void CPlayer::playLongVoice() {
 	UINT roll = playerRNG(100);
-	if (roll < 0x21) {
+	if (roll < 33) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_LONG1);
 		return;
 	}
-	if (roll < 0x42) {
+	if (roll < 66) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_LONG2);
 		return;
 	}
@@ -176,7 +176,7 @@ void CPlayer::PlayHurtVoice() {
 
 // Address: 0x000A20A0
 void CPlayer::PlaySlamVoice() {
-	if (playerRNG(100) < 0x32) {
+	if (playerRNG(100) < 50) {
 		PlayArmEnd(this, this->playerSfxFileID, ePLAYERVOICE_SLAM1);
 		return;
 	}
@@ -247,10 +247,10 @@ void CPlayer::PlaySkateSound(int kind) {
 			}
 			switch (this->stageAttribute) {
 			case 2:
-				PlayArmEnd(this, this->commonSfxFileID, 0x1B);
+				PlayArmEnd(this, this->commonSfxFileID, 27);
 				return;
 			case 6:
-				PlayArmEnd(this, this->commonSfxFileID, 0x1C);
+				PlayArmEnd(this, this->commonSfxFileID, 28);
 				return;
 			default:
 				PlayArmEnd(this, this->commonSfxFileID, ePLAYERSOUND_SKATE);
@@ -448,7 +448,7 @@ void CPlayer::UpdateWallrideFrame() {
 // Address: 0x000A2700
 int CPlayer::UpdateWallride() {
 	if (this->ramTimer > 0) {
-		if (this->ramTimer > 0x12) {
+		if (this->ramTimer > 18) {
 			this->speedForwards += 1.0f / 90.72f * g_playerStep;
 		} else {
 			this->speedForwards -= 1.0f / 38.88f * g_playerStep;

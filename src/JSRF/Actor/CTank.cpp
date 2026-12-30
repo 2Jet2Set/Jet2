@@ -137,16 +137,16 @@ static TagData g_tankBodyTag = {
 
 // Address: 0x0021A728
 static PointWalkParams g_tankParams = {
-	0.055555556f, 2.3148148f, 0.027777778f, 100.0f, 300.0f, 700.0f, 10.0f, 0x88, 1.3333334f, 5, 300.0f
+	ACCEL(20), KMH(50), ACCEL(10), 100.0f, 300.0f, 700.0f, 10.0f, DEG(0.75), 1.3333334f, 5, 300.0f
 };
 
 // Address: 0x0021A754
 static TankRecord g_tankCannonRecord = {
-	0x6B, 1, 250.0f, 6, 0x6B, 1, 0x6B, 0x5A
+	107, 1, 250.0f, 6, 107, 1, 107, 90
 };
 // Address: 0x0021A774
 static TankRecord g_tankShootRecord = {
-	0x78, 1, 150.0f, 6, 6, 1, 0x1E, 0x5A
+	120, 1, 150.0f, 6, 6, 1, 30, 90
 };
 
 // Address: 0x0021A798
@@ -250,7 +250,7 @@ int __cdecl PlayTankSound(int event, D3DVECTOR * position) {
 		id = 2;
 		break;
 	case eENEMYSOUND_BEATEN:
-		id = 6 - (int)(g_missionPlayer->random->get() * -3.0f);
+		id = 6 + (int)(g_missionPlayer->random->get() * 3.0f);
 		break;
 	case eENEMYSOUND_BLOWUP:
 		group = 0x22;
@@ -346,7 +346,7 @@ void CTank::Draw(unsigned phase) {
 		this->owner->m_fZ = this->viewSphere.centre.z;
 		return;
 	case eDRAWPHASE_SORTED1: {
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		if (this->releasePoint != 0) {
@@ -386,7 +386,7 @@ void CTank::Draw(unsigned phase) {
 			PopMatrix();
 			PushMatrix();
 			TranslateCoord(&this->place);
-			RotateY(this->angles.y + 0x8000);
+			RotateY(this->angles.y + DEG(180));
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
 			if (!(this->owner->flags & FLAG_DRIVER_RISES)) {
@@ -404,7 +404,7 @@ void CTank::Draw(unsigned phase) {
 	case eDRAWPHASE_SHADOWINCR2:
 	case eDRAWPHASE_SHADOWDECR2:
 		if ((this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE) && (phase == eDRAWPHASE_SHADOWINCR2 || phase == eDRAWPHASE_SHADOWDECR2)) {
-			RotateY(this->owner->angles.y + 0x8000);
+			RotateY(this->owner->angles.y + DEG(180));
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
 			this->models[3]->Draw(0, 0);
@@ -422,7 +422,7 @@ void CTank::DrawFreezeCam(unsigned phase) {
 		this->owner->m_fZ = this->viewSphere.centre.z;
 		return;
 	case eDRAWPHASE_SORTED1: {
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		CPaintModel * model = (CPaintModel *)this->models[0];
@@ -456,7 +456,7 @@ void CTank::DrawFreezeCam(unsigned phase) {
 			PopMatrix();
 			PushMatrix();
 			TranslateCoord(&this->place);
-			RotateY(this->angles.y + 0x8000);
+			RotateY(this->angles.y + DEG(180));
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
 			if (!(this->owner->flags & FLAG_DRIVER_RISES)) {
@@ -474,7 +474,7 @@ void CTank::DrawFreezeCam(unsigned phase) {
 	case eDRAWPHASE_SHADOWINCR2:
 	case eDRAWPHASE_SHADOWDECR2:
 		if ((this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE) && (phase == eDRAWPHASE_SHADOWINCR2 || phase == eDRAWPHASE_SHADOWDECR2)) {
-			RotateY(this->owner->angles.y + 0x8000);
+			RotateY(this->owner->angles.y + DEG(180));
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
 			this->models[3]->Draw(0, 0);
@@ -547,7 +547,7 @@ void CTank::ShowDriver() {
 	direction.z = -1.0f;
 	PushMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->models[0]->Animate(this->pose, 0.0f);
@@ -555,7 +555,7 @@ void CTank::ShowDriver() {
 	TransformVertex(&this->place, &g_tankPlaceOffset[0]);
 	TransformNormal(&direction, &direction);
 	PopMatrix();
-	g_missionGeometry->TurnTowards(&this->angles.x, &direction, 0x8000);
+	g_missionGeometry->TurnTowards(&this->angles.x, &direction, DEG(180));
 	this->clip = this->animations[7];
 	this->frame = 0.0f;
 	this->frames[2] = 0.0f;
@@ -592,7 +592,7 @@ void CTank::TurnDriverToPlayer() {
 		TransformNormal(&direction, &direction);
 		PopMatrix();
 		int angle = ATan(direction.x, direction.z);
-		this->angles.y = g_missionGeometry->MoveAngleTowards(this->angles.y, angle, TickWhole(TickRest(this, 141), 0x222));
+		this->angles.y = g_missionGeometry->MoveAngleTowards(this->angles.y, angle, TickWhole(TickRest(this, 141), DEG(3)));
 	} else {
 		AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE);
 	}
@@ -655,7 +655,7 @@ void CTank::FireCannon() {
 					D3DVECTOR to;
 					PushMatrix();
 					TranslateCoord(&this->position);
-					RotateY(this->owner->angles.y + 0x8000);
+					RotateY(this->owner->angles.y + DEG(180));
 					RotateX(this->owner->angles.x);
 					RotateZ(this->owner->angles.z);
 					this->models[0]->Animate(this->pose, 0.0f);
@@ -721,7 +721,7 @@ void CTank::StartBarrelSwing() {
 	this->timer = 0;
 	this->stage = STAGE_SWING_BARREL;
 	this->swayAngle = 0;
-	this->swayStep = 0x111;
+	this->swayStep = DEG(1.5);
 }
 
 // Address: 0x000EED40
@@ -741,17 +741,17 @@ void CTank::SwingBarrel() {
 		vDiff(&direction, &g_missionPlayer->playerPosition, &this->owner->position);
 		float distance = vNormalizedEx(&direction, &direction);
 		if (distance < 60.0f) {
-			if (this->timer > 0x78) {
+			if (this->timer > 120) {
 				int sway = TickWhole(TickRest(this, 142), 0x111);
 				if (this->swayStep < 0) {
 					sway = -sway;
 				}
 				this->swayAngle += sway;
 				this->turretYaw += sway;
-				if (this->swayAngle > 0x2AAA) {
-					this->swayStep = -0x111;
-				} else if (this->swayAngle < -0x2AAA) {
-					this->swayStep = 0x111;
+				if (this->swayAngle > DEG(60)) {
+					this->swayStep = -DEG(1.5);
+				} else if (this->swayAngle < -DEG(60)) {
+					this->swayStep = DEG(1.5);
 				}
 			} else if (g_frame) {
 				this->timer++;
@@ -878,8 +878,8 @@ void CTank::FollowFloor() {
 			feet[i] = this->corners[i + 4];
 			feet[i].y += this->footFall[i] * g_step;
 			this->footFall[i] = this->footFall[i] - this->params->fallStep * g_step;
-			if (this->footFall[i] < -2.3148148f) {
-				this->footFall[i] = -2.3148148f;
+			if (this->footFall[i] < -KMH(50)) {
+				this->footFall[i] = -KMH(50);
 			}
 		}
 	}
@@ -945,8 +945,8 @@ void CTank::FollowFloor() {
 	if (count > 0) {
 		vProd(&sum, &sum, 1.0f / (float)count);
 		// the per-frame push limit, scaled per tick
-		if (vNorm(&sum) > 2.7777777f * g_step) {
-			vMultNorm(&sum, &sum, 2.7777777f * g_step);
+		if (vNorm(&sum) > KMH(60) * g_step) {
+			vMultNorm(&sum, &sum, KMH(60) * g_step);
 		}
 		vAdd(&this->position, &sum);
 	}
@@ -956,8 +956,8 @@ void CTank::FollowFloor() {
 	if (this->owner->verticalSpeed > 0.0f) {
 		this->owner->verticalSpeed = 0.0f;
 	}
-	if (this->owner->verticalSpeed < -2.3148148f) {
-		this->owner->verticalSpeed = -2.3148148f;
+	if (this->owner->verticalSpeed < -KMH(50)) {
+		this->owner->verticalSpeed = -KMH(50);
 	}
 	this->owner->position = this->position;
 	g_missionGeometry->TurnTowards(&this->owner->angles.x, &front, TickWhole(TickRest(this, 143), (float)this->params->maxTurn));
@@ -979,7 +979,7 @@ void CTank::TurnTurretToPlayer() {
 	place.z = 0.0f;
 	PushIdentityMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	TransformVertex(&place, &place);
@@ -987,7 +987,7 @@ void CTank::TurnTurretToPlayer() {
 	TransposeMatrix();
 	TransformNormal(&direction, &direction);
 	PopMatrix();
-	int turn = (short)(ATan(direction.x, direction.z) - 0x8000);
+	int turn = (short)(ATan(direction.x, direction.z) - DEG(180));
 	int headStep = TickWhole(TickRest(this, 144), 0x3C);
 	if (turn != this->turretYaw) {
 		this->turretYaw = (short)g_missionGeometry->MoveAngleTowards(this->turretYaw, turn, headStep);
@@ -1004,13 +1004,13 @@ void CTank::TurnTurretToPlayer() {
 	int tilt;
 	if (direction.y > 0.0f) {
 		tilt = ATan(direction.y, FSqrt(direction.x * direction.x + direction.z * direction.z));
-		if (tilt > 0xAAA) {
-			tilt = 0xAAA;
+		if (tilt > DEG(15)) {
+			tilt = DEG(15);
 		}
 	} else if (direction.y < 0.0f) {
 		tilt = ATan(direction.y, FSqrt(direction.x * direction.x + direction.z * direction.z));
-		if (tilt < -0x2B3) {
-			tilt = -0x2B3;
+		if (tilt < -DEG(3.8)) {
+			tilt = -DEG(3.8);
 		}
 	} else {
 		tilt = 0;
@@ -1143,7 +1143,7 @@ void CTank::UpdatePose() {
 	this->PoseTank();
 	PushIdentityMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->models[0]->Animate(this->pose, 0.0f);
@@ -1170,7 +1170,7 @@ void CTank::UpdatePose() {
 		if ((flags & FLAG_DRIVER_FIGHTS) && !(flags & FLAG_DRIVER_RISES) && this->tags[2] != -1) {
 			PushIdentityMatrix();
 			TranslateCoord(&this->place);
-			RotateY(this->angles.y + 0x8000);
+			RotateY(this->angles.y + DEG(180));
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
 			if (this->owner->playerDistance < 200.0f) {
@@ -1261,7 +1261,7 @@ void CTank::UpdateContacts() {
 						D3DVECTOR4 vertex;
 						PushMatrix();
 						TranslateCoord(&this->owner->position);
-						RotateY(this->owner->angles.y + 0x8000);
+						RotateY(this->owner->angles.y + DEG(180));
 						RotateX(this->owner->angles.x);
 						RotateZ(this->owner->angles.z);
 						D3DVECTOR * corner = g_tankEffectPoints;
@@ -1368,7 +1368,7 @@ void CTank::ShootAtPlayer() {
 					D3DVECTOR muzzle;
 					PushMatrix();
 					TranslateCoord(&this->place);
-					RotateY(this->angles.y + 0x8000);
+					RotateY(this->angles.y + DEG(180));
 					RotateX(this->angles.x);
 					RotateZ(this->angles.z);
 					this->models[1]->Animate(this->clip, this->frame);

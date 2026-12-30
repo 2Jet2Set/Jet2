@@ -141,7 +141,7 @@ CSearchLight::CSearchLight(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Pa
 	this->probeTo = this->position;
 	this->index = 0;
 	this->probeFrom = this->position;
-	this->turnSpeed = 0xF;
+	this->turnSpeed = 15;
 	this->cooldown = 0;
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_SEARCHLIGHT, 0, 0);
 	this->models = file->models;
@@ -165,7 +165,7 @@ CSearchLight::CSearchLight(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Pa
 	if (((CMissionObject *)this->m_lpParent)->flags & eOBJECTFLAG_TAGGABLE) {
 		PushMatrix();
 		TranslateCoord(&this->position);
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		this->tag = g_lpTagManager.AddTag(&g_searchLightTag, -1, -1, TRUE, 0.1f, eTAGTARGET_ENEMY, this->m_ActID, -1);
@@ -221,7 +221,7 @@ void CSearchLight::DrawListDefault(unsigned phase) {
 			this->releasePoint = 0;
 		}
 		g_missionGeometry->UpdatePointSprite(this->point);
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		CLayeredModel * model;
@@ -265,7 +265,7 @@ void CSearchLight::DrawListDefault(unsigned phase) {
 		if (this->flags & eMEMBERFLAG_BEATEN) {
 			return;
 		}
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		this->models[4]->Draw(this->animations[2], this->glowFrame);
@@ -286,7 +286,7 @@ void CSearchLight::DrawListFreezeCam(unsigned phase) {
 		this->m_fZ = this->sphere.centre.z;
 		break;
 	case eDRAWPHASE_SORTED2: {
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		CLayeredModel * model;
@@ -345,7 +345,7 @@ void CSearchLight::EnterAimAtPlayer() {
 	this->target.y += 10.0f;
 	this->cylinderQuery.collider->parts->radius = 15.0f;
 	this->cylinderQuery.collider->parts->radius = 15.0f;
-	this->counter = 0xC;
+	this->counter = 12;
 	this->state = STATE_SHOOT_AT_PLAYER;
 	this->owner->PlayEventSound(eENEMYSOUND_ATTACK, &this->position);
 }
@@ -355,8 +355,8 @@ void CSearchLight::EnterSweep() {
 	this->target = this->points[this->index];
 	this->cylinderQuery.collider->parts->radius = 10.0f;
 	this->cylinderQuery.collider->parts->radius = 10.0f;
-	this->turnSpeed = 0xF;
-	this->cooldown = 0x3C;
+	this->turnSpeed = 15;
+	this->cooldown = 60;
 	this->state = STATE_SWEEP;
 	this->owner->StopSoundHandle(&this->gunSound);
 }
@@ -442,7 +442,7 @@ void CSearchLight::Exec0Default() {
 	this->distance = vDist(&this->position, &g_missionPlayer->playerPosition);
 	PushIdentityMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->angles.y + 0x8000);
+	RotateY(this->angles.y + DEG(180));
 	RotateX(this->angles.x);
 	RotateZ(this->angles.z);
 	this->models[0]->Animate(this->pose, 0.0f);
@@ -462,8 +462,8 @@ void CSearchLight::Exec0Default() {
 // Address: 0x000E4250
 void CSearchLight::UpdatePose() {
 	if (!(this->flags & eMEMBERFLAG_BEATEN)) {
-		float turnFrame = (float)this->turn * 3.0517578e-05f + 1.0f;
-		float tiltFrame = 1.0f - (float)this->tilt * 0.00012207031f;
+		float turnFrame = (float)this->turn / DEG(180) + 1.0f;
+		float tiltFrame = 1.0f - (float)this->tilt / DEG(45);
 		tiltFrame = fmax(tiltFrame, 0.0f);
 		tiltFrame = fmin(tiltFrame, 2.0f);
 		PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->animations[0], turnFrame, this->animations[1], tiltFrame);
@@ -484,12 +484,12 @@ void CSearchLight::Sweep() {
 		}
 		this->target = this->points[this->index];
 	} else if (g_frame) {
-		if (max(turn, -turn) < 0x888) {
+		if (max(turn, -turn) < DEG(12)) {
 			this->turnSpeed--;
-			if (this->turnSpeed < 0xF) {
-				this->turnSpeed = 0xF;
+			if (this->turnSpeed < 15) {
+				this->turnSpeed = 15;
 			}
-		} else if (this->turnSpeed < 0x3C) {
+		} else if (this->turnSpeed < 60) {
 			this->turnSpeed++;
 		}
 	}
@@ -500,7 +500,7 @@ void CSearchLight::Sweep() {
 
 // Address: 0x000E4AB0
 void CSearchLight::ShootAtPlayer() {
-	this->turnSpeed = (int)((2.0f - this->distance * 0.0033333334f) * 91.0f);
+	this->turnSpeed = (int)((2.0f - this->distance / 300.0f) * DEG(0.5));
 	this->target = g_missionPlayer->playerPosition;
 	this->target.y += 10.0f;
 	this->TurnToTarget();
@@ -508,11 +508,11 @@ void CSearchLight::ShootAtPlayer() {
 		this->counter--;
 	}
 	if (g_frame && this->counter <= 0) {
-		this->counter = 0xC;
+		this->counter = 12;
 		D3DVECTOR direction = g_missionPlayer->olderPositionCopy;
 		PushMatrix();
 		TranslateCoord(&this->position);
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		this->models[0]->Animate(this->pose, 0.0f);
@@ -535,7 +535,7 @@ void CSearchLight::ShootAtPlayer() {
 int CSearchLight::TurnToTarget() {
 	PushMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->angles.y + 0x8000);
+	RotateY(this->angles.y + DEG(180));
 	RotateX(this->angles.x);
 	RotateZ(this->angles.z);
 	this->models[0]->Animate(0, 0);
@@ -555,19 +555,19 @@ int CSearchLight::TurnToTarget() {
 	int tilt;
 	if (direction.y > 0.0f) {
 		tilt = ATan(direction.y, FSqrt(direction.x * direction.x + direction.z * direction.z));
-		if (tilt > 0x2000) {
-			tilt = 0x2000;
+		if (tilt > DEG(45)) {
+			tilt = DEG(45);
 		}
 	} else if (direction.y < 0.0f) {
 		tilt = ATan(direction.y, FSqrt(direction.x * direction.x + direction.z * direction.z));
-		if (tilt < -0x2000) {
-			tilt = -0x2000;
+		if (tilt < -DEG(45)) {
+			tilt = -DEG(45);
 		}
 	} else {
 		tilt = 0;
 	}
 	this->tilt = g_missionGeometry->MoveAngleTowards(this->tilt, tilt, TickWhole(TickRest(this, 0), (float)this->turnSpeed));
-	int turn = (short)(ATan(direction.x, direction.z) - 0x8000);
+	int turn = (short)(ATan(direction.x, direction.z) - DEG(180));
 	this->turn = (short)g_missionGeometry->MoveAngleTowards(this->turn, turn, TickWhole(TickRest(this, 1), (float)this->turnSpeed));
 	return turn - this->turn;
 }

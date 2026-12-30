@@ -9,7 +9,7 @@
 
 // Address: 0x0021916C
 // The four bodies' collider sphere
-static ColliderSpherePart g_roboFootPart = { { { 0.0f, 0.0f, 0.0f }, 1.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, 0x13 };
+static ColliderSpherePart g_roboFootPart = { { { 0.0f, 0.0f, 0.0f }, 1.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, 19 };
 // Address: 0x00219190
 static ColliderSphere g_roboFootSphere = { &g_roboFootPart, 1, { { 0.0f, 0.0f, 0.0f }, 1.5f } };
 
@@ -22,7 +22,7 @@ static D3DVECTOR g_roboFootOffsets[4] = {
 	{ 0.846f, -12.0f, 0.4178f }
 };
 // Address: 0x002191D8
-static UINT g_roboFootNodes[4] = { 5, 9, 0xD, 0x11 };
+static UINT g_roboFootNodes[4] = { 5, 9, 13, 17 };
 
 // Address: 0x002191E8
 // Where the owner goes after state 8, and the model-space positions of state 9's three effects
@@ -86,7 +86,7 @@ void CRobo::LateUpdate() {
 // models
 void CRobo::Draw(unsigned phase) {
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	switch (phase) {
@@ -123,7 +123,7 @@ void CRobo::Draw(unsigned phase) {
 			this->models[2]->DrawAt(this->model);
 			g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 			LoadMatrix(this->model->matrices);
-			this->models[4]->Draw(this->animations[0x13], this->glowFrame);
+			this->models[4]->Draw(this->animations[19], this->glowFrame);
 			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		}
@@ -142,7 +142,7 @@ void CRobo::Draw(unsigned phase) {
 // Same as Draw without the helper, the mark and the spray effects
 void CRobo::DrawFreezeCam(unsigned phase) {
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	switch (phase) {
@@ -171,7 +171,7 @@ void CRobo::DrawFreezeCam(unsigned phase) {
 			this->models[2]->DrawAt(this->model);
 			g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 			LoadMatrix(this->model->matrices);
-			this->models[4]->Draw(this->animations[0x13], this->glowFrame);
+			this->models[4]->Draw(this->animations[19], this->glowFrame);
 			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		}
@@ -192,7 +192,7 @@ void CRobo::PlaceAtStart() {
 	this->phase = PHASE_WALK;
 	this->counter = 0;
 	this->state = STATE_WALK;
-	this->motion = this->animations[0x12];
+	this->motion = this->animations[18];
 	this->blendMotion = NULL;
 	this->overlayMotion = NULL;
 	this->glowFrame = 0.0f;
@@ -242,7 +242,7 @@ void CRobo::DropRings() {
 // Address: 0x000E9E20
 // After a second hides the mission object and takes the model for the next states
 void CRobo::BecomeWreck() {
-	if (g_frame && ++this->counter > 0x3C) {
+	if (g_frame && ++this->counter > 60) {
 		this->owner->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 		this->owner->position = g_roboWreckPlace;
 		this->model = this->models[6];
@@ -260,7 +260,7 @@ void CRobo::StartWreckEffects() {
 		if (effects != NULL) {
 			PushMatrix();
 			TranslateCoord(&this->owner->position);
-			RotateY(this->owner->angles.y + 0x8000);
+			RotateY(this->owner->angles.y + DEG(180));
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
 			this->model->Animate(this->pose, 0.0f);
@@ -284,7 +284,7 @@ BOOL CRobo::TurnToNextPoint() {
 	D3DVECTOR direction;
 	vDiff(&direction, this->owner->target, &this->owner->position);
 	Angles angles = this->owner->angles;
-	g_missionGeometry->TurnTowards(&angles.x, &direction, TickWhole(TickRest(this, 0), 0x111));
+	g_missionGeometry->TurnTowards(&angles.x, &direction, TickWhole(TickRest(this, 0), DEG(1.5)));
 	if (angles.y != this->owner->angles.y) {
 		this->owner->angles.y = angles.y;
 		return FALSE;
@@ -310,7 +310,7 @@ void CRobo::QueueFootColliders() {
 void CRobo::GetChargeCentre(D3DVECTOR * out) {
 	PushIdentityMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
@@ -323,7 +323,7 @@ void CRobo::GetChargeCentre(D3DVECTOR * out) {
 void CRobo::GetChargePlaces(D3DVECTOR out[5]) {
 	PushIdentityMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
@@ -428,7 +428,7 @@ CRobo::CRobo(CMissionObject * owner) : CRoboBase(0) {
 	this->phase = PHASE_WALK;
 	this->counter = 0;
 	this->viewSphere = this->model->wholeMesh->sphere;
-	this->motion = this->animations[0x12];
+	this->motion = this->animations[18];
 	this->overlayMotion = NULL;
 	this->blendMotion = NULL;
 	this->glowFrame = 0.0f;
@@ -524,7 +524,7 @@ void CRobo::Update() {
 	(this->*g_roboStates[this->state])();
 	this->RunPhase();
 	TranslateCoord(&this->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
@@ -612,7 +612,7 @@ void CRobo::Charge() {
 	if (effects != NULL) {
 		effects->SetPosition(this->chargeEffects[4], &marks[4]);
 	}
-	if (g_frame && ++this->counter > 0xF0) {
+	if (g_frame && ++this->counter > 240) {
 		if (this->round < 5) {
 			this->state = STATE_DROP_FIRST_RING;
 			this->counter = 0;
@@ -634,7 +634,7 @@ void CRobo::Charge() {
 // Address: 0x000EAA30
 // Waits briefly, then starts another round of the walk
 void CRobo::DropFirstRing() {
-	if (g_frame && ++this->counter >= 0xD) {
+	if (g_frame && ++this->counter >= 13) {
 		D3DVECTOR place = this->owner->position;
 		place.y += 5.0f;
 		MakeShockRing(this->owner, &place);
@@ -663,10 +663,10 @@ void CRobo::DropFirstRing() {
 // Accelerates the mission object toward the next point. Within twenty units it advances to the next one and returns
 // TRUE.
 BOOL CRobo::WalkToNextPoint() {
-	if (this->owner->speed < 0.9259259f) {
-		this->owner->speed += 0.013888889f * g_step;
-		if (this->owner->speed > 0.9259259f) {
-			this->owner->speed = 0.9259259f;
+	if (this->owner->speed < KMH(20)) {
+		this->owner->speed += ACCEL(5) * g_step;
+		if (this->owner->speed > KMH(20)) {
+			this->owner->speed = KMH(20);
 		}
 	}
 	this->TurnToNextPoint();

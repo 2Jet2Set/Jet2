@@ -8,11 +8,11 @@
 // Address: 0x00120420
 // Makes the menu's two textures (key 0x400 each) and two quad buffers
 void CGraffitiMenu::CreateTextures() {
-	this->tagKey = g_textureSlots.CreateBlankTextureKey(0x400);
+	this->tagKey = g_textureSlots.CreateBlankTextureKey(1024);
 	g_pMGameGLInterface->CreateSurface(0, 0, g_textureSlots.getTexIndex(this->tagKey), eSURFACETYPE_TEXTURE,
 			(CSurface **)&this->tagSurface);
 	this->tagSurface->Fill(0);
-	this->pictureKey = g_textureSlots.CreateRenderTargetKey(0x400);
+	this->pictureKey = g_textureSlots.CreateRenderTargetKey(1024);
 	g_pMGameGLInterface->CreateSurface(0, 0, g_textureSlots.getTexIndex(this->pictureKey), eSURFACETYPE_TEXTURE,
 			(CSurface **)&this->pictureSurface);
 	this->pictureSurface->Fill(0xFF000000);
@@ -150,13 +150,13 @@ void CGraffitiMenu::RestoreCanvas(int index) {
 // Draws this size's list entries, rotated by its record
 void CGraffitiMenu::DrawSavedLayer(int index) {
 	PushIdentityMatrix();
-	RotateZ((int)((float)this->layerViews[index].angleZ * 182.04444885253906f));
+	RotateZ(DEG((float)this->layerViews[index].angleZ));
 	GraffitiPart * entry = this->layers[index];
 	for (int i = 15; i != 0; i--) {
 		if (entry->id >= 0) {
 			PushMatrix();
 			this->DrawPart(entry, &this->layerViews[index]);
-			g_pMGameGLInterface->SetProjection(0x18E3, 1.0f, 20000.0f);
+			g_pMGameGLInterface->SetProjection(DEG(35), 1.0f, 20000.0f);
 			PopMatrix();
 		}
 		entry++;
@@ -502,22 +502,22 @@ void CGraffitiTagBoard::DrawStateHint() {
 // CGraffitiTagBoard::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00225B18
-D3DRECT g_graffitiViewport = { 0, 0, 0x280, 0x1e0 };
+D3DRECT g_graffitiViewport = { 0, 0, 640, 480 };
 
 // Address: 0x00225B28
-D3DRECT g_graffitiViewport2 = { 0, 0, 0x280, 0x1e0 };
+D3DRECT g_graffitiViewport2 = { 0, 0, 640, 480 };
 
 // Address: 0x00225B38
 // Texture widths of the five sizes. Unused, like the three other copies below.
-UINT g_textureWidths1[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
+UINT g_textureWidths1[5] = { 128, 128, 512, 512, 1024 };
 
 // Address: 0x00225B4C
 GraffitiSize g_tagPictureSizes[5] = {
-	{ 0x80, 0x80 },
-	{ 0x80, 0x80 },
-	{ 0x180, 0x100 },
-	{ 0x200, 0x100 },
-	{ 0x400, 0x100 }
+	{ 128, 128 },
+	{ 128, 128 },
+	{ 384, 256 },
+	{ 512, 256 },
+	{ 1024, 256 }
 };
 
 // Address: 0x00225B74
@@ -530,10 +530,10 @@ GraffitiPos g_picturePositions[5] = {
 };
 
 // Address: 0x00225B9C
-UINT g_textureWidths2[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
+UINT g_textureWidths2[5] = { 128, 128, 512, 512, 1024 };
 
 // Address: 0x00225BB0
-UINT g_textureWidths3[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
+UINT g_textureWidths3[5] = { 128, 128, 512, 512, 1024 };
 
 // Address: 0x00225BC4
 UINT g_picturePixelCounts[5] = {
@@ -542,25 +542,25 @@ UINT g_picturePixelCounts[5] = {
 
 // Address: 0x00225BD8
 GraffitiPixels g_pictureSampling[5] = {
-	{ 0x80, 0x80, 0x80, 4 },
-	{ 0x80, 0x80, 0x80, 4 },
-	{ 0x200, 0x180, 0x100, 8 },
-	{ 0x200, 0x200, 0x100, 8 },
-	{ 0x400, 0x400, 0x100, 8 }
+	{ 128, 128, 128, 4 },
+	{ 128, 128, 128, 4 },
+	{ 512, 384, 256, 8 },
+	{ 512, 512, 256, 8 },
+	{ 1024, 1024, 256, 8 }
 };
 
 // Address: 0x00225C28
 GraffitiSize g_renderSizes[10] = {
-	{ 0x80, 0x80 },
-	{ 0x80, 0x80 },
-	{ 0x180, 0x100 },
-	{ 0x200, 0x100 },
-	{ 0x400, 0x100 },
-	{ 0x20, 0x20 },
-	{ 0x20, 0x20 },
-	{ 0x30, 0x20 },
-	{ 0x40, 0x20 },
-	{ 0x80, 0x20 }
+	{ 128, 128 },
+	{ 128, 128 },
+	{ 384, 256 },
+	{ 512, 256 },
+	{ 1024, 256 },
+	{ 32, 32 },
+	{ 32, 32 },
+	{ 48, 32 },
+	{ 64, 32 },
+	{ 128, 32 }
 };
 
 // Address: 0x00225C78
@@ -612,15 +612,15 @@ float g_pictureRects[5][4] = {
 
 // Address: 0x00225DA8
 GraffitiSize g_filePictureSizes[5] = {
-	{ 0x80, 0x80 },
-	{ 0x80, 0x80 },
-	{ 0x180, 0x100 },
-	{ 0x200, 0x100 },
-	{ 0x400, 0x100 }
+	{ 128, 128 },
+	{ 128, 128 },
+	{ 384, 256 },
+	{ 512, 256 },
+	{ 1024, 256 }
 };
 
 // Address: 0x00225DD0
-UINT g_textureWidths4[5] = { 0x80, 0x80, 0x200, 0x200, 0x400 };
+UINT g_textureWidths4[5] = { 128, 128, 512, 512, 1024 };
 
 // Address: 0x00225DE4
 int g_unusedIndex2 = -1;

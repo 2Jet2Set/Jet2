@@ -94,9 +94,9 @@ CMotionStageObjects::CMotionStageObjects(CActBase * lpParent, eACTID ActID, eACT
 					TranslateCoord(&this->objects[i].placement.position);
 					RotateCoord(this->objects[i].placement.angles, 0);
 					TranslateCoord(&this->objects[i].data.offset);
-					RotateX((int)(this->objects[i].data.angles[0] * 182.04445f));
-					RotateY((int)(this->objects[i].data.angles[1] * 182.04445f));
-					RotateZ((int)(this->objects[i].data.angles[2] * 182.04445f));
+					RotateX(DEG(this->objects[i].data.angles[0]));
+					RotateY(DEG(this->objects[i].data.angles[1]));
+					RotateZ(DEG(this->objects[i].data.angles[2]));
 					D3DVECTOR4 position;
 					GetTranslate((D3DVECTOR *)&position);
 					GetRotationCoord(this->objects[i].angles, 0);
@@ -706,7 +706,7 @@ void CMotionStageObjects::StartOnTouch(UINT index) {
 						this->objects[index].soundHandle = PlayObjectSound(this->objects[index].fileIndex, 0, this->objects[index].data.soundCue, &this->objects[index].position, this->objects[index].soundHandle);
 					}
 					if (this->objects[index].data.flags & RECORD_STAYS_TURNED) {
-						this->objects[index].turnAngle = ATan(normal->x, hit->otherVelocity.z) + 0x4000;
+						this->objects[index].turnAngle = ATan(normal->x, hit->otherVelocity.z) + DEG(90);
 					}
 				}
 				break;

@@ -24,10 +24,10 @@ CHomingTrail::CHomingTrail(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 	this->flags = 0;
 	UINT angle = 0;
 	CHomingTrailStrip * * slot = this->strips;
-	for (; angle < 0x10000; angle += 0x2000) {
+	for (; angle < DEG(360); angle += DEG(45)) {
 		D3DVECTOR direction = { 0.0f, 0.707f, -0.707f };
 		PushMatrix();
-		RotateZ(angle + 0x1000);
+		RotateZ(angle + DEG(22.5));
 		TransformNormal(&direction, &direction);
 		PopMatrix();
 		*slot = new CHomingTrailStrip(this, &direction, angle);
@@ -94,7 +94,7 @@ CHomingTrailStrip::CHomingTrailStrip(CHomingTrail * owner, D3DVECTOR * direction
 		this->queries[i].mask2 = 1 << eCOLLIDERTYPE_MANIKIN;
 		this->queries[i].results = NULL;
 	}
-	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0x4B0, 0, 0, &this->buffer);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 1200, 0, 0, &this->buffer);
 	float inverse[4];
 	vNegate((D3DVECTOR *)inverse, direction);
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -297,7 +297,7 @@ void CHomingTrailStrip::ExtendTrail() {
 	this->points[frames] = this->points[frames - 1];
 	D3DVECTOR * next = &this->points[frames];
 	// Only this tick's part of the way, UpdateStrip moves it the rest. The last point gets the full length at once.
-	vAddProd(next, &this->direction, frames + 1 >= 600 ? 1.6203704f : 1.6203704f * g_step);
+	vAddProd(next, &this->direction, frames + 1 >= 600 ? KMH(35) : 1.6203704f * g_step);
 	vNegate(&toEnd, &this->direction);
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
@@ -312,7 +312,7 @@ void CHomingTrailStrip::ExtendTrail() {
 // Sways the direction once the strip is longer than 30 points
 void CHomingTrailStrip::SwayTurnRate() {
 	if ((double)this->owner->frames > 30.0) {
-		this->turnRate = 0x16C - (int)(Cos(this->phase) * -182.0f);
-		this->phase += 0x111;
+		this->turnRate = DEG(2) + (int)(Cos(this->phase) * DEG(1));
+		this->phase += DEG(1.5);
 	}
 }

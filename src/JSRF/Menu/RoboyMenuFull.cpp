@@ -132,7 +132,7 @@ inline void CRoboyMenuFull::DrawListCoveredPause(unsigned) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->SetDepthBias(0);
 	g_pMGameGLInterface->setViewport(&viewport);
-	g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
+	g_pMGameGLInterface->SetProjection(DEG(3), 1.0f, 4000.0f);
 	g_lpActMan->DrawChildren();
 	// the settings, opened from Save, Settings in the garage, hide the menu's page
 	if (PauseSettingsOpen()) {
@@ -296,10 +296,10 @@ void CRoboyMenuFull::FillTutorialItems() {
 			this->items[eROBOYPAGE_TUTORIAL][i].value = -1;
 		}
 		for (i = 0; i < 13; i++) {
-			if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, 0x1A0 + i - 0x20)) {
+			if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, 416 + i - 32)) {
 				this->items[eROBOYPAGE_MAIN][eROBOYITEM_TUTORIAL].enabled = TRUE;
 				this->items[eROBOYPAGE_TUTORIAL][i].enabled = TRUE;
-				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, 0x1A0 + i)) {
+				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, 416 + i)) {
 					this->items[eROBOYPAGE_TUTORIAL][i].value = 1;
 				} else {
 					this->items[eROBOYPAGE_TUTORIAL][i].value = 0;

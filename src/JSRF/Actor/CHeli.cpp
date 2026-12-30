@@ -50,12 +50,12 @@ static TagData g_heliTag = {
 
 // Address: 0x00217D10
 static PointWalkParams g_heliParams = {
-	0.027777778f, 0.027777778f, 0.027777778f, 300.0f, 700.0f, 1000.0f, 30.0f, 0x16C, 1.3333334f, 5, 250.0f
+	ACCEL(10), ACCEL(10), ACCEL(10), 300.0f, 700.0f, 1000.0f, 30.0f, DEG(2), 1.3333334f, 5, 250.0f
 };
 
 // Address: 0x00217D3C
 static HeliRecord g_heliRecord = {
-	0x6B, 1, 250.0f, 10, 6, 1, 30, 0x5A, 0
+	107, 1, 250.0f, 10, 6, 1, 30, 90, 0
 };
 
 // Address: 0x00217D60
@@ -343,7 +343,7 @@ void CHeli::BlowUp() {
 void CHeli::HideAfterBlast() {
 	if (!g_frame) return;
 	this->counter++;
-	if (this->counter > 0x78) {
+	if (this->counter > 120) {
 		this->state = STATE_REMOVE;
 		return;
 	}
@@ -465,7 +465,7 @@ BOOL CHeli::TurnTowardPoint(int * angles, float distance, D3DVECTOR * direction)
 		return TRUE;
 	}
 	int target[3];
-	g_missionGeometry->TurnTowards(target, direction, 0x8000);
+	g_missionGeometry->TurnTowards(target, direction, DEG(180));
 	int turnA = g_missionGeometry->AngleDifference(angles[0], target[0]);
 	int turnB = g_missionGeometry->AngleDifference(angles[1], target[1]);
 	turnA = max(turnA, -turnA);

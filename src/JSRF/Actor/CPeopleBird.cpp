@@ -38,7 +38,7 @@ void CPeopleBird::StartFleeing() {
 	this->frame = 0.0f;
 	this->state = STATE_FLEE;
 	this->animation = g_peopleShared->sharedAnimations[3];
-	this->speed = 0.6944444f;
+	this->speed = KMH(15);
 	g_missionGeometry->DirectionFromAngles(&this->angles.x, &this->direction);
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
@@ -68,9 +68,9 @@ void CPeopleBird::Flee() {
 		}
 		return;
 	}
-	this->vy += 0.1388889f * g_step;
-	if (this->vy >= 0.9259259f) {
-		this->vy = 0.9259259f;
+	this->vy += KMH(3) * g_step;
+	if (this->vy >= KMH(20)) {
+		this->vy = KMH(20);
 	}
 	this->position.x = this->speed * this->direction.x * g_step + this->position.x;
 	this->position.y = this->vy * g_step + this->position.y;

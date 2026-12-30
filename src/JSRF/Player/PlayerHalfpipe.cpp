@@ -13,9 +13,9 @@ void CPlayer::SteerDownhill(int turnRate) {
 void CPlayer::ApproachSlopeRatio() {
 	float ratio = (float)this->slopeAngle;
 	if (this->slopeAngle < 0) {
-		ratio = ratio * -6.1035156e-05f;
+		ratio = ratio / -DEG(90);
 	} else {
-		ratio = ratio * 6.1035156e-05f;
+		ratio = ratio / DEG(90);
 	}
 	ratio = fmin(ratio, 1.0f);
 	this->slopeRatio = Approach(this->slopeRatio, ratio, (1.0f / 60.0f) * g_playerStep);
@@ -67,22 +67,22 @@ void CPlayer::SaveHandplantAngles() {
 	this->handplantAngleX = this->angles[0];
 	this->handplantAngleZ = this->angles[2];
 	this->handplantDownHeading = this->downHeading;
-	this->handplantFacing = this->downHeading + 0x8000;
+	this->handplantFacing = this->downHeading + DEG(180);
 	this->handplantAngleY = this->downHeading - AngleDiff(this->downHeading, this->angles[1]);
 }
 
 // Address: 0x00098970
 void CPlayer::SetPipeTurnLimit() {
 	this->pipeTurnSide = 0;
-	if (this->angleFromUp > 0x1555) {
-		int back = this->downHeading + 0x8000;
+	if (this->angleFromUp > DEG(30)) {
+		int back = this->downHeading + DEG(180);
 		this->pipeBackHeading = back;
 		int diff = AngleDiff(this->angles[1], back);
-		if (diff < -0x222) {
+		if (diff < -DEG(3)) {
 			this->pipeTurnSide = 1;
 			return;
 		}
-		if (diff > 0x222) {
+		if (diff > DEG(3)) {
 			this->pipeTurnSide = 2;
 		}
 	}
@@ -116,7 +116,7 @@ void CPlayer::SteerHalfpipe() {
 		PopMatrix();
 		if (vNorm(&heading) > 0.1f) {
 			int target = ATan(heading.x, heading.z);
-			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, turn * 1820.0f));
+			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, turn * DEG(10)));
 		}
 		int diff = AngleDiff(this->angles[1], this->downHeading);
 		if (diff < 0) {
@@ -128,19 +128,19 @@ void CPlayer::SteerHalfpipe() {
 			switch (this->pipeTurnSide) {
 			case 1:
 				if (AngleDiff(this->angles[1], this->pipeBackHeading) > 0) {
-					this->angles[1] = this->pipeBackHeading + 0x222;
+					this->angles[1] = this->pipeBackHeading + DEG(3);
 				}
 				break;
 			case 2:
 				if (AngleDiff(this->angles[1], this->pipeBackHeading) < 0) {
-					this->angles[1] = this->pipeBackHeading - 0x222;
+					this->angles[1] = this->pipeBackHeading - DEG(3);
 				}
 				break;
 			}
 		}
 	}
 	if (g_playerFrame) {
-		this->halfpipePushFrame = (UINT)(this->halfpipePushFrame + 1) % 0x78;
+		this->halfpipePushFrame = (UINT)(this->halfpipePushFrame + 1) % 120;
 	}
 }
 
@@ -256,8 +256,8 @@ void CPlayer::UpdateHalfpipeAir() {
 			new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_AIRTRICK, ePLAYERPOINT_BODY);
 			playLongVoice();
 			this->airComboTimer = 0;
-			this->minAirComboTime = 0x2D;
-			this->maxAirComboTime = 0x44;
+			this->minAirComboTime = 45;
+			this->maxAirComboTime = 68;
 			this->airAnim = ePLAYERANIMATION_JUMPFAST;
 			this->airXTricks++;
 			this->airTricks++;
@@ -276,8 +276,8 @@ void CPlayer::UpdateHalfpipeAir() {
 			airScore(eTRICK_Y);
 			playLongVoice();
 			this->airComboTimer = 0;
-			this->minAirComboTime = 0x3E;
-			this->maxAirComboTime = 0x57;
+			this->minAirComboTime = 62;
+			this->maxAirComboTime = 87;
 			new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_AIRTRICK, ePLAYERPOINT_BODY);
 			this->airAnim = ePLAYERANIMATION_JUMPFAST;
 			this->airYTricks++;

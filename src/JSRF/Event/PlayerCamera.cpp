@@ -78,22 +78,22 @@ void PlayerCamera::LockOnCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	CPlayer * lockon = (CPlayer *)this->getParentAction();
 	int yaw = ATan(lockon->lockonCamPos.x - lockon->position.x, lockon->lockonCamPos.z - lockon->position.z);
 	int diff = AngleDiff(this->lockOnYaw, yaw);
-	if (diff < -0x71C) {
-		int step = this->lockOnYaw - TickWhole(&g_cameraRest[this->viewportIndex & 3][0], 0x222);
+	if (diff < -DEG(10)) {
+		int step = this->lockOnYaw - TickWhole(&g_cameraRest[this->viewportIndex & 3][0], DEG(3));
 		int left = AngleDiff(step, yaw);
-		if (left < -0x71C) {
+		if (left < -DEG(10)) {
 			this->lockOnYaw = step;
 		} else {
-			this->lockOnYaw = left + step + 0x71C;
+			this->lockOnYaw = left + step + DEG(10);
 		}
 	}
-	if (diff > 0x71C) {
-		int step = this->lockOnYaw + TickWhole(&g_cameraRest[this->viewportIndex & 3][0], 0x222);
+	if (diff > DEG(10)) {
+		int step = this->lockOnYaw + TickWhole(&g_cameraRest[this->viewportIndex & 3][0], DEG(3));
 		int left = AngleDiff(step, yaw);
-		if (left > 0x71C) {
+		if (left > DEG(10)) {
 			this->lockOnYaw = step;
 		} else {
-			this->lockOnYaw = left + step - 0x71C;
+			this->lockOnYaw = left + step - DEG(10);
 		}
 	}
 	D3DVECTOR eyeOffset = g_lockOnOffsets[0];
@@ -114,19 +114,19 @@ void PlayerCamera::LockOnCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	target->z = t.z;
 	float dist = DistanceXZ(&player->position, &player->lockonCamPos);
 	int pitch = ATan(g_lockOnOffsets[0].y + player->position.y - player->lockonCamPos.y, dist);
-	if (ABS(pitch) < 0x38E) {
+	if (ABS(pitch) < DEG(5)) {
 		pitch = 0;
 	} else {
 		if (pitch > 0) {
-			pitch -= 0x38E;
-			if (pitch > 0x2AAA) {
-				pitch = 0x2AAA;
+			pitch -= DEG(5);
+			if (pitch > DEG(60)) {
+				pitch = DEG(60);
 			}
 		}
 		if (pitch < 0) {
-			pitch += 0x38E;
-			if (pitch < -0x2AAA) {
-				pitch = -0x2AAA;
+			pitch += DEG(5);
+			if (pitch < -DEG(60)) {
+				pitch = -DEG(60);
 			}
 		}
 	}
@@ -139,8 +139,8 @@ void PlayerCamera::LockOnCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	PopMatrix();
 	eye->y = e.y;
 	target->y = t.y;
-	this->fov = TurnAngle(this->fov, fov, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], 0xB6));
-	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], 0xB6));
+	this->fov = TurnAngle(this->fov, fov, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], DEG(1)));
+	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], DEG(1)));
 }
 
 // Address: 0x000A5620
@@ -151,22 +151,22 @@ void PlayerCamera::GraffitiCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	CPlayer * graffiti = (CPlayer *)this->getParentAction();
 	int yaw = ATan(graffiti->graffitiCamPos.x - graffiti->position.x, graffiti->graffitiCamPos.z - graffiti->position.z);
 	int diff = AngleDiff(this->graffitiYaw, yaw);
-	if (diff < -0x71C) {
-		int step = this->graffitiYaw - TickWhole(&g_cameraRest[this->viewportIndex & 3][0], 0x222);
+	if (diff < -DEG(10)) {
+		int step = this->graffitiYaw - TickWhole(&g_cameraRest[this->viewportIndex & 3][0], DEG(3));
 		int left = AngleDiff(step, yaw);
-		if (left < -0x71C) {
+		if (left < -DEG(10)) {
 			this->graffitiYaw = step;
 		} else {
-			this->graffitiYaw = left + step + 0x71C;
+			this->graffitiYaw = left + step + DEG(10);
 		}
 	}
-	if (diff > 0x71C) {
-		int step = this->graffitiYaw + TickWhole(&g_cameraRest[this->viewportIndex & 3][0], 0x222);
+	if (diff > DEG(10)) {
+		int step = this->graffitiYaw + TickWhole(&g_cameraRest[this->viewportIndex & 3][0], DEG(3));
 		int left = AngleDiff(step, yaw);
-		if (left > 0x71C) {
+		if (left > DEG(10)) {
 			this->graffitiYaw = step;
 		} else {
-			this->graffitiYaw = left + step - 0x71C;
+			this->graffitiYaw = left + step - DEG(10);
 		}
 	}
 	D3DVECTOR eyeOffset = g_graffitiOffsets[0];
@@ -187,19 +187,19 @@ void PlayerCamera::GraffitiCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	target->z = t.z;
 	float dist = DistanceXZ(&player->position, &player->graffitiCamPos);
 	int pitch = ATan(g_graffitiOffsets[0].y + player->position.y - player->graffitiCamPos.y, dist);
-	if (ABS(pitch) < 0x38E) {
+	if (ABS(pitch) < DEG(5)) {
 		pitch = 0;
 	} else {
 		if (pitch > 0) {
-			pitch -= 0x38E;
-			if (pitch > 0x2AAA) {
-				pitch = 0x2AAA;
+			pitch -= DEG(5);
+			if (pitch > DEG(60)) {
+				pitch = DEG(60);
 			}
 		}
 		if (pitch < 0) {
-			pitch += 0x38E;
-			if (pitch < -0x2AAA) {
-				pitch = -0x2AAA;
+			pitch += DEG(5);
+			if (pitch < -DEG(60)) {
+				pitch = -DEG(60);
 			}
 		}
 	}
@@ -212,8 +212,8 @@ void PlayerCamera::GraffitiCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	PopMatrix();
 	eye->y = e.y;
 	target->y = t.y;
-	this->fov = TurnAngle(this->fov, fov, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], 0xB6));
-	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], 0xB6));
+	this->fov = TurnAngle(this->fov, fov, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], DEG(1)));
+	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], DEG(1)));
 }
 
 // Address: 0x000A58B0
@@ -358,7 +358,7 @@ void PlayerCamera::UpdateMoving() {
 		ahead.x = dir.x * 30.0f + player->position.x;
 		ahead.y = player->position.y - 5.0f;
 		ahead.z = dir.z * 30.0f + player->position.z;
-		if (player->speedForwards >= 0.92592591f) {
+		if (player->speedForwards >= KMH(20)) {
 			this->framesAtEdge = 0;
 		}
 		if (g_collisionManager.TraceSegment(&this->stageQuery.results, &this->target, &ahead, &hit, eSURFACEMASK_FLOORS | eSURFACEMASK_WALLS, -1)) {

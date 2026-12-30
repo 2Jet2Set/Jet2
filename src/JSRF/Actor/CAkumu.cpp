@@ -105,7 +105,7 @@ void CAkumu::LateUpdate() {
 	if (this->point != -1) {
 		PushMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(eBONE_CHEST);
@@ -137,7 +137,7 @@ void CAkumu::LateUpdate() {
 // Slot 2: draws the model and its parts. Pass 0 is the body, 0x11 and 0x12 the part drawn after the others.
 void CAkumu::Draw(unsigned phase) {
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	ProportionalScale(2.0f);
 	switch (phase) {
 	case eDRAWPHASE_OPAQUE1: {
@@ -201,7 +201,7 @@ void CAkumu::Draw(unsigned phase) {
 // Slot 3: like slot 2, for the pass that doesn't need the sounds and the tag
 void CAkumu::DrawFreezeCam(unsigned phase) {
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	ProportionalScale(2.0f);
 	switch (phase) {
 	case eDRAWPHASE_OPAQUE1: {
@@ -263,7 +263,7 @@ void CAkumu::Punch() {
 	D3DVECTOR place;
 	PushMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	ProportionalScale(2.0f);
 	this->models[0]->Animate(this->pose1, 0.0f);
 	this->models[0]->LoadMeshMatrix(eBONE_RIGHTHAND);
@@ -292,7 +292,7 @@ void CAkumu::Punch() {
 void CAkumu::FireBlast() {
 	if (this->hits > 0 && g_frame) {
 		this->counter++;
-		if (this->counter > 0xB4) {
+		if (this->counter > 180) {
 			this->hits = 0;
 			if (this->headEffect >= 0) {
 				CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -313,7 +313,7 @@ void CAkumu::FireBlast() {
 // Address: 0x000CE1A0
 // Waits 120 frames, then goes to state 16
 void CAkumu::LieForward() {
-	if (g_frame && ++this->counter > 0x78) {
+	if (g_frame && ++this->counter > 120) {
 		this->state = STATE_GET_UP_FORWARD;
 		this->animationState = ANIMATION_GET_UP_FORWARD;
 		this->owner->flags &= ~FLAG_THROWN;
@@ -324,7 +324,7 @@ void CAkumu::LieForward() {
 // Address: 0x000CE1E0
 // Waits 120 frames, then goes to state 15
 void CAkumu::LieBackward() {
-	if (g_frame && ++this->counter > 0x78) {
+	if (g_frame && ++this->counter > 120) {
 		this->state = STATE_GET_UP_BACKWARD;
 		this->animationState = ANIMATION_GET_UP_BACKWARD;
 		this->owner->flags &= ~FLAG_THROWN;
@@ -365,7 +365,7 @@ void CAkumu::Tagged() {
 // After 60 frames marks the owner as finished (0x2020)
 void CAkumu::Vanish() {
 	if (!(this->owner->flags & eOBJECTFLAG_BEATEN)) {
-		if (g_frame && ++this->counter > 0x3C) {
+		if (g_frame && ++this->counter > 60) {
 			this->owner->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 		}
 	}
@@ -409,8 +409,8 @@ BOOL CAkumu::ReactToBoostTouch() {
 					this->animationState = ANIMATION_FLY_LEFT;
 				}
 			}
-			this->owner->speed = 2.3148148f;
-			this->owner->verticalSpeed = 0.9259259f;
+			this->owner->speed = KMH(50);
+			this->owner->verticalSpeed = KMH(20);
 			PushMatrix();
 			TranslateCoord(&this->owner->position);
 			ProportionalScale(2.0f);
@@ -497,8 +497,8 @@ void CAkumu::TurnToward(D3DVECTOR * target) {
 	D3DVECTOR direction;
 	int angles[3];
 	vDiff(&direction, target, &this->owner->position);
-	g_missionGeometry->TurnTowards(angles, &direction, 0x8000);
-	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, angles[1], TickWhole(TickRest(this, 130), 0x222));
+	g_missionGeometry->TurnTowards(angles, &direction, DEG(180));
+	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, angles[1], TickWhole(TickRest(this, 130), DEG(3)));
 	g_missionGeometry->AngleDifference(angles[1], this->angle);
 }
 
@@ -512,9 +512,9 @@ float CAkumu::MoveTowardPoint(D3DVECTOR * target) {
 	forward.y = 0.0f;
 	forward.z = 1.0f;
 	next = this->owner->position;
-	this->owner->speed += 0.027777778f * g_step;
-	if (this->owner->speed > 1.5277778f) {
-		this->owner->speed = 1.5277778f;
+	this->owner->speed += ACCEL(10) * g_step;
+	if (this->owner->speed > KMH(33)) {
+		this->owner->speed = KMH(33);
 	}
 	this->TurnToward(target);
 	PushIdentityMatrix();
@@ -541,7 +541,7 @@ void CAkumu::StepWithFall() {
 	target.y += FallMove(this->owner->verticalSpeed, 0.027777778f);
 	target.z += this->pushDirection.z * this->owner->speed * g_step;
 	if (target.y > this->owner->home.y) {
-		this->owner->verticalSpeed -= 0.027777778f * g_step;
+		this->owner->verticalSpeed -= ACCEL(10) * g_step;
 		this->owner->flags |= eOBJECTFLAG_INAIR;
 	} else {
 		target.y = this->owner->home.y;
@@ -779,7 +779,7 @@ void CAkumu::Update() {
 	}
 	PushIdentityMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	ProportionalScale(2.0f);
 	CModel * model = this->models[0];
 	model->Animate(this->pose1, 0.0f);
@@ -845,7 +845,7 @@ void CAkumu::ReturnHome() {
 // Address: 0x000CF010
 // Waits 120 frames, then goes to state 1
 void CAkumu::Pause() {
-	if (g_frame && ++this->counter > 0x78) {
+	if (g_frame && ++this->counter > 120) {
 		this->state = STATE_WAIT_FOR_PLAYER;
 	}
 	this->ReactToBoostTouch();
@@ -903,7 +903,7 @@ void CAkumu::WindUpPunch() {
 		this->animationState = ANIMATION_PUNCH;
 		PushMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(eBONE_RIGHTHAND);
@@ -936,7 +936,7 @@ void CAkumu::StartTrail() {
 		this->counter = 0;
 		PushIdentityMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(eBONE_HEAD);
@@ -957,7 +957,7 @@ void CAkumu::ChargeTrail() {
 	D3DVECTOR place;
 	PushIdentityMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	ProportionalScale(2.0f);
 	this->models[0]->Animate(this->pose1, 0.0f);
 	this->models[0]->LoadMeshMatrix(eBONE_HEAD);
@@ -998,7 +998,7 @@ void CAkumu::FireTrail() {
 		D3DVECTOR place;
 		PushIdentityMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(eBONE_HEAD);
@@ -1072,7 +1072,7 @@ void CAkumu::ChargeBlast() {
 		this->animationState = ANIMATION_FIRE_BLAST;
 		PushIdentityMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(eBONE_WAIST);
@@ -1088,7 +1088,7 @@ void CAkumu::ChargeBlast() {
 // Address: 0x000CF790
 // Waits 120 frames, then restarts the sequence
 void CAkumu::Rest() {
-	if (g_frame && ++this->counter > 0x78) {
+	if (g_frame && ++this->counter > 120) {
 		this->sequenceIndex = 0;
 		this->counter = 0;
 		if (this->owner->flags & FLAG_NOTICED) {
@@ -1206,7 +1206,7 @@ int g_sequenceStates[5] = {
 };
 
 // Address: 0x00216678
-int g_sequenceTimers[5] = { 0x4b0, 0, 0, 0x12c, 0 };
+int g_sequenceTimers[5] = { 1200, 0, 0, 300, 0 };
 
 // Address: 0x0021668C
 int g_sequenceAnimations[5] = {

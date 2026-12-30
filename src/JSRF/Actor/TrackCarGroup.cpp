@@ -9,13 +9,13 @@ void CTrackCar::Brake(CCarGroup * owner) {
 	owner->MoveAlongTrack(this);
 	this->drive.speed = this->drive.speed - this->deceleration * g_step;
 	if (this->drive.speed > 0.0f && this->deceleration > 0.0f) {
-		this->partAngles[1][0] += -TickWhole(TickRest(this, 1), 0x5B);
-		if (this->partAngles[1][0] <= -0x222) {
-			this->partAngles[1][0] = -0x222;
+		this->partAngles[1][0] += -TickWhole(TickRest(this, 1), DEG(0.5));
+		if (this->partAngles[1][0] <= -DEG(3)) {
+			this->partAngles[1][0] = -DEG(3);
 		}
 	} else {
 		this->drive.speed = 0.0f;
-		this->partAngles[1][0] += TickWhole(TickRest(this, 2), 0x24);
+		this->partAngles[1][0] += TickWhole(TickRest(this, 2), 36);
 		if (this->partAngles[1][0] >= 0) {
 			this->partAngles[1][0] = 0;
 			this->drive.flags &= ~CarDrive::BRAKES;

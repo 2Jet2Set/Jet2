@@ -26,18 +26,18 @@ CItemPicture::CItemPicture(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->shown = this->previous = this->current = owner->GetPlayerWord(ePLAYERWORD_ITEM);
 	this->player = owner->GetViewportIndex();
 	this->scale = 1.0f;
-	this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x41);
-	this->models[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x3E);
-	this->models[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x3F);
-	this->models[3] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x40);
-	this->models[4] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x42);
-	this->models[5] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x43);
-	this->models[6] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x44);
-	this->models[7] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x3D);
-	this->models[10] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x3B);
-	this->models[11] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x47);
-	this->models[8] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x45);
-	this->models[9] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x46);
+	this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 65);
+	this->models[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 62);
+	this->models[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 63);
+	this->models[3] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 64);
+	this->models[4] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 66);
+	this->models[5] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 67);
+	this->models[6] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 68);
+	this->models[7] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 61);
+	this->models[10] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 59);
+	this->models[11] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 71);
+	this->models[8] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 69);
+	this->models[9] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 70);
 	for (UINT n = 0; n < 12; n++) {
 		if (this->models[n] != NULL) {
 			SET_MODEL_FLAG(this->models[n], eMODELFLAG_CULLED, FALSE);
@@ -131,7 +131,7 @@ void CItemPicture::Exec0Default() {
 		this->rouletteItem = 0;
 	}
 	this->counter++;
-	if (this->counter >= 0xB4) {
+	if (this->counter >= 180) {
 		this->alpha = 0.0f;
 		this->pulse = 0.0f;
 		this->pulses = 0;

@@ -17,22 +17,22 @@ void CPatcar::BlendAnimations() {
 	// change per frame (lastSpeed is from the last tick)
 	float change = (this->owner->speed - this->lastSpeed) / g_step;
 	if (change != 0.0f || this->accelFrame != 1.0f) {
-		if (change > 0.11111111f) {
-			change = 0.11111111f;
-		} else if (change < -0.11111111f) {
-			change = -0.11111111f;
+		if (change > 1.0f / 9.0f) {
+			change = 1.0f / 9.0f;
+		} else if (change < -1.0f / 9.0f) {
+			change = -1.0f / 9.0f;
 		}
 		float target = change * 9.0f + 1.0f;
 		if (FAbs(target - 1.0f) < 0.1f) {
 			target = 1.0f;
 		}
 		if (this->accelFrame < target) {
-			this->accelFrame = this->accelFrame + 0.16666667f * g_step;
+			this->accelFrame = this->accelFrame + 1.0f / 6.0f * g_step;
 			if (this->accelFrame > 2.0f) {
 				this->accelFrame = 2.0f;
 			}
 		} else if (this->accelFrame > target) {
-			this->accelFrame = this->accelFrame - 0.16666667f * g_step;
+			this->accelFrame = this->accelFrame - 1.0f / 6.0f * g_step;
 			if (this->accelFrame < 0.0f) {
 				this->accelFrame = 0.0f;
 			}
@@ -52,12 +52,12 @@ void CPatcar::BlendAnimations() {
 			target = 1.0f;
 		}
 		if (this->turnFrame < target) {
-			this->turnFrame = this->turnFrame + 0.16666667f * g_step;
+			this->turnFrame = this->turnFrame + 1.0f / 6.0f * g_step;
 			if (this->turnFrame > 2.0f) {
 				this->turnFrame = 2.0f;
 			}
 		} else if (this->turnFrame > target) {
-			this->turnFrame = this->turnFrame - 0.16666667f * g_step;
+			this->turnFrame = this->turnFrame - 1.0f / 6.0f * g_step;
 			if (this->turnFrame < 0.0f) {
 				this->turnFrame = 0.0f;
 			}

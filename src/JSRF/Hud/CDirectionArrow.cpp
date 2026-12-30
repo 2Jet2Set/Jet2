@@ -50,11 +50,11 @@ CDirectionArrow::CDirectionArrow(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	this->captionId = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 	switch (this->mode) {
 	case MODE_EXIT:
-		this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x78);
+		this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 120);
 		new CCaption(this, this->captionId, eACTFLAG_SORTED2, this->captionKind, &this->captionDone, 0, -1);
 		break;
 	case MODE_FLAG:
-		this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x79);
+		this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 121);
 		new CCaption(this, this->captionId, eACTFLAG_SORTED2, eCAPTION_FLAG, &this->captionDone, 0, -1);
 		break;
 	}

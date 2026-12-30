@@ -260,16 +260,16 @@ void CTumblingStageObjects::Exec0Default() {
 				}
 			}
 			if (this->objects[i].tiltsLeft > 1) {
-				this->objects[i].angles[0] = AddTurn(this->objects[i].angles[0], TickWhole(TickRest(&this->objects[i], 0), 0x1C71));
+				this->objects[i].angles[0] = AddTurn(this->objects[i].angles[0], TickWhole(TickRest(&this->objects[i], 0), DEG(40)));
 			} else {
-				this->objects[i].angles[0] = AddTurn(this->objects[i].angles[0], TickWhole(TickRest(&this->objects[i], 0), 0xE38));
+				this->objects[i].angles[0] = AddTurn(this->objects[i].angles[0], TickWhole(TickRest(&this->objects[i], 0), DEG(20)));
 			}
 			// tilts are counted in frames
-			if (g_frame && this->objects[i].angles[0] >= (int)(this->objects[i].data.tiltAngle * 182.04445f)) {
+			if (g_frame && this->objects[i].angles[0] >= DEG(this->objects[i].data.tiltAngle)) {
 				this->objects[i].tiltsLeft--;
 				if (this->objects[i].tiltsLeft <= 0) {
 					this->objects[i].flags |= FLAG_TILTED;
-					this->objects[i].angles[0] = (int)(this->objects[i].data.tiltAngle * 182.04445f);
+					this->objects[i].angles[0] = DEG(this->objects[i].data.tiltAngle);
 				}
 			}
 			this->objects[i].previous.x = this->objects[i].position.x;

@@ -52,11 +52,11 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 		this->lift = 0.0f;
 		float degrees;
 		degrees = this->data.angles[0];
-		this->baseAngles[0] = (int)(degrees * 182.04445f);
+		this->baseAngles[0] = DEG(degrees);
 		degrees = this->data.angles[1];
-		this->baseAngles[1] = (int)(degrees * 182.04445f);
+		this->baseAngles[1] = DEG(degrees);
 		degrees = this->data.angles[2];
-		this->baseAngles[2] = (int)(degrees * 182.04445f);
+		this->baseAngles[2] = DEG(degrees);
 		if (this->data.flags & RECORD_SHOWN) {
 			this->flags = FLAG_SHOWN;
 		}
@@ -101,7 +101,7 @@ void CStageChildObject::Exec0Default() {
 			this->angles[j] = this->placement.angles[j];
 			this->scale[j] = this->placement.scale[j];
 			float degrees = this->data.angles[j];
-			this->baseAngles[j] = (int)(degrees * 182.04445f);
+			this->baseAngles[j] = DEG(degrees);
 		}
 		this->position.x = this->placement.position.x;
 		this->position.y = this->placement.position.y;
@@ -182,12 +182,12 @@ void CStageChildObject::Exec0Default() {
 						this->angles[0] += TickWhole(TickRest(this, 0), rate * 182.04445f);
 					} else {
 						int turn = this->angles[0];
-						int target = (int)(this->data.rest[0] * -182.04445f);
+						int target = -DEG(this->data.rest[0]);
 						int diff = -turn - target;
-						if (diff > 0x222) {
-							this->angles[0] = turn + TickWhole(TickRest(this, 0), 0x38E);
-						} else if (diff < -0x222) {
-							this->angles[0] = turn - TickWhole(TickRest(this, 0), 0x38E);
+						if (diff > DEG(3)) {
+							this->angles[0] = turn + TickWhole(TickRest(this, 0), DEG(5));
+						} else if (diff < -DEG(3)) {
+							this->angles[0] = turn - TickWhole(TickRest(this, 0), DEG(5));
 						}
 					}
 					if (FAbs(this->velocity.x) >= this->data.spinSpeedX) {
@@ -196,21 +196,21 @@ void CStageChildObject::Exec0Default() {
 						this->angles[2] += TickWhole(TickRest(this, 1), rate * 182.04445f);
 					} else {
 						int turn = this->angles[2];
-						int target = (int)(this->data.rest[2] * -182.04445f);
+						int target = -DEG(this->data.rest[2]);
 						int diff = -turn - target;
-						if (diff > 0x222) {
-							this->angles[2] = turn + TickWhole(TickRest(this, 1), 0x38E);
-						} else if (diff < -0x222) {
-							this->angles[2] = turn - TickWhole(TickRest(this, 1), 0x38E);
+						if (diff > DEG(3)) {
+							this->angles[2] = turn + TickWhole(TickRest(this, 1), DEG(5));
+						} else if (diff < -DEG(3)) {
+							this->angles[2] = turn - TickWhole(TickRest(this, 1), DEG(5));
 						}
 					}
 					int turn = this->angles[1];
-					int target = (int)(this->data.rest[1] * -182.04445f);
+					int target = -DEG(this->data.rest[1]);
 					int diff = -turn - target;
-					if (diff > 0x222) {
-						this->angles[1] = turn + TickWhole(TickRest(this, 2), 0x38E);
-					} else if (diff < -0x222) {
-						this->angles[1] = turn - TickWhole(TickRest(this, 2), 0x38E);
+					if (diff > DEG(3)) {
+						this->angles[1] = turn + TickWhole(TickRest(this, 2), DEG(5));
+					} else if (diff < -DEG(3)) {
+						this->angles[1] = turn - TickWhole(TickRest(this, 2), DEG(5));
 					}
 				} else {
 					int spin = rint(this->velocity.z);
@@ -371,7 +371,7 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 			if ((this->flags & FLAG_SHOWN) && this->model != NULL) {
 				if (this->alpha < 0xFF) {
 					SET_ALPHA_BLEND(TRUE);
-					this->model->alphaOverride = (float)this->alpha * 0.003921569f;
+					this->model->alphaOverride = (float)this->alpha / 255.0f;
 				}
 				PushMatrix();
 				LoadMatrix(&this->matrix);
@@ -437,9 +437,9 @@ void CStageChildObject::InheritParentMotion() {
 	RotateCoord(owner->angles, 0);
 	ScaleCoord(owner->scale);
 	PushMatrix();
-	turn[0] = (int)(owner->data.turn[0] * 182.04445f);
-	turn[1] = (int)(owner->data.turn[1] * 182.04445f);
-	turn[2] = (int)(owner->data.turn[2] * 182.04445f);
+	turn[0] = DEG(owner->data.turn[0]);
+	turn[1] = DEG(owner->data.turn[1]);
+	turn[2] = DEG(owner->data.turn[2]);
 	RotateCoord(turn, 0);
 	TransformVertex(&direction, &direction);
 	vNormalized(&direction, &direction);

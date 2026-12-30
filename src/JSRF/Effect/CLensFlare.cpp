@@ -29,7 +29,7 @@ extern D3DVECTOR g_squareCorners[4];
 
 // 0x10 bytes that no code reads; the empty destructor is still registered at the start
 struct UnusedObject {
-	BYTE bytes[0x10];
+	BYTE bytes[16];
 
 	~UnusedObject() { }
 };
@@ -69,8 +69,8 @@ CLensFlare::CLensFlare(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWOR
 	this->elements[2] = g_flareElements[2];
 	this->vertices = new FlareVertex[3];
 	memset(this->vertices, 0, sizeof(FlareVertex) * 3);
-	this->cosFadeStart = Cos(0x271C);
-	this->cosFadeEnd = Cos(0x38E3);
+	this->cosFadeStart = Cos(DEG(55));
+	this->cosFadeEnd = Cos(DEG(80));
 	this->filesPending = TRUE;
 }
 
@@ -293,7 +293,7 @@ void CLensFlare::QueueSunQueries() {
 	float dx = this->sunPosition.x - this->cameraPosition.x;
 	float dy = this->sunPosition.y - this->cameraPosition.y;
 	float dz = this->sunPosition.z - this->cameraPosition.z;
-	this->queryCount = 1 - (int)(FSqrt(dx * dx + dy * dy + dz * dz) * -0.01f);
+	this->queryCount = 1 + (int)(FSqrt(dx * dx + dy * dy + dz * dz) / 100.0f);
 	if (this->queryCount > 30) {
 		this->queryCount = 30;
 	}

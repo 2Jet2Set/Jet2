@@ -715,7 +715,7 @@ void CParticleSystem::DrawListEvent(unsigned phase) {
 Quat CParticleSystem::AxisAngle(D3DVECTOR axis, float angle) {
 	Quat q;
 	float halfAngle = angle * 0.5f;
-	int half = (int)(halfAngle * 182.04445f);
+	int half = DEG(halfAngle);
 	q.w = Cos(half);
 	q.x = Sin(half) * axis.x;
 	q.y = Sin(half) * axis.y;
@@ -820,7 +820,7 @@ void CParticleSystem::Sort(int descending, int low, int high) {
 CEffectManager::CEffectManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int unused) : CActBase(lpParent, ActID, ActFlag) {
 	g_lpActMan->GetAction(eACTID_MISSION);
 	if (g_effectQuads == NULL) {
-		g_drawFactory->CreateQuadBuffer(3000, 3000, 0x100, &g_effectQuads);
+		g_drawFactory->CreateQuadBuffer(3000, 3000, 256, &g_effectQuads);
 	}
 	this->waitingForFile = 1;
 }
@@ -1082,7 +1082,7 @@ static int DirectionYaw(D3DVECTOR * direction) {
 	float dot = vDot(&flat, &forward);
 	int angle = ACos(dot);
 	if (flat.x > 0.0f) {
-		return 0x10000 - angle;
+		return DEG(360) - angle;
 	}
 	return angle;
 }
@@ -1180,11 +1180,11 @@ int CEffectManager::MakeEventSystem(ParticleParams * settings, D3DVECTOR * posit
 		system->params.direction.z = direction->z;
 		vNormalized(out, out);
 	}
-	system->radius = g_effectKinds[0x84].radius;
-	if (g_effectKinds[0x84].flags & eEFFECTKINDFLAG_AGESUNSEEN) {
+	system->radius = g_effectKinds[132].radius;
+	if (g_effectKinds[132].flags & eEFFECTKINDFLAG_AGESUNSEEN) {
 		system->agesOutOfView = 1;
 	}
-	if (g_effectKinds[0x84].flags & eEFFECTKINDFLAG_CULLED) {
+	if (g_effectKinds[132].flags & eEFFECTKINDFLAG_CULLED) {
 		system->culledBySphere = 1;
 	}
 	if (settings->next) {
@@ -1279,7 +1279,7 @@ int CParticleSystem::EmitParticle() {
 	int angles[3];
 	int i = 0;
 	do {
-		angles[i] = (int)(this->directionTurn[i] * 182.04445f);
+		angles[i] = DEG(this->directionTurn[i]);
 		i++;
 	} while (i <= 2);
 	RotateCoord(angles, 0);
@@ -1397,8 +1397,8 @@ int CParticleSystem::EmitParticle() {
 	for (int i = 0; i <= 2; i++) {
 		if (this->params.randomAngle != 0) {
 			g_particleRandom = (USHORT)(int)(g_fRng.get() * 360.0f);
-			if (g_particleRandom >= 0x168) {
-				g_particleRandom = 0x167;
+			if (g_particleRandom >= 360) {
+				g_particleRandom = 359;
 			}
 			this->particles[index]->angles[i] = (float)g_particleRandom;
 		} else {
@@ -1805,7 +1805,7 @@ void CParticleSystem::DrawQuads() {
 		int angles[4];
 		int i;
 		for (i = 0; i < 4; i++) {
-			angles[i] = (int)(this->rotation[i] * 182.04445f);
+			angles[i] = DEG(this->rotation[i]);
 		}
 		RotateCoord(angles, 0);
 		Quat q;
@@ -1833,7 +1833,7 @@ void CParticleSystem::DrawQuads() {
 			vertex->position.z = pos.z;
 			DWORD colour = ParticleColour(index);
 			int alpha = colour >> 24;
-			vertex->angle = (int)(p->angles[2] * 182.04445f);
+			vertex->angle = DEG(p->angles[2]);
 			vertex->width = ParticleSize(index, 0);
 			vertex->height = ParticleSize(index, 1);
 			vertex->colour = colour;
@@ -1855,7 +1855,7 @@ void CParticleSystem::DrawQuads() {
 						point.y = pos.y - stepY * (float)(t + 1);
 						point.z = pos.z - stepZ * (float)(t + 1);
 						trailColour = ((int)((1.0f - (1.0f - (float)this->params.trailFade * 0.01f) * (float)(t + 1) / p->trailLength) * (float)alpha) << 24) | (colour & 0xFFFFFF);
-						setTrailVertex(this, n, &point, ParticleSize(index, 0), ParticleSize(index, 1), (int)(p->angles[2] * 182.04445f), trailColour);
+						setTrailVertex(this, n, &point, ParticleSize(index, 0), ParticleSize(index, 1), DEG(p->angles[2]), trailColour);
 						SetQuad(n, index);
 						n++;
 						if (n >= this->params.count) {
@@ -1871,7 +1871,7 @@ void CParticleSystem::DrawQuads() {
 						D3DVECTOR * from = &p->trail[slot];
 						point = *from;
 						trailColour = ((int)((1.0f - (1.0f - (float)this->params.trailFade * 0.01f) * (t + 1) / p->trailLength) * (float)alpha) << 24) | (colour & 0xFFFFFF);
-						setTrailVertex(this, n, &point, ParticleSize(index, 0), ParticleSize(index, 1), (int)(p->angles[2] * 182.04445f), trailColour);
+						setTrailVertex(this, n, &point, ParticleSize(index, 0), ParticleSize(index, 1), DEG(p->angles[2]), trailColour);
 						SetQuad(n, index);
 						n++;
 						if (n >= this->params.count) {
@@ -1911,7 +1911,7 @@ void CParticleSystem::DrawTriangles() {
 		}
 		int i;
 		for (i = 0; i < 4; i++) {
-			angles[i] = (int)(this->rotation[i] * 182.04445f);
+			angles[i] = DEG(this->rotation[i]);
 		}
 		RotateCoord(angles, 0);
 		q = AxisAngle(this->params.direction, this->rotation[3]);
@@ -1962,7 +1962,7 @@ void CParticleSystem::DrawTriangles() {
 			} while (i <= 1);
 			if (p->angles[2] != 0.0f) {
 				LoadMatrix(&inverse);
-				RotateZ((int)(p->angles[2] * 182.04445f));
+				RotateZ(DEG(p->angles[2]));
 				ScaleX(size[0]);
 				ScaleY(size[1]);
 				TransformNormal(&corners[2], &g_unitQuadOffsets[2]);
@@ -2070,7 +2070,7 @@ void CParticleSystem::DrawMeshes() {
 			int index = this->sortOrder[s];
 			Particle * p = this->particles[index];
 			DWORD colour = ParticleColour(index);
-			this->mesh->alphaOverride = (float)(int)(colour >> 24) * 0.003921569f;
+			this->mesh->alphaOverride = (float)(int)(colour >> 24) / 255.0f;
 			PushMatrix();
 			if (this->params.alignToCamera) {
 				MultiMatrix(&this->inverseRotation);
@@ -2091,13 +2091,13 @@ void CParticleSystem::DrawMeshes() {
 				RotateX(p->pitch);
 			}
 			int angles[3];
-			angles[0] = (int)(p->baseAngles[0] * 182.04445f);
-			angles[1] = (int)(p->baseAngles[1] * 182.04445f);
-			angles[2] = (int)(p->baseAngles[2] * 182.04445f);
+			angles[0] = DEG(p->baseAngles[0]);
+			angles[1] = DEG(p->baseAngles[1]);
+			angles[2] = DEG(p->baseAngles[2]);
 			RotateCoord(angles, 0);
-			angles[0] = (int)(p->angles[0] * 182.04445f);
-			angles[1] = (int)(p->angles[1] * 182.04445f);
-			angles[2] = (int)(p->angles[2] * 182.04445f);
+			angles[0] = DEG(p->angles[0]);
+			angles[1] = DEG(p->angles[1]);
+			angles[2] = DEG(p->angles[2]);
 			RotateCoord(angles, 0);
 			float size[3];
 			int i = 0;
@@ -2142,13 +2142,13 @@ void CParticleSystem::DrawMeshes() {
 						RotateY(p->yaw);
 						RotateX(p->pitch);
 					}
-					angles[0] = (int)(p->baseAngles[0] * 182.04445f);
-					angles[1] = (int)(p->baseAngles[1] * 182.04445f);
-					angles[2] = (int)(p->baseAngles[2] * 182.04445f);
+					angles[0] = DEG(p->baseAngles[0]);
+					angles[1] = DEG(p->baseAngles[1]);
+					angles[2] = DEG(p->baseAngles[2]);
 					RotateCoord(angles, 0);
-					angles[0] = (int)(p->angles[0] * 182.04445f);
-					angles[1] = (int)(p->angles[1] * 182.04445f);
-					angles[2] = (int)(p->angles[2] * 182.04445f);
+					angles[0] = DEG(p->angles[0]);
+					angles[1] = DEG(p->angles[1]);
+					angles[2] = DEG(p->angles[2]);
 					RotateCoord(angles, 0);
 					// a defect: this is the counter of the trail too, 4 afterwards. A trail of more
 					// than 4 draws its fifth copy over and over until params.count is reached, and the
@@ -2228,10 +2228,10 @@ void CParticleSystem::DrawListDefault(unsigned phase) {
 	if (this->params.localSpace == 1) {
 		TranslateCoord(&this->params.position);
 	}
-	angles[0] = (int)(this->rotation[0] * 182.04445f);
-	angles[1] = (int)(this->rotation[1] * 182.04445f);
-	angles[2] = (int)(this->rotation[2] * 182.04445f);
-	angles[3] = (int)(this->rotation[3] * 182.04445f);
+	angles[0] = DEG(this->rotation[0]);
+	angles[1] = DEG(this->rotation[1]);
+	angles[2] = DEG(this->rotation[2]);
+	angles[3] = DEG(this->rotation[3]);
 	RotateCoord(angles, 0);
 	q = AxisAngle(this->params.direction, this->rotation[3]);
 	RotateQuaternion((MGLQUATERNION *)&q);
@@ -2421,7 +2421,7 @@ static inline int blendInt(float t, int start, int end) {
 // 16-bit angle of t (0 to 1) times range degrees
 static inline int angleOf(float t, float range) {
 	float degrees = t * range;
-	return (int)(degrees * 182.04445f);
+	return DEG(degrees);
 }
 
 // Frees a particle and its trail
@@ -2474,129 +2474,129 @@ EffectKind g_effectKinds[133] = {
 	{ 7, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
 	{ 8, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 1, 0, 0.25f },
 	{ 9, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0xa, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0xb, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
-	{ 0xc, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
-	{ 0xd, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0xe, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0xf, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x10, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x11, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x12, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x13, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x14, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x15, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x16, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x17, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 0xf, 0, 0.25f },
-	{ 0x18, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x19, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
-	{ 0x1a, 0x1b, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
-	{ 0x1c, 0x1d, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
-	{ 0x1e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x1f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x20, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x21, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x22, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x23, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x24, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x25, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x26, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x27, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x28, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x29, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x2a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x2b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x2c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x2d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x2e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x2f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x30, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x31, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x32, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x47, 0x46, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x49, 0x47, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x4a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x33, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x34, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x35, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x36, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x37, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x38, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x39, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x3a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x3b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x3c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x3d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x3e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x3f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x40, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x41, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x42, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x43, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x44, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x45, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x4b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x4c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x4d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x4e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x4f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x50, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x51, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x52, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x53, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x54, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x55, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x56, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x57, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x58, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x59, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x5a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x5b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x5c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x5d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x5e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x5f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x60, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x61, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x62, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x63, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x64, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x65, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x66, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x67, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x68, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x69, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x6a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x6b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x6c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x6d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x6e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x6f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x70, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x71, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
-	{ 0x72, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
-	{ 0x73, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
-	{ 0x74, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x75, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x76, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x77, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x78, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x79, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x7a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x7b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x7c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x7d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x7e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x7f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
-	{ 0x80, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x81, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x82, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x83, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x84, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x85, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x86, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x87, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
-	{ 0x88, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 10, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 11, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
+	{ 12, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
+	{ 13, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 14, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 15, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 16, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 17, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 18, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 19, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 20, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 21, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 22, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 23, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 15, 0, 0.25f },
+	{ 24, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 25, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 26, 27, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 28, 29, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 30, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 31, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 32, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 33, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 34, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 35, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 36, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 37, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 38, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 39, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 40, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 41, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 42, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 43, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 44, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 45, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 46, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 47, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 48, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 49, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 50, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 71, 70, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 73, 71, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 74, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 51, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 52, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 53, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 54, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 55, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 56, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 57, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 58, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 59, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 60, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 61, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 62, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 63, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 64, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 65, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 66, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 67, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 68, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 69, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 75, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 76, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 77, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 78, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 79, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 80, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 81, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 82, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 83, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 84, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 85, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 86, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 87, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 88, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 89, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 90, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 91, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 92, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 93, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 94, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 95, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 96, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 97, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 98, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 99, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 100, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 101, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 102, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 103, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 104, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 105, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 106, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 107, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 108, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 109, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 110, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 111, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 112, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 113, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 114, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 115, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 116, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 117, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 118, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 119, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 120, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 121, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 122, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 123, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 124, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 125, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 126, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 127, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 128, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 129, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 130, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 131, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 132, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 133, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 134, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 135, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 136, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
 	{ -1, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 1, 0, 0.25f }
 };
 

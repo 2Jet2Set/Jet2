@@ -35,7 +35,7 @@ CMissile::CMissile(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR 
 	this->place = *position;
 	this->direction = *direction;
 	this->speed = 0.0f;
-	g_missionGeometry->TurnTowards(this->angles, direction, 0x8000);
+	g_missionGeometry->TurnTowards(this->angles, direction, DEG(180));
 	memcpy(this->segmentAngles, this->angles, sizeof(this->angles));
 	this->state = STATE_START;
 	this->contactFlags = 0;
@@ -43,12 +43,12 @@ CMissile::CMissile(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR 
 	this->trailIndex = 0;
 	this->wobble = 0;
 	this->wobbleAngle = 0;
-	this->wobbleRoll = (int)(g_fRng.get() * 65536.0f);
+	this->wobbleRoll = (int)(g_fRng.get() * DEG(360));
 	this->objectId = objectId;
 	this->fade = 1.0f;
 	PushIdentityMatrix();
 	TranslateCoord(&this->place);
-	RotateY(this->angles[1] + 0x8000);
+	RotateY(this->angles[1] + DEG(180));
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	D3DVECTOR place;
@@ -80,7 +80,7 @@ void CMissile::Exec0Default() {
 	if (!(this->contactFlags & CONTACT_TOUCHED)) {
 		PushIdentityMatrix();
 		TranslateCoord(&this->segmentEnd);
-		RotateY(this->segmentAngles[1] + 0x8000);
+		RotateY(this->segmentAngles[1] + DEG(180));
 		RotateX(this->segmentAngles[0]);
 		RotateZ(this->segmentAngles[2]);
 		this->QueueMoveQueries();
@@ -128,7 +128,7 @@ void CMissile::DrawListDefault(unsigned phase) {
 	case eDRAWPHASE_OPAQUE1:
 		if (!(this->contactFlags & CONTACT_TOUCHED)) {
 			TranslateCoord(&this->segmentEnd);
-			RotateY(this->segmentAngles[1] + 0x8000);
+			RotateY(this->segmentAngles[1] + DEG(180));
 			RotateX(this->segmentAngles[0]);
 			RotateZ(this->segmentAngles[2]);
 			this->bodyModel->Draw(0, 0);
@@ -140,10 +140,10 @@ void CMissile::DrawListDefault(unsigned phase) {
 // Address: 0x000E7620
 // Speeds up to the top speed and homes in on the player
 void CMissile::HomeIn() {
-	if (this->speed < 1.6203704f) {
-		this->speed += 0.027777778f * g_step;
-		if (this->speed > 1.6203704f) {
-			this->speed = 1.6203704f;
+	if (this->speed < KMH(35)) {
+		this->speed += ACCEL(10) * g_step;
+		if (this->speed > KMH(35)) {
+			this->speed = KMH(35);
 		}
 	}
 	this->MoveTowardPlayer();
@@ -167,17 +167,17 @@ void CMissile::Start() {
 // Address: 0x000E6CC0
 // Speeds up to the top speed and flies straight
 void CMissile::FlyStraight() {
-	if (this->speed < 1.6203704f) {
-		this->speed += 0.027777778f * g_step;
-		if (this->speed > 1.6203704f) {
-			this->speed = 1.6203704f;
+	if (this->speed < KMH(35)) {
+		this->speed += ACCEL(10) * g_step;
+		if (this->speed > KMH(35)) {
+			this->speed = KMH(35);
 		}
 	}
 	vAddProd(&this->movedPlace, &this->direction, this->speed * g_step);
 	this->segmentEnd.x = this->movedPlace.x;
 	this->segmentEnd.y = this->movedPlace.y;
 	this->segmentEnd.z = this->movedPlace.z;
-	if (g_frame && ++this->counter > 0x3C) {
+	if (g_frame && ++this->counter > 60) {
 		this->counter = 0;
 		this->state = STATE_HOME_IN;
 	}
@@ -205,7 +205,7 @@ void CMissile::FadeTrail() {
 	}
 	if (!g_frame) return;
 	this->counter++;
-	if (this->counter > 0x3C) {
+	if (this->counter > 60) {
 		this->state = STATE_DONE;
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
@@ -278,7 +278,7 @@ void CMissile::DrawTrail() {
 		vNormalized(&rotation.axis, &rotation.axis);
 		rotation.angle = ACos(cosine);
 	} else if (cosine < 0.0f) {
-		rotation.angle = 0x8000;
+		rotation.angle = DEG(180);
 	}
 	PushMatrix();
 	TranslateCoord(&this->trail[newest]);
@@ -288,12 +288,12 @@ void CMissile::DrawTrail() {
 	PopMatrix();
 	do {
 		PushMatrix();
-		model->LoadMeshMatrix(0x13);
+		model->LoadMeshMatrix(19);
 		StoreMatrix(&model->matrices[0]);
 		PopMatrix();
 		for (UINT mesh = 1; mesh < 20; mesh++) {
 			BOOL turn = TRUE;
-			if (drawn < 0x5E) {
+			if (drawn < 94) {
 				vDiff(&direction, &this->trail[older], &this->trail[newest]);
 				// a defect: a length is never negative, so two points in the same place count as well
 				turn = vNormalizedEx(&direction, &direction) >= 0.0f;
@@ -307,7 +307,7 @@ void CMissile::DrawTrail() {
 				} else if (cosine < 0.0f) {
 					rotation.axis.x = rotation.axis.z = 0.0f;
 					rotation.axis.y = 1.0f;
-					rotation.angle = 0x8000;
+					rotation.angle = DEG(180);
 				} else {
 					rotation.axis.x = rotation.axis.z = 0.0f;
 					rotation.axis.y = 1.0f;
@@ -330,9 +330,9 @@ void CMissile::DrawTrail() {
 		}
 		model->SetShaderConstants();
 		model->DrawAt(model);
-	} while (drawn < 0x5F);
+	} while (drawn < 95);
 	PushMatrix();
-	model->LoadMeshMatrix(0x13);
+	model->LoadMeshMatrix(19);
 	this->endModel->Draw(0, 0);
 	PopMatrix();
 }
@@ -343,30 +343,30 @@ void CMissile::MoveTowardPlayer() {
 	D3DVECTOR toPlayer;
 	D3DVECTOR vector;
 	vDiff(&toPlayer, &g_missionPlayer->playerPosition, &this->place);
-	g_missionGeometry->TurnTowards(this->angles, &toPlayer, TickWhole(TickRest(this, 0), 0x111));
+	g_missionGeometry->TurnTowards(this->angles, &toPlayer, TickWhole(TickRest(this, 0), DEG(1.5)));
 	g_missionGeometry->DirectionFromAngles(this->angles, &this->direction);
 	vAddProd(&this->movedPlace, &this->direction, this->speed * g_step);
 	vector.x = 0.0f;
 	vector.y = 1.0f;
 	vector.z = 0.0f;
 	PushIdentityMatrix();
-	RotateY(this->angles[1] + 0x8000);
+	RotateY(this->angles[1] + DEG(180));
 	RotateX(this->angles[0]);
 	RotateZ(this->wobbleRoll);
 	TransformNormal(&vector, &vector);
 	PopMatrix();
 	vProd(&vector, &vector, this->wobble);
 	vSum(&this->segmentEnd, &this->movedPlace, &vector);
-	this->wobbleAngle += TickWhole(TickRest(this, 1), 0x36);
+	this->wobbleAngle += TickWhole(TickRest(this, 1), 54);
 	// take the random number on a frame only
-	if (this->wobbleAngle >= 0x8000 && g_frame) {
+	if (this->wobbleAngle >= DEG(180) && g_frame) {
 		this->wobbleAngle = 0;
-		this->wobbleRoll += 0x6000 - (int)(g_fRng.get() * -16384.0f);
+		this->wobbleRoll += DEG(135) + (int)(g_fRng.get() * DEG(90));
 		this->wobbleRoll &= 0xFFFF;
 	}
 	this->wobble = Sin(this->wobbleAngle) * 20.0f;
 	vDiff(&vector, &this->segmentEnd, &this->segmentStart);
-	g_missionGeometry->TurnTowards(this->segmentAngles, &vector, 0x8000);
+	g_missionGeometry->TurnTowards(this->segmentAngles, &vector, DEG(180));
 }
 
 inline void CMissile::Nop0Arg() {

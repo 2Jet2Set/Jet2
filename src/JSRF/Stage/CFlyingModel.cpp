@@ -69,7 +69,7 @@ CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->alpha = 1.0f;
 	this->counter = 0;
 	this->flags = 0;
-	this->speed = 0x1555;
+	this->speed = DEG(30);
 	switch (modelKind) {
 	case 1:
 		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 1);
@@ -78,11 +78,11 @@ CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 3);
 		break;
 	case 3:
-		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xB);
+		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 11);
 		break;
 	case 4:
-		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xC);
-		this->model2 = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xD);
+		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 12);
+		this->model2 = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 13);
 		break;
 	default:
 		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0);
@@ -171,9 +171,9 @@ void CFlyingModel::LaunchFromPlayer() {
 			this->velocity.z = 0.0f;
 		}
 		vNegate(&this->velocity, &this->velocity);
-		this->velocity.x = this->velocity.x + (Sin((int)(this->throwAngle * 182.04444885f)) + 0.5f);
-		this->velocity.y = Cos((int)(this->throwAngle * 182.04444885f)) * 0.5f;
-		this->velocity.z = this->velocity.z + (Sin((int)(this->throwAngle * 182.04444885f)) + 0.5f);
+		this->velocity.x = this->velocity.x + (Sin(DEG(this->throwAngle)) + 0.5f);
+		this->velocity.y = Cos(DEG(this->throwAngle)) * 0.5f;
+		this->velocity.z = this->velocity.z + (Sin(DEG(this->throwAngle)) + 0.5f);
 		vNormalized(&this->velocity, &this->velocity);
 	} else {
 		this->state = STATE_FINISH;
@@ -201,7 +201,7 @@ void CFlyingModel::MoveAlongCurve() {
 		this->scale[2] = this->t + 1.0f;
 		break;
 	case STATE_START:
-		this->speed = 0x1555;
+		this->speed = DEG(30);
 		break;
 	}
 }
@@ -299,10 +299,10 @@ void CFlyingModel::DrawOnCurve(unsigned phase) {
 				TransformVertex(&this->position, &origin);
 				g_pMGameGLInterface->ProjectToScreen(screen, &this->position);
 				PopMatrix();
-				g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
+				g_pMGameGLInterface->SetProjection(DEG(3), 1.0f, 4000.0f);
 				float dir[2];
-				dir[0] = Cos((int)(this->throwAngle * 182.04444885f)) * 50.0f;
-				dir[1] = Sin((int)(this->throwAngle * 182.04444885f)) * 50.0f;
+				dir[0] = Cos(DEG(this->throwAngle)) * 50.0f;
+				dir[1] = Sin(DEG(this->throwAngle)) * 50.0f;
 				this->points[0].x = screen[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
 				this->points[0].y = screen[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
 				this->points[0].z = 80.0f;
@@ -315,7 +315,7 @@ void CFlyingModel::DrawOnCurve(unsigned phase) {
 				this->points[3].x = dir[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][6];
 				this->points[3].y = dir[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][7];
 				this->points[3].z = 0.0f;
-				if (MakeCubicCurve(this->points, 0x10, 4, &this->curve) < 0) {
+				if (MakeCubicCurve(this->points, 16, 4, &this->curve) < 0) {
 					this->state = STATE_FINISH;
 					return;
 				}
@@ -326,7 +326,7 @@ void CFlyingModel::DrawOnCurve(unsigned phase) {
 					__declspec(align(16)) D3DVECTOR4 point;
 					D3DMATRIX matrix;
 					this->curve->GetPoint(&point, this->t);
-					g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 4000.0f);
+					g_pMGameGLInterface->SetProjection(DEG(60), 1.0f, 4000.0f);
 					PushIdentityMatrix();
 					TranslateCoord(&this->offset);
 					origin.x = point.x * 0.1f;
@@ -342,7 +342,7 @@ void CFlyingModel::DrawOnCurve(unsigned phase) {
 					if (this->model2 != NULL) {
 						owner->AddModel(this->model2, &matrix, 0, -23.0f, -1);
 					}
-					g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
+					g_pMGameGLInterface->SetProjection(DEG(3), 1.0f, 4000.0f);
 					PopMatrix();
 				}
 			}

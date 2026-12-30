@@ -28,7 +28,7 @@ CTargetMarker::CTargetMarker(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	this->offset.y = 24.0f;
 	this->offset.z = 1220.0f;
 	this->scale = 10.0f;
-	this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x3A);
+	this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 58);
 	if (this->sprite != NULL) {
 		SET_MODEL_FLAG(this->sprite, eMODELFLAG_LIT, TRUE);
 	}
@@ -66,7 +66,7 @@ void CTargetMarker::Exec0Default() {
 		this->alpha += this->alphaStep * g_step;
 		if (this->scale <= 1.0f) {
 			this->alpha = this->scale = 1.0f;
-			this->counter = 0xF;
+			this->counter = 15;
 			this->state = STATE_SHOWN;
 		}
 		break;
@@ -137,7 +137,7 @@ void CTargetMarker::DrawListDefault(unsigned phase) {
 					}
 					g_pMGameGLInterface->ProjectToScreen(this->screen, &position);
 					PopMatrix();
-					g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
+					g_pMGameGLInterface->SetProjection(DEG(3), 1.0f, 4000.0f);
 					if (front) {
 						g_pMGameGLInterface->SetDepthBias(-25.0f);
 						PUSH_FRONT_LIGHT(0xFFFFFF);

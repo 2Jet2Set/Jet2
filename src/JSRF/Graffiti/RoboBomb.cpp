@@ -10,8 +10,8 @@
 // Address: 0x00219308
 // Speed of a piece, by column + row * 3
 static float g_bombSpeeds[12] = {
-	2.08333325f, 4.39814806f, 4.16666651f, 2.31481481f, 4.62962961f, 4.62962961f,
-	2.08333325f, 4.39814806f, 4.39814806f, 1.85185182f, 4.39814806f, 4.62962961f
+	KMH(45), KMH(95), KMH(90), KMH(50), KMH(100), KMH(100),
+	KMH(45), KMH(95), KMH(95), KMH(40), KMH(95), KMH(100)
 };
 
 // Address: 0x00219338
@@ -20,11 +20,11 @@ static D3DVECTOR g_bombStartDirection = { 0.0f, 0.0f, 1.0f };
 
 // Address: 0x00219344
 // Pitch of each of the ten pieces
-static int g_bombRises[10] = { -8192, -5825, -10012, -12743, -7281, -10922, -3640, -5461, -10558, -11832 };
+static int g_bombRises[10] = { -DEG(45), -DEG(32), -DEG(55), -DEG(70), -DEG(40), -DEG(60), -DEG(20), -DEG(30), -DEG(58), -DEG(65) };
 
 // Address: 0x0021936C
 // Turn of the whole fan of pieces, by column + row * 3
-static int g_bombFanTurns[12] = { 0x4000, -30947, -1820, 0x8000, -14563, 0x38E3, -0x4000, 0x71C, 0x78E3, 0, 0x471C, -18204 };
+static int g_bombFanTurns[12] = { DEG(90), -DEG(170), -DEG(10), DEG(180), -DEG(80), DEG(80), -DEG(90), DEG(10), DEG(170), 0, DEG(100), -DEG(100) };
 
 // Address: 0x000EB290
 CRoboBomb::CRoboBomb(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
@@ -34,7 +34,7 @@ CRoboBomb::CRoboBomb(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTO
 	this->target = *position;
 	this->position = *position;
 	this->direction = *direction;
-	this->fall = direction->y * 2.7777777f;
+	this->fall = direction->y * KMH(60);
 	this->state = STATE_FLIES;
 	this->counter = 0;
 	this->timer = 0;
@@ -100,7 +100,7 @@ void CRoboBomb::MoveOutOfContact() {
 void __cdecl SpawnRoboBombs(D3DVECTOR * position, int column, int row) {
 	CRoboBomb * piece;
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
-	int angle = -0x1555;
+	int angle = -DEG(30);
 	for (UINT i = 0; i < 10; i++) {
 		D3DVECTOR direction;
 		PushIdentityMatrix();
@@ -111,7 +111,7 @@ void __cdecl SpawnRoboBombs(D3DVECTOR * position, int column, int row) {
 		PopMatrix();
 		piece = new CRoboBomb(mission, eACTID_NOTINDEXED, eACTFLAG_OPAQUE1, position, &direction);
 		piece->speed = g_bombSpeeds[column + row * 3];
-		angle += 0x444;
+		angle += DEG(6);
 	}
 }
 
@@ -124,7 +124,7 @@ void CRoboBomb::Exec0Default() {
 		this->SetDeleteChild(this->m_lpChild);
 		return;
 	case STATE_LIES:
-		if (g_frame && ++this->counter > 0xB4) {
+		if (g_frame && ++this->counter > 180) {
 			MakeExplosion(NULL, &this->position, eEXPLOSION_SMALL);
 			g_missionPlayer->RequestSound(eSFXFILE_E_ROBO, 6, &this->position);
 			this->state = STATE_ENDS;
@@ -134,22 +134,22 @@ void CRoboBomb::Exec0Default() {
 		if (g_frame) {
 			this->timer++;
 		}
-		if (this->timer < 0x258) {
+		if (this->timer < 600) {
 			this->direction.y = 0.0f;
 			vMultNorm(&this->direction, &this->direction, this->speed);
 			this->direction.y = this->fall;
 			this->target = this->position;
 			vAddProd(&this->target, &this->direction, g_step);
-			if (this->fall > -2.3148148f) {
-				this->fall -= 0.055555556f * g_step;
+			if (this->fall > -KMH(50)) {
+				this->fall -= ACCEL(20) * g_step;
 			}
-			if (this->speed > 0.9259259f) {
+			if (this->speed > KMH(20)) {
 				this->speed *= g_step == 1.0f ? 0.98f : (float)pow(0.98, (double)g_step);
 			}
 			this->PutQueryBox();
-			this->angles[0] += TickWhole(TickRest(this, 0), 0x258);
-			this->angles[1] += TickWhole(TickRest(this, 1), 0x4B0);
-			this->angles[2] += TickWhole(TickRest(this, 2), 0x708);
+			this->angles[0] += TickWhole(TickRest(this, 0), 600);
+			this->angles[1] += TickWhole(TickRest(this, 1), 1200);
+			this->angles[2] += TickWhole(TickRest(this, 2), 1800);
 		} else {
 			this->state = STATE_ENDS;
 		}

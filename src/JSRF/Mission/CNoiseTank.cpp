@@ -37,7 +37,7 @@ CNoiseTank::CNoiseTank(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, NoiseT
 	this->body.results = NULL;
 	PushMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->angles.y + 0x8000);
+	RotateY(this->angles.y + DEG(180));
 	RotateX(this->angles.x);
 	RotateZ(this->angles.z);
 	g_collisionManager.TransformSphereCollider(this->body.collider, &g_noiseTankSphere);
@@ -121,7 +121,7 @@ void CNoiseTank::DrawMember() {
 	} else {
 		this->model->flags = this->model->flags & ~eMODELFLAG_OUTLINED;
 	}
-	RotateY(this->angles.y + 0x8000);
+	RotateY(this->angles.y + DEG(180));
 	RotateX(this->angles.x);
 	RotateZ(this->angles.z);
 	this->model->stage1VOffset = this->light;
@@ -149,7 +149,7 @@ void CNoiseTank::Vanish() {
 	g_SaveData.SetNoiseTankDone(this->index);
 	PushMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->angles.y + 0x8000);
+	RotateY(this->angles.y + DEG(180));
 	RotateX(this->angles.x);
 	RotateZ(this->angles.z);
 	SpawnFadingModel(eFADINGMODEL_NOISETANK);

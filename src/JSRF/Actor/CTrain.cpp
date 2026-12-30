@@ -376,8 +376,8 @@ void CTrain::Draw(unsigned phase) {
 		this->wreckModel->paintOffset[2] = this->tagOffsets[2];
 		this->wreckModel->paintAmount[3] = this->tagFractions[3] + this->tagFractions[3];
 		this->wreckModel->paintOffset[3] = this->tagOffsets[3];
-		this->model->Draw(this->animations[0x14], 0.0f);
-		this->wreckModel->Draw(this->animations[0x15], 0.0f);
+		this->model->Draw(this->animations[20], 0.0f);
+		this->wreckModel->Draw(this->animations[21], 0.0f);
 	}
 }
 
@@ -407,8 +407,8 @@ void CTrain::DrawFreezeCam(unsigned phase) {
 		this->wreckModel->paintOffset[2] = this->tagOffsets[2];
 		this->wreckModel->paintAmount[3] = this->tagFractions[3] + this->tagFractions[3];
 		this->wreckModel->paintOffset[3] = this->tagOffsets[3];
-		this->model->Draw(this->animations[0x14], 0.0f);
-		this->wreckModel->Draw(this->animations[0x15], 0.0f);
+		this->model->Draw(this->animations[20], 0.0f);
+		this->wreckModel->Draw(this->animations[21], 0.0f);
 	}
 }
 
@@ -460,29 +460,29 @@ void CTrain::EaseSpeed() {
 	BOOL distant = FALSE;
 	if (this->owner->flags & eTRAINFLAG_FLEES) {
 		if (this->owner->playerDistance < 250.0f) {
-			limit = 3.2407408f;
-			step = 0.008333334f;
+			limit = KMH(70);
+			step = ACCEL(3);
 		} else {
 			this->owner->flags &= ~eTRAINFLAG_FLEES;
-			limit = 2.2685184f;
-			step = 0.013888889f;
+			limit = KMH(49);
+			step = ACCEL(5);
 		}
 	} else if (this->owner->playerDistance > 300.0f) {
 		limit = 0.0f;
-		step = 0.013888889f;
+		step = ACCEL(5);
 		distant = TRUE;
 	} else {
 		if (this->owner->flags & eTRAINFLAG_SLOW) {
-			limit = 1.8518518f;
+			limit = KMH(40);
 		} else {
-			limit = 2.2685184f;
+			limit = KMH(49);
 		}
-		step = 0.013888889f;
+		step = ACCEL(5);
 	}
 	if (g_frame) {
 		if (!distant) {
 			this->owner->StopSoundHandle(&this->sounds[2]);
-			if (this->owner->speed > 0.46296296f) {
+			if (this->owner->speed > KMH(10)) {
 				this->owner->StopSoundHandle(&this->sounds[1]);
 				if (this->owner->IsSoundHandlePlaying(this->sounds[0])) {
 					this->owner->MoveSoundHandle(this->sounds[0], &this->owner->position);
@@ -513,12 +513,12 @@ void CTrain::EaseSpeed() {
 			this->owner->speed = limit;
 		}
 	} else if (this->owner->speed > limit) {
-		this->owner->speed = this->owner->speed - 0.027777778f * g_step;
+		this->owner->speed = this->owner->speed - ACCEL(10) * g_step;
 		if (this->owner->speed < limit) {
 			this->owner->speed = limit;
 		}
 	}
-	AdvanceMotionFrame(this->animations[0], &this->baseFrame, this->owner->speed * 0.36f * g_step, FALSE);
+	AdvanceMotionFrame(this->animations[0], &this->baseFrame, this->owner->speed / KMH(60) * g_step, FALSE);
 }
 
 // Address: 0x000F16C0
@@ -526,7 +526,7 @@ void CTrain::EaseSpeed() {
 // and poses the collision
 void CTrain::UpdateWreck() {
 	PushMatrix();
-	this->model->Animate(this->animations[0x14], 0.0f);
+	this->model->Animate(this->animations[20], 0.0f);
 	this->model->LoadMeshMatrix(0);
 	PushMatrix();
 	TranslateZ(-250.0f);
@@ -558,7 +558,7 @@ void CTrain::UpdateWreck() {
 		}
 	}
 	PopMatrix();
-	g_collisionManager.MoveObjectCollision(this->entry.collision, this->animations[0x14], 0.0f);
+	g_collisionManager.MoveObjectCollision(this->entry.collision, this->animations[20], 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
 }
 
@@ -657,7 +657,7 @@ void CTrain::Update() {
 	this->model2->Animate(this->pose2, 0.0f);
 	this->model->LoadMeshMatrix(8);
 	TransformVertex(&ends[0], &ends[0]);
-	this->model->LoadMeshMatrix(0x15);
+	this->model->LoadMeshMatrix(21);
 	TransformVertex(&ends[1], &ends[1]);
 	vLerp(&this->owner->position, &ends[0], &ends[1], 0.5f);
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);

@@ -196,7 +196,7 @@ void CArmKaijin::PlayLandOnSurface() {
 			index = this->armBone != eBONE_LEFTFOREARM ? 5 : 3;
 			break;
 		case SURFACE_CEILING:
-			index = this->armBone != eBONE_LEFTFOREARM ? 0x34 : 0x32;
+			index = this->armBone != eBONE_LEFTFOREARM ? 52 : 50;
 			break;
 		}
 		this->animation = this->animations[index];
@@ -214,14 +214,14 @@ void CArmKaijin::StartSurfaceLoop() {
 	int index;
 	switch (this->surface) {
 	case SURFACE_FLOOR:
-		index = 0x2c;
+		index = 44;
 		this->usePose2 = 0;
 		break;
 	case SURFACE_WALL:
 		index = this->armBone != eBONE_LEFTFOREARM ? 6 : 4;
 		break;
 	case SURFACE_CEILING:
-		index = this->armBone != eBONE_LEFTFOREARM ? 0x35 : 0x33;
+		index = this->armBone != eBONE_LEFTFOREARM ? 53 : 51;
 		break;
 	}
 	this->animation = this->animations[index];
@@ -437,7 +437,7 @@ void CArmKaijin::PlayLandThrown() {
 }
 
 // Address: 0x000D5D30
-// Replaces the playing animation with entry 0 (for 0, 0x2E, 0x2F), 1 (for 1, 0x30, 0x31) or 0x2D (any other)
+// Replaces the playing animation with entry 0 (for 0, 0x2E, 0x2F), 1 (for 1, 0x30, 0x31) or 45 (any other)
 void CArmKaijin::PlayTagged() {
 	if (this->phase == eANIMATIONPHASE_START) {
 		Motion * * table = this->animations;
@@ -447,23 +447,23 @@ void CArmKaijin::PlayTagged() {
 			if (this->animation == *entry) {
 				switch (i) {
 				case 0:
-				case 0x2E:
-				case 0x2F:
+				case 46:
+				case 47:
 					this->animation = table[0];
 					break;
 				case 1:
-				case 0x30:
-				case 0x31:
+				case 48:
+				case 49:
 					this->animation = table[1];
 					break;
 				default:
-					this->animation = table[0x2D];
+					this->animation = table[45];
 				}
 				break;
 			}
 			i++;
 			entry++;
-		} while (i < 0x37);
+		} while (i < 55);
 		this->frame = 0.0f;
 		this->phase = eANIMATIONPHASE_PLAYS;
 		return;

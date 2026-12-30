@@ -88,7 +88,7 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 					this->items[i].model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MODEL, this->items[i].record.modelKey);
 					switch ((UINT)this->items[i].record.modelKey) {
 					case 4:
-						this->items[i].model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0x11);
+						this->items[i].model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 17);
 						break;
 					case 0x493:
 					case 0x494:

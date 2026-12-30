@@ -48,12 +48,12 @@ TagData g_harrierTag = {
 
 // Address: 0x00217668
 PointWalkParams g_harrierParams = {
-	0.055555556f, 2.7777777f, 0.027777778f, 100.0f, 300.0f, 700.0f, 10.0f, 0xAAA, 1.3333334f, 0x10, 350.0f
+	ACCEL(20), KMH(60), ACCEL(10), 100.0f, 300.0f, 700.0f, 10.0f, DEG(15), 1.3333334f, 16, 350.0f
 };
 
 // Address: 0x00217694
 HarrierRecord g_harrierRecord = {
-	0x6B, 1, 350.0f, 6, 0x6B, 1, 0x6B, 0x5A, 0
+	107, 1, 350.0f, 6, 107, 1, 107, 90, 0
 };
 
 // Address: 0x002176B8
@@ -97,7 +97,7 @@ void CHarrier::UpdatePose() {
 	(this->*g_harrierStates[8 + this->mode])();
 	PushIdentityMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->UpdateCollision();
@@ -234,7 +234,7 @@ void CHarrier::LaunchMissile() {
 		direction.z = -1.0f;
 		PushMatrix();
 		TranslateCoord(&this->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		D3DVECTOR vertex;
 		TransformVertex(&vertex, &g_harrierMissilePlaces[this->nextPlace]);
 		TransformNormal(&direction, &direction);

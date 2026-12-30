@@ -8,7 +8,7 @@
 
 // Address: 0x002162F8
 // What PlayTagged plays instead of each of the file's animations
-static int g_squadEnemyTaggedAnimations[0x28] = { 0, 1, 32, 32, 32, 32, 32, 32, 32, 32, 0, 0, 1, 1, 32, 32, 32, 32, 32, 32, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 32, 1, 1, 1, 1, 32, 32, 32 };
+static int g_squadEnemyTaggedAnimations[40] = { 0, 1, 32, 32, 32, 32, 32, 32, 32, 32, 0, 0, 1, 1, 32, 32, 32, 32, 32, 32, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 32, 1, 1, 1, 1, 32, 32, 32 };
 
 // Address: 0x000C9420
 void CSquadEnemy::UpdateCollisionQueries() {
@@ -284,16 +284,16 @@ void CSquadEnemy::AimDive() {
 		float squares = direction.x * direction.x + direction.z * direction.z;
 		float length = FSqrt(squares);
 		this->speed = length / (float)this->walker->params->hopFrames;
-		g_missionGeometry->TurnTowards(&this->angles.x, &direction, 0x71C);
+		g_missionGeometry->TurnTowards(&this->angles.x, &direction, DEG(10));
 	} else {
 		direction.y = 0.0f;
 		direction.x = target.x - this->nextPosition.x;
 		direction.z = target.z - this->nextPosition.z;
 		this->speed = this->walker->params->hopDistance / (float)this->walker->params->hopFrames;
-		g_missionGeometry->TurnTowards(&this->angles.x, &direction, 0x2AAA);
+		g_missionGeometry->TurnTowards(&this->angles.x, &direction, DEG(60));
 	}
-	if (this->speed > 1.8518518f) {
-		this->speed = 1.85185182f;
+	if (this->speed > KMH(40)) {
+		this->speed = KMH(40);
 	}
 	this->verticalSpeed = (float)this->walker->params->hopFrames * this->walker->params->fallStep * 0.5f + this->fall;
 }
@@ -426,7 +426,7 @@ float CSquadEnemy::WalkToPlace() {
 	Angles angles;
 	if (this->turnTimer <= 0) {
 	if (this->flags & eMEMBERFLAG_ATWALL) {
-		g_missionGeometry->TurnTowards(&angles.x, &this->motion, 0x8000);
+		g_missionGeometry->TurnTowards(&angles.x, &this->motion, DEG(180));
 		if (vDist(&this->position, &this->turnStart) > 2.0f) {
 			g_missionGeometry->TurnToSide(&this->contactNormal, &angles.x, 1);
 		} else {
@@ -509,7 +509,7 @@ void CSquadEnemy::PlaceFeet() {
 		this->PushAwayFromContacts(&this->queries[1], &this->sweepFrom);
 	}
 	vDiff(&axis, &middle, &feet[2]);
-	g_missionGeometry->TurnTowards(&this->angles.x, &axis, 0x8000);
+	g_missionGeometry->TurnTowards(&this->angles.x, &axis, DEG(180));
 	vDiff(&axis, &feet[0], &feet[1]);
 	PushIdentityMatrix();
 	RotateX(-this->angles.x);
@@ -721,7 +721,7 @@ void CSquadEnemy::PlayWalk() {
 		this->animation = this->animations[39];
 		this->blendAnimation = this->animations[14];
 		this->blendFrame = this->frame = this->secondFrame;
-		moved = moved * 1.44f;
+		moved = moved / KMH(15);
 		if (moved > 1.0f) {
 			moved = 1.0f;
 		}
@@ -1050,7 +1050,7 @@ void CSquadEnemy::PlayTagged() {
 			}
 			i++;
 			entry++;
-		} while (i < 0x28);
+		} while (i < 40);
 		this->frame = 0.0f;
 		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;

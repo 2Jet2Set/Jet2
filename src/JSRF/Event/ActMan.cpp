@@ -328,8 +328,8 @@ CActMan::CActMan(unsigned * instance, HWND window) {
 	g_fRng.seed(0x416c);
 
 	this->unused_0x14 = 0;
-	this->m_renderTargetKey0 = g_textureSlots.CreateRenderTargetKey(0x200);
-	this->m_renderTargetKey1 = g_textureSlots.CreateRenderTargetKey(0x80);
+	this->m_renderTargetKey0 = g_textureSlots.CreateRenderTargetKey(512);
+	this->m_renderTargetKey1 = g_textureSlots.CreateRenderTargetKey(128);
 }
 
 // Address: 0x00012390
@@ -437,10 +437,10 @@ static inline void drawListByMode(CActMan * lpMan, CActBase * lpAct, unsigned ph
 }
 
 static inline void sortDrawListInline(CActMan * lpMan) {
-	lpMan->SortListByByte(0x00);
-	lpMan->SortListByByte(0x08);
-	lpMan->SortListByByte(0x10);
-	lpMan->SortListByByte(0x18);
+	lpMan->SortListByByte(0);
+	lpMan->SortListByByte(8);
+	lpMan->SortListByByte(16);
+	lpMan->SortListByByte(24);
 }
 
 static inline void drawOneInline(CActMan * lpMan, CActBase * lpAct, unsigned phase) {
@@ -1162,13 +1162,13 @@ void CActMan::RunFrame() {
 				SET_TEXTURE_OP(0, eTEXTUREOP_MODULATECOLOUR);
 				SET_TEXTURE(0, -1);
 				SET_TEXTURE(1, -1);
-				g_lpTimesNewRoman->drawFormat(0x32, 300,   "Object=%d", g_objectCount);
+				g_lpTimesNewRoman->drawFormat(50, 300,   "Object=%d", g_objectCount);
 				g_objectCount = 0;
-				g_lpTimesNewRoman->drawFormat(0x32, 0x140, "Fps=%d", this->m_PerfCounters.fps);
-				g_lpTimesNewRoman->drawFormat(0x32, 0x154, "Tps=%d", this->m_PerfCounters.trianglesPerSecond);
-				g_lpTimesNewRoman->drawFormat(0x32, 0x168, "Tpf=%d", this->m_PerfCounters.frameTriangleCnt);
-				g_lpTimesNewRoman->drawFormat(0x32, 0x17C, "Exec =%dus", this->m_ExecPerfCount.QuadPart);
-				g_lpTimesNewRoman->drawFormat(0x32, 400,   "Draw =%dus", this->m_DrawPerfCount.QuadPart);
+				g_lpTimesNewRoman->drawFormat(50, 320, "Fps=%d", this->m_PerfCounters.fps);
+				g_lpTimesNewRoman->drawFormat(50, 340, "Tps=%d", this->m_PerfCounters.trianglesPerSecond);
+				g_lpTimesNewRoman->drawFormat(50, 360, "Tpf=%d", this->m_PerfCounters.frameTriangleCnt);
+				g_lpTimesNewRoman->drawFormat(50, 380, "Exec =%dus", this->m_ExecPerfCount.QuadPart);
+				g_lpTimesNewRoman->drawFormat(50, 400,   "Draw =%dus", this->m_DrawPerfCount.QuadPart);
 				SET_TEXTURE_OP(0, eTEXTUREOP_MODULATE);
 				DrawDebugExtras();
 				g_pMGameGLInterface->EndScene();
@@ -1193,7 +1193,7 @@ int CActMan::RunMainLoop() {
 		if (!this->m_bFatal) this->RunFrame();
 		else {
 			readInput();
-			Sleep(0x10);
+			Sleep(16);
 		}
 	} else return -1;
 }

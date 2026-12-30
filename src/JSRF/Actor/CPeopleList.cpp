@@ -21,7 +21,7 @@ CPeopleList::CPeopleList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Peop
 		if (record->kind >= ePEOPLE_COUNT) {
 			break;
 		}
-		if (record->variant < 0x28) {
+		if (record->variant < 40) {
 			PeopleElement * element;
 			if (record->kind == ePEOPLE_PIGEON || record->kind == ePEOPLE_CROW) {
 				element = new CPeopleBird(record);

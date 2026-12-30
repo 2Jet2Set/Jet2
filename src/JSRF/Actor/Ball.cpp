@@ -98,7 +98,7 @@ CBall::CBall(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	this->params = &g_ballParams;
 	this->hitCount = 0;
 	this->lastPlayerId = -1;
-	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xF);
+	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 15);
 	this->shadowModel = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_SHADOWMODEL, 0);
 	memset(&this->movementQuery, 0, sizeof(this->movementQuery));
 	this->movementQuery.mask = eSURFACEMASK_ALL;
@@ -273,8 +273,8 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 	velocity.y = this->speedY;
 	velocity.z = velocity.z * this->speed;
 	float speed = vNormalizedEx(&velocity, &velocity) * this->params->bounceFactor;
-	if (speed < 0.46296296f && (!canRest || vDot(&up, &normal) < 0.7f)) {
-		speed = 0.46296296f;
+	if (speed < KMH(10) && (!canRest || vDot(&up, &normal) < 0.7f)) {
+		speed = KMH(10);
 	}
 	this->moveDirection.x = velocity.x;
 	this->moveDirection.y = velocity.y;
@@ -285,11 +285,11 @@ void CBall::Bounce(void * hitInfo, BOOL isStageHit) {
 	this->speedY = velocity.y;
 	velocity.y = 0;
 	this->speed = vNormalizedEx(heading, &velocity);
-	if (this->speed < 0.09259259f) {
+	if (this->speed < KMH(2)) {
 		this->speed = 0;
 		memset(heading, 0, sizeof(*heading));
 	}
-	if (this->speed == 0.0f && FAbs(this->speedY) < 0.18518518f) {
+	if (this->speed == 0.0f && FAbs(this->speedY) < KMH(4)) {
 		this->speedY = 0;
 	}
 	if (this->speed == 0.0f && this->speedY == 0.0f) {
@@ -410,7 +410,7 @@ void CBall::RelaxPitch() {
 
 // Spins a moving ball by the distance it covered and yaws it along its heading
 inline void CBall::Spin() {
-	this->pitch += (int)(this->moveDistance * 546.0f * g_step);
+	this->pitch += (int)(this->moveDistance * DEG(3) * g_step);
 	this->yaw = ATan(this->heading.x, this->heading.z);
 }
 
@@ -437,7 +437,7 @@ void CBall::EnterLaunchAtPlayer() {
 		this->flags &= ~FLAG_NO_HEADING;
 		factor = vDist(&player->position, &this->prevPosition);
 		if (factor < 150.0f) {
-			factor = factor * 0.0066666669f;
+			factor = factor / 150.0f;
 		} else {
 			factor = 1.0f;
 		}
@@ -542,13 +542,13 @@ ColliderSpherePart g_ballColliderParts[1] = {
 ColliderSphere g_ballCollider = { g_ballColliderParts, 1, { { 0.0f, 0.0f, 0.0f }, 3.5f } };
 
 // Address: 0x0020D960
-BallParams g_ballParams = { 3.2407408f, 0.8333333f, 0.027777778f, 0x222, 0.7f };
+BallParams g_ballParams = { KMH(70), KMH(18), ACCEL(10), DEG(3), 0.7f };
 
 // Address: 0x0020D974
-BallParams g_ballRiseParams = { 3.2407408f, 1.6666666f, 0.027777778f, 0x444, 0.7f };
+BallParams g_ballRiseParams = { KMH(70), KMH(36), ACCEL(10), DEG(6), 0.7f };
 
 // Address: 0x0020D988
-BallParams g_ballHighLaunchParams = { 1.8518518f, 3.3333333f, 0.027777778f, 0x444, 0.7f };
+BallParams g_ballHighLaunchParams = { KMH(40), KMH(72), ACCEL(10), DEG(6), 0.7f };
 
 // Address: 0x0020D99C
 TrailParam g_ballRibbonParam = { { 0, 0, 0 }, 1.0f, 30, 0xFFFFFFFF, 0xFFFFFFFF, 0.0f, 0.0f, 0.98f, 1.0f };

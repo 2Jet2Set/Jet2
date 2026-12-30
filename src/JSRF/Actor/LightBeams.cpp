@@ -25,7 +25,7 @@ void CSearchLight::Exec1Default() {
 		if (this->point != -1) {
 			PushMatrix();
 			TranslateCoord(&this->position);
-			RotateY(this->angles.y + 0x8000);
+			RotateY(this->angles.y + DEG(180));
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
 			this->models[0]->Animate(this->pose, 0.0f);

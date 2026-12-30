@@ -47,9 +47,9 @@ CCityMap::CCityMap(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CDrawB
         this->target.x = g_cityMapTarget.x;
         this->target.y = g_cityMapTarget.y;
         this->target.z = g_cityMapTarget.z;
-        this->angles[0] = (int)(g_cityMapAngles.x * (65536.0f / 360.0f));
-        this->angles[1] = (int)(g_cityMapAngles.y * (65536.0f / 360.0f));
-        this->angles[2] = (int)(g_cityMapAngles.z * (65536.0f / 360.0f));
+        this->angles[0] = DEG(g_cityMapAngles.x);
+        this->angles[1] = DEG(g_cityMapAngles.y);
+        this->angles[2] = DEG(g_cityMapAngles.z);
         this->unused_0x208 = 0;
         this->unused_0x20C = 0;
         this->progress = 0.0f;
@@ -59,11 +59,11 @@ CCityMap::CCityMap(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CDrawB
         this->speed = 1.0f;
         for (int i = 0; i < 23; i++) {
             if (owner->stageOpen[i] == 1) {
-                this->stagePieces[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 0xA7);
+                this->stagePieces[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 167);
                 if (this->stagePieces[i] != NULL) {
                     SET_MODEL_FLAG(this->stagePieces[i], eMODELFLAG_LIT, TRUE);
                 }
-                this->stageNames[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 0xBE);
+                this->stageNames[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 190);
                 if (this->stageNames[i] != NULL) {
                     SET_MODEL_FLAG(this->stageNames[i], eMODELFLAG_LIT, TRUE);
                 }
@@ -116,7 +116,7 @@ void CCityMap::DrawListCoveredPause(unsigned pass) {
     rect.y2 = 480;
     g_pMGameGLInterface->SetDepthBias(0.0f);
     g_pMGameGLInterface->setViewport(&rect);
-    g_pMGameGLInterface->SetProjection(0x3555, 1.0f, 4000.0f);
+    g_pMGameGLInterface->SetProjection(DEG(75), 1.0f, 4000.0f);
     g_lpActMan->DrawChildren();
     if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) != NULL) {
         switch (pass) {

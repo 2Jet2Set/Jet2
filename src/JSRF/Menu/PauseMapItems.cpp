@@ -155,7 +155,7 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->SetDepthBias(0.0f);
 	g_pMGameGLInterface->setViewport(&viewport);
-	g_pMGameGLInterface->SetProjection(0x3555, 1.0f, 4000.0f);
+	g_pMGameGLInterface->SetProjection(DEG(75), 1.0f, 4000.0f);
 	g_lpActMan->DrawChildren();
 	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	if (owner == NULL) {
@@ -171,9 +171,9 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		RotateCoord(this->angles, 0);
 		if (StageIndex(owner->stageId) != eSTAGE_DOGENZAKAHILL && StageIndex(owner->stageId) != eSTAGE_SEWAGEBOTTOM) {
 			float tiltX = this->tiltX * 90.0f;
-			RotateX((int)(tiltX * (65536.0f / 360.0f)));
+			RotateX(DEG(tiltX));
 			float tiltY = this->tiltY * 360.0f;
-			RotateY((int)(tiltY * (65536.0f / 360.0f)));
+			RotateY(DEG(tiltY));
 		}
 		PushMatrix();
 		if (this->map != NULL) {
@@ -242,7 +242,7 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 				position.y = owner->players[i].position.y * 0.01f;
 				position.z = owner->players[i].position.z * 0.01f;
 				TranslateCoord(&position);
-				RotateY(owner->players[i].angle + 0x8000);
+				RotateY(owner->players[i].angle + DEG(180));
 				Scale(this->scale, this->scale, this->scale);
 				if (this->sprites[eMAPSPRITE_PLAYER] != NULL) this->sprites[eMAPSPRITE_PLAYER]->Draw(NULL, 0.0f);
 				if (owner->pauseOptions->missionKind == eMISSIONTYPE_BALLHOG && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[eMAPSPRITE_BALL] != NULL) {

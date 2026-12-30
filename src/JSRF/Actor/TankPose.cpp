@@ -23,7 +23,7 @@ void CTank::PoseTank() {
 		}
 		// a defect: turretYaw counts from the heading of the tank, so it isn't to be compared with it
 		if (this->turretYaw != this->owner->angles.y) {
-			float yawFrame = (float)this->turretYaw * 3.0517578e-05f + 1.0f;
+			float yawFrame = (float)this->turretYaw / DEG(180) + 1.0f;
 			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations[3], yawFrame);
 		}
 		if (this->turretPitch != 0) {
@@ -34,7 +34,7 @@ void CTank::PoseTank() {
 					pitchFrame = 0.0f;
 				}
 			} else {
-				pitchFrame = (float)this->turretPitch * 0.00036630037f + 1.0f;
+				pitchFrame = (float)this->turretPitch / DEG(15) + 1.0f;
 				if (pitchFrame > 2.0f) {
 					pitchFrame = 2.0f;
 				}

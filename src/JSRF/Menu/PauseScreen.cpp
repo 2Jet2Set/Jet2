@@ -173,7 +173,7 @@ void CPauseScreen::DrawListCoveredPause(unsigned) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->SetDepthBias(0);
 	g_pMGameGLInterface->setViewport(&viewport);
-	g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
+	g_pMGameGLInterface->SetProjection(DEG(3), 1.0f, 4000.0f);
 	// the open settings replace the menu, keeping the pause screen's background
 	BOOL pause = g_lpActMan->GetAction(eACTID_PAUSESCREEN) == this;
 	if (!pause || !PauseSettingsOpen()) g_lpActMan->DrawChildren();
@@ -611,9 +611,9 @@ void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 // Address: 0x0020D140
 RoboyMenuPage g_pauseMenuPages[6] = {
 	{ 0, 4, 0, -1 },
-	{ 1, 0x18, 0, -1 },
+	{ 1, 24, 0, -1 },
 	{ 2, 0, 0, -1 },
-	{ 3, 0x17, 0, -1 },
+	{ 3, 23, 0, -1 },
 	{ 4, 0, 0, -1 },
 	{ 5, 0, 0, -1 }
 };

@@ -40,7 +40,7 @@ CShockRing::CShockRing(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVEC
 // Grows the ring and keeps the spheres on it while visible. Fades from frame 200, deleted with its children at 300.
 void CShockRing::Exec0Default() {
 	TICK_EVERY(this);
-	float radius = this->radius + 1.1574074f * g_step;
+	float radius = this->radius + KMH(25) * g_step;
 	this->radius = radius;
 	if (radius > 300.0f) {
 		this->SetDelete(this);

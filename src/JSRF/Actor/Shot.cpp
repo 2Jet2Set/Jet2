@@ -19,7 +19,7 @@ CShot::CShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * posi
 	this->position = *position;
 	this->direction = *direction;
 	if (vNormalizedEx(&this->direction, &this->direction) != 0.0f) {
-		g_missionGeometry->TurnTowards(this->angles, &this->direction, 0x8000);
+		g_missionGeometry->TurnTowards(this->angles, &this->direction, DEG(180));
 	} else {
 		memset(&this->direction, 0, sizeof(D3DVECTOR));
 		this->SetDelete(this);
@@ -28,7 +28,7 @@ CShot::CShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * posi
 	this->spin = 0;
 	this->hit = 0;
 	this->collisionsOn = 1;
-	this->framesLeft = 0xB4;
+	this->framesLeft = 180;
 	memset(&this->query, 0, sizeof(this->query));
 	this->query.mask = eSURFACEMASK_ALL & ~(eSURFACE_ENEMYFLOOR | eSURFACE_ENEMYWALL);
 	this->cylinderQuery.collider = this->cylinder = g_collisionManager.createColliderCylinder(&g_shotCylinder);
@@ -120,7 +120,7 @@ void CShot::Exec0Default() {
 		this->query.results.objectResultCnt = 0;
 		this->cylinderQuery.results = NULL;
 	}
-	this->spin += TickWhole(TickRest(this, 0), 0xCCC);
+	this->spin += TickWhole(TickRest(this, 0), DEG(18));
 }
 
 // Address: 0x000C5040
@@ -159,7 +159,7 @@ void CShot::DrawListDefault(unsigned phase) {
 		this->m_fZ = transformed.z;
 		return;
 	}
-	RotateY(this->angles[1] + 0x8000);
+	RotateY(this->angles[1] + DEG(180));
 	RotateX(this->angles[0]);
 	RotateZ(this->spin);
 	this->DrawModel();
@@ -223,7 +223,7 @@ CTankShell::CTankShell(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVEC
 
 // Address: 0x000C5490
 inline void CTankShell::Advance() {
-	vAddProd(&this->destination, &this->direction, 3.7037036f * g_step);
+	vAddProd(&this->destination, &this->direction, KMH(80) * g_step);
 }
 
 // Address: 0x000C54B0
@@ -256,7 +256,7 @@ CHayashiShot::CHayashiShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 
 // Address: 0x000C55F0
 inline void CHayashiShot::Advance() {
-	vAddProd(&this->destination, &this->direction, 5.5555553f * g_step);
+	vAddProd(&this->destination, &this->direction, KMH(120) * g_step);
 }
 
 // Address: 0x000C5610
@@ -266,7 +266,7 @@ inline void CHayashiShot::OnHit() {
 		if (effects != NULL) {
 			effects->CreateEffect(eEFFECT_SHOTHIT, &this->position, &this->hitNormal);
 		}
-		g_missionPlayer->RequestSound(eSFXFILE_E_HAYA_G, 0x10, &this->position);
+		g_missionPlayer->RequestSound(eSFXFILE_E_HAYA_G, 16, &this->position);
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 	}
@@ -294,11 +294,11 @@ void __cdecl SpawnShot(CActBase * parent, D3DVECTOR * position, D3DVECTOR * dire
 }
 
 inline void CRifleShot::Advance() {
-	vAddProd(&this->destination, &this->direction, 5.5555553f * g_step);
+	vAddProd(&this->destination, &this->direction, KMH(120) * g_step);
 }
 
 inline void CHeliShot::Advance() {
-	vAddProd(&this->destination, &this->direction, 5.5555553f * g_step);
+	vAddProd(&this->destination, &this->direction, KMH(120) * g_step);
 }
 
 // Address: 0x002161CC

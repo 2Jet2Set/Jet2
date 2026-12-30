@@ -118,7 +118,7 @@ void CBenz::Draw(unsigned phase) {
 	TranslateCoord(&this->owner->position);
 	switch (phase) {
 	case eDRAWPHASE_SORTED1: {
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		CLayeredModel * model;
@@ -155,7 +155,7 @@ void CBenz::Draw(unsigned phase) {
 		if (this->visibility != eVISIBILITY_NEAR && this->visibility != eVISIBILITY_MIDDLE) {
 			return;
 		}
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		TranslateY(-2.0f);
@@ -171,7 +171,7 @@ void CBenz::DrawFreezeCam(unsigned phase) {
 	switch (phase) {
 	case eDRAWPHASE_SORTED1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
@@ -192,7 +192,7 @@ void CBenz::DrawFreezeCam(unsigned phase) {
 	case eDRAWPHASE_SHADOWINCR1:
 	case eDRAWPHASE_SHADOWDECR1:
 		if (this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE) {
-			RotateY(this->owner->angles.y + 0x8000);
+			RotateY(this->owner->angles.y + DEG(180));
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
 			this->models[1]->Draw(0, 0);
@@ -239,11 +239,11 @@ void CBenz::WaitForPlayer() {
 // Slides on for a while, slower every frame
 void CBenz::SlideAway() {
 	if (g_frame) this->counter++;
-	if (this->counter < 0x78) {
+	if (this->counter < 120) {
 		if (this->owner->speed > 0.0f) {
 			this->position.x += this->direction.x * this->owner->speed * g_step;
 			this->position.z += this->direction.z * this->owner->speed * g_step;
-			this->owner->speed -= 0.083333336f * g_step;
+			this->owner->speed -= 1.0f / 12.0f * g_step;
 			if (this->owner->speed < 0.0f) {
 				this->owner->speed = 0.0f;
 			}
@@ -291,7 +291,7 @@ void CBenz::BlowUp() {
 		this->state = STATE_REMOVE;
 		PushMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		SpawnFadingModel(eFADINGMODEL_BENZ);
@@ -420,8 +420,8 @@ void CBenz::SettleOnFloor() {
 			feet[i] = this->bounds[4 + i];
 			feet[i].y = feet[i].y + this->footFallSpeed[i] * g_step;
 			this->footFallSpeed[i] = this->footFallSpeed[i] - this->params->fallStep * g_step;
-			if (this->footFallSpeed[i] < -2.3148148f) {
-				this->footFallSpeed[i] = -2.3148148f;
+			if (this->footFallSpeed[i] < -KMH(50)) {
+				this->footFallSpeed[i] = -KMH(50);
 			}
 			if (this->cornerEffects[i] >= 0) {
 				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -558,8 +558,8 @@ void CBenz::SettleOnFloor() {
 	if (this->owner->verticalSpeed > 0.0f) {
 		this->owner->verticalSpeed = 0.0f;
 	}
-	if (this->owner->verticalSpeed < -2.3148148f) {
-		this->owner->verticalSpeed = -2.3148148f;
+	if (this->owner->verticalSpeed < -KMH(50)) {
+		this->owner->verticalSpeed = -KMH(50);
 	}
 	this->owner->position = this->position;
 	g_missionGeometry->TurnTowards(&this->owner->angles.x, &front, TickWhole(TickRest(this, 120), (float)this->params->maxTurn));
@@ -582,7 +582,7 @@ void CBenz::WalkToPlayer() {
 	toPlayer.z = g_missionPlayer->playerPosition.z - this->position.z;
 	distance = FSqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
 	if (!(this->owner->flags & eOBJECTFLAG_INAIR)) {
-		this->AdjustSpeed(1.7592592f);
+		this->AdjustSpeed(KMH(38));
 	}
 	this->TurnTowardPoint(&this->owner->angles.x, distance, &toPlayer);
 	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction);

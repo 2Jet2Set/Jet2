@@ -113,7 +113,7 @@ void CHarrier::Draw(unsigned phase) {
 	switch (phase) {
 	case eDRAWPHASE_OPAQUE1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		if (this->releasePoint != 0) {
@@ -147,7 +147,7 @@ void CHarrier::Draw(unsigned phase) {
 		break;
 	case eDRAWPHASE_SHADOWINCR2:
 	case eDRAWPHASE_SHADOWDECR2:
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		this->models[0]->Animate(0, 0);
@@ -165,7 +165,7 @@ void CHarrier::DrawFreezeCam(unsigned phase) {
 	switch (phase) {
 	case eDRAWPHASE_OPAQUE1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
@@ -191,7 +191,7 @@ void CHarrier::DrawFreezeCam(unsigned phase) {
 		break;
 	case eDRAWPHASE_SHADOWINCR2:
 	case eDRAWPHASE_SHADOWDECR2:
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		this->models[0]->Animate(0, 0);
@@ -214,8 +214,7 @@ void CHarrier::PlaceAtStart() {
 // Address: 0x000DBF40
 // Walks to the current point and stops there
 void CHarrier::Patrol() {
-	float scaled = this->points[this->index].speed * 10000.0f;
-	this->AdjustSpeed(scaled * 4.6296295e-06f);
+	this->AdjustSpeed(KMH(this->points[this->index].speed));
 	if (this->WalkTowardPoint() < this->params->reachDistance) {
 		this->state = STATE_WATCH_PLAYER;
 		this->owner->speed = 0.0f;
@@ -232,7 +231,7 @@ void CHarrier::TurnToPoint() {
 	D3DVECTOR direction;
 	vDiff(&direction, &this->points[this->index].position, &this->owner->position);
 	this->TurnTowardPoint(&angles.x, this->params->reachDistance, &direction);
-	if (g_frame && ++this->counter > 0xB4) {
+	if (g_frame && ++this->counter > 180) {
 		if (angles.y - this->owner->angles.y == 0) {
 			this->state = STATE_PATROL;
 		}
@@ -245,7 +244,7 @@ void CHarrier::TurnToPoint() {
 void CHarrier::BlowUp() {
 	PushMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	SpawnFadingModel(eFADINGMODEL_HARRIER);
@@ -273,7 +272,7 @@ void CHarrier::BlowUp() {
 void CHarrier::HideAfterBlast() {
 	if (!g_frame) return;
 	this->counter++;
-	if (this->counter > 0x78) {
+	if (this->counter > 120) {
 		this->state = STATE_REMOVE;
 		return;
 	}
@@ -344,7 +343,7 @@ BOOL CHarrier::TurnTowardPoint(int * angles, float distance, D3DVECTOR * directi
 		return TRUE;
 	}
 	int target[3];
-	g_missionGeometry->TurnTowards(target, direction, 0x8000);
+	g_missionGeometry->TurnTowards(target, direction, DEG(180));
 	int turn = g_missionGeometry->AngleDifference(angles[1], target[1]);
 	turn = max(turn, -turn);
 	if (this->turnSpeed < turn) {

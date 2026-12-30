@@ -278,7 +278,7 @@ void CEventPlayer::Exec0Event() {
 			s_skip = FALSE;
 			if (this->data->soundList.count != 0) {
 				if (this->eventId < 200 || this->eventId >= 0x118) {
-					FadeStream(0, eSTREAMFADEEND_PLAYSON, 0.95f, 0x3C);
+					FadeStream(0, eSTREAMFADEEND_PLAYSON, 0.95f, 60);
 				}
 				this->state = STATE_WAITS_FOR_VOICE;
 			} else {
@@ -345,7 +345,7 @@ void CEventPlayer::PatchActors() {
 // Marks the event seen, fades the sound back in, and frees and deletes everything it made
 void CEventPlayer::EndEvent() {
 	g_SaveData.SetEventSeen(this->data->eventId);
-	FadeStream(0, eSTREAMFADEEND_PLAYSON, 1.0f, 0x3C);
+	FadeStream(0, eSTREAMFADEEND_PLAYSON, 1.0f, 60);
 	for (UINT i = 0; i < this->data->entityCount; i++) {
 		for (UINT j = 0; j < this->entities[i]->record->effects.count; j++) {
 			// a defect: a handle is only set when its effect starts, which it may not have done yet
@@ -529,7 +529,7 @@ void CEventPlayer::SampleScene(int entity, int index, int frame, D3DVECTOR * out
 	}
 	TranslateCoord(origin);
 	memset(&in, 0, sizeof(in));
-	RotateY((int)(record->sceneAngle[index].y * (65536.0f / 360.0f)));
+	RotateY(DEG(record->sceneAngle[index].y));
 	SampleCameraAnim(&in, this->data->sceneAnimations[index],
 	             (float)record->sceneFrame[index] + ((float)frame - (float)record->sceneStart[index]) * record->sceneSpeed[index] * 0.5f,
 	             &result);
@@ -748,7 +748,7 @@ int CEventPlayer::ActorHeading(int entity) {
 	float cosine = vDot(&heading, &forward);
 	int angle = ACos(cosine);
 	if (heading.x > 0.0f) {
-		return 0x10000 - angle;
+		return DEG(360) - angle;
 	}
 	return angle;
 }
@@ -1052,11 +1052,11 @@ void CEventPlayer::DrawShadow() {
 	}
 	int angle;
 	if (source->rotationDirection.z != 0.0f) {
-		angle = ATan(source->rotationDirection.x, source->rotationDirection.z) + 0x8000;
+		angle = ATan(source->rotationDirection.x, source->rotationDirection.z) + DEG(180);
 	} else if (source->rotationDirection.x > 0.0f) {
-		angle = -0x4000;
+		angle = -DEG(90);
 	} else if (source->rotationDirection.x < 0.0f) {
-		angle = 0x4000;
+		angle = DEG(90);
 	} else {
 		angle = 0;
 	}
@@ -1725,13 +1725,13 @@ void CEventPlayer::PlaceEventCamera() {
 				beforeKey = record->angleKeys[k - 1];
 			}
 			if (k >= record->angleCount) {
-				angle = (int)(value[0] * (65536.0f / 360.0f));
+				angle = DEG(value[0]);
 			} else if (record->angleEased[k] == 0) {
-				angle = (int)(value[0] * (65536.0f / 360.0f));
+				angle = DEG(value[0]);
 			} else {
 				value[1] = (float)record->angleValues[k];
 				UINT span = record->angleKeys[k] - beforeKey;
-				angle = (int)(((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
+				angle = DEG((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]);
 			}
 		}
 		camera->SetRoll(angle);
@@ -1753,7 +1753,7 @@ void CEventPlayer::PlaceEventCamera() {
 	float frame = (float)s_at;
 	int fov;
 	if (record->fovCount <= 0) {
-		fov = 0x3555;
+		fov = DEG(75);
 	} else {
 		UINT k;
 		for (k = 0; k < record->fovCount; k++) {
@@ -1771,13 +1771,13 @@ void CEventPlayer::PlaceEventCamera() {
 			beforeKey = record->fovKeys[k - 1];
 		}
 		if (k >= record->fovCount) {
-			fov = (int)(value[0] * (65536.0f / 360.0f));
+			fov = DEG(value[0]);
 		} else if (record->fovEased[k] == 0) {
-			fov = (int)(value[0] * (65536.0f / 360.0f));
+			fov = DEG(value[0]);
 		} else {
 			value[1] = (float)record->fovValues[k];
 			UINT span = record->fovKeys[k] - beforeKey;
-			fov = (int)(((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
+			fov = DEG((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]);
 		}
 	}
 	camera->SetFov(fov);
@@ -1788,7 +1788,7 @@ void CEventPlayer::PlaceEventCamera() {
 // for the last one to end (GetWindowState: 0 free, 1 or 3 showing, 3 on the last page). In some events a second box
 // (5) shows the speaker's name.
 int CEventPlayer::StepSubtitles() {
-	char buffer[0x100];
+	char buffer[256];
 	EventData * data = this->data;
 	UINT lines = data->lineCounts[data->language];
 	if (lines <= 0) {
@@ -2157,7 +2157,7 @@ void CEventPlayer::StepModelState(UINT entityIndex) {
 		if (--actor->stateFrames <= 0) {
 			actor->player->PlayAnimation(ePLAYERANIMATION_JUMPFASTFALL);
 			actor->modelState = EventEntity::MODEL_JUMPFALL;
-			actor->stateFrames = 0x3C;
+			actor->stateFrames = 60;
 			return;
 		}
 		if (next == EventEntity::MODEL_STARTSKATE) {
@@ -2209,7 +2209,7 @@ void CEventPlayer::StepModelState(UINT entityIndex) {
 	case EventEntity::MODEL_STARTFALL:
 		actor->player->PlayAnimation(ePLAYERANIMATION_FALL);
 		actor->modelState = EventEntity::MODEL_FALL;
-		actor->stateFrames = 0xB4;
+		actor->stateFrames = 180;
 		return;
 	case EventEntity::MODEL_FALL:
 		if (--actor->stateFrames <= 0) {
@@ -2248,7 +2248,7 @@ void CEventPlayer::StepPlayerActor(UINT entityIndex) {
 	EventEntityRecord * record = actor->record;
 	if (this->data->kindCount > 0 && this->data->isLoaded[record->kind] != 0 && record->hasPlayerModel != 0 && actor->player != NULL) {
 		angles[0] = actor->pitch;
-		angles[1] = actor->heading + actor->turn + 0x8000;
+		angles[1] = actor->heading + actor->turn + DEG(180);
 		// Measure movement between 60 Hz frames
 		if (g_frame) {
 			actor->speed = vDist(&actor->position, &actor->prevPosition);
@@ -2450,13 +2450,13 @@ static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 				beforeKey = record->turnKeys[k - 1];
 			}
 			if (k >= record->turnCount) {
-				turn = (int)(value[0] * (65536.0f / 360.0f));
+				turn = DEG(value[0]);
 			} else if (record->turnEased[k] == 0) {
-				turn = (int)(value[0] * (65536.0f / 360.0f));
+				turn = DEG(value[0]);
 			} else {
 				value[1] = (float)record->turnValues[k];
 				UINT span = record->turnKeys[k] - beforeKey;
-				turn = (int)(((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
+				turn = DEG((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]);
 			}
 		}
 		actor->turn = turn;
@@ -2482,13 +2482,13 @@ static void StepActorAt(CEventPlayer * event, UINT i, int at) {
 				beforeKey = record->angleKeys[k - 1];
 			}
 			if (k >= record->angleCount) {
-				roll = (int)(value[0] * (65536.0f / 360.0f));
+				roll = DEG(value[0]);
 			} else if (record->angleEased[k] == 0) {
-				roll = (int)(value[0] * (65536.0f / 360.0f));
+				roll = DEG(value[0]);
 			} else {
 				value[1] = (float)record->angleValues[k];
 				UINT span = record->angleKeys[k] - beforeKey;
-				roll = (int)(((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]) * (65536.0f / 360.0f));
+				roll = DEG((float)span != 0.0f ? Lerp(value[0], value[1], (frame - (float)beforeKey) / (float)span) : value[1]);
 			}
 		}
 		actor->roll = roll;
@@ -2797,7 +2797,7 @@ DrawMoverFn g_drawMovers[27] = {
 int g_lookParts[3][4] = {
 	{ 1, 2, 3, 4 },
 	{ 5, 6, 7, 8 },
-	{ 9, 0xa, 0xb, 0xc }
+	{ 9, 10, 11, 12 }
 };
 
 // Address: 0x001EBE00

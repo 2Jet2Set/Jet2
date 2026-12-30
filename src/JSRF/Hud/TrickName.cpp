@@ -45,7 +45,7 @@ void CTrickName::Exec0Default() {
 			break;
 		case STATE_WAITS:
 			this->counter++;
-			if (this->counter > 0x78) {
+			if (this->counter > 120) {
 				this->state = STATE_FADES_OUT;
 				return;
 			}

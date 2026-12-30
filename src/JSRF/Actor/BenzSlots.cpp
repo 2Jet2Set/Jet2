@@ -8,7 +8,7 @@ void CBenz::UpdatePose() {
 	this->lastYaw = this->owner->angles.y;
 	PushIdentityMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->QueueFootQueries();

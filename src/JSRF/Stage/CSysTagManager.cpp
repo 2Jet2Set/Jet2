@@ -111,11 +111,11 @@ UINT CSysTagManager::AddTag(TagData * binData, UINT stageId, UINT tagIndex, BOOL
 	}
 	if (binData->pointsAndNormal != NULL) {
 		tag->transformedPoints = (TagPointBlock *)cursor;
-		cursor += 0x50;
+		cursor += 80;
 	}
 	if (binData->graffitiStopVolume != NULL) {
 		tag->graffitiStopVolume = (Volume *)cursor;
-		cursor += 0x90;
+		cursor += 144;
 	}
 	if (binData->matrix != NULL) {
 		tag->transformedMatrix = (D3DMATRIX *)cursor;
@@ -417,10 +417,10 @@ Tag::Tag(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, UINT mssnID, UINT s
 		case eTAGTYPE_S:
 		case eTAGTYPE_M:
 		case eTAGTYPE_L:
-			this->texture.key = (UINT)(size_t)FileGet(eFILETYPE_MISC, 0, eMISCDATA_TEXTURE, 0x101);
+			this->texture.key = (UINT)(size_t)FileGet(eFILETYPE_MISC, 0, eMISCDATA_TEXTURE, 257);
 			break;
 		case eTAGTYPE_XL:
-			this->texture.key = (UINT)(size_t)FileGet(eFILETYPE_MISC, 0, eMISCDATA_TEXTURE, 0x100);
+			this->texture.key = (UINT)(size_t)FileGet(eFILETYPE_MISC, 0, eMISCDATA_TEXTURE, 256);
 			break;
 		case eTAGTYPE_GRAFFITISTOP:
 			this->texture.key = (UINT)(size_t)FileGet(eFILETYPE_MISC, 0, eMISCDATA_TEXTURE, 1);

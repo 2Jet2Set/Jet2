@@ -58,7 +58,7 @@ void CFireKaijin::UpdateWalk() {
 	this->animation = this->animations[22];
 	this->blend = this->animations[6];
 	this->frame_blend = this->frame_animation = this->frame_walk;
-	speed = speed * 1.44f;
+	speed = speed / KMH(15);
 	if (speed > 1.0f) {
 		speed = 1.0f;
 	}
@@ -168,14 +168,14 @@ void CFireKaijin::PlayRaise() {
 		if (pitch < 0) {
 			this->overlay2 = this->animations[10];
 			pitch = -pitch;
-			float pitchFrame = (float)pitch * 0.00012207031f;
+			float pitchFrame = (float)pitch / DEG(45);
 			this->frame_overlay2 = pitchFrame;
 			if (pitchFrame > 1.0f) {
 				this->frame_overlay2 = 1.0f;
 			}
 		} else if (pitch > 0) {
 			this->overlay2 = this->animations[13];
-			float pitchFrame = (float)pitch * 6.1035156e-05f;
+			float pitchFrame = (float)pitch / DEG(90);
 			this->frame_overlay2 = pitchFrame;
 			if (pitchFrame > 1.0f) {
 				this->frame_overlay2 = 1.0f;
@@ -201,14 +201,14 @@ void CFireKaijin::PlaySpray() {
 		if (pitch < 0) {
 			this->overlay2 = this->animations[10];
 			pitch = -pitch;
-			float pitchFrame = (float)pitch * 0.00012207031f;
+			float pitchFrame = (float)pitch / DEG(45);
 			this->frame_overlay2 = pitchFrame;
 			if (pitchFrame > 1.0f) {
 				this->frame_overlay2 = 1.0f;
 			}
 		} else if (pitch > 0) {
 			this->overlay2 = this->animations[13];
-			float pitchFrame = (float)pitch * 6.1035156e-05f;
+			float pitchFrame = (float)pitch / DEG(90);
 			this->frame_overlay2 = pitchFrame;
 			if (pitchFrame > 1.0f) {
 				this->frame_overlay2 = 1.0f;
@@ -317,7 +317,7 @@ void CFireKaijin::PlayLandLeft() {
 // Replaces the current animation through g_fireKaijinTaggedAnimations, plays that once and goes to state 12
 void CFireKaijin::PlayTagged() {
 	if (this->animationPhase == eANIMATIONPHASE_START) {
-		for (UINT i = 0; i < 0x17; i++) {
+		for (UINT i = 0; i < 23; i++) {
 			if (this->animation == this->animations[i]) {
 				this->animation = this->animations[g_fireKaijinTaggedAnimations[i]];
 				break;

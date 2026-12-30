@@ -43,8 +43,8 @@ void SampleCameraAnimSmooth(const CameraBlock * in, CameraAnim * anim, float fra
 CEventCamera::CEventCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD unused) :
 	CDrawBase(lpParent, ActID, ActFlag) {
 	memset(&this->unused_0x98, 0, sizeof(CEventCamera) - sizeof(CDrawBase));
-	this->fov = 0x3555;
-	new CSunFlareSpawner(this, eACTID_NOTINDEXED, eACTFLAG_NONE, 0x64);
+	this->fov = DEG(75);
+	new CSunFlareSpawner(this, eACTID_NOTINDEXED, eACTFLAG_NONE, 100);
 	PauseAllSounds(1);
 	memset(&this->from, 0, sizeof(D3DVECTOR));
 	memset(&this->to, 0, sizeof(D3DVECTOR));

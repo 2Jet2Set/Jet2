@@ -245,7 +245,7 @@ void CMissionObjectManager::SetupFacing(CMissionObject * object, MissionRecord *
 	vDiff(&direction, &data->target, &data->position);
 	Angles * angles = &object->angles;
 	memset(angles, 0, sizeof(Angles));
-	g_missionGeometry->TurnTowards(&angles->x, &direction, 0x8000);
+	g_missionGeometry->TurnTowards(&angles->x, &direction, DEG(180));
 	angles->x = 0;
 	object->homeAngles = object->angles;
 }

@@ -714,7 +714,7 @@ void CPlayer::Exec1Default() {
 		PushIdentityMatrix();
 		RotateX(this->angles[0]);
 		RotateZ(this->angles[2]);
-		RotateY(this->angles[1] + 0x8000);
+		RotateY(this->angles[1] + DEG(180));
 		TransformNormal(&dir, &back);
 		PopMatrix();
 		if (vDot(&dir, &this->racePlaneNormal) < -0.707f) {
@@ -923,7 +923,7 @@ void CPlayer::Exec1Default() {
 		this->carryAnimation = 0;
 	}
 	if (this->flashTimer > 0) {
-		int v = (int)(Cos(this->flashTimer % 30 * 0x10000 / 30) * 127.0f + 128.0f);
+		int v = (int)(Cos(this->flashTimer % 30 * DEG(360) / 30) * 127.0f + 128.0f);
 		this->modelColour = (v | 0xFFFFFF00) << 8 | v;
 		this->flashTimer--;
 	} else {
@@ -1028,7 +1028,7 @@ void CPlayer::DrawPlayer(unsigned phase) {
 	TranslateCoord(&this->drawOffset);
 	RotateX(this->drawAngles[0]);
 	RotateZ(this->drawAngles[2]);
-	RotateY(this->drawAngles[1] + 0x8000);
+	RotateY(this->drawAngles[1] + DEG(180));
 	this->model(this->modelIndex)->Animate(this->pose, 0.0f);
 	{
 		D3DVECTOR p;
@@ -1045,7 +1045,7 @@ void CPlayer::DrawPlayer(unsigned phase) {
 		if (cam->eyeDistance < 3.0f) {
 			fade = 0.0f;
 		} else if (cam->eyeDistance < 15.0f) {
-			fade = (cam->eyeDistance - 3.0f) * 0.083333336f;
+			fade = (cam->eyeDistance - 3.0f) / 12.0f;
 		}
 	}
 	if (fade > this->opacity) {
@@ -1060,7 +1060,7 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			TranslateCoord(&this->drawOffset);
 			RotateX(this->drawAngles[0]);
 			RotateZ(this->drawAngles[2]);
-			RotateY(this->drawAngles[1] + 0x8000);
+			RotateY(this->drawAngles[1] + DEG(180));
 			if (this->modelVisible) {
 				this->model(this->modelIndex)->alphaOverride = fade;
 				this->SetModelColour(this->model(this->modelIndex)->wholeMesh, this->modelColour);
@@ -1164,7 +1164,7 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				PushMatrix();
 				this->model(0)->LoadMeshMatrix(this->attachPoints[ePLAYERPOINT_BALL].mesh);
 				TranslateCoord(&this->attachPoints[ePLAYERPOINT_BALL].position);
-				((CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xF))->Draw(NULL, 0.0f);
+				((CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 15))->Draw(NULL, 0.0f);
 				PopMatrix();
 			}
 			BOOL blend = g_alphaBlendEnabled;
@@ -1694,10 +1694,10 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 // Address: 0x000836A0
 BOOL CPlayer::IsOnHalfpipe() {
 	if (this->surfaceFlags & eSURFACE_HALFPIPE) {
-		if (this->angleFromUp < 0x1555 && this->IsTurnOverLimit()) {
+		if (this->angleFromUp < DEG(30) && this->IsTurnOverLimit()) {
 			return FALSE;
 		}
-		if (this->speedForwards > 1.1574074f || this->angleFromUp > 0x1555) {
+		if (this->speedForwards > KMH(25) || this->angleFromUp > DEG(30)) {
 			return TRUE;
 		}
 	}
@@ -2159,7 +2159,7 @@ int CPlayer::SlopeAngle(int angle, D3DVECTOR * normal) {
 		float horizontal = FSqrt(hit.x * hit.x + hit.z * hit.z);
 		return ATan(hit.y, horizontal);
 	}
-	return 0x4000;
+	return DEG(90);
 }
 
 // Address: 0x0007ECF0
@@ -2406,7 +2406,7 @@ int CPlayer::PushDirection(D3DVECTOR * from, D3DVECTOR * to) {
 	InverseMatrix();
 	TransformVertex(&local, &d);
 	PopMatrix();
-	if (FAbs(this->speedForwards) > 1.3888888f) {
+	if (FAbs(this->speedForwards) > KMH(30)) {
 		if (vDot(&dir, &d) < 0.0f) {
 			return ePLAYERPUSH_BACK_FAST;
 		}
@@ -2442,7 +2442,7 @@ int CPlayer::PushDirectionAtPitch(D3DVECTOR * from, D3DVECTOR * to, int angleX) 
 	InverseMatrix();
 	TransformVertex(&local, &d);
 	PopMatrix();
-	if (FAbs(this->speedForwards) > 1.3888888f) {
+	if (FAbs(this->speedForwards) > KMH(30)) {
 		if (vDot(&dir, &d) < 0.0f) {
 			return ePLAYERPUSH_BACK_FAST;
 		}
@@ -2573,7 +2573,7 @@ void CPlayer::UpdateStickReleased() {
 
 // Address: 0x0007FB10
 BOOL CPlayer::IsStickRealigned() {
-	if (ABS(AngleDiff(this->angles[1], this->stickAngleHistory[0])) < 0x2AAA && this->stickReleased != 0) {
+	if (ABS(AngleDiff(this->angles[1], this->stickAngleHistory[0])) < DEG(60) && this->stickReleased != 0) {
 		return TRUE;
 	}
 	return FALSE;
@@ -2583,14 +2583,14 @@ BOOL CPlayer::IsStickRealigned() {
 BOOL CPlayer::LeanToStick() {
 	BOOL result = FALSE;
 	int d = AngleDiff(this->angles[1], this->stickAngleHistory[0]);
-	if (d <= -0x2AAA && ABS(d) >= -this->stats->move[this->invincible].angleLimit) {
+	if (d <= -DEG(60) && ABS(d) >= -this->stats->move[this->invincible].angleLimit) {
 		this->skateLean += 0.1f * g_playerStep;
 		if (this->skateLean > 1.0f) {
 			this->skateLean = 1.0f;
 		}
 		result = TRUE;
 	}
-	if (d >= 0x2AAA && ABS(d) <= this->stats->move[this->invincible].angleLimit) {
+	if (d >= DEG(60) && ABS(d) <= this->stats->move[this->invincible].angleLimit) {
 		this->skateLean -= 0.1f * g_playerStep;
 		if (this->skateLean < -1.0f) {
 			this->skateLean = -1.0f;
@@ -2991,4 +2991,4 @@ MovementStateFunc g_movementStateMethods[28] = {
 };
 
 // Address: 0x0020D918
-UINT g_holdBoneIndices[3] = { 0xc, 7, 0x10 };
+UINT g_holdBoneIndices[3] = { 12, 7, 16 };

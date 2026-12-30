@@ -287,7 +287,7 @@ void CPlayer::UpdateSkate() {
 		this->victoryAnimationStarted = 1;
 	}
 	if (this->ramTimer > 0) {
-		if (this->ramTimer > 0x12) {
+		if (this->ramTimer > 18) {
 			this->speedForwards = this->speedForwards + 0.011022927f * g_playerStep;
 		} else {
 			this->speedForwards = this->speedForwards - 0.025720164f * g_playerStep;
@@ -315,14 +315,14 @@ void CPlayer::UpdateSkate() {
 			target = ATan(local.x, local.z);
 			difference = AngleDiff(target, this->angles[1]);
 			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
-			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x71C));
+			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, DEG(10)));
 			if (!IsTurnOverLimit()) {
 				this->turningAround = 0;
 			}
 			ApproachTargetSpeed();
 			if (this->animationLocked == 0) {
 				if (this->surfaceFlags & eSURFACE_SLIDE) {
-					this->requestedAnimation = ABS(AngleDiff(this->angles[1], this->downHeading)) < 0x4000 ? ePLAYERANIMATION_SLIPDOWN : ePLAYERANIMATION_SLIPUP;
+					this->requestedAnimation = ABS(AngleDiff(this->angles[1], this->downHeading)) < DEG(90) ? ePLAYERANIMATION_SLIPDOWN : ePLAYERANIMATION_SLIPUP;
 				} else if (this->boostTimer == 0) {
 					this->requestedAnimation = ePLAYERANIMATION_SKATEFAST;
 				}
@@ -342,11 +342,11 @@ void CPlayer::UpdateSkate() {
 		target = ATan(local.x, local.z);
 		difference = AngleDiff(target, this->angles[1]);
 		SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
-		this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x71C));
+		this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, DEG(10)));
 		ApproachTargetSpeed();
 		if (this->animationLocked == 0) {
 			if (this->surfaceFlags & eSURFACE_SLIDE) {
-				this->requestedAnimation = ABS(AngleDiff(this->angles[1], this->downHeading)) < 0x4000 ? ePLAYERANIMATION_SLIPDOWN : ePLAYERANIMATION_SLIPUP;
+				this->requestedAnimation = ABS(AngleDiff(this->angles[1], this->downHeading)) < DEG(90) ? ePLAYERANIMATION_SLIPDOWN : ePLAYERANIMATION_SLIPUP;
 			} else if (this->boostTimer == 0) {
 				this->requestedAnimation = ePLAYERANIMATION_SKATEFAST;
 			}
@@ -419,7 +419,7 @@ void CPlayer::UpdateSkate() {
 							this->skateLean = -1.0f;
 						}
 					}
-					this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x111));
+					this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, DEG(1.5)));
 					this->stickReleased = 0;
 				} else {
 					if (LeanToStick()) {
@@ -438,9 +438,9 @@ void CPlayer::UpdateSkate() {
 							}
 						}
 					}
-					this->angles[1] += PlayerWhole(&PlayerTickOf(this)->turnRest, this->skateLean * -182.0f);
+					this->angles[1] -= PlayerWhole(&PlayerTickOf(this)->turnRest, this->skateLean * DEG(1));
 				}
-				if (this->speedForwards <= 0.23148148f) {
+				if (this->speedForwards <= KMH(5)) {
 					this->sliding = 0;
 				}
 			}
@@ -464,14 +464,14 @@ void CPlayer::UpdateSkate() {
 			}
 			difference = AngleDiff(target, this->angles[1]);
 			SmoothStick(difference, (float)ABS(difference) / (float)MOVEROW(this)->angleLimit);
-			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, turn * 1820.0f));
+			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, turn * DEG(10)));
 			if (!IsTurnOverLimit()) {
 				this->turningAround = 0;
 			}
 			ApproachTargetSpeed();
 			if (this->animationLocked == 0) {
 				if (this->surfaceFlags & eSURFACE_SLIDE) {
-					this->requestedAnimation = ABS(AngleDiff(this->angles[1], this->downHeading)) < 0x4000 ? ePLAYERANIMATION_SLIPDOWN : ePLAYERANIMATION_SLIPUP;
+					this->requestedAnimation = ABS(AngleDiff(this->angles[1], this->downHeading)) < DEG(90) ? ePLAYERANIMATION_SLIPDOWN : ePLAYERANIMATION_SLIPUP;
 				} else if (this->boostTimer == 0) {
 					this->requestedAnimation = ePLAYERANIMATION_SKATEFAST;
 				}
@@ -504,7 +504,7 @@ void CPlayer::UpdateSkate() {
 					this->skateLean = -1.0f;
 				}
 			}
-			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, 0x111));
+			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, DEG(1.5)));
 		} else {
 			if (this->skateLean > 0.0f) {
 				this->skateLean = this->skateLean - 0.1f * g_playerStep;
@@ -518,9 +518,9 @@ void CPlayer::UpdateSkate() {
 					this->skateLean = 0.0f;
 				}
 			}
-			this->angles[1] += PlayerWhole(&PlayerTickOf(this)->turnRest, this->skateLean * -182.0f);
+			this->angles[1] -= PlayerWhole(&PlayerTickOf(this)->turnRest, this->skateLean * DEG(1));
 		}
-		if (this->speedForwards <= 0.23148148f || IsSlideButtonPressed() != 0 || this->autoskateNoTag != 0) {
+		if (this->speedForwards <= KMH(5) || IsSlideButtonPressed() != 0 || this->autoskateNoTag != 0) {
 			this->sliding = 0;
 		}
 	} else if ((IsSlideButtonPressed() != 0 || this->autoskateSpraying != 0) && this->speedForwards > this->params->slideMinSpeed) {
@@ -541,7 +541,7 @@ void CPlayer::UpdateSkate() {
 		if (this->speedForwards != 0.0f) {
 			if (this->animationLocked == 0) {
 				if (this->surfaceFlags & eSURFACE_SLIDE) {
-					this->requestedAnimation = ABS(AngleDiff(this->angles[1], this->downHeading)) < 0x4000 ? ePLAYERANIMATION_SLIPDOWN : ePLAYERANIMATION_SLIPUP;
+					this->requestedAnimation = ABS(AngleDiff(this->angles[1], this->downHeading)) < DEG(90) ? ePLAYERANIMATION_SLIPDOWN : ePLAYERANIMATION_SLIPUP;
 				} else {
 					this->requestedAnimation = ePLAYERANIMATION_ROLL;
 				}

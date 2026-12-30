@@ -87,7 +87,7 @@ void CScoreCounter::Exec0Default() {
 		this->counter++;
 		float step = (float)this->counter * 0.05f;
 		this->slide = step * 19.0f;
-		if (this->counter > 0x13) {
+		if (this->counter > 19) {
 			this->state = STATE_WAITS;
 			for (int i = 0; i < 7; i++) {
 				this->next[i] = -1;
@@ -200,15 +200,15 @@ float g_digitPositions[7][2] = { { 51.0f, 42.0f }, { 67.0f, 42.0f }, { 83.0f, 42
 
 // Address: 0x00220CB8
 D3DRECT g_playerViewports[11] = {
-	{ 0x33, 0x2a, 0xd2, 0x3d },
-	{ 0x33, 0x2a, 0xd2, 0x3d },
-	{ 0x13, 0x20, 0xb2, 0x33 },
-	{ 0x13, 0x20, 0xb2, 0x33 },
-	{ 0x13, 0x20, 0xb2, 0x33 },
-	{ 0x13, 0x20, 0xb2, 0x33 },
-	{ 0x13, 0x20, 0xb2, 0x33 },
-	{ 0x13, 0x20, 0xb2, 0x33 },
-	{ 0x13, 0x20, 0xb2, 0x33 },
-	{ 0x13, 0x20, 0xb2, 0x33 },
-	{ 0x13, 0x20, 0xb2, 0x33 }
+	{ 51, 42, 210, 61 },
+	{ 51, 42, 210, 61 },
+	{ 19, 32, 178, 51 },
+	{ 19, 32, 178, 51 },
+	{ 19, 32, 178, 51 },
+	{ 19, 32, 178, 51 },
+	{ 19, 32, 178, 51 },
+	{ 19, 32, 178, 51 },
+	{ 19, 32, 178, 51 },
+	{ 19, 32, 178, 51 },
+	{ 19, 32, 178, 51 }
 };

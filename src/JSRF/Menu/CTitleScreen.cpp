@@ -569,7 +569,7 @@ BOOL CTitleScreen::UpdateControllerConnections() {
 
 inline void CTitleScreen::SetView() {
 	g_pMGameGLInterface->SetDepthBias(g_titleDepthBias[0]);
-	g_pMGameGLInterface->SetProjection(0xB6, 1.0f, 4000.0f);
+	g_pMGameGLInterface->SetProjection(DEG(1), 1.0f, 4000.0f);
 	LookAt(&g_titleEye, &g_titleTarget, 0);
 }
 

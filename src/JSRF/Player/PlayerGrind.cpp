@@ -125,14 +125,14 @@ void CPlayer::UpdateGrindSpeed() {
 	} else if (speed < -limit) {
 		this->speedForwards = -limit;
 	}
-	if (this->autoskateSpraying != 0 && this->speedForwards > 1.3888888f) {
-		this->speedForwards = 1.3888888f;
+	if (this->autoskateSpraying != 0 && this->speedForwards > KMH(30)) {
+		this->speedForwards = KMH(30);
 	}
 	if (IsComputerPlayer()) {
-		if (this->speedForwards < 1.1574074f) {
+		if (this->speedForwards < KMH(25)) {
 			this->autoGrindTricks = 1;
 		}
-		if (this->speedForwards > 1.8518518f) {
+		if (this->speedForwards > KMH(40)) {
 			this->autoGrindTricks = 0;
 		}
 	}
@@ -142,17 +142,17 @@ void CPlayer::UpdateGrindSpeed() {
 // Steering factor of a contact angle: -1 and 1 beyond +-0x4000, 0 within 0x38E of 0, linear between
 float CPlayer::SlopeFactor() {
 	int slope = this->slopeAngle;
-	if (slope < -0x38E) {
-		if (slope < -0x4000) {
+	if (slope < -DEG(5)) {
+		if (slope < -DEG(90)) {
 			return -1.0f;
 		}
-		return (float)(slope + 0x38E) * 6.462871e-05f;
+		return (float)(slope + DEG(5)) * 6.462871e-05f;
 	}
-	if (slope > 0x38E) {
-		if (slope > 0x4000) {
+	if (slope > DEG(5)) {
+		if (slope > DEG(90)) {
 			return 1.0f;
 		}
-		return (float)(slope - 0x38E) * 6.462871e-05f;
+		return (float)(slope - DEG(5)) * 6.462871e-05f;
 	}
 	return 0.0f;
 }
@@ -173,11 +173,11 @@ void CPlayer::grind(int unused) {
 		PlayerTickOf(this)->grindMoveStep = 0.0f;   // no move in this grind yet (AdvanceGrind)
 		this->grindStopFrames = 12;
 		this->speedForwards = this->stats->grindWallrideStartSpeedMultiplier * this->speedForwards;
-		if (this->speedForwards < 0.9259259f && this->speedForwards >= 0.0f) {
-			this->speedForwards = 0.9259259f;
+		if (this->speedForwards < KMH(20) && this->speedForwards >= 0.0f) {
+			this->speedForwards = KMH(20);
 		}
-		if (this->speedForwards > -0.9259259f && this->speedForwards < 0.0f) {
-			this->speedForwards = -0.9259259f;
+		if (this->speedForwards > -KMH(20) && this->speedForwards < 0.0f) {
+			this->speedForwards = -KMH(20);
 		}
 		int node = PickComboAnimation();
 		this->requestedAnimation = node;
@@ -249,7 +249,7 @@ int CPlayer::UpdateGrind() {
 		}
 	}
 	if (this->ramTimer > 0) {
-		if (this->ramTimer > 0x12) {
+		if (this->ramTimer > 18) {
 			this->speedForwards = this->speedForwards + 0.011022927f * g_playerStep;
 		} else {
 			this->speedForwards = this->speedForwards - 0.025720164f * g_playerStep;
@@ -275,7 +275,7 @@ int CPlayer::UpdateGrind() {
 	if (turn < 0) {
 		turn = -turn;
 	}
-	if (turn > this->params->turnBrakeAngle && StickMagnitude() > 0.5f && this->speedForwards > 0.9259259f && IsAutoskating() == 0) {
+	if (turn > this->params->turnBrakeAngle && StickMagnitude() > 0.5f && this->speedForwards > KMH(20) && IsAutoskating() == 0) {
 		this->speedForwards -= this->params->turnBrakeStep * g_playerStep;
 		this->grindBraking = 1;
 		this->grindBraked = 1;
@@ -358,7 +358,7 @@ int CPlayer::UpdateGrind() {
 done:
 	useItem(1);
 	UpdateGrindSpeed();
-	if (this->speedForwards < 1.3888888f) {
+	if (this->speedForwards < KMH(30)) {
 		ResetComboLevel();
 	}
 	if (this->speedForwards == 0.0f) {

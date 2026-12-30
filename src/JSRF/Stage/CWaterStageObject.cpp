@@ -111,7 +111,7 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 		this->regionHandle = g_stageRegions.FindRegion(&origin, this->regionHandle);
 		PopMatrix();
 		if (this->hasReflection != 0) {
-			this->reflectionTexture = g_textureSlots.CreateRenderTargetKey(0x100);
+			this->reflectionTexture = g_textureSlots.CreateRenderTargetKey(256);
 			new CReflectionCamera(this, eACTID_NOTINDEXED, (eACTFLAG)(eACTFLAG_CAMERA | eACTFLAG_DRAWFIRST));
 			ReflectionVertex vertices[4] = {
 				{ -25.0f, 0.0f, -25.0f, 0x80FFFFFF, 0.0f, 0.0f },
@@ -202,7 +202,7 @@ void CWaterStageObject::Exec0Default() {
 		this->playerCount++;
 	} while ((UINT)this->playerCount < 4 && (id = (eACTID)(id + 1)) <= 0x4B);
 	this->position.y = this->placementPtr->position.y;
-	g_bobAngle += TickWhole(TickRest(this, 0), 0xB6);
+	g_bobAngle += TickWhole(TickRest(this, 0), DEG(1));
 	g_bobOffset = Sin(g_bobAngle) * this->bobAmplitude;
 	this->position.y = g_bobOffset + this->position.y;
 	float phase = this->phaseStep * g_step + this->phase;
@@ -333,7 +333,7 @@ void CReflectionCamera::Exec1Default() {
 	this->cameraPosition.x = owner->reflectionPosition.x;
 	this->cameraPosition.y = owner->reflectionPosition.y;
 	this->cameraPosition.z = owner->reflectionPosition.z;
-	this->cameraFov = 0x71C;
+	this->cameraFov = DEG(10);
 }
 
 // Address: 0x000BE930
@@ -345,7 +345,7 @@ void CReflectionCamera::DrawListDefault(unsigned phase) {
 		g_lpActMan->ClearScreen();
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 200.0f, 5000.0f);
 		IdentityMatrix();
-		RotateX(0x4000);
+		RotateX(DEG(90));
 		Translate(-this->cameraPosition.x, -this->cameraPosition.y, -this->cameraPosition.z);
 		TranslateY(200.0f);
 		g_stageRegions.UpdateVisibleRegions(&this->cameraPosition);

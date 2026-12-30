@@ -27,13 +27,13 @@ int __cdecl PlayPlacedEnemySound(int event, D3DVECTOR * position) {
 		id = 0;
 		break;
 	case eENEMYSOUND_RAISE:
-		id = 6 - (int)(g_missionPlayer->random->get() * -2.0f);
+		id = 6 + (int)(g_missionPlayer->random->get() * 2.0f);
 		break;
 	case eENEMYSOUND_ATTACK:
 		id = 0xC;
 		break;
 	case eENEMYSOUND_HIT:
-		id = 0x10 - (int)(g_missionPlayer->random->get() * -3.0f);
+		id = 16 + (int)(g_missionPlayer->random->get() * 3.0f);
 		break;
 	case eENEMYSOUND_BEATEN:
 		id = 0x13;
@@ -142,7 +142,7 @@ void CPlacedEnemy::Exec0Default() {
 	this->UpdateAnimation();
 	PushMatrix();
 	TranslateCoord(&this->target);
-	RotateY(this->angles.y + 0x8000);
+	RotateY(this->angles.y + DEG(180));
 	this->model->Animate(this->currentPose, 0.0f);
 	this->SetupCollision();
 	if (this->tag != -1 && !(this->flags & (eMEMBERFLAG_ARMOURED | eMEMBERFLAG_WAITS))) {
@@ -207,7 +207,7 @@ void CPlacedEnemy::DrawListDefault(unsigned phase) {
 			return;
 		}
 		PushMatrix();
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
 			this->config->nearLimit, this->config->fadeDistance, this->config->hideDistance);
 		if (this->visibility == eVISIBILITY_HIDDEN) {
@@ -258,7 +258,7 @@ void CPlacedEnemy::DrawListFreezeCam(unsigned phase) {
 		break;
 	case eDRAWPHASE_SORTED2:
 		PushMatrix();
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		this->visibility = g_missionGeometry->GetVisibility(this->model, &this->sphere,
 			this->config->nearLimit, this->config->fadeDistance, this->config->hideDistance);
 		if (this->visibility == eVISIBILITY_HIDDEN) {
@@ -568,7 +568,7 @@ void CPlacedEnemy::FatalFall() {
 // Blinks and fades out, then deletes itself
 void CPlacedEnemy::Vanish() {
 	if (this->fadeLevel > 0.0f) {
-		this->fadeLevel = this->fadeLevel - 0.0055555557f * g_step;
+		this->fadeLevel = this->fadeLevel - 1.0f / 180.0f * g_step;
 		if (this->fadeLevel < 0.0f) {
 			this->fadeLevel = 0.0f;
 		}
@@ -585,7 +585,7 @@ void CPlacedEnemy::Vanish() {
 			this->blink = 0.0f;
 		}
 		this->blinkCount++;
-		if (this->blinkCount >= 0x2D) {
+		if (this->blinkCount >= 45) {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 			this->flags |= eMEMBERFLAG_OVER;
@@ -604,7 +604,7 @@ void CPlacedEnemy::ReactToContacts() {
 			if (this->moveDirection.x != 0.0f || this->moveDirection.z != 0.0f) {
 				this->moveDirection.y = 0.0f;
 				vNormalized(&this->moveDirection, &this->moveDirection);
-				if (g_missionPlayer->playerSpeed > 1.3888888f) {
+				if (g_missionPlayer->playerSpeed > KMH(30)) {
 					this->owner->speed = 0;
 					D3DVECTOR vertex;
 					vVecProd(&vertex, &this->step, &this->moveDirection);
@@ -652,7 +652,7 @@ void CPlacedEnemy::Shoot(BOOL aimAtPlayer) {
 	D3DVECTOR point;
 	PushMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->angles.y + 0x8000);
+	RotateY(this->angles.y + DEG(180));
 	this->model->Animate(this->currentPose, 0.0f);
 	this->model->LoadMeshMatrix(eBONE_RIGHTHAND);
 	TransformVertex(&point, &g_muzzlePlace);
@@ -675,11 +675,11 @@ void CPlacedEnemy::Shoot(BOOL aimAtPlayer) {
 void CPlacedEnemy::BounceRight() {
 	this->animState = ANIMATION_FLY_RIGHT;
 	this->state = STATE_FLY_RIGHT;
-	if (this->speed < 1.3888888f) {
-		this->fall = 0.46296296f;
+	if (this->speed < KMH(30)) {
+		this->fall = KMH(10);
 		this->speed = this->speed * 1.5f;
 	} else {
-		this->fall = 0.9259259f;
+		this->fall = KMH(20);
 		this->speed = this->speed + this->speed;
 	}
 }
@@ -688,11 +688,11 @@ void CPlacedEnemy::BounceRight() {
 void CPlacedEnemy::BounceLeft() {
 	this->animState = ANIMATION_FLY_LEFT;
 	this->state = STATE_FLY_LEFT;
-	if (this->speed < 1.3888888f) {
-		this->fall = 0.46296296f;
+	if (this->speed < KMH(30)) {
+		this->fall = KMH(10);
 		this->speed = this->speed * 1.5f;
 	} else {
-		this->fall = 0.9259259f;
+		this->fall = KMH(20);
 		this->speed = this->speed + this->speed;
 	}
 }

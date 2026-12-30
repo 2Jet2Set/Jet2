@@ -63,14 +63,14 @@ void CSoulNumber::Exec0Default() {
 			this->alpha = 0xFF;
 			this->shown = this->value;
 			this->state = STATE_WRITES_DIGITS;
-			PlaySystemSound(0xF);
+			PlaySystemSound(15);
 		case STATE_WRITES_DIGITS:
 			WriteDigits(this->value, 3, this->digits, 0);
 			this->state = STATE_WAITS;
 			return;
 		case STATE_WAITS:
 			this->counter++;
-			if (this->counter > 0x78) {
+			if (this->counter > 120) {
 				this->state = STATE_FADES_OUT;
 				return;
 			}

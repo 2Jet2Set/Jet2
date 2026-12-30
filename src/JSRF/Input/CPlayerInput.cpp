@@ -141,7 +141,7 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 // Address: 0x000A6DC0
 // Finds the shortest path from the node with from in it to a goal node with to in it
 BOOL CPlayerInput::FindPath(RouteTarget * target, D3DVECTOR * from, D3DVECTOR * to) {
-	UINT path[0x200];
+	UINT path[512];
 	float best;
 	this->pathNodeCount = 0;
 	this->bestPathLength = 100000.0f;
@@ -465,11 +465,11 @@ void CPlayerInput::Exec0Default() {
 								}
 							} else {
 								int angle = g_inputs[pad].lStickAngle + camera->keptYaw;
-								if (ABS(AngleDiff(angle, this->freeStickAngle)) > 0xE38) {
+								if (ABS(AngleDiff(angle, this->freeStickAngle)) > DEG(20)) {
 									this->keepYawFrames = 6;
 								}
 							}
-							if (ABS(AngleDiff(camera->keptYaw, camera->viewYaw)) < 0xE38) {
+							if (ABS(AngleDiff(camera->keptYaw, camera->viewYaw)) < DEG(20)) {
 								camera->hasKeptYaw = 0;
 							}
 							if (g_inputs[pad].lStickMagnitude == 0.0f) {
@@ -480,10 +480,10 @@ void CPlayerInput::Exec0Default() {
 							int viewYaw = camera->viewYaw;
 							int angle = g_inputs[pad].lStickAngle + viewYaw;
 							int turn = AngleDiff(viewYaw, angle);
-							if (ABS(turn) < 0x2AAA) {
-								float t = turn * (1.0f / 10922.0f);
+							if (ABS(turn) < DEG(60)) {
+								float t = turn * (1.0f / DEG(60));
 								t = t < 0.0f ? -(t * t) : t * t;
-								input.stickAngle = (WORD)viewYaw - (WORD)(int)(t * -10922.0f);
+								input.stickAngle = viewYaw + (int)(t * DEG(60));
 							} else {
 								input.stickAngle = (WORD)angle;
 							}
@@ -529,7 +529,7 @@ void CPlayerInput::Exec0Default() {
 						} else if (x > 0.7f) {
 							x = 1.0f;
 						} else {
-							x = (x - 0.25f) * 2.22222233f;
+							x = (x - 0.25f) / (0.7f - 0.25f);
 						}
 					} else if (x < 0.0f) {
 						if (x > -0.25f) {
@@ -537,7 +537,7 @@ void CPlayerInput::Exec0Default() {
 						} else if (x < -0.7f) {
 							x = -1.0f;
 						} else {
-							x = (x + 0.25f) * 2.22222233f;
+							x = (x + 0.25f) / (0.7f - 0.25f);
 						}
 					}
 					this->rightStickX = x;
@@ -548,7 +548,7 @@ void CPlayerInput::Exec0Default() {
 						} else if (y > 0.7f) {
 							y = 1.0f;
 						} else {
-							y = (y - 0.25f) * 2.22222233f;
+							y = (y - 0.25f) / (0.7f - 0.25f);
 						}
 					} else if (y < 0.0f) {
 						if (y > -0.25f) {
@@ -556,7 +556,7 @@ void CPlayerInput::Exec0Default() {
 						} else if (y < -0.7f) {
 							y = -1.0f;
 						} else {
-							y = (y + 0.25f) * 2.22222233f;
+							y = (y + 0.25f) / (0.7f - 0.25f);
 						}
 					}
 					this->rightStickY = y;
@@ -707,7 +707,7 @@ void CPlayerInput::Exec0Default() {
 		input.buttons = 0;
 	}
 	this->stickAngle = input.stickAngle;
-	this->stickMagnitude = (int)input.stickMagnitude * 1.52590219e-05f;
+	this->stickMagnitude = (int)input.stickMagnitude / 65535.0f;
 	this->buttonMask |= input.buttons;
 	UINT pressed = ~this->lastInput.buttons & input.buttons;
 	if (pressed & ePLAYERBUTTON_JUMP) {
@@ -909,7 +909,7 @@ BOOL CPlayerInput::SearchGraph(PathGraph * graph, PathNode * node, D3DVECTOR * f
 	BOOL found = FALSE;
 	float shortest = 0.0f;
 	g_searchNodeCount++;
-	if (depth < 0x200) {
+	if (depth < 512) {
 		if (IsInVolume(from, &node->volume)) {
 			float dist = vDist(from, to);
 			*best = dist;

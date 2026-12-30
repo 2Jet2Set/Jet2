@@ -229,8 +229,8 @@ void CPlayer::UpdateAir() {
 			new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_AIRTRICK, ePLAYERPOINT_BODY);
 			playLongVoice();
 			this->airComboTimer = 0;
-			this->minAirComboTime = 0x2D;
-			this->maxAirComboTime = 0x44;
+			this->minAirComboTime = 45;
+			this->maxAirComboTime = 68;
 			this->airAnim = ePLAYERANIMATION_JUMPFAST;
 			this->airXTricks++;
 			this->airTricks++;
@@ -248,8 +248,8 @@ void CPlayer::UpdateAir() {
 			airScore(eTRICK_Y);
 			playLongVoice();
 			this->airComboTimer = 0;
-			this->minAirComboTime = 0x3E;
-			this->maxAirComboTime = 0x57;
+			this->minAirComboTime = 62;
+			this->maxAirComboTime = 87;
 			new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_AIRTRICK, ePLAYERPOINT_BODY);
 			this->airAnim = ePLAYERANIMATION_JUMPFAST;
 			this->airYTricks++;
@@ -407,7 +407,7 @@ void CPlayer::UpdateAir() {
 		this->airTop = this->position.y;
 	}
 	if (this->ramTimer > 0) {
-		if (this->ramTimer > 0x12) {
+		if (this->ramTimer > 18) {
 			this->speedForwards = this->speedForwards + 0.011022927f * g_playerStep;
 		} else {
 			this->speedForwards = this->speedForwards - 0.025720164f * g_playerStep;
@@ -460,8 +460,8 @@ void CPlayer::UpdateAir() {
 				}
 			}
 		}
-		if (this->autoskateSpraying && this->speedForwards > 1.3888888f) {
-			this->speedForwards = 1.3888888f;
+		if (this->autoskateSpraying && this->speedForwards > KMH(30)) {
+			this->speedForwards = KMH(30);
 		}
 	}
 }
@@ -496,11 +496,11 @@ void CPlayer::SetUpJump(UINT flags) {
 	if (flags & eJUMPFLAG_HOP) {
 		g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, eCHALLENGESTATE_JUMP, 0);
 		float speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
-		if (speed > this->stats->move[0].trickJumpThresh && (flags & eJUMPFLAG_TRICK)) {
+		if (speed > this->stats->trickJumpSpeed && (flags & eJUMPFLAG_TRICK)) {
 			this->airComboOpen = 1;
 			this->airAnim = NextJumpTrickAnimation();
-			this->minAirComboTime = 0x2D;
-			this->maxAirComboTime = 0x44;
+			this->minAirComboTime = 45;
+			this->maxAirComboTime = 68;
 			ShowAirTrickPopup(this->airAnim);
 			airScore(eTRICK_START);
 			int frames = (int)EntryAnimationFrames(GetStateEntry(this->airAnim)->firstAnimation);
@@ -558,11 +558,11 @@ void CPlayer::SetUpJump(UINT flags) {
 				break;
 			default:
 				speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
-				if (speed > 0.6944444f) {
+				if (speed > KMH(15)) {
 					this->airAnim = ePLAYERANIMATION_JUMPFAST;
 				} else {
 					speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
-					if (speed > 0.46296296f) {
+					if (speed > KMH(10)) {
 						this->airAnim = ePLAYERANIMATION_JUMPMIDDLE;
 					} else {
 						speed = this->speedForwards < 0.0f ? -this->speedForwards : this->speedForwards;
@@ -588,7 +588,7 @@ void CPlayer::SetUpJump(UINT flags) {
 		SetFallCurve(s->jumpHeight, (int)((float)s->jumpFrames * s->riseShare), (int)((1.0f - s->riseShare) * (float)s->jumpFrames));
 		this->airPhase = AIRPHASE_TOP;
 		this->airState = AIRSTATE_FALL;
-		this->airFrames = 0x24;
+		this->airFrames = 36;
 		this->airAnim = ePLAYERANIMATION_FALL;
 		this->requestedAnimation = ePLAYERANIMATION_FALL;
 	}
@@ -611,7 +611,7 @@ void CPlayer::SetUpJump(UINT flags) {
 			this->airAnim = ePLAYERANIMATION_BACKFLIP;
 			this->backflipCount++;
 		} else {
-			this->airAnim = 0x76;
+			this->airAnim = 118;
 		}
 		this->angles[1] = this->grindYaw;
 		this->speedForwards = this->speedForwards * 0.5f;
@@ -678,7 +678,7 @@ void CPlayer::Jump(int jumpKind) {
 		if (this->jumpCountDelay > 0) {
 			this->jumpCount++;
 		}
-		this->jumpCountDelay = 0x1E;
+		this->jumpCountDelay = 30;
 	}
 	this->airXTricks = 0;
 	this->airYTricks = 0;
@@ -868,4 +868,4 @@ PlayerMethod g_airWallrideMethods[8] = {
 float g_airTrickSpeedFactor = 0.8f;
 
 // Address: 0x0020E6D0
-int g_dialogueAnimations[10] = { 0xaa, 0xab, 0xab, 0xad, 0xae, 0xaf, 0xbb, 0xbc, 0xbd, 0xbe };
+int g_dialogueAnimations[10] = { 170, 171, 171, 173, 174, 175, 187, 188, 189, 190 };

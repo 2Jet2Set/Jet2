@@ -21,7 +21,7 @@ void CHeli::PlayAnimation() {
 		}
 		int hold = this->gunPitch;
 		if (hold > 0) {
-			float pitchFrame = (float)hold * 0.0001220703125f;
+			float pitchFrame = (float)hold / DEG(45);
 			if (pitchFrame > 1.0f) {
 				pitchFrame = 1.0f;
 			}

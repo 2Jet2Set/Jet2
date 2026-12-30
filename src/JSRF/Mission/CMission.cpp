@@ -309,7 +309,7 @@ void CMission::StartGameOverMusic() {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
 		if (player != NULL) {
 			if (player->movementState == MOVESTATE_DEAD || player->movementState == MOVESTATE_LOSE) {
-				setMusic(currentBlockingCmd->args[3].i, 0x14);
+				setMusic(currentBlockingCmd->args[3].i, 20);
 				nextState = STATE_WAIT_GAME_OVER_MUSIC;
 			}
 		}
@@ -609,7 +609,7 @@ void CMission::WaitRaceResultsDelay() {
 void CMission::StartRaceResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[3].i == 10);
-	setMusic(cmd->args[3].i, 0x14);
+	setMusic(cmd->args[3].i, 20);
 	nextState = STATE_WAIT_RACE_RESULTS_MUSIC;
 }
 
@@ -708,7 +708,7 @@ void CMission::RankByFlags() {
 		for (i = 0; i < 4; i++) {
 			UINT firstRank = rank;
 			best = -1;
-			for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+			for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 				if (state) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -731,7 +731,7 @@ void CMission::RankByFlags() {
 				ranked[used] = best;
 				used++;
 			}
-			for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+			for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 				if (state) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -748,7 +748,7 @@ void CMission::RankByFlags() {
 			}
 		}
 	}
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state && state->state == ePLAYERINPUT_PAD) {
 			if (g_lpActMan->GetAction(state->childActID)) {
@@ -766,7 +766,7 @@ void CMission::RankByFlags() {
 			}
 		}
 	}
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
@@ -791,7 +791,7 @@ void CMission::WaitFlagResultsDelay() {
 void CMission::StartFlagResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[3].i == 10);
-	setMusic(cmd->args[3].i, 0x14);
+	setMusic(cmd->args[3].i, 20);
 	nextState = STATE_WAIT_FLAG_RESULTS_MUSIC;
 }
 
@@ -819,7 +819,7 @@ void CMission::WaitBallResultsDelay() {
 void CMission::StartBallResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[3].i == 10);
-	setMusic(cmd->args[3].i, 0x14);
+	setMusic(cmd->args[3].i, 20);
 	nextState = STATE_WAIT_BALL_RESULTS_MUSIC;
 }
 
@@ -840,7 +840,7 @@ void CMission::WaitBallResultsMusic() {
 void CMission::StartBackTagResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[2].i == 10);
-	setMusic(cmd->args[2].i, 0x14);
+	setMusic(cmd->args[2].i, 20);
 	nextState = STATE_WAIT_BACK_TAG_RESULTS_MUSIC;
 }
 
@@ -902,7 +902,7 @@ void CMission::RankByTags() {
 		for (i = 0; i < 4; i++) {
 			UINT firstRank = rank;
 			best = -1;
-			for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+			for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 				if (state) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -925,7 +925,7 @@ void CMission::RankByTags() {
 				ranked[used] = best;
 				used++;
 			}
-			for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+			for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 				CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 				if (state) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -942,7 +942,7 @@ void CMission::RankByTags() {
 			}
 		}
 	}
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state && state->state == ePLAYERINPUT_PAD) {
 			if (g_lpActMan->GetAction(state->childActID)) {
@@ -961,7 +961,7 @@ void CMission::RankByTags() {
 		}
 	}
 	if (m_dwOnscreenTimerFrames == 0) {
-		for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+		for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 			if (state) {
 				PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
@@ -987,7 +987,7 @@ void CMission::WaitTagResultsDelay() {
 void CMission::StartTagResultsMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[3].i == 10);
-	setMusic(cmd->args[3].i, 0x14);
+	setMusic(cmd->args[3].i, 20);
 	nextState = STATE_WAIT_TAG_RESULTS_MUSIC;
 }
 
@@ -1008,7 +1008,7 @@ void CMission::WaitTagResultsMusic() {
 void CMission::StartTestRunMusic() {
 	Cmd * cmd = currentBlockingCmd;
 	musicIs10 = (cmd->args[2].i == 10);
-	setMusic(cmd->args[2].i, 0x14);
+	setMusic(cmd->args[2].i, 20);
 	nextState = STATE_WAIT_TEST_RUN_MUSIC;
 }
 
@@ -1603,7 +1603,7 @@ void CMission::WaitTalkEvent() {
 // Results, step 1: players whose team is in play get the destination in argument 0 and the win overlay. The others go
 // to state 0xC and their overlay is answered.
 void CMission::ShowRaceResults() {
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1696,7 +1696,7 @@ void CMission::ShowFlagResults() {
 	UINT withChild = 0;
 	UINT distinct = 0;
 	UINT list[4];
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1719,7 +1719,7 @@ void CMission::ShowFlagResults() {
 		distinct++;
 	}
 	int next = 0;
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1777,7 +1777,7 @@ void CMission::ShowFlagResults() {
 // Address: 0x00052FC0
 // Results, wait: once a player's overlay is answered, writes the command's flags and goes to state 0x69
 void CMission::WaitResultsAnswer() {
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1812,7 +1812,7 @@ void CMission::WaitResultsAnswer() {
 // Sends each player in state 0 along the command's path (argument 2) and shows the overlay for those in play
 void CMission::SendPlayersAlongPath() {
 	UINT playerCount = 0;
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			if (g_lpActMan->GetAction(state->childActID) != NULL) {
@@ -1820,7 +1820,7 @@ void CMission::SendPlayersAlongPath() {
 			}
 		}
 	}
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL || state->state != ePLAYERINPUT_PAD) {
 			continue;
@@ -1859,7 +1859,7 @@ void CMission::SendPlayersAlongPath() {
 // Like ShowFlagResults without the counts. Players in play get overlay 0x14, the others are answered with 0xB.
 void CMission::ShowBallResults() {
 	int next = 0;
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1910,14 +1910,14 @@ void CMission::ShowBallResults() {
 // Results, step 3: like ShowBallResults. The first loop has no effect.
 void CMission::ShowBackTagResults() {
 	// this loop looks up each character and does nothing with it
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			g_lpActMan->GetAction(state->childActID);
 		}
 	}
 	int next = 0;
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1976,7 +1976,7 @@ void CMission::ShowTagResults() {
 	UINT withChild = 0;
 	UINT distinct = 0;
 	UINT list[4];
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -1999,7 +1999,7 @@ void CMission::ShowTagResults() {
 		distinct++;
 	}
 	int next = 0;
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state == NULL) {
 			continue;
@@ -3451,7 +3451,7 @@ void CMission::AddCarToSet(int key, UINT flags, UINT carId, float startDistance,
 // is decided.
 BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 	UINT playerCount = 0;
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -3474,7 +3474,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 		}
 	}
 	UINT finished = 0;
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		if (finished >= playerCount) {
 			break;
 		}
@@ -3495,7 +3495,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 		int bestSub = -1000;
 		float bestFrac = 10000.0f;
 		int bestId = -1;
-		for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+		for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 			if (state != NULL) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -3584,7 +3584,7 @@ BOOL CMission::CheckLapsComplete(int lapCount, DWORD dwPathIndex) {
 		}
 	}
 	if (done >= playerCount - 1) {
-		for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+		for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 			if (state != NULL && state->state == ePLAYERINPUT_PAD) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -4004,7 +4004,7 @@ void CMission::UpdateProfKCommentary() {
 		}
 	}
 	if (transmissionActive == 0) {
-		if ((profKModeSettings[3] & ePROFKANYONE_LASTMINUTE) && !(profKClipsPlayed[3] & ePROFKANYONE_LASTMINUTE) && m_dwOnscreenTimerFrames < 0xE10) {
+		if ((profKModeSettings[3] & ePROFKANYONE_LASTMINUTE) && !(profKClipsPlayed[3] & ePROFKANYONE_LASTMINUTE) && m_dwOnscreenTimerFrames < 3600) {
 			UINT best = 0;
 			int bestPlayer = -1;
 			for (UINT i = 0; i < 4; i++) {
@@ -4397,7 +4397,7 @@ void CMission::HideScreenElement(Cmd * cmd) {
 // Sets the mission's flags on the game and refreshes every player camera
 void CMission::SetGameFlags() {
 	g_lpActMan->SetGlobal(eGLOBAL_MISSIONFLAGS1, bin->missionFlags[0]);
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
@@ -4412,7 +4412,7 @@ void CMission::SetGameFlags() {
 // SetGameFlags with the mission flags cleared
 void __cdecl ClearGameFlags() {
 	g_lpActMan->SetGlobal(eGLOBAL_MISSIONFLAGS1, 0);
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(state->cameraActID);
@@ -4443,7 +4443,7 @@ void CMission::setPauseOptions(Cmd * args) {
 // last living player's rank.
 void CMission::RankRace() {
 	UINT count = 0;
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -4466,7 +4466,7 @@ void CMission::RankRace() {
 		int best44 = -100;
 		float best48 = 10000.0f;
 		int bestId = -1;
-		for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+		for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 			CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 			if (state != NULL) {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -4503,7 +4503,7 @@ void CMission::RankRace() {
 			}
 		}
 	}
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(state->childActID);
@@ -4517,7 +4517,7 @@ void CMission::RankRace() {
 // Address: 0x0004CC80
 // TRUE when every player present has lost or is dead. Also stamps the onscreen timer into each player.
 UINT CMission::EveryoneLostOrDead() {
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			if (state->controller != -1 && state->state != ePLAYERINPUT_DEAD && state->state != ePLAYERINPUT_LOST) {
@@ -4767,7 +4767,7 @@ void CMission::FillMissionStats(MissionStats * out) {
 		for (UINT i = 0; i < 4; i++) {
 			for (UINT j = 0; j < 8; j++) {
 				out->itemWeightsWithCamera[i][j] = bin->playerItemWeights[i * 8 + j];
-				out->itemWeightsWithoutCamera[i][j] = bin->playerItemWeights[0x20 + i * 8 + j];
+				out->itemWeightsWithoutCamera[i][j] = bin->playerItemWeights[32 + i * 8 + j];
 			}
 		}
 		out->pauseOptions = &pauseOptions;
@@ -4874,7 +4874,7 @@ void CMission::playProfKClipForTeam(UINT clipID, int team, UINT flagsLeft) {
 // Address: 0x0004D880
 void CMission::SkipPlayerInputs() {
 	g_lpActMan->DrawSkip();
-	for (int id = eACTID_PLAYERINPUT_MIN; id <= 0x2B; id++) {
+	for (int id = eACTID_PLAYERINPUT_MIN; id <= eACTID_PLAYERINPUT_MAX; id++) {
 		CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction((eACTID)id);
 		if (state != NULL) {
 			state->SkipInput();
@@ -5095,13 +5095,13 @@ void SetStageAnimGroup(int animGroup) {
 // Address: 0x0004EAF0
 // Resets the per-controller and per-player globals, the stamina globals and the saved can count
 void __cdecl ResetPlayerGlobals() {
-	for (UINT i = 0; i < 0x20; i++) {
+	for (UINT i = 0; i < 32; i++) {
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_SPAWNPOSINDEX_BASE + i), i);
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + i), (DWORD)-1);
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CAMERAANIMATION_BASE + i), (DWORD)-1);
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_TEAM_BASE + i), 0);
 	}
-	for (UINT i = 0; i < 0x20; i++) {
+	for (UINT i = 0; i < 32; i++) {
 		g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_STAMINA_BASE + i), (DWORD)-1);
 	}
 	g_lpActMan->SetGlobal(eGLOBAL_SAVEDCANCOUNT, 0);
@@ -5206,7 +5206,7 @@ static inline void MoveKeyHighlight(MissionKeyRecorderFields * mgr) {
 		UINT player = (index); \
 		if ((active) && mgr->highlightedPlayer == player) { \
 			if ((g_activeControllerInput.heldButtonMask & ePAD_LEFT) != 0) { \
-				if ((mgr->decrementHeldFrames > 0xF || (g_activeControllerInput.pressedButtonMask & ePAD_LEFT) != 0) \
+				if ((mgr->decrementHeldFrames > 15 || (g_activeControllerInput.pressedButtonMask & ePAD_LEFT) != 0) \
 					&& mgr->keyNumbers[player] > 0) { \
 					mgr->keyNumbers[player]--; \
 				} \
@@ -5215,7 +5215,7 @@ static inline void MoveKeyHighlight(MissionKeyRecorderFields * mgr) {
 				mgr->decrementHeldFrames = 0; \
 			} \
 			if ((g_activeControllerInput.heldButtonMask & ePAD_RIGHT) != 0) { \
-				if ((mgr->incrementHeldFrames > 0xF || (g_activeControllerInput.pressedButtonMask & ePAD_RIGHT) != 0) \
+				if ((mgr->incrementHeldFrames > 15 || (g_activeControllerInput.pressedButtonMask & ePAD_RIGHT) != 0) \
 					&& mgr->keyNumbers[player] < 99) { \
 					mgr->keyNumbers[player]++; \
 				} \
@@ -5675,11 +5675,11 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 	switch (mgr->step) {
 	case STEP_RUN_KEY_SAVE: {
 		UINT player = 0;
-		UINT y = 0x78;
+		UINT y = 120;
 		do {
 			g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
 			wsprintf(buf, "Player %d", player);
-			g_lpTimesNewRoman->drawFormat(0xA0, y, buf);
+			g_lpTimesNewRoman->drawFormat(160, y, buf);
 			if (mgr->highlightedPlayer == player) {
 				g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFF00);
 			} else {
@@ -5695,7 +5695,7 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 				wsprintf(buf, "Disable");
 			}
 			g_lpTimesNewRoman->drawFormat(400, y, buf);
-			y += 0x14;
+			y += 20;
 			player++;
 		} while (y < 200);
 		g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
@@ -5703,11 +5703,11 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 	}
 	case STEP_RUN_KEY_RECORDER_MENU: {
 		UINT player = 0;
-		UINT y = 0x78;
+		UINT y = 120;
 		do {
 			g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
 			wsprintf(buf, "Player %d", player);
-			g_lpTimesNewRoman->drawFormat(0xA0, y, buf);
+			g_lpTimesNewRoman->drawFormat(160, y, buf);
 			if (mgr->highlightedPlayer == player) {
 				g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFF00);
 			} else {
@@ -5723,7 +5723,7 @@ void CMissionManager::DrawListDefault(unsigned phase) {
 				wsprintf(buf, "Nothing");
 			}
 			g_lpTimesNewRoman->drawFormat(400, y, buf);
-			y += 0x14;
+			y += 20;
 			player++;
 		} while (y < 200);
 		g_lpTimesNewRoman->SetScaleAndColour(0x14, 0xFFFFFFFF);
@@ -5978,7 +5978,7 @@ inline UINT CCharacterSelect::FindSelectedSlot() {
 // Gives a preview the first free player slot (4 to 31): fills child 0xB's block with the start, end and path of the
 // preview's bin entry, and sets the slot's globals. Returns the slot, or 0 if none is free.
 int CCharacterSelect::AssignFreeSlot(int preview) {
-	for (int slot = 4; slot < 0x20; slot++) {
+	for (int slot = 4; slot < 32; slot++) {
 		if (!g_lpActMan->ActionIDAvail((eACTID)(slot + eACTID_PLAYERINPUT_MIN))) {
 			continue;
 		}
@@ -6217,8 +6217,8 @@ CharPreviewView::CharPreviewView(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 	lpMiscFile = FileGet(eFILETYPE_MISC, 0, eMISCDATA_CAMERAMOTION, 2);
 	cameraFrame = 0;
 	cameraActive = 1;
-	m_Viewport.x1 = 0x34;
-	m_Viewport.y1 = 0x28;
+	m_Viewport.x1 = 52;
+	m_Viewport.y1 = 40;
 	m_Viewport.x2 = 0x15E;
 	m_Viewport.y2 = 0x15C;
 	TickRateConvert(*(const void * const *)this);
@@ -6262,7 +6262,7 @@ void CharPreviewTexture::Exec0Default() {
 		in.target.x = 0.0f;
 		in.target.y = 0.0f;
 		in.target.z = 1.0f;
-		in.roll    = 0x3555;
+		in.roll    = DEG(75);
 		in.fov    = 0;
 		if (lpMiscFile != NULL) {
 			SampleCameraAnim(&in, (CameraAnim *)lpMiscFile, cameraFrame, &out);
@@ -6314,7 +6314,7 @@ void CharPreviewView::Exec0Default() {
 		in.target.x = 0.0f;
 		in.target.y = 0.0f;
 		in.target.z = 1.0f;
-		in.roll    = 0x3555;
+		in.roll    = DEG(75);
 		in.fov    = 0;
 		if (lpMiscFile != NULL) {
 			SampleCameraAnim(&in, (CameraAnim *)lpMiscFile, cameraFrame, &out);
@@ -6374,7 +6374,7 @@ void CharPreviewView::Exec1Default() {
 				cameraTarget.x = target.x;
 				cameraTarget.y = target.y;
 				cameraTarget.z = target.z;
-				cameraFov    = 0x3555;
+				cameraFov    = DEG(75);
 				cameraRoll    = 0;
 			}
 		}
@@ -6464,7 +6464,7 @@ void CSelectedCharCamera::Exec0Default() {
 		TranslateCoord(&subject->position);
 		RotateX(subject->drawAngles[0]);
 		RotateZ(subject->drawAngles[2]);
-		RotateY(subject->drawAngles[1] + 0x8000);
+		RotateY(subject->drawAngles[1] + DEG(180));
 		CameraAnim * path = subject->cameraAnimations[0];
 		in.position.x  = 0.0f;
 		in.position.y  = 0.0f;
@@ -6472,7 +6472,7 @@ void CSelectedCharCamera::Exec0Default() {
 		in.target.x = 0.0f;
 		in.target.y = 0.0f;
 		in.target.z = 1.0f;
-		in.roll    = 0x3555;
+		in.roll    = DEG(75);
 		in.fov    = 0;
 		if (path != NULL) {
 			SampleCameraAnimSmooth(&in, path, cameraFrame, &out);
@@ -6535,7 +6535,7 @@ void CCanThrow::Exec0Event() {
 			D3DVECTOR position;
 			position = *pos;
 			D3DVECTOR velocity = { 0.0f, 1.0f, 1.0f };
-			D3DVECTOR up       = { 0.0f, 1.3888888f, 0.0f };
+			D3DVECTOR up       = { 0.0f, KMH(30), 0.0f };
 			CActBase * owner = g_lpActMan->GetAction(standIn->stateID);
 			if (owner != NULL) {
 				CPlayer * subject = (CPlayer *)g_lpActMan->GetAction(((CPlayerInput *)owner)->childActID);
@@ -6547,7 +6547,7 @@ void CCanThrow::Exec0Event() {
 					TranslateCoord(&subject->position);
 					RotateX(subject->drawAngles[0]);
 					RotateZ(subject->drawAngles[2]);
-					RotateY(subject->drawAngles[1] + 0x8000);
+					RotateY(subject->drawAngles[1] + DEG(180));
 					TransformNormal(&velocity, &up);
 					PopMatrix();
 					new CThrownCan(this, childActID, eACTFLAG_NONE, &position, &velocity, subject->drawAngles);   // YZ, XZ and XY angles
@@ -6599,7 +6599,7 @@ void CThrownCan::Exec0Event() {
 	position.x += velocity.x * g_step;
 	position.y += velocity.y * g_step;
 	position.z += velocity.z * g_step;
-	spin[0] += TickWhole(TickRest(this, 0), 0xE38);
+	spin[0] += TickWhole(TickRest(this, 0), DEG(20));
 }
 
 // Address: 0x00050CC0
@@ -6640,14 +6640,14 @@ void CCanThrowCamera::DrawListEvent(unsigned phase) {
 			TranslateCoord(&subject->position);
 			RotateX(subject->drawAngles[0]);
 			RotateZ(subject->drawAngles[2]);
-			RotateY(subject->drawAngles[1] + 0x8000);
+			RotateY(subject->drawAngles[1] + DEG(180));
 			D3DVECTOR offset = { 0.0f, 18.0f, 40.0f };
 			TransformVertex(&cameraPosition, &offset);
 			cameraTarget.x = subject->attachPointsWorld[3].x;
 			cameraTarget.y = subject->attachPointsWorld[3].y;
 			cameraTarget.z = subject->attachPointsWorld[3].z;
-			cameraFov = 0x2000;
-			cameraRoll = 0xAAA;
+			cameraFov = DEG(45);
+			cameraRoll = DEG(15);
 			PopMatrix();
 			CThrownCan * projectile = (CThrownCan *)g_lpActMan->GetAction(parent->childActID);
 			if (projectile != NULL) {
@@ -6683,7 +6683,7 @@ CCanFlight::CCanFlight(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, D3DVE
 	TransformVertex(&position, NULL);
 	PopMatrix();
 	height = 0.0f;
-	speed = 0.23148148f;
+	speed = KMH(5);
 	this->angles[0] = angles[0];
 	this->angles[1] = angles[1];
 	this->angles[2] = angles[2];
@@ -6702,7 +6702,7 @@ CCanFlight::~CCanFlight() {
 // Raises the effect by a speed that falls each frame, and spins it. Runs every tick.
 void CCanFlight::Exec0Event() {
 	TICK_EVERY(this);
-	spin[0] += TickWhole(TickRest(this, 0), 0xE38);
+	spin[0] += TickWhole(TickRest(this, 0), DEG(20));
 	height += speed * g_step;
 	speed -= 0.0038580247f * g_step;
 }
@@ -6754,7 +6754,7 @@ void CCanFlightCamera::Exec1Event() {
 	in.target.x = 0.0f;
 	in.target.y = 0.0f;
 	in.target.z = 1.0f;
-	in.roll    = 0x3555;
+	in.roll    = DEG(75);
 	in.fov    = 0;
 	if (miscFile != NULL) {
 		SampleCameraAnimSmooth(&in, (CameraAnim *)miscFile, frame, &out);
@@ -6883,13 +6883,13 @@ void CFallingCan::Exec0Event() {
 			TranslateCoord(&subject->position);
 			RotateX(subject->drawAngles[0]);
 			RotateZ(subject->drawAngles[2]);
-			RotateY(subject->drawAngles[1] + 0x8000);
+			RotateY(subject->drawAngles[1] + DEG(180));
 			D3DVECTOR offset = { 0.5f, 17.0f, 0.0f };
 			TransformVertex(&goal, &offset);
 		}
 	}
 	float inverse = 1.0f / duration;
-	spin[0] += TickWhole(TickRest(this, 0), 0xE38);
+	spin[0] += TickWhole(TickRest(this, 0), DEG(20));
 	position.x = t * ((goal.x - start.x) * inverse) + start.x;
 	position.y = t * ((goal.y - start.y) * inverse) + start.y;
 	position.z = t * ((goal.z - start.z) * inverse) + start.z;
@@ -6938,14 +6938,14 @@ void CCanCatchCamera::Exec1Event() {
 			TranslateCoord(&subject->position);
 			RotateX(subject->drawAngles[0]);
 			RotateZ(subject->drawAngles[2]);
-			RotateY(subject->drawAngles[1] + 0x8000);
+			RotateY(subject->drawAngles[1] + DEG(180));
 			D3DVECTOR offset = { 0.0f, 18.0f, 40.0f };
 			TransformVertex(&cameraPosition, &offset);
 			cameraTarget.x = subject->attachPointsWorld[3].x;
 			cameraTarget.y = subject->attachPointsWorld[3].y;
 			cameraTarget.z = subject->attachPointsWorld[3].z;
-			cameraFov = 0x2000;
-			cameraRoll = 0xAAA;
+			cameraFov = DEG(45);
+			cameraRoll = DEG(15);
 			PopMatrix();
 			CFallingCan * projectile = (CFallingCan *)g_lpActMan->GetAction(parent->childActID);
 			if (projectile != NULL) {
@@ -6976,38 +6976,38 @@ CResourceManager g_ResourceManager;
 
 // Address: 0x001F9808
 ePLAYERCHARID charIds[32] = {
-	(ePLAYERCHARID)6,
-	(ePLAYERCHARID)2,
-	(ePLAYERCHARID)1,
-	(ePLAYERCHARID)0,
-	(ePLAYERCHARID)3,
-	(ePLAYERCHARID)8,
-	(ePLAYERCHARID)5,
-	(ePLAYERCHARID)9,
-	(ePLAYERCHARID)4,
-	(ePLAYERCHARID)0xa,
-	(ePLAYERCHARID)0x14,
-	(ePLAYERCHARID)0x15,
-	(ePLAYERCHARID)0xc,
-	(ePLAYERCHARID)0x10,
-	(ePLAYERCHARID)0xe,
-	(ePLAYERCHARID)0xd,
-	(ePLAYERCHARID)0xf,
-	(ePLAYERCHARID)0xb,
-	(ePLAYERCHARID)0x11,
-	(ePLAYERCHARID)0x13,
-	(ePLAYERCHARID)7,
-	(ePLAYERCHARID)0x17,
-	(ePLAYERCHARID)0x12,
-	(ePLAYERCHARID)0x16,
-	(ePLAYERCHARID)0x18,
-	(ePLAYERCHARID)0x18,
-	(ePLAYERCHARID)0x18,
-	(ePLAYERCHARID)0x18,
-	(ePLAYERCHARID)0x18,
-	(ePLAYERCHARID)0x18,
-	(ePLAYERCHARID)0x18,
-	(ePLAYERCHARID)0x18
+	ePLAYERCHARID_YOYO,
+	ePLAYERCHARID_GUM,
+	ePLAYERCHARID_CORN,
+	ePLAYERCHARID_BEAT,
+	ePLAYERCHARID_COMBO,
+	ePLAYERCHARID_GARAM,
+	ePLAYERCHARID_SODA,
+	ePLAYERCHARID_BOOGIE,
+	ePLAYERCHARID_RHYTH,
+	ePLAYERCHARID_CUBE,
+	ePLAYERCHARID_CLUTCH,
+	ePLAYERCHARID_JAZZ,
+	ePLAYERCHARID_POISONJAM,
+	ePLAYERCHARID_RAPID99,
+	ePLAYERCHARID_IMMORTALS,
+	ePLAYERCHARID_NOISETANK,
+	ePLAYERCHARID_DOOMRIDERS,
+	ePLAYERCHARID_LOVESHOCKERS,
+	ePLAYERCHARID_POTTS,
+	ePLAYERCHARID_ROBOY,
+	ePLAYERCHARID_NT3000,
+	ePLAYERCHARID_ZEROBEAT,
+	ePLAYERCHARID_GOUJI,
+	ePLAYERCHARID_AKUMU,
+	(ePLAYERCHARID)24,
+	(ePLAYERCHARID)24,
+	(ePLAYERCHARID)24,
+	(ePLAYERCHARID)24,
+	(ePLAYERCHARID)24,
+	(ePLAYERCHARID)24,
+	(ePLAYERCHARID)24,
+	(ePLAYERCHARID)24
 };
 
 // Address: 0x001F9888
@@ -7473,7 +7473,7 @@ void CMission::runNonblockingCmd(Cmd * calls, UINT index) {
 				}
 				switch (preview->kind) {
 				case 1:
-					for (UINT freeSlot = 4; freeSlot < 0x20; freeSlot++) {
+					for (UINT freeSlot = 4; freeSlot < 32; freeSlot++) {
 						if (!g_lpActMan->ActionIDAvail((eACTID)(freeSlot + eACTID_PLAYERINPUT_MIN))) {
 							continue;
 						}

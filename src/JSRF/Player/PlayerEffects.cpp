@@ -7,8 +7,8 @@
 #include "../Core/TickRate.hpp"
 
 // A speed setting of the grind effects: GRIND_NS where they start, GRIND_XS where they are at full strength
-// (GRIND_NR and GRIND_XR are the strengths there). The parentheses keep the two factors apart.
-#define grindSetting(setting) ((GS(setting) * 10000.0f) * 4.6296295e-06f)
+// (GRIND_NR and GRIND_XR are the strengths there)
+#define grindSetting(setting) KMH(GS(setting))
 
 // The strength of the speed effects: GRIND_NR below the speed GRIND_NS, GRIND_XR above GRIND_XS, in
 // proportion between the two, then limited to 0 to 1.
@@ -192,7 +192,7 @@ void CPlayerEffects::Exec1Default() {
 		D3DVECTOR dir2 = velocity;
 		if (moving) {
 			vNormalized(&dir2, &dir2);
-			strength = player->speedForwards * 0.432f;
+			strength = player->speedForwards / KMH(50);
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.2f);
 			keepEffect(effects, &this->handles[14], &this->active[14], (player->animationFlags & eANIMFLAG_SLIDEDUST0) != 0 && !SnowFoot(player, 0), eEFFECT_FEET, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, NULL, TRUE, strength);
@@ -205,7 +205,7 @@ void CPlayerEffects::Exec1Default() {
 	if (GetMissionEffects() & eMISSIONEFFECT_DUST) {
 		D3DVECTOR dir2 = velocity;
 		if (moving) {
-			strength = player->speedForwards * 0.432f;
+			strength = player->speedForwards / KMH(50);
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.2f);
 			vNormalized(&dir2, &dir2);   // not used
@@ -245,7 +245,7 @@ void CPlayerEffects::Exec1Default() {
 	}
 	if (GetMissionEffects() & eMISSIONEFFECT_WATERTRAIL) {
 		if (FSqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) > 0.1f) {
-			strength = player->speedForwards * 0.61714286f;
+			strength = player->speedForwards / KMH(35);
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.1f);
 			keepEffect(effects, &this->handles[18], &this->active[18], player->inWater != 0 && player->waterAttribute == 1, eEFFECT_WATERTRAIL2, &player->waterPoint, NULL, NULL, TRUE, strength);
@@ -339,7 +339,7 @@ void CWindEffect::Exec1Default() {
 	PushIdentityMatrix();
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
-	RotateY(player->drawAngles[1] + 0x8000);
+	RotateY(player->drawAngles[1] + DEG(180));
 	TransformNormal(&direction, &up);
 	PopMatrix();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -390,8 +390,8 @@ CSkateRibbon::CSkateRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_AFTERSORTED1);
 	this->counts[0] = 0;
 	this->counts[1] = 0;
-	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[0]);
-	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[1]);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 240, 0, 0, (CVertexBuffer **)&this->buffers[0]);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 240, 0, 0, (CVertexBuffer **)&this->buffers[1]);
 	for (int i = 0; i < 2; i++) {
 		for (int j = 0; j < 2; j++) {
 			this->handles[i][j] = -1;
@@ -404,8 +404,8 @@ CSkateRibbon::CSkateRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 // Same as CFadingRibbon::Exec1Default
 void CFadingWallrideRibbon::Exec1Default() {
 	int framesLeft = this->framesLeft;
-	if (framesLeft < 0x3C) {
-		this->fade = framesLeft * 256 / 0x3C;
+	if (framesLeft < 60) {
+		this->fade = framesLeft * 256 / 60;
 	} else {
 		this->fade = 0x100;
 	}
@@ -419,7 +419,7 @@ void CFadingWallrideRibbon::Exec1Default() {
 // The two points each side of the ribbon follows (indices of attachPointsWorld for a and b), and whether a side
 // leaves a ribbon at each animation frame
 extern int  g_ribbonAttachIndices[2][2];
-extern BYTE g_ribbonFrameFlags[2][0x1C];
+extern BYTE g_ribbonFrameFlags[2][28];
 
 // Keeps the head of a ribbon and its two effects on the skate every tick. Samples are added, and effects start and
 // stop, only on the 60 Hz frames.
@@ -469,7 +469,7 @@ void CSkateRibbon::Exec1Default() {
 	}
 	for (UINT i = 0; i < 2; i++) {
 		UINT frame = (UINT)player->animationFrame;
-		BOOL leaves = player->movementState == MOVESTATE_SKATE && player->currentAnimation == ePLAYERANIMATION_SKATEFAST && player->boostTimer > 0 && frame < 0x1C && g_ribbonFrameFlags[i][frame] != 0 && this->counts[i] < 0x78;
+		BOOL leaves = player->movementState == MOVESTATE_SKATE && player->currentAnimation == ePLAYERANIMATION_SKATEFAST && player->boostTimer > 0 && frame < 28 && g_ribbonFrameFlags[i][frame] != 0 && this->counts[i] < 120;
 		if (!g_frame) {
 			if (leaves && this->counts[i] > 0) {
 				MoveRibbonHead(this->segments[i], this->current[i], &player->groundPlane, effects, this->handles[i]);
@@ -624,8 +624,8 @@ CFadingRibbon::CFadingRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 		this->alphas[i][0] = source->alphas[side][i][0];
 		this->alphas[i][1] = source->alphas[side][i][1];
 	}
-	this->framesLeft = 0x168;
-	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
+	this->framesLeft = 360;
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 240, 0, 0, (CVertexBuffer **)&this->buffer);
 }
 
 // Address: 0x00096920
@@ -639,8 +639,8 @@ CFadingRibbon::~CFadingRibbon() {
 // Full strength (0x100) until 60 frames are left, then fades to 0 and deletes the action
 inline void CFadingRibbon::Exec1Default() {
 	int framesLeft = this->framesLeft;
-	if (framesLeft < 0x3C) {
-		this->fade = framesLeft * 256 / 0x3C;
+	if (framesLeft < 60) {
+		this->fade = framesLeft * 256 / 60;
 	} else {
 		this->fade = 0x100;
 	}
@@ -656,8 +656,8 @@ CWallrideRibbon::CWallrideRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_AFTERSORTED1);
 	this->counts[0] = 0;
 	this->counts[1] = 0;
-	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[0]);
-	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[1]);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 240, 0, 0, (CVertexBuffer **)&this->buffers[0]);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 240, 0, 0, (CVertexBuffer **)&this->buffers[1]);
 	for (int i = 0; i < 2; i++) {
 		for (int j = 0; j < 2; j++) {
 			this->handles[i][j] = -1;
@@ -682,7 +682,7 @@ void CWallrideRibbon::Exec1Default() {
 		}
 	}
 	for (UINT i = 0; i < 2; i++) {
-		BOOL leaves = player->movementState == MOVESTATE_WALLRIDE && this->counts[i] < 0x78;
+		BOOL leaves = player->movementState == MOVESTATE_WALLRIDE && this->counts[i] < 120;
 		if (!g_frame) {
 			if (leaves && this->counts[i] > 0) {
 				MoveRibbonHead(this->segments[i], this->current[i], &player->surfacePlane, effects, this->handles[i]);
@@ -828,8 +828,8 @@ CFadingWallrideRibbon::CFadingWallrideRibbon(CActBase * lpParent, eACTID ActID, 
 		this->alphas[i][0] = source->alphas[side][i][0];
 		this->alphas[i][1] = source->alphas[side][i][1];
 	}
-	this->framesLeft = 0x168;
-	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
+	this->framesLeft = 360;
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 240, 0, 0, (CVertexBuffer **)&this->buffer);
 }
 
 // Address: 0x00096F00
@@ -1022,7 +1022,7 @@ inline void CAttachedEffect::Exec0Event() {
 }
 
 // Address: 0x0020E41C
-int g_ribbonAttachIndices[2][2] = { { 8, 7 }, { 9, 0xa } };
+int g_ribbonAttachIndices[2][2] = { { 8, 7 }, { 9, 10 } };
 
 // Address: 0x0020E42C
-BYTE g_ribbonFrameFlags[2][0x1C] = { { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } };
+BYTE g_ribbonFrameFlags[2][28] = { { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } };

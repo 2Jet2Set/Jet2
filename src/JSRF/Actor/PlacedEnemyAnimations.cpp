@@ -49,8 +49,8 @@ TagData g_placedEnemyTagData = {
 
 // Address: 0x0021B788
 PlacedEnemyConfig g_placedEnemyConfig = {
-	0x12C, 0.9259259f, 1.1574074f, 0.1388889f, 0.023148147f, 0.015277779f, 40.0f, 20.0f, 20.0f, 10.0f, 3.0f,
-	5.0f, 100.0f, 300.0f, 600.0f, 0.05f, 1.3888888f, 80.0f, 0x30, 0x1555, 0x111, 0, 0xB4
+	300, KMH(20), KMH(25), KMH(3), KMH(0.5f), KMH(0.33f), 40.0f, 20.0f, 20.0f, 10.0f, 3.0f,
+	5.0f, 100.0f, 300.0f, 600.0f, ACCEL(18), KMH(30), 80.0f, 48, DEG(30), DEG(1.5), 0, 180
 };
 // Address: 0x0021B7E4
 PlacedEnemyDelays g_placedEnemyDelays = { 120, 1, 100.0f, 6, 6, 1, 30, 90, 0 };
@@ -73,7 +73,7 @@ static D3DVECTOR g_otherMuzzlePlace = { 0.055f, -6.0f, -1.18f };
 
 // Address: 0x0021B880
 // What PlayTagged plays instead of each of the file's first 51 animations
-static int g_placedEnemyTaggedAnimations[0x33] = {
+static int g_placedEnemyTaggedAnimations[51] = {
 	0, 1, 32, 32, 32, 32, 0, 1, 32, 32, 0, 0, 1, 1, 32, 32, 32, 32, 32, 32, 1, 1, 32, 0, 0, 32,
 	1, 32, 1, 1, 32, 0, 32, 32, 1, 32, 1, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32
 };
@@ -268,7 +268,7 @@ void CPlacedEnemy::PlayLandLeft() {
 // Replaces the current animation through g_placedEnemyTaggedAnimations and plays that once
 void CPlacedEnemy::PlayTagged() {
 	if (this->animPhase == eANIMATIONPHASE_START) {
-		for (UINT i = 0; i < 0x33; i++) {
+		for (UINT i = 0; i < 51; i++) {
 			if (this->animation == this->animations[i]) {
 				this->animation = this->animations[g_placedEnemyTaggedAnimations[i]];
 				break;

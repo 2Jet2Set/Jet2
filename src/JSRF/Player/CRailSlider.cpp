@@ -37,7 +37,7 @@ CRailSlider::CRailSlider(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DV
 	vNormalized(&this->direction, direction);
 	this->counter = 0;
 	this->model = file->models[3];
-	this->animation = file->animations[0x13];
+	this->animation = file->animations[19];
 	this->frame = 0.0f;
 	memset(&this->railQuery, 0, sizeof(this->railQuery));
 	this->railQuery.mask = eSURFACE_RAILS;
@@ -87,7 +87,7 @@ void CRailSlider::DrawListDefault(unsigned phase) {
 	if (phase == eDRAWPHASE_SORTED2) {
 		if (this->state > 0) {
 			TranslateCoord(&this->position);
-			RotateY(this->angle + 0x8000);
+			RotateY(this->angle + DEG(180));
 			this->model->Draw(this->animation, this->frame);
 		}
 	} else {
@@ -103,7 +103,7 @@ void CRailSlider::DrawListFreezeCam(unsigned phase) {
 	if (phase == eDRAWPHASE_SORTED2) {
 		if (this->state > 0) {
 			TranslateCoord(&this->position);
-			RotateY(this->angle + 0x8000);
+			RotateY(this->angle + DEG(180));
 			this->model->Draw(this->animation, this->frame);
 		}
 		{ extern float g_drawStep; AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }
@@ -178,7 +178,7 @@ void CRailSlider::WaitForDelete() {
 void CRailSlider::UpdateCollider() {
 	PushMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->angle + 0x8000);
+	RotateY(this->angle + DEG(180));
 	g_collisionManager.TransformSphereCollider(this->body.collider, &g_railSliderBody);
 	g_collisionManager.addColliderSphereQuery(&this->body);
 	PopMatrix();
@@ -188,9 +188,9 @@ void CRailSlider::UpdateCollider() {
 // around the segment between the position and the target (ten above and below)
 // Address: 0x000F41C0
 void CRailSlider::SearchRail() {
-	float speed = 2.7777777f - g_missionPlayer->playerSpeed;
-	if (speed < 0.46296296f) {
-		speed = 0.46296296f;
+	float speed = KMH(60) - g_missionPlayer->playerSpeed;
+	if (speed < KMH(10)) {
+		speed = KMH(10);
 	}
 	vAddProd(&this->target, &this->direction, speed * g_step);
 	D3DVECTOR segment[2];
@@ -232,9 +232,9 @@ BOOL CRailSlider::FindRail() {
 // of the copy in the other direction ends behind the first one.
 // Address: 0x000F4280
 void CRailSlider::FollowRail() {
-	float speed = 2.7777777f - g_missionPlayer->playerSpeed;
-	if (speed < 0.46296296f) {
-		speed = 0.46296296f;
+	float speed = KMH(60) - g_missionPlayer->playerSpeed;
+	if (speed < KMH(10)) {
+		speed = KMH(10);
 	}
 	this->position = this->target;
 	if (g_missionGeometry->WalkPath(&this->rail, speed * g_step, &this->direction)) {

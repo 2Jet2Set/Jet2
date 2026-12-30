@@ -128,24 +128,24 @@ found:
 	this->repeat[eREPEAT_STICKUP].count = -1;
 	this->repeat[eREPEAT_STICKDOWN].count = -1;
 	for (int i = 0; i < 24; i++) {
-		this->portraits[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0xD6 + i);
+		this->portraits[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 214 + i);
 		if (this->portraits[i] != NULL) {
 			SET_MODEL_FLAG(this->portraits[i], eMODELFLAG_LIT, TRUE);
 		}
 	}
 	for (int i = 0; i < 7; i++) {
-		this->stats[i] = (CModel *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_MODEL, 0x18 + i);
+		this->stats[i] = (CModel *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_MODEL, 24 + i);
 		if (this->stats[i] != NULL) {
 			SET_MODEL_FLAG(this->stats[i], eMODELFLAG_LIT, TRUE);
 		}
 	}
-	this->frame = (CModel *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_MODEL, 0x17);
+	this->frame = (CModel *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_MODEL, 23);
 	if (this->frame != NULL) {
 		SET_MODEL_FLAG(this->frame, eMODELFLAG_LIT, TRUE);
 	}
 	this->values = (float *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_TABLE, 0);
 	SetFadeStartColour(0xFF000000);
-	SetFadeEndColour(0, 0.083333336f);
+	SetFadeEndColour(0, 1.0f / 12.0f);
 }
 
 // Address: 0x0011AC40
@@ -577,30 +577,30 @@ void SetCancelAllowed(int allowed) {
 
 // Address: 0x00225110
 CharSelectCell g_charSelectCells[24] = {
-	{ 8, 0, 0, 0, { 3, 1, 0x14, 4 } },
-	{ 1, 0, 0, 0, { 0, 2, 0x15, 5 } },
-	{ 2, 0, 0, 0, { 1, 3, 0x16, 6 } },
-	{ 0, 0, 0, 0, { 2, 0, 0x13, 7 } },
+	{ 8, 0, 0, 0, { 3, 1, 20, 4 } },
+	{ 1, 0, 0, 0, { 0, 2, 21, 5 } },
+	{ 2, 0, 0, 0, { 1, 3, 22, 6 } },
+	{ 0, 0, 0, 0, { 2, 0, 19, 7 } },
 	{ 3, 0, 0, 0, { 7, 5, 0, 8 } },
 	{ 5, 0, 0, 0, { 4, 6, 1, 9 } },
-	{ 9, 0, 0, 0, { 5, 7, 2, 0xa } },
-	{ 4, 0, 0, 0, { 6, 4, 3, 0xb } },
-	{ 6, 0, 0, 0, { 0xb, 9, 4, 0xc } },
-	{ 7, 0, 0, 0, { 8, 0xa, 5, 0xd } },
-	{ 0xa, 0, 0, 0, { 9, 0xb, 6, 0xe } },
-	{ 0xb, 0, 0, 0, { 0xa, 8, 7, 0xf } },
-	{ 0xc, 0, 0, 0, { 0xf, 0xd, 8, 0x10 } },
-	{ 0xd, 0, 0, 0, { 0xc, 0xe, 9, 0x11 } },
-	{ 0xe, 0, 0, 0, { 0xd, 0xf, 0xa, 0x12 } },
-	{ 0xf, 0, 0, 0, { 0xe, 0xc, 0xb, 0x13 } },
-	{ 0x10, 0, 0, 0, { 0x13, 0x11, 0xc, 0x14 } },
-	{ 0x11, 0, 0, 0, { 0x10, 0x12, 0xd, 0x15 } },
-	{ 0x12, 0, 0, 0, { 0x11, 0x13, 0xe, 0x16 } },
-	{ 0x14, 0, 0, 0, { 0x12, 0x10, 0xf, 3 } },
-	{ 0x15, 0, 0, 0, { 0x16, 0x15, 0x10, 0 } },
-	{ 0x13, 0, 0, 0, { 0x14, 0x16, 0x11, 1 } },
-	{ 0x16, 0, 0, 0, { 0x15, 0x14, 0x12, 2 } },
-	{ 0x17, 0, 0, 0, { 0x16, 0x14, 0x13, 3 } }
+	{ 9, 0, 0, 0, { 5, 7, 2, 10 } },
+	{ 4, 0, 0, 0, { 6, 4, 3, 11 } },
+	{ 6, 0, 0, 0, { 11, 9, 4, 12 } },
+	{ 7, 0, 0, 0, { 8, 10, 5, 13 } },
+	{ 10, 0, 0, 0, { 9, 11, 6, 14 } },
+	{ 11, 0, 0, 0, { 10, 8, 7, 15 } },
+	{ 12, 0, 0, 0, { 15, 13, 8, 16 } },
+	{ 13, 0, 0, 0, { 12, 14, 9, 17 } },
+	{ 14, 0, 0, 0, { 13, 15, 10, 18 } },
+	{ 15, 0, 0, 0, { 14, 12, 11, 19 } },
+	{ 16, 0, 0, 0, { 19, 17, 12, 20 } },
+	{ 17, 0, 0, 0, { 16, 18, 13, 21 } },
+	{ 18, 0, 0, 0, { 17, 19, 14, 22 } },
+	{ 20, 0, 0, 0, { 18, 16, 15, 3 } },
+	{ 21, 0, 0, 0, { 22, 21, 16, 0 } },
+	{ 19, 0, 0, 0, { 20, 22, 17, 1 } },
+	{ 22, 0, 0, 0, { 21, 20, 18, 2 } },
+	{ 23, 0, 0, 0, { 22, 20, 19, 3 } }
 };
 
 // Address: 0x00225410

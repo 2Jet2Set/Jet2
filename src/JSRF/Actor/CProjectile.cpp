@@ -38,7 +38,7 @@ CProjectile::CProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3
 	this->stateFrames = 0;
 	this->stageFrames = 0;
 	this->aliveFrames = 0;
-	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xE);
+	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 14);
 	this->gizaModel = (CGizaModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_GIZAMODEL, 0);
 	this->shadowModel = (CShadowModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_SHADOWMODEL, 0);
 	this->radius = 10.0f;
@@ -267,9 +267,9 @@ CHomingProjectile::CHomingProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG
 
 // Address: 0x00086FA0
 void CHomingProjectile::UpdateFlight() {
-	this->rotationX -= TickWhole(TickRest(this, 0), 0x222);
-	this->rotationY += TickWhole(TickRest(this, 1), 0x111);
-	this->rotationZ -= TickWhole(TickRest(this, 2), 0x111);
+	this->rotationX -= TickWhole(TickRest(this, 0), DEG(3));
+	this->rotationY += TickWhole(TickRest(this, 1), DEG(1.5));
+	this->rotationZ -= TickWhole(TickRest(this, 2), DEG(1.5));
 	if (this->homing) {
 		CPlayer * target = (CPlayer *)g_lpActMan->GetAction(this->targetID);
 		if (target != NULL && !target->invisible) {
@@ -381,9 +381,9 @@ CFallingProjectile::CFallingProjectile(CActBase * lpParent, eACTID ActID, eACTFL
 
 // Address: 0x00086D90
 void CFallingProjectile::UpdateFlight() {
-	this->rotationX -= TickWhole(TickRest(this, 0), 0x222);
-	this->rotationY += TickWhole(TickRest(this, 1), 0x111);
-	this->rotationZ -= TickWhole(TickRest(this, 2), 0x111);
+	this->rotationX -= TickWhole(TickRest(this, 0), DEG(3));
+	this->rotationY += TickWhole(TickRest(this, 1), DEG(1.5));
+	this->rotationZ -= TickWhole(TickRest(this, 2), DEG(1.5));
 	this->FlyOneFrame();
 	PushMatrix();
 	TranslateCoord(&this->position);
@@ -435,4 +435,4 @@ ColliderSpherePart g_blastColliderParts[1] = {
 ColliderSphere g_blastCollider = { g_blastColliderParts, 1, { { 0.0f, 0.0f, 0.0f }, 12.5f } };
 
 // Address: 0x0020DA90
-FlightParams g_flightParams = { 4.1666665f, 0.54444444f, 0.027222224f, 0x444 };
+FlightParams g_flightParams = { KMH(90), 20 * ACCEL(9.8f), ACCEL(9.8f), DEG(6) };

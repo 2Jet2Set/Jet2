@@ -481,14 +481,14 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
           '\t\t\t}\n'
           '\t\t\tsized = SectionNext(this->stageObjSection, sized);\n'
           '\t\t}'),
-        ('\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tModelNode * nodes = (ModelNode *)(entry->offset + 0x10);\n'
-         '\t\t\t\tRelocateModel((FileSection *)entry->offset, nodes);\n'
-         '\t\t\t\tthis->stageObjPending->models[i] = new CModel;',
-         '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tModelNode * nodes = (ModelNode *)((BYTE *)SectionData(this->stageObjSection, entry) + 0x10);\n'
-          '\t\t\t\tRelocateModel((FileSection *)SectionData(this->stageObjSection, entry), nodes);\n'
-          '\t\t\t\tthis->stageObjPending->models[i] = new CModel;'),
+        ('''			if (entry->size != 0) {
+				ModelNode * nodes = (ModelNode *)(entry->offset + 16);
+				RelocateModel((FileSection *)entry->offset, nodes);
+				this->stageObjPending->models[i] = new CModel;''',
+         '''			if (entry->size != 0) {
+				ModelNode * nodes = (ModelNode *)((BYTE *)SectionData(this->stageObjSection, entry) + 16);
+				RelocateModel((FileSection *)SectionData(this->stageObjSection, entry), nodes);
+				this->stageObjPending->models[i] = new CModel;'''),
         ('\t\t\tthis->stageObjPending->modelCount++;\n'
          '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
          '\t\t}',
@@ -543,7 +543,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 					if (i <= 4) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);
 					break;
 				case 3:
-					if (i >= 7 && i <= 0x12) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);
+					if (i >= 7 && i <= 18) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);
 				}
 				this->stageObjPending->pathsAndChildren[i] = (void *)entry->offset;
 			} else {''',
@@ -804,11 +804,11 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
 		section = reader.section;'''),
         ('''			if (entry->size != 0) {
-				data = (ModelNode *)(entry->offset + 0x10);
+				data = (ModelNode *)(entry->offset + 16);
 				RelocateModel((FileSection *)entry->offset, data);
 				reader.cur->models1[i] = new CModel;''',
          '''			if (entry->size != 0) {
-				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 16);
 				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
 				reader.cur->models1[i] = new CModel;'''),
         ('''			reader.cur->models1Count++;
@@ -825,11 +825,11 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
 		section = reader.section;'''),
         ('''			if (entry->size != 0) {
-				data = (ModelNode *)(entry->offset + 0x10);
+				data = (ModelNode *)(entry->offset + 16);
 				RelocateModel((FileSection *)entry->offset, data);
 				reader.cur->models2[i] = new CModel;''',
          '''			if (entry->size != 0) {
-				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 16);
 				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
 				reader.cur->models2[i] = new CModel;'''),
         ('''			reader.cur->models2Count++;
@@ -876,17 +876,17 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
         ('SAFE_DELETE_ARRAY(obj->colliders);',
          '''FreeLoadedRecords(obj->colliders, obj->colliderCount);
 		SAFE_DELETE_ARRAY(obj->colliders);'''),
-        ('''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+        ('''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 16);
 				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
 				reader.cur->models1[i] = new CModel;''',
-         '''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+         '''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 16);
 				ModelNodes built(SectionData(reader.section, entry), data);
 				data = built.nodes;
 				reader.cur->models1[i] = new CModel;'''),
-        ('''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+        ('''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 16);
 				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
 				reader.cur->models2[i] = new CModel;''',
-         '''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+         '''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 16);
 				ModelNodes built(SectionData(reader.section, entry), data);
 				data = built.nodes;
 				reader.cur->models2[i] = new CModel;'''),
@@ -1050,11 +1050,11 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
 		section = reader.section;'''),
         ('''			if (entry->size != 0) {
-				data = (ModelNode *)(entry->offset + 0x10);
+				data = (ModelNode *)(entry->offset + 16);
 				RelocateModel((FileSection *)entry->offset, data);
 				reader.cur->models[i] = new CModel;''',
          '''			if (entry->size != 0) {
-				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 16);
 				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
 				reader.cur->models[i] = new CModel;'''),
         ('''			reader.cur->modelCount++;
@@ -1154,7 +1154,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 	case eREADCHARICONPROGRESS_FILLMODELS:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ModelNode * node = (ModelNode *)(entry->offset + 0x10);
+				ModelNode * node = (ModelNode *)(entry->offset + 16);
 				RelocateModel((FileSection *)entry->offset, node);
 				this->pendingIcon->models[j] = new CModel;
 				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
@@ -1232,7 +1232,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 	case eREADCHARICONPROGRESS_FILLMODELS:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 16);
 				RelocateModel((FileSection *)SectionData(this->iconSection, entry), node);
 				this->pendingIcon->models[j] = new CModel;
 				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
@@ -1321,7 +1321,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 	case eREADCURRENTCHARICONPROGRESS_FILLMODELS:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ModelNode * node = (ModelNode *)(entry->offset + 0x10);
+				ModelNode * node = (ModelNode *)(entry->offset + 16);
 				RelocateModel((FileSection *)entry->offset, node);
 				this->pendingIcon->models[j] = new CModel;
 				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
@@ -1398,7 +1398,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 	case eREADCURRENTCHARICONPROGRESS_FILLMODELS:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 16);
 				RelocateModel((FileSection *)SectionData(this->iconSection, entry), node);
 				this->pendingIcon->models[j] = new CModel;
 				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
@@ -1477,15 +1477,15 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
          '\t\t\tthis->sprNormPending->motionCount++;\n'
           '\t\t\tentry = SectionNext(this->sprNormSection, entry);\n'
           '\t\t}'),
-        ('\tcase 0xB:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection(this->sprNormFileBuf);\n'
-         '\t\t\tthis->sprNormNextSection = &(this->sprNormFileBuf)->first;\n'
-         '\t\t\tthis->sprNormReadState = 0xD;',
-         '\tcase 0xB:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\tthis->sprNormNextSection = &(this->sprNormFileBuf)->first;\n'
-          '\t\t\tthis->sprNormReadState = 0xD;'),
+        ('''	case 0xB:
+		if (this->FinishRead()) {
+			RelocateSection(this->sprNormFileBuf);
+			this->sprNormNextSection = &(this->sprNormFileBuf)->first;
+			this->sprNormReadState = 13;''',
+         '''	case 0xB:
+		if (this->FinishRead()) {
+			this->sprNormNextSection = &(this->sprNormFileBuf)->first;
+			this->sprNormReadState = 13;'''),
         ('\tcase 0xE:\n'
          '\t\tthis->sprNormSection = (FileSection *)this->sprNormNextSection->offset;\n'
          '\t\tthis->sprNormNextSection = (FileSectionEntry *)this->sprNormNextSection->next;\n'
@@ -1528,14 +1528,14 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
           '\t\t\t}\n'
           '\t\t\tsized = SectionNext(this->sprNormSection, sized);\n'
           '\t\t}'),
-        ('\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tModelNode * nodes = (ModelNode *)(entry->offset + 0x10);\n'
-         '\t\t\t\tRelocateModel((FileSection *)entry->offset, nodes);\n'
-         '\t\t\t\tthis->sprNormPending->models[i] = new CModel;',
-         '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tModelNode * nodes = (ModelNode *)((BYTE *)SectionData(this->sprNormSection, entry) + 0x10);\n'
-          '\t\t\t\tRelocateModel((FileSection *)SectionData(this->sprNormSection, entry), nodes);\n'
-          '\t\t\t\tthis->sprNormPending->models[i] = new CModel;'),
+        ('''			if (entry->size != 0) {
+				ModelNode * nodes = (ModelNode *)(entry->offset + 16);
+				RelocateModel((FileSection *)entry->offset, nodes);
+				this->sprNormPending->models[i] = new CModel;''',
+         '''			if (entry->size != 0) {
+				ModelNode * nodes = (ModelNode *)((BYTE *)SectionData(this->sprNormSection, entry) + 16);
+				RelocateModel((FileSection *)SectionData(this->sprNormSection, entry), nodes);
+				this->sprNormPending->models[i] = new CModel;'''),
         ('\t\t\tthis->sprNormPending->modelCount++;\n'
          '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
          '\t\t}',
@@ -1554,7 +1554,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
         ('''	case eREADCHARICONPROGRESS_FILLMODELS:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 16);
 				RelocateModel((FileSection *)SectionData(this->iconSection, entry), node);
 				this->pendingIcon->models[j] = new CModel;
 				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
@@ -1562,7 +1562,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
          '''	case eREADCHARICONPROGRESS_FILLMODELS:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 16);
 				ModelNodes built(SectionData(this->iconSection, entry), node);
 				node = built.nodes;
 				this->pendingIcon->models[j] = new CModel;
@@ -1571,7 +1571,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
         ('''	case eREADCURRENTCHARICONPROGRESS_FILLMODELS:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 16);
 				RelocateModel((FileSection *)SectionData(this->iconSection, entry), node);
 				this->pendingIcon->models[j] = new CModel;
 				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
@@ -1579,7 +1579,7 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
          '''	case eREADCURRENTCHARICONPROGRESS_FILLMODELS:
 		for (UINT j = 0; j < 3; j++) {
 			if (entry->size != 0) {
-				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 16);
 				ModelNodes built(SectionData(this->iconSection, entry), node);
 				node = built.nodes;
 				this->pendingIcon->models[j] = new CModel;
@@ -1680,14 +1680,14 @@ static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) ==
 		this->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);
 		this->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);
 		this->mapCurrentSection = this->mapSection;'''),
-        ('\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tModelNode * nodes = (ModelNode *)(entry->offset + 0x10);\n'
-         '\t\t\t\tRelocateModel((FileSection *)entry->offset, nodes);\n'
-         '\t\t\t\tthis->mapPending->models[i] = new CModel;',
-         '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tModelNode * nodes = (ModelNode *)((BYTE *)SectionData(this->mapSection, entry) + 0x10);\n'
-          '\t\t\t\tRelocateModel((FileSection *)SectionData(this->mapSection, entry), nodes);\n'
-          '\t\t\t\tthis->mapPending->models[i] = new CModel;'),
+        ('''			if (entry->size != 0) {
+				ModelNode * nodes = (ModelNode *)(entry->offset + 16);
+				RelocateModel((FileSection *)entry->offset, nodes);
+				this->mapPending->models[i] = new CModel;''',
+         '''			if (entry->size != 0) {
+				ModelNode * nodes = (ModelNode *)((BYTE *)SectionData(this->mapSection, entry) + 16);
+				RelocateModel((FileSection *)SectionData(this->mapSection, entry), nodes);
+				this->mapPending->models[i] = new CModel;'''),
         ('\t\t\tthis->mapPending->modelCount++;\n'
          '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
          '\t\t}',
@@ -2022,7 +2022,7 @@ void CPlayer::StartFallVoice() {
 	}
 	this->fileRails = (GrindPathGroup **)((BYTE *)stgBinBuf + this->fileBuf->rails);
 	RELOCATE(GrindPathGroup, *this->fileRails, this->fileRails);
-	for (i = 0; i < 0x400; i++) {
+	for (i = 0; i < 1024; i++) {
 		if ((*this->fileRails)[i].grindPaths != NULL) {
 			RELOCATE(GrindPath *, (*this->fileRails)[i].grindPaths, this->fileRails);
 			GrindPath ** paths = (*this->fileRails)[i].grindPaths;
@@ -2125,7 +2125,7 @@ void CPlayer::StartFallVoice() {
          '\t\tfor (UINT copy = 0; copy < wav->copies; copy++) {'),
         ('descs[0].moduleOrFormat = (DWORD)&g_pcmStereo22050_16;', 'descs[0].moduleOrFormat = (void *)&g_pcmStereo22050_16;'),
         ('desc->nameOrData = (DWORD)wav->formats[j];', 'desc->nameOrData = wav->formats[j];'),
-        ('} list = { 0xC, total + 1, descs };', '} list = { sizeof(list), total + 1, descs };'),
+        ('} list = { 12, total + 1, descs };', '} list = { sizeof(list), total + 1, descs };'),
     ],
     'MUSASHI/SoundCreationEntry.hpp': [
         ('DWORD moduleOrFormat;', 'void * moduleOrFormat;'),
@@ -2160,8 +2160,16 @@ void CPlayer::StartFallVoice() {
         ('g_pMGameGLInterface->LoadTexture((UINT)out, &desc);', 'g_pMGameGLInterface->LoadTexture((size_t)out, &desc);'),
     ],
     'JSRF/Files/MotionFile.cpp': [
-        ('\tvoid * block = operator new(size + 0x14);\n\tif (block != NULL) {\n\t\tvoid * aligned = (void *)(((DWORD)block + 0x13) & ~0xF);\n\t\t((void **)aligned)[-1] = block;\n\t\tresult = aligned;',
-         '\tvoid * block = operator new(size + 0x10 + sizeof(void *));\n\tif (block != NULL) {\n\t\tvoid * aligned = (void *)(((size_t)block + sizeof(void *) + 0xF) & ~(size_t)0xF);\n\t\tmemcpy((char *)aligned - sizeof(void *), &block, sizeof(void *));\n\t\tresult = aligned;'),
+        ('''	void * block = operator new(size + 20);
+	if (block != NULL) {
+		void * aligned = (void *)(((DWORD)block + 0x13) & ~0xF);
+		((void **)aligned)[-1] = block;
+		result = aligned;''',
+         '''	void * block = operator new(size + 0x10 + sizeof(void *));
+	if (block != NULL) {
+		void * aligned = (void *)(((size_t)block + sizeof(void *) + 0xF) & ~(size_t)0xF);
+		memcpy((char *)aligned - sizeof(void *), &block, sizeof(void *));
+		result = aligned;'''),
         ('\toperator delete(((void **)block)[-1]);', '\tvoid * original;\n\tmemcpy(&original, (char *)block - sizeof(void *), sizeof(void *));\n\toperator delete(original);'),
         ('void __stdcall RelocateModel(FileSection * section, ModelNode * nodes) {',
          '#if 0   // see ModelNodes (WideFiles.cpp)\nvoid __stdcall RelocateModel(FileSection * section, ModelNode * nodes) {'),

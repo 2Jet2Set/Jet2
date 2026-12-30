@@ -11,9 +11,9 @@ CCopSpawnView::CCopSpawnView(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	this->cameraPos1 = mssnData->cameraPos1;
 	this->cameraPos2 = mssnData->cameraPos2;
 
-	this->fieldOfView = 0x471C;
-	this->rollStart = 0x9BE;
-	this->rollEnd = -0xC83;
+	this->fieldOfView = DEG(100);
+	this->rollStart = DEG(13.7);
+	this->rollEnd = -DEG(17.6);
 
 	this->m_Viewport = g_fullScreenViewport;
 
@@ -116,4 +116,4 @@ int createCopSpawnView(CActBase * mssn, CopSpawnData * mssnData) {
 }
 
 // Address: 0x001EBAD0
-D3DRECT g_fullScreenViewport = { 0, 0, 0x280, 0x1E0 };
+D3DRECT g_fullScreenViewport = { 0, 0, 640, 480 };

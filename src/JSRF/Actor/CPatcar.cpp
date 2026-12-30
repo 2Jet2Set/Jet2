@@ -89,7 +89,7 @@ static TagData g_patcarTag = {
 // Address: 0x00219030
 // Same values as CBenz's g_benzParams
 static CarWalkParams g_patcarParams = {
-	0.055555556f, 2.3148148f, 0.027777778f, 100.0f, 300.0f, 700.0f, 10.0f, 0x222, 1.3333334f, 0x10, 100.0f, 0
+	ACCEL(20), KMH(50), ACCEL(10), 100.0f, 300.0f, 700.0f, 10.0f, DEG(3), 1.3333334f, 16, 100.0f, 0
 };
 
 // Address: 0x00219060
@@ -191,7 +191,7 @@ void CPatcar::Draw(unsigned phase) {
 	TranslateCoord(&this->owner->position);
 	switch (phase) {
 	case eDRAWPHASE_SORTED1: {
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		CLayeredModel * model;
@@ -229,7 +229,7 @@ void CPatcar::Draw(unsigned phase) {
 		return;
 	case eDRAWPHASE_SORTED3:
 		if (this->visibility != eVISIBILITY_HIDDEN && !(this->owner->flags & FLAG_WRECK)) {
-			RotateY(this->owner->angles.y + 0x8000);
+			RotateY(this->owner->angles.y + DEG(180));
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
 			this->models[0]->Animate(this->pose, 0.0f);
@@ -240,7 +240,7 @@ void CPatcar::Draw(unsigned phase) {
 	case eDRAWPHASE_SHADOWINCR1:
 	case eDRAWPHASE_SHADOWDECR1:
 		if (this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE) {
-			RotateY(this->owner->angles.y + 0x8000);
+			RotateY(this->owner->angles.y + DEG(180));
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
 			this->models[1]->Draw(0, 0);
@@ -256,7 +256,7 @@ void CPatcar::DrawFreezeCam(unsigned phase) {
 	switch (phase) {
 	case eDRAWPHASE_SORTED1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
@@ -280,7 +280,7 @@ void CPatcar::DrawFreezeCam(unsigned phase) {
 		return;
 	case eDRAWPHASE_SORTED3:
 		if (this->visibility != eVISIBILITY_HIDDEN) {
-			RotateY(this->owner->angles.y + 0x8000);
+			RotateY(this->owner->angles.y + DEG(180));
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
 			this->models[0]->Animate(0, 0);
@@ -291,7 +291,7 @@ void CPatcar::DrawFreezeCam(unsigned phase) {
 	case eDRAWPHASE_SHADOWINCR2:
 	case eDRAWPHASE_SHADOWDECR2:
 		if (this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE) {
-			RotateY(this->owner->angles.y + 0x8000);
+			RotateY(this->owner->angles.y + DEG(180));
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
 			this->models[1]->Draw(0, 0);
@@ -358,7 +358,7 @@ void CPatcar::SlideAway() {
 		if (owner->speed > 0.0f) {
 			this->position.x += this->direction.x * owner->speed * g_step;
 			this->position.z += this->direction.z * owner->speed * g_step;
-			owner->speed -= 0.11111111f * g_step;
+			owner->speed -= 1.0f / 9.0f * g_step;
 			if (this->owner->speed < 0.0f) {
 				this->owner->speed = 0.0f;
 			}
@@ -381,7 +381,7 @@ void CPatcar::BlowUp() {
 		this->state = STATE_REMOVE;
 		PushMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		SpawnFadingModel(eFADINGMODEL_PATCAR);
@@ -515,8 +515,8 @@ void CPatcar::SettleCorners() {
 			D3DVECTOR * corner = &this->bounds[4 + i];
 			RaisedCopy(&feet[i], corner, this->cornerFalls[i] * g_step);
 			this->cornerFalls[i] = this->cornerFalls[i] - this->params->fallStep * g_step;
-			if (this->cornerFalls[i] < -2.3148148f) {
-				this->cornerFalls[i] = -2.3148148f;
+			if (this->cornerFalls[i] < -KMH(50)) {
+				this->cornerFalls[i] = -KMH(50);
 			}
 			if (this->cornerEffects[i] >= 0) {
 				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -629,8 +629,8 @@ void CPatcar::SettleCorners() {
 	if (this->owner->verticalSpeed > 0.0f) {
 		this->owner->verticalSpeed = 0.0f;
 	}
-	if (this->owner->verticalSpeed < -2.3148148f) {
-		this->owner->verticalSpeed = -2.3148148f;
+	if (this->owner->verticalSpeed < -KMH(50)) {
+		this->owner->verticalSpeed = -KMH(50);
 	}
 	this->owner->position = this->position;
 	g_missionGeometry->TurnTowards(&this->owner->angles.x, &front, TickWhole(TickRest(this, 120), (float)this->params->maxTurn));
@@ -654,7 +654,7 @@ void CPatcar::WalkToPlayer() {
 	toPlayer.z = g_missionPlayer->playerPosition.z - this->position.z;
 	distance = FSqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
 	if (!(this->owner->flags & eOBJECTFLAG_INAIR)) {
-		this->AdjustSpeed(1.7592592f);
+		this->AdjustSpeed(KMH(38));
 	}
 	this->TurnTowardPoint(&this->owner->angles.x, distance, &toPlayer);
 	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction);

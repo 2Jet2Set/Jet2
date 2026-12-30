@@ -132,17 +132,17 @@ CKigurumiPiece::CKigurumiPiece(CActBase * lpParent, eACTID ActID, eACTFLAG Flags
 	this->tilt = 0;
 	this->spin = 0;
 	this->heading = heading;
-	this->speed = 0.46296296f;
-	this->verticalSpeed = 0.8333333f;
+	this->speed = KMH(10);
+	this->verticalSpeed = KMH(18);
 	this->life = 1.0f;
 	this->bounced = 0;
 	MGLROTATE rotation;
 	rotation.axis.x = 0.0f;
 	rotation.axis.y = 1.0f;
 	rotation.axis.z = 0.0f;
-	rotation.angle = 0x4000;
+	rotation.angle = DEG(90);
 	if ((int)this->position.x & 1) {
-		rotation.angle = -0x4000;
+		rotation.angle = -DEG(90);
 	}
 	PushIdentityMatrix();
 	Rotate(&rotation);
@@ -264,7 +264,7 @@ void CKigurumiPiece::Exec1Default() {
 int g_fadingModelEffects[6] = { eEFFECT_SMALLWRECK, eEFFECT_WRECK, eEFFECT_WRECK, eEFFECT_WRECK, eEFFECT_SMALLWRECK, eEFFECT_WRECK };
 
 // Address: 0x00216184
-int g_fadingModelAnimations[6] = { 0x28, 4, 0, 4, 2, 5 };
+int g_fadingModelAnimations[6] = { 40, 4, 0, 4, 2, 5 };
 
 // Address: 0x0021619C
 int g_fadingModelModels[6] = { 2, 3, 3, 4, 1, 4 };

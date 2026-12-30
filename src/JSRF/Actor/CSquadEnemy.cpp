@@ -85,7 +85,7 @@ void CSquadEnemy::Exec0Default() {
 		this->bodyQuery.results = NULL;
 		PushMatrix();
 		TranslateCoord(&this->nextPosition);
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		if (this->state != STATE_CLING_TO_PLAYER) {
 			if (this->flags & eMEMBERFLAG_DIVES) {
 				RotateX(this->angles.x);
@@ -178,7 +178,7 @@ void CSquadEnemy::DrawListDefault(unsigned phase) {
 			return;
 		}
 		PushMatrix();
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		if ((this->flags & eMEMBERFLAG_DIVES) || this->state == STATE_CLING_TO_PLAYER) {
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
@@ -235,7 +235,7 @@ void CSquadEnemy::DrawListFreezeCam(unsigned phase) {
 		break;
 	case eDRAWPHASE_SORTED2:
 		PushMatrix();
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		if ((this->flags & eMEMBERFLAG_DIVES) || this->state == STATE_CLING_TO_PLAYER) {
 			RotateX(this->angles.x);
 			RotateZ(this->angles.z);
@@ -348,7 +348,7 @@ void CSquadEnemy::WaitForAnimEnd() {
 void CSquadEnemy::KeepFormation() {
 	this->WalkToPlace();
 	if (this->speed == 0.0f && this->fall == 0.0f) {
-		if (g_frame && ++this->stillFrames > 0x3C) {
+		if (g_frame && ++this->stillFrames > 60) {
 			this->flags |= eMEMBERFLAG_INAIR;
 			this->stillFrames = 0;
 		}
@@ -644,7 +644,7 @@ void CSquadEnemy::ClingToPlayer() {
 		D3DVECTOR vertex = { 0.0f };
 		PushMatrix();
 		TranslateCoord(&this->nextPosition);
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		this->model->Animate(this->pose1, 0.0f);
@@ -718,7 +718,7 @@ void CSquadEnemy::Tagged() {
 		D3DVECTOR vertex;
 		PushMatrix();
 		TranslateCoord(&this->position);
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		this->model->Animate(this->pose1, 0.0f);
@@ -757,7 +757,7 @@ void CSquadEnemy::FatalFall() {
 		D3DVECTOR vertex;
 		PushMatrix();
 		TranslateCoord(&this->position);
-		RotateY(this->angles.y + 0x8000);
+		RotateY(this->angles.y + DEG(180));
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		this->model->Animate(this->pose1, 0.0f);
@@ -791,7 +791,7 @@ void CSquadEnemy::Vanish() {
 			this->blink = 0.0f;
 		}
 		this->blinkCount++;
-		if ((UINT)this->blinkCount >= 0x2D) {
+		if ((UINT)this->blinkCount >= 45) {
 			this->RemoveFromOwner();
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
@@ -834,7 +834,7 @@ found:
 	}
 	g_missionGeometry->DirectionFromAngles(&this->angles.x, &forward);
 	float dot = vDot(direction, &forward);
-	this->speed = 1.3888888f;
+	this->speed = KMH(30);
 	if (dot > 0.7f) {
 		this->BounceForward();
 	} else if (dot < -0.7f) {
@@ -847,7 +847,7 @@ found:
 			this->BounceLeft();
 		}
 	}
-	this->speed = 1.3888888f;
+	this->speed = KMH(30);
 	if (hit->depth < 0.0f || hit->depth > this->bodyQuery.collider->parts->sphere.radius) {
 		hit->depth = this->bodyQuery.collider->parts->sphere.radius;
 	}
@@ -929,8 +929,8 @@ void CSquadEnemy::ReactToContacts() {
 				this->BounceLeft();
 			}
 		}
-		if (this->speed > 2.3148148f) {
-			this->speed = 2.3148148f;
+		if (this->speed > KMH(50)) {
+			this->speed = KMH(50);
 		}
 		g_missionGeometry->NudgeDirection(&g_missionPlayer->moveVector, &this->direction);
 		this->flags = (this->flags & ~(eMEMBERFLAG_CLINGS | eMEMBERFLAG_GETSUP | eMEMBERFLAG_LIES | eMEMBERFLAG_INPLACE)) |
@@ -957,12 +957,12 @@ void CSquadEnemy::ReactToContacts() {
 // Address: 0x000C83A0
 void CSquadEnemy::BounceForward() {
 	if (this->speed < 25.0f / 18.0f) {
-		this->fall = 0.46296296f;
+		this->fall = KMH(10);
 		this->state = STATE_FLY_FORWARD_SOFT;
 		this->animation_state = ANIMATION_FLY_FORWARD_SOFT;
 		this->speed = this->speed * 1.5f;
 	} else {
-		this->fall = 0.9259259f;
+		this->fall = KMH(20);
 		this->state = STATE_FLY_FORWARD_HARD;
 		this->animation_state = ANIMATION_FLY_FORWARD_HARD;
 		this->speed = this->speed + this->speed;
@@ -972,12 +972,12 @@ void CSquadEnemy::BounceForward() {
 // Address: 0x000C8400
 void CSquadEnemy::BounceBackward() {
 	if (this->speed < 25.0f / 18.0f) {
-		this->fall = 0.46296296f;
+		this->fall = KMH(10);
 		this->state = STATE_FLY_BACKWARD_SOFT;
 		this->animation_state = ANIMATION_FLY_BACKWARD_SOFT;
 		this->speed = this->speed * 1.5f;
 	} else {
-		this->fall = 0.9259259f;
+		this->fall = KMH(20);
 		this->state = STATE_FLY_BACKWARD_HARD;
 		this->animation_state = ANIMATION_FLY_BACKWARD_HARD;
 		this->speed = this->speed + this->speed;
@@ -993,10 +993,10 @@ void CSquadEnemy::BounceRight() {
 	this->animation_state = ANIMATION_FLY_RIGHT;
 	this->state = STATE_FLY_RIGHT;
 	if (this->speed < 25.0f / 18.0f) {
-		this->fall = 0.46296296f;
+		this->fall = KMH(10);
 		this->speed = this->speed * 1.5f;
 	} else {
-		this->fall = 0.9259259f;
+		this->fall = KMH(20);
 		this->speed = this->speed + this->speed;
 	}
 }
@@ -1006,10 +1006,10 @@ void CSquadEnemy::BounceLeft() {
 	this->animation_state = ANIMATION_FLY_LEFT;
 	this->state = STATE_FLY_LEFT;
 	if (this->speed < 25.0f / 18.0f) {
-		this->fall = 0.46296296f;
+		this->fall = KMH(10);
 		this->speed = this->speed * 1.5f;
 	} else {
-		this->fall = 0.9259259f;
+		this->fall = KMH(20);
 		this->speed = this->speed + this->speed;
 	}
 }

@@ -228,7 +228,7 @@ void CSwingDoors::Exec1Default() {
 				PopMatrix();
 				this->state = STATE_OPEN_UP;
 				this->flags = (this->flags & ~(FLAG_FIRST_DONE | FLAG_SECOND_DONE)) | FLAG_TOUCHED;
-				PlayObjectSound(this->fileIndex, 0, 0x16, &this->position, -1);
+				PlayObjectSound(this->fileIndex, 0, 22, &this->position, -1);
 				break;
 			}
 		}
@@ -249,7 +249,7 @@ void CSwingDoors::Exec1Default() {
 		}
 		this->state = STATE_SHUT_AGAIN;
 		this->flags &= ~(FLAG_TOUCHED | FLAG_FIRST_DONE | FLAG_SECOND_DONE);
-		PlayObjectSound(this->fileIndex, 0, 0x16, &this->position, -1);
+		PlayObjectSound(this->fileIndex, 0, 22, &this->position, -1);
 		break;
 	}
 done:

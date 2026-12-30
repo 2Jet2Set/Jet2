@@ -40,8 +40,8 @@ void CPlayerPoint::MoveToPlayer() {
 	target.y = target.y + 13.0f;
 	D3DVECTOR step;
 	vDiff(&step, &target, &this->position);
-	if (vNormalizedEx(&step, &step) > 1.388888836f * g_step) {
-		vAddProd(&this->position, &step, 1.388888836f * g_step);
+	if (vNormalizedEx(&step, &step) > KMH(30) * g_step) {
+		vAddProd(&this->position, &step, KMH(30) * g_step);
 	} else {
 		this->position = target;
 		this->state = STATE_STAY_AT_PLAYER;
@@ -156,7 +156,7 @@ void CHayashi::PlayWalk() {
 	this->animation = this->animations[32];
 	this->blend = this->animations[12];
 	this->frameBlend = this->frame = this->walkFrame;
-	speed = speed * 1.44f;
+	speed = speed / KMH(15);
 	if (speed > 1.0f) {
 		speed = 1.0f;
 	}
@@ -392,7 +392,7 @@ void CHayashi::PlayKnockedBack() {
 // Finds the current animation in the file, plays its entry from g_hayashiTaggedAnimations once and goes to animation 23
 void CHayashi::PlayTagged() {
 	if (this->animPhase == eANIMATIONPHASE_START) {
-		for (UINT i = 0; i < 0x21; i++) {
+		for (UINT i = 0; i < 33; i++) {
 			if (this->animation == this->animations[i]) {
 				this->animation = this->animations[g_hayashiTaggedAnimations[i]];
 				break;
@@ -475,7 +475,7 @@ void CHayashi::UpdateWalk() {
 	this->animation = this->animations[32];
 	this->blend = this->animations[12];
 	this->frameBlend = this->frame = this->walkFrame;
-	speed = speed * 1.44f;
+	speed = speed / KMH(15);
 	if (speed > 1.0f) {
 		speed = 1.0f;
 	}
@@ -529,7 +529,7 @@ void CHayashi::PlayShoot() {
 		this->UpdateWalk();
 	} else {
 		// a defect: a turn to the other side is negative and counts as none
-		if (g_missionGeometry->AngleDifference(this->owner->angles.y, this->angle) < 0xB6) {
+		if (g_missionGeometry->AngleDifference(this->owner->angles.y, this->angle) < DEG(1)) {
 			this->animation = this->animations[19];
 		} else {
 			this->animation = this->animations[32];

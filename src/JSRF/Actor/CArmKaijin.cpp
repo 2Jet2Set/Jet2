@@ -50,7 +50,7 @@ int __cdecl PlayArmKaijinSound(int event, D3DVECTOR * position) {
 		id = (int)(g_missionPlayer->random->get() * 2.0f);
 		break;
 	case eENEMYSOUND_RAISE:
-		id = 2 - (int)(g_missionPlayer->random->get() * -2.0f);
+		id = 2 + (int)(g_missionPlayer->random->get() * 2.0f);
 		break;
 	case eENEMYSOUND_ATTACK:
 		id = 4;
@@ -62,7 +62,7 @@ int __cdecl PlayArmKaijinSound(int event, D3DVECTOR * position) {
 		id = 6;
 		break;
 	case eENEMYSOUND_HIT:
-		id = 9 - (int)(g_missionPlayer->random->get() * -2.0f);
+		id = 9 + (int)(g_missionPlayer->random->get() * 2.0f);
 		break;
 	case eENEMYSOUND_BEATEN:
 		id = 0xB;
@@ -142,7 +142,7 @@ void CArmKaijin::SwapArms() {
 void CArmKaijin::FadeOut() {
 	if (this->motion == MOTION_HOLD_LAST_FRAME) {
 		if (this->fadeLevel > 0.0f) {
-			this->fadeLevel -= 0.0055555557f * g_step;
+			this->fadeLevel -= 1.0f / 180.0f * g_step;
 			if (this->fadeLevel < 0.0f) {
 				this->fadeLevel = 0.0f;
 			}
@@ -155,7 +155,7 @@ void CArmKaijin::FadeOut() {
 				this->blink = 0.0f;
 			}
 			this->blinkCount++;
-			if (this->blinkCount >= 0x2D) {
+			if (this->blinkCount >= 45) {
 				CActBase * owner = this->owner;
 				if (owner != NULL) {
 					owner->SetDelete(owner);
@@ -342,9 +342,9 @@ void CArmKaijin::ResolveCollisions() {
 				goto placed;
 			}
 		}
-		this->owner->verticalSpeed = this->owner->verticalSpeed - 0.055555556f * g_step;
-		if (this->owner->verticalSpeed < -1.388888836f) {
-			this->owner->verticalSpeed = -1.388888836f;
+		this->owner->verticalSpeed = this->owner->verticalSpeed - ACCEL(20) * g_step;
+		if (this->owner->verticalSpeed < -KMH(30)) {
+			this->owner->verticalSpeed = -KMH(30);
 		}
 		this->owner->flags |= eOBJECTFLAG_INAIR;
 	}
@@ -354,7 +354,7 @@ placed:
 		PushIdentityMatrix();
 		TranslateCoord(&this->owner->position);
 		Rotate(&this->rotation);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->armBone);
 		TransformVertex(&this->points[0], (D3DVECTOR *)&g_armKaijinOrigin);
@@ -379,7 +379,7 @@ BOOL CArmKaijin::TurnToward(D3DVECTOR * target, int step, int limit) {
 	D3DVECTOR direction;
 	vDiff(&direction, target, &this->owner->position);
 	Angles angles;
-	g_missionGeometry->TurnTowards(&angles.x, &direction, 0x8000);
+	g_missionGeometry->TurnTowards(&angles.x, &direction, DEG(180));
 	angles.x = angles.y;   // an odd copy: x is not read again
 	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, angles.y, step);
 	int difference = g_missionGeometry->AngleDifference(angles.y, this->angle);
@@ -420,7 +420,7 @@ void CArmKaijin::DrawArm() {
 		Rotate(&rotation);
 	} else if (dot < 0.0f) {
 		rotation.axis = g_armKaijinSide;
-		rotation.angle = 0x8000;
+		rotation.angle = DEG(180);
 		Rotate(&rotation);
 	}
 	int k = 0;
@@ -454,7 +454,7 @@ void CArmKaijin::DrawArm() {
 			} else if (dot < 0.0f) {
 				MGLROTATE flip;
 				flip.axis = g_armKaijinSide;
-				flip.angle = 0x8000;
+				flip.angle = DEG(180);
 				Rotate(&flip);
 			}
 			TranslateNegativeCoord(&arm->meshes[k].placement.position);
@@ -464,13 +464,13 @@ void CArmKaijin::DrawArm() {
 		arm->SetShaderConstants();
 		arm->DrawAt(arm);
 		PushMatrix();
-		arm->LoadMeshMatrix(0x13);
+		arm->LoadMeshMatrix(19);
 		StoreMatrix(&arm->matrices[0]);
 		PopMatrix();
 		k = 1;
 	}
 	PushMatrix();
-	arm->LoadMeshMatrix(0x13);
+	arm->LoadMeshMatrix(19);
 	if (this->armBone == eBONE_LEFTFOREARM) {
 		this->models[3]->stage1VOffset = this->light;
 		this->models[3]->Draw(0, 0);
@@ -500,7 +500,7 @@ void CArmKaijin::CreateEffects() {
 		this->models[1]->LoadMeshMatrix(eBONE_RIGHTUPPERARM);
 	} else {
 		this->models[1]->LoadMeshMatrix(eBONE_LEFTUPPERARM);
-		RotateY(0x8000);
+		RotateY(DEG(180));
 	}
 	D3DVECTOR vertex;
 	TransformVertex(&vertex, &g_effectPoints[0]);
@@ -547,7 +547,7 @@ CArmKaijin::CArmKaijin(CMissionObject * owner) {
 	this->frame = 0;
 	this->overlayFrame = 0;
 	this->blendFrame = 0;
-	this->animation = this->animations[0x2C];
+	this->animation = this->animations[44];
 	this->overlay = 0;
 	this->blend = 0;
 	this->usePose2 = 1;
@@ -713,12 +713,12 @@ CArmKaijin::~CArmKaijin() {
 // Address: 0x000D3A60
 void CArmKaijin::ChooseNextArm() {
 	if (g_frame) this->counter++;
-	if (g_frame && this->counter >= 0x3C) {
+	if (g_frame && this->counter >= 60) {
 		UINT stage = this->stage;
 		if (stage != 0) {
 			if (this->owner->playerDistance < 400.0f) {
 				this->state = STATE_WAIT_FOR_FACING;
-				this->holdFrames = 0x168;
+				this->holdFrames = 360;
 				if (stage < 3) {
 					this->stage = stage + 1;
 				} else {
@@ -729,7 +729,7 @@ void CArmKaijin::ChooseNextArm() {
 					this->owner->flags |= FLAG_NOTICED;
 					this->owner->PlayEventSound(eENEMYSOUND_NOTICE, &this->owner->position);
 				}
-			} else if (this->counter >= 0x258) {
+			} else if (this->counter >= 600) {
 				this->stage = 0;
 			}
 		} else {
@@ -748,7 +748,7 @@ void CArmKaijin::WaitForTurn() {
 		turned = TRUE;
 	} else {
 		WalkPoint * point = &this->waypoints[this->waypointIndex];
-		turned = this->TurnTo(&point->position, TickWhole(TickRest(this, 160), 0x222));
+		turned = this->TurnTo(&point->position, TickWhole(TickRest(this, 160), DEG(3)));
 	}
 	if (turned) {
 		this->state = STATE_START_ARM;
@@ -762,7 +762,7 @@ void CArmKaijin::StartArm() {
 	if (this->phase == eANIMATIONPHASE_OVER) {
 		PushIdentityMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->armBone);
 		TransformVertex(&this->points[0], (D3DVECTOR *)&g_armKaijinOrigin);
@@ -830,7 +830,7 @@ void CArmKaijin::EndWaypointArm() {
 	if (this->phase == eANIMATIONPHASE_OVER) {
 		this->state = STATE_CHOOSE_NEXT_ARM;
 		this->stage = 0;
-		this->counter = 0x3C;
+		this->counter = 60;
 	}
 	this->ReactToBodyHit();
 }
@@ -848,7 +848,7 @@ void CArmKaijin::WalkArm() {
 		} else {
 			WalkBetweenPoints(this, this->walkEnd);
 		}
-		this->TurnTo(&this->position, TickWhole(TickRest(this, 160), 0x222));
+		this->TurnTo(&this->position, TickWhole(TickRest(this, 160), DEG(3)));
 	} else if (this->phase == eANIMATIONPHASE_OVER) {
 		this->position = this->hitPoint;
 		this->state = STATE_FALL;
@@ -868,7 +868,7 @@ void CArmKaijin::WalkArm() {
 
 // Address: 0x000D3EB0
 void CArmKaijin::WaitForFacing() {
-	if (this->surface == SURFACE_WALL || this->TurnToward(&g_missionPlayer->playerPosition, TickWhole(TickRest(this, 160), 0x222), 0x1555)) {
+	if (this->surface == SURFACE_WALL || this->TurnToward(&g_missionPlayer->playerPosition, TickWhole(TickRest(this, 160), DEG(3)), DEG(30))) {
 		this->pointCount = 1;
 		this->walkIndex = 0;
 		this->extendSpeed = 0.0f;
@@ -884,7 +884,7 @@ void CArmKaijin::StartArmAtPlayer() {
 	if (this->phase == eANIMATIONPHASE_OVER) {
 		PushIdentityMatrix();
 		TranslateCoord(&this->owner->position);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		this->models[1]->Animate(this->pose1, 0.0f);
 		this->models[1]->LoadMeshMatrix(this->armBone);
 		TransformVertex(&this->points[0], (D3DVECTOR *)&g_armKaijinOrigin);
@@ -989,7 +989,7 @@ void CArmKaijin::GetUpLeft() {
 	if (this->motion != MOTION_GET_UP_LEFT) {
 		this->state = STATE_CHOOSE_NEXT_ARM;
 		this->stage = 0;
-		this->counter = 0x3C;
+		this->counter = 60;
 		this->owner->flags &= ~FLAG_LIES;
 	}
 	this->ReactToBodyHit();
@@ -1002,7 +1002,7 @@ void CArmKaijin::GetUpRight() {
 	if (this->motion != MOTION_GET_UP_RIGHT) {
 		this->state = STATE_CHOOSE_NEXT_ARM;
 		this->stage = 0;
-		this->counter = 0x3C;
+		this->counter = 60;
 		this->owner->flags &= ~FLAG_LIES;
 	}
 	this->ReactToBodyHit();
@@ -1046,7 +1046,7 @@ void CArmKaijin::FlyLeft() {
 void CArmKaijin::LieLeft() {
 	this->ShortenArm(3);
 	if (g_frame) this->counter++;
-	if (g_frame && this->counter > 0x78) {
+	if (g_frame && this->counter > 120) {
 		this->state = STATE_GET_UP_LEFT;
 		this->motion = MOTION_GET_UP_LEFT;
 	}
@@ -1074,7 +1074,7 @@ void CArmKaijin::ThrownUp() {
 void CArmKaijin::LieRight() {
 	this->ShortenArm(3);
 	if (g_frame) this->counter++;
-	if (g_frame && this->counter > 0x78) {
+	if (g_frame && this->counter > 120) {
 		this->state = STATE_GET_UP_RIGHT;
 		this->motion = MOTION_GET_UP_RIGHT;
 	}
@@ -1089,7 +1089,7 @@ void CArmKaijin::Update() {
 	PushIdentityMatrix();
 	TranslateCoord(&this->position);
 	Rotate(&this->rotation);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	this->QueryCollisions();
 	if (g_frame && this->tag != -1 && !(this->owner->flags & eOBJECTFLAG_WAITS)) {
 		if ((this->owner->flags & FLAG_LIES) && this->owner->playerDistance < 100.0f) {
@@ -1127,7 +1127,7 @@ void CArmKaijin::LateUpdate() {
 		PushMatrix();
 		TranslateCoord(&this->owner->position);
 		Rotate(&this->rotation);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(eBONE_CHEST);
 		D3DVECTOR place;
@@ -1156,7 +1156,7 @@ void CArmKaijin::Draw(unsigned phase) {
 		}
 		PushMatrix();
 		Rotate(&this->rotation);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->boundSphere, 100.0f, 500.0f, 700.0f);
 		if (this->visibility == eVISIBILITY_HIDDEN) {
 			PopMatrix();
@@ -1219,7 +1219,7 @@ void CArmKaijin::DrawFreezeCam(unsigned phase) {
 		}
 		PushMatrix();
 		Rotate(&this->rotation);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->boundSphere, 100.0f, 500.0f, 700.0f);
 		if (this->visibility == eVISIBILITY_HIDDEN) {
 			PopMatrix();
@@ -1291,7 +1291,7 @@ void CArmKaijin::FollowArm() {
 		this->owner->flags &= ~FLAG_ARM_OUT;
 		return;
 	}
-	if (this->surface == SURFACE_FLOOR && (int)(this->pointCount - next) <= 0x18) {
+	if (this->surface == SURFACE_FLOOR && (int)(this->pointCount - next) <= 24) {
 		this->position = this->points[next];
 		this->TurnTo(&this->position, turnStep);
 		this->rotation.angle = 0;
@@ -1303,7 +1303,7 @@ void CArmKaijin::FollowArm() {
 	this->position = this->points[next];
 	this->TurnTo(&this->position, turnStep);
 	PushIdentityMatrix();
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	this->models[1]->Animate(this->pose1, 0.0f);
 	this->models[1]->LoadMeshMatrix(this->armBone);
 	D3DVECTOR armDirection;
@@ -1352,7 +1352,7 @@ found:
 		PushIdentityMatrix();
 		TranslateCoord(&this->owner->position);
 		Rotate(&this->rotation);
-		RotateY(this->owner->angles.y + 0x8000);
+		RotateY(this->owner->angles.y + DEG(180));
 		this->models[0]->Animate(this->pose1, 0.0f);
 		this->models[0]->LoadMeshMatrix(eBONE_CHEST);
 		TransformVertex(&this->position, NULL);
@@ -1369,11 +1369,11 @@ found:
 	D3DVECTOR side;
 	vVecProd(&side, &this->owner->movement, &this->hitDirection);
 	if (side.y >= 0.0f) {
-		this->owner->verticalSpeed = 0.92592591f;
+		this->owner->verticalSpeed = KMH(20);
 		this->state = STATE_FLY_RIGHT;
 		this->motion = MOTION_FLY_RIGHT;
 	} else {
-		this->owner->verticalSpeed = 0.92592591f;
+		this->owner->verticalSpeed = KMH(20);
 		this->state = STATE_FLY_LEFT;
 		this->motion = MOTION_FLY_LEFT;
 	}
@@ -1397,7 +1397,7 @@ int CArmKaijin::AddArmPoint(D3DVECTOR * target, int unused) {
 			vVecProd(&turn.axis, &this->endDirection, &direction);
 			vNormalized(&turn.axis, &turn.axis);
 			int angle = ACos(cosine) & 0xFFFF;
-			turn.angle = g_missionGeometry->MoveAngleTowards(0, angle, TickWhole(TickRest(this, 163), 0x222));
+			turn.angle = g_missionGeometry->MoveAngleTowards(0, angle, TickWhole(TickRest(this, 163), DEG(3)));
 			PushMatrix();
 			Rotate(&turn);
 			TransformNormal(&this->endDirection, &this->endDirection);
@@ -1406,21 +1406,21 @@ int CArmKaijin::AddArmPoint(D3DVECTOR * target, int unused) {
 			vNegate(&this->endDirection, &this->endDirection);
 		}
 	}
-	this->extendSpeed += 0.027777778f * g_step;
-	if (this->extendSpeed > 2.7777777f) {
-		this->extendSpeed = 2.7777777f;
+	this->extendSpeed += ACCEL(10) * g_step;
+	if (this->extendSpeed > KMH(60)) {
+		this->extendSpeed = KMH(60);
 	}
 	// add a point once a frame, but move the end every tick
 	if (g_frame) {
 		this->points[this->pointCount] = this->points[this->pointCount - 1];
-		vAddProd(&this->points[this->pointCount], &this->endDirection, 2.7777777f * g_step);
+		vAddProd(&this->points[this->pointCount], &this->endDirection, KMH(60) * g_step);
 		if (this->owner->IsSoundHandlePlaying(this->handle)) {
 			this->owner->MoveSoundHandle(this->handle, &this->points[this->pointCount]);
 		} else {
 			this->handle = this->owner->PlayEventSound(eENEMYSOUND_ARMMOVES, &this->points[this->pointCount]);
 		}
-		if ((UINT)++this->pointCount >= 0x12B) {
-			this->pointCount = 0x12B;
+		if ((UINT)++this->pointCount >= 299) {
+			this->pointCount = 299;
 			this->DeleteEffects();
 			return ARM_FULL;
 		}

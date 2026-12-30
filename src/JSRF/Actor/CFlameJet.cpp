@@ -24,7 +24,7 @@ CFlameJet::CFlameJet(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	this->toggle = 1;
 	memset(&this->query, 0, sizeof(this->query));
 	this->query.mask = eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_WALL | eSURFACE_STEP | eSURFACE_SLIDE | eSURFACE_WALLRIDE;
-	for (int i = 0; i < 0x10; i++) {
+	for (int i = 0; i < 16; i++) {
 		this->spheres[i].collider = g_collisionManager.createColliderSphere(&g_effectSphere);
 		this->spheres[i].mask1 = 7;
 		this->spheres[i].mask2 = 1 << eCOLLIDERTYPE_MANIKIN;
@@ -34,7 +34,7 @@ CFlameJet::CFlameJet(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 
 // Address: 0x000DAD60
 CFlameJet::~CFlameJet() {
-	for (int i = 0; i < 0x10; i++) {
+	for (int i = 0; i < 16; i++) {
 		if (this->spheres[i].collider != NULL) {
 			g_collisionManager.freeCollider(this->spheres[i].collider);
 		}
@@ -64,7 +64,7 @@ void CFlameJet::EmitEffect() {
 			this->effects[this->head].handle = manager->CreateEffect(eEFFECT_FLAMEJET, &this->effects[this->head].position, &this->effects[this->head].velocity);
 		}
 		UINT next = this->head + 1;
-		if (next >= 0x3C) {
+		if (next >= 60) {
 			next = 0;
 		}
 		this->effects[next] = this->effects[this->head];
@@ -82,12 +82,12 @@ void CFlameJet::UpdateEffects() {
 		if (manager != NULL && manager->IsOver(this->effects[index].handle) == 0) {
 			vAddProd(&this->effects[index].position, &this->effects[index].velocity, 2.0f * g_step);
 			index++;
-			if (index >= 0x3C) {
+			if (index >= 60) {
 				index = 0;
 			}
 		} else {
 			index++;
-			if (index >= 0x3C) {
+			if (index >= 60) {
 				index = 0;
 			}
 			this->tail = index;
@@ -112,12 +112,12 @@ void CFlameJet::QueueEffectQueries() {
 				this->spheres[used].collider->parts->sphere.centre = *point;
 				g_collisionManager.addColliderSphereQuery(&this->spheres[used]);
 				used++;
-				if (used >= 0x10) {
+				if (used >= 16) {
 					break;
 				}
 			}
 			index++;
-			if (index >= 0x3C) {
+			if (index >= 60) {
 				index = 0;
 			}
 		} while (index != this->head);

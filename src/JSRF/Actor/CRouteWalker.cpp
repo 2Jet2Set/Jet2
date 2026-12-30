@@ -55,7 +55,7 @@ void CRouteWalker::Update() {
 	UINT count = 0;
 	PushMatrix();
 	TranslateCoord(&this->owner->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	int i = 0;
 	for (node = this->owner->firstMember; node != NULL; node = node->next) {
 		TransformVertex(&node->origin, &this->owner->formation[i]);
@@ -67,7 +67,7 @@ void CRouteWalker::Update() {
 	TransformVertex(&this->owner->followPoint,&this->owner->formation[this->owner->memberCount]);
 	PopMatrix();
 	TranslateCoord(&this->position);
-	RotateY(this->owner->angles.y + 0x8000);
+	RotateY(this->owner->angles.y + DEG(180));
 	this->QueueCollisionQueries();
 	if (this->owner->firstMember == NULL && (UINT)this->owner->memberCount > 0) {
 		count = this->owner->memberCount;

@@ -80,7 +80,7 @@ void CBarricade::Exec1Default() {
 			if (effects != NULL) {
 				effects->CreateEffect(eEFFECT_BARRICADE, &point, NULL);
 			}
-			this->counter = 0x3C;
+			this->counter = 60;
 		}
 		g_missionPlayer->RequestSound(eSFXFILE_E_CMN, 7, &point);
 	}

@@ -25,9 +25,9 @@ CGraffitiSoulSpawnView::CGraffitiSoulSpawnView(CActBase * lpParent, eACTID ActID
 	this->cameraPos2.y = soul->appearCameraPos2.y;
 	this->cameraPos2.z = soul->appearCameraPos2.z;
 
-	this->fieldOfView = 0x471C;
-	this->rollStart = 0x9BE;
-	this->rollEnd = -0xC83;
+	this->fieldOfView = DEG(100);
+	this->rollStart = DEG(13.7);
+	this->rollEnd = -DEG(17.6);
 
 	this->m_Viewport = fullscreenViewport;
 
@@ -137,7 +137,7 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	TranslateCoord(&player->position);
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
-	RotateY(player->drawAngles[1] + 0x8000);
+	RotateY(player->drawAngles[1] + DEG(180));
 
 	void * file = this->m_lpvMiscFile;
 	in.position.x  = 0.0f;
@@ -146,7 +146,7 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	in.target.x = 0.0f;
 	in.target.y = 0.0f;
 	in.target.z = 1.0f;
-	in.roll    = 0x3555;
+	in.roll    = DEG(75);
 	in.fov    = 0;
 	if (file != NULL) {
 		// the animation advances one key per 60 Hz frame, ticks in between interpolate the camera
@@ -176,23 +176,23 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 // Address: 0x001F8C38
 int g_soulIdToStageIndex[286] = {
 	-1, -1, -1, -1, 4, 4, 2, 2,
-	3, 6, 6, 0xb, 7, -1, 7, 9,
-	9, 5, 8, -1, 8, 0xf, 0xe, 0xe,
-	-1, 0xc, 0xc, 0xa, -1, -1, -1, -1,
+	3, 6, 6, 11, 7, -1, 7, 9,
+	9, 5, 8, -1, 8, 15, 14, 14,
+	-1, 12, 12, 10, -1, -1, -1, -1,
 	-1, 4, 4, 2, 3, 3, 6, 6,
-	0xb, 7, 7, 9, 5, 5, 8, -1,
-	8, 0xf, 0xe, 0xe, -1, 0xc, 0xc, 0xa,
+	11, 7, 7, 9, 5, 5, 8, -1,
+	8, 15, 14, 14, -1, 12, 12, 10,
 	-1, -1, -1, -1, 4, 4, 2, 3,
-	3, -1, 6, 0xb, 0xb, 7, 7, 9,
-	5, 5, -1, 8, 0xf, -1, 0xf, 0xe,
-	0xe, 0xc, 0xa, 0xa, -1, -1, -1, -1,
+	3, -1, 6, 11, 11, 7, 7, 9,
+	5, 5, -1, 8, 15, -1, 15, 14,
+	14, 12, 10, 10, -1, -1, -1, -1,
 	-1, -1, -1, 4, 2, 2, 3, 3,
-	6, 0xb, 0xb, 7, 9, 9, 5, 5,
-	8, 0xf, 0xf, 0xe, 0xc, 0xc, 0xa, 0xa,
+	6, 11, 11, 7, 9, 9, 5, 5,
+	8, 15, 15, 14, 12, 12, 10, 10,
 	-1, -1, -1, -1, 4, -1, 2, -1,
-	2, 3, 6, 6, -1, 0xb, 0xb, 7,
-	9, 9, 5, 8, 8, 0xf, 0xf, 0xe,
-	0xc, 0xc, 0xa, 0xa, -1, -1, -1, -1,
+	2, 3, 6, 6, -1, 11, 11, 7,
+	9, 9, 5, 8, 8, 15, 15, 14,
+	12, 12, 10, 10, -1, -1, -1, -1,
 	-1, -1, -1, -1, -1, -1, -1, -1,
 	-1, -1, -1, -1, -1, -1, -1, -1,
 	-1, -1, -1, -1, -1, -1, -1, -1,

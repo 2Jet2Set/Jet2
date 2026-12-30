@@ -560,7 +560,7 @@ int CPlayer::TriangleTurn(D3DVECTOR * a, D3DVECTOR * b, int * angles) {
 	PushIdentityMatrix();
 	RotateX(angles[0]);
 	RotateZ(angles[2]);
-	RotateY(0x8000);
+	RotateY(DEG(180));
 	TransposeMatrix();
 	TransformNormal(&ra, &da);
 	TransformNormal(&rb, &db);
@@ -997,7 +997,7 @@ void CPlayer::QueueCylinder() {
 	TranslateCoord(&this->position);
 	RotateX(this->drawAngles[0]);
 	RotateZ(this->drawAngles[2]);
-	RotateY(this->drawAngles[1] + 0x8000);
+	RotateY(this->drawAngles[1] + DEG(180));
 	g_collisionManager.TransformCylinderCollider(this->colliderCylinder1, this->colliderCylinderTemplate);
 	// others read a part's offset as a 60 Hz frame's move (how hard they are hit), so scale up this tick's move
 	if (g_playerStep != 1.0f) {
@@ -1141,7 +1141,7 @@ void CPlayer::PlaceBackTag() {
 		TranslateCoord(&this->position);
 		RotateX(this->angles[0]);
 		RotateZ(this->angles[2]);
-		RotateY(this->angles[1] + 0x8000);
+		RotateY(this->angles[1] + DEG(180));
 		g_lpTagManager.RefreshTag(this->backTagId);
 		TransformVertex(&point, &offset);
 		PopMatrix();
@@ -1179,7 +1179,7 @@ int CPlayer::SprayAnimation(D3DVECTOR * target) {
 	TranslateCoord(&this->position);
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
-	RotateY(this->angles[1] + 0x8000);
+	RotateY(this->angles[1] + DEG(180));
 	InverseMatrix();
 	TransformVertex(&local, target);
 	PopMatrix();
@@ -1187,60 +1187,60 @@ int CPlayer::SprayAnimation(D3DVECTOR * target) {
 	float distance = FSqrt(local.z * local.z + local.x * local.x);
 	if (this->facingBackwards) {
 		if (local.y < 5.0f && distance < 20.0f) {
-			if (angle > 0x4000 && distance > 5.0f) {
+			if (angle > DEG(90) && distance > 5.0f) {
 				return ePLAYERMOTION_SPRAY;
 			}
-			if (angle < -0x4000 && distance > 5.0f) {
+			if (angle < -DEG(90) && distance > 5.0f) {
 				return ePLAYERMOTION_SPRAY;
 			}
 			return ePLAYERMOTION_SPRAYLOW;
 		}
 		if (local.y > 20.0f && distance < 20.0f) {
-			if (angle > 0x4000 && distance > 5.0f) {
+			if (angle > DEG(90) && distance > 5.0f) {
 				return ePLAYERMOTION_SPRAY;
 			}
-			if (angle < -0x4000 && distance > 5.0f) {
+			if (angle < -DEG(90) && distance > 5.0f) {
 				return ePLAYERMOTION_SPRAY;
 			}
 			return ePLAYERMOTION_SPRAYHIGH;
 		}
-		if (angle > 0x5555) {
+		if (angle > DEG(120)) {
 			return ePLAYERMOTION_SPRAY;
 		}
-		if (angle < -0x5555) {
+		if (angle < -DEG(120)) {
 			return ePLAYERMOTION_SPRAY;
 		}
-		if (angle > 0x2AAA) {
+		if (angle > DEG(60)) {
 			return ePLAYERMOTION_SPRAYLEFT;
 		}
-		if (angle < -0x2AAA) {
+		if (angle < -DEG(60)) {
 			return ePLAYERMOTION_SPRAYRIGHT;
 		}
 		return angle < 0 ? ePLAYERMOTION_SPRAYBEHINDRIGHT : ePLAYERMOTION_SPRAYBEHINDLEFT;
 	}
 	if (local.y < 5.0f && distance < 20.0f) {
-		if (angle > 0x4000 && distance > 5.0f) {
+		if (angle > DEG(90) && distance > 5.0f) {
 			return ePLAYERMOTION_SPRAYBEHINDRIGHT;
 		}
-		if (angle < -0x4000 && distance > 5.0f) {
+		if (angle < -DEG(90) && distance > 5.0f) {
 			return ePLAYERMOTION_SPRAYBEHINDLEFT;
 		}
 		return ePLAYERMOTION_SPRAYLOW;
 	}
 	if (local.y > 20.0f && distance < 20.0f) {
-		if (angle > 0x4000 && distance > 5.0f) {
+		if (angle > DEG(90) && distance > 5.0f) {
 			return ePLAYERMOTION_SPRAYBEHINDRIGHT;
 		}
-		if (angle < -0x4000 && distance > 5.0f) {
+		if (angle < -DEG(90) && distance > 5.0f) {
 			return ePLAYERMOTION_SPRAYBEHINDLEFT;
 		}
 		return ePLAYERMOTION_SPRAYHIGH;
 	}
-	if (angle > 0x2AAA) {
-		return angle > 0x5555 ? ePLAYERMOTION_SPRAYBEHINDRIGHT : ePLAYERMOTION_SPRAYRIGHT;
+	if (angle > DEG(60)) {
+		return angle > DEG(120) ? ePLAYERMOTION_SPRAYBEHINDRIGHT : ePLAYERMOTION_SPRAYRIGHT;
 	}
-	if (angle < -0x2AAA) {
-		return angle < -0x5555 ? ePLAYERMOTION_SPRAYBEHINDLEFT : ePLAYERMOTION_SPRAYLEFT;
+	if (angle < -DEG(60)) {
+		return angle < -DEG(120) ? ePLAYERMOTION_SPRAYBEHINDLEFT : ePLAYERMOTION_SPRAYLEFT;
 	}
 	return ePLAYERMOTION_SPRAY;
 }
@@ -1313,8 +1313,8 @@ int CPlayer::FollowTagOutline(int yaw) {
 			}
 		}
 		if (found) {
-			if (ABS(AngleDiff(yaw, angle)) >= 0x4000) {
-				angle += 0x8000;
+			if (ABS(AngleDiff(yaw, angle)) >= DEG(90)) {
+				angle += DEG(180);
 			}
 			((CPlayerInput *)this->getParentAction())->latestStickAngle = angle;
 			return angle;
@@ -1715,7 +1715,7 @@ void CPlayer::QueueLockOn() {
 			this->lockOnQuery.maxDistance[ePOINTTYPE_ENEMY] = this->lockOnQuery.maxDistance[ePOINTTYPE_PLAYER] = 350.0f;
 			this->lockOnQuery.heightBelow = this->lockOnQuery.heightAbove = 80.0f;
 			this->lockOnQuery.keepResult = this->lockedOn;
-			this->lockOnQuery.angle = 0x3555;
+			this->lockOnQuery.angle = DEG(75);
 			this->lockOnQuery.minDistance = 0;
 			this->lockOnQuery.value = this->cameraActID;
 			this->lockOnQuery.excludeOwner = this->m_ActID;
@@ -1851,8 +1851,7 @@ int CPlayer::FindRailOrGround(D3DVECTOR * position, int * angles, D3DVECTOR * fr
 			delta.x = points[3].x - points[0].x;
 			delta.y = points[3].y - points[0].y;
 			delta.z = points[3].z - points[0].z;
-			// the radius is read from the next move record; for an invincible player that is unused_0x1D8
-			if (!g_collisionManager.FindRails(&this->stageQuery.results, &points[0], &points[3], this->stats->move[this->invincible + 1].trickJumpThresh, &hits, &delta, 0,
+			if (!g_collisionManager.FindRails(&this->stageQuery.results, &points[0], &points[3], this->stats->move[this->invincible].pipeRailSearchRadius, &hits, &delta, 0,
 				eFINDRAILS_STAGE | eFINDRAILS_OBJECTS | eFINDRAILS_RAILS | eFINDRAILS_RAILBACKS | eFINDRAILS_LIPS | eFINDRAILS_LIPBACKS, -1)) {
 				goto ground;
 			}
@@ -2492,7 +2491,7 @@ int CPlayer::MoveAlongLip(D3DVECTOR * out) {
 // Bumping into something while skating fast. A cylinder contact only plays a voice, once.
 void CPlayer::Bump() {
 	BOOL contact = FALSE;
-	if (this->speedForwards > 1.3888888f) {
+	if (this->speedForwards > KMH(30)) {
 		UINT kind = this->EnemyContactKind();
 		if (kind != ePLAYERBUMP_NONE) {
 			switch (this->currentAnimation) {
@@ -2762,7 +2761,7 @@ void CPlayer::Spray() {
 					this->graffitiCamPos.x = tag->marks->cameraPosition.x;
 					this->graffitiCamPos.y = tag->marks->cameraPosition.y;
 					this->graffitiCamPos.z = tag->marks->cameraPosition.z;
-					if ((tag->stamina += 0.33333334f) >= tag->maxStamina) {
+					if ((tag->stamina += 1.0f / 3.0f) >= tag->maxStamina) {
 						tag->stamina = tag->maxStamina;
 						tag->rivalOwners = -1;
 						tag->frontTagState = -1;
@@ -2972,7 +2971,7 @@ int CPlayer::TakePlayerContact(int * side, float * hitSpeed, float scale) {
 			result = ePLAYERCONTACT_NONE;
 			break;
 		case ePLAYERCONDITION_INVINCIBLE:
-			*hitSpeed = 1.6203704f;
+			*hitSpeed = KMH(35);
 			break;
 		case ePLAYERCONDITION_BOOSTING:
 			switch (best->selfCondition) {
@@ -2983,7 +2982,7 @@ int CPlayer::TakePlayerContact(int * side, float * hitSpeed, float scale) {
 				result = ePLAYERCONTACT_NONE;
 				break;
 			case ePLAYERCONDITION_BOOSTING:
-				*hitSpeed = 1.6203704f;
+				*hitSpeed = KMH(35);
 				break;
 			}
 			break;

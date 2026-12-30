@@ -242,23 +242,23 @@ void CCaption::SetFlagBits(UINT mask, BOOL on) {
 void CCaption::LoadSingleFiles() {
 	switch (this->kind) {
 	case eCAPTION_DISC:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x24);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 36);
 		break;
 	case eCAPTION_BAR:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x25);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 37);
 		break;
 	case eCAPTION_FLAG:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x7A);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 122);
 		break;
 	case eCAPTION_1ST: case eCAPTION_2ND: case eCAPTION_3RD: case eCAPTION_4TH:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 0x54);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 84);
 		if (this->models[0] != NULL) {
 			SET_MODEL_FLAG(this->models[0], eMODELFLAG_LIT, TRUE);
 		}
 		break;
 	default:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 0x1C);
-		this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x36);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 28);
+		this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 54);
 		break;
 	}
 	this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 7);
@@ -267,43 +267,43 @@ void CCaption::LoadSingleFiles() {
 
 // Address: 0x000FC5F0
 void CCaption::LoadStageNameFiles() {
-	if ((UINT)this->kind < OWN_NAMES) this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 0x3C);
-	this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x62);
+	if ((UINT)this->kind < OWN_NAMES) this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 60);
+	this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 98);
 	this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 9);
 }
 
 // Address: 0x000FC630
-// Up to three models (13, 14 and 44 have their own) and animations 0x10, 7 and 8
+// Up to three models (13, 14 and 44 have their own) and animations 16, 7 and 8
 void CCaption::LoadLayeredFiles() {
 	switch (this->kind) {
 	case eCAPTION_FINISH: case eCAPTION_GAMEOVER: case eCAPTION_GAMESET: case eCAPTION_YOULOSE:
 	case eCAPTION_CLEARED: case eCAPTION_PERFECT: case eCAPTION_TIMEOVER: case eCAPTION_YOUWIN:
 	case eCAPTION_DISC:
 	case 10: case eCAPTION_TIMEUP: case eCAPTION_COMPLETE:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 0x1C);
-		this->models[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 0x29);
-		this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x36);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 28);
+		this->models[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, this->kind + 41);
+		this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 54);
 		break;
 	case eCAPTION_GRAFFITICLEARED:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x20);
-		this->models[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x2D);
-		this->models[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x37);
-		this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x36);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 32);
+		this->models[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 45);
+		this->models[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 55);
+		this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 54);
 		break;
 	case eCAPTION_GRAFFITICOMPLETE:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x28);
-		this->models[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x35);
-		this->models[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x37);
-		this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x36);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 40);
+		this->models[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 53);
+		this->models[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 55);
+		this->backModel = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 54);
 		break;
 	case eCAPTION_FINALLAP:
-		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x38);
+		this->models[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 56);
 		if (this->models[0] != NULL) {
 			SET_MODEL_FLAG(this->models[0], eMODELFLAG_LIT, FALSE);
 		}
 		break;
 	}
-	this->animation3 = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 0x10);
+	this->animation3 = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 16);
 	this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 7);
 	this->animations[1] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 8);
 }
@@ -321,7 +321,7 @@ void CCaption::UpdateSingle() {
 		if (this->backModel != NULL) {
 			this->state = STATE_BACK_FADES_IN;
 		} else {
-			this->counter = 0x2D;
+			this->counter = 45;
 			this->state = STATE_WORDS_FADE_IN;
 		}
 	case STATE_BACK_FADES_IN:
@@ -521,7 +521,7 @@ void CCaption::UpdateLayered() {
 		this->pulseStep = -1.0f;
 		this->frame = 0.0f;
 		if (this->kind == eCAPTION_BAR || this->kind == eCAPTION_FINALLAP) {
-			this->counter = 0x2D;
+			this->counter = 45;
 			this->state = STATE_WORDS_FADE_IN;
 		} else {
 			this->state = STATE_BACK_FADES_IN;

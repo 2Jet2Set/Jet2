@@ -258,7 +258,7 @@ void CPlayer::LoadCharacterFiles(UINT charId) {
 		*many = (Motion *)FileGet(eFILETYPE_CURRENT_PLAYER, charId, ePLAYERDATA_MOTION, i);
 		i++;
 		many++;
-	} while (i < 0x149);
+	} while (i < 329);
 	i = 0;
 	CameraAnim * __ptr32 * also = this->cameraAnimations;   // 32-bit pointers on x64
 	do {
@@ -302,11 +302,11 @@ void CPlayer::FreePoses() {
 // Blinks twice every 60 frames: partModels[0] is 2 instead of 1 in frames 0 to 5 and 21 to 25
 void CPlayer::Blink() {
 	if (this->partModels[0] == ePLAYERMODEL_FACE) {
-		UINT phase = this->frameCounter % 0x3C;
+		UINT phase = this->frameCounter % 60;
 		if (phase <= 5) {
 			this->partModels[0] = ePLAYERMODEL_FACESHUTEYES;
 		}
-		if (phase >= 0x15 && phase <= 0x19) {
+		if (phase >= 21 && phase <= 25) {
 			this->partModels[0] = ePLAYERMODEL_FACESHUTEYES;
 		}
 	}
@@ -333,7 +333,7 @@ void CPlayer::PoseSlopeBlend() {
 	}
 	int speed = this->slopeAngle < 0 ? -this->slopeAngle : this->slopeAngle;
 	float target;
-	if (speed < 0x18E3) {
+	if (speed < DEG(35)) {
 		target = (float)speed * 0.00015696124f;
 	} else {
 		target = 1.0f;
@@ -365,11 +365,11 @@ void CPlayer::PoseSkating() {
 		this->poseAnimation = ePLAYERMOTION_SKATEBACKWARDS;
 		return;
 	}
-	if (this->speedForwards < 0.46296296f) {
+	if (this->speedForwards < KMH(10)) {
 		PoseTreeAtTime(this->models[0]->meshes, this->scratchPoseA, 0, EntryAnimation(ePLAYERMOTION_LEANRIGHTSLOW, 0), this->animationFrame);
 		PoseTreeAtTime(this->models[0]->meshes, this->scratchPoseB, 0, EntryAnimation(ePLAYERMOTION_LEANLEFTSLOW, 0), this->animationFrame);
-	} else if (this->speedForwards < 0.9259259f) {
-		float blend = (this->speedForwards - 0.46296296f) * 2.16f;
+	} else if (this->speedForwards < KMH(20)) {
+		float blend = (this->speedForwards - KMH(10)) / (KMH(20) - KMH(10));
 		PoseTreeBlend(this->models[0]->meshes, this->scratchPoseA, 0, EntryAnimation(ePLAYERMOTION_LEANRIGHTSLOW, 0), this->animationFrame, EntryAnimation(ePLAYERMOTION_LEANRIGHT, 0), this->animationFrame, blend);
 		PoseTreeBlend(this->models[0]->meshes, this->scratchPoseB, 0, EntryAnimation(ePLAYERMOTION_LEANLEFTSLOW, 0), this->animationFrame, EntryAnimation(ePLAYERMOTION_LEANLEFT, 0), this->animationFrame, blend);
 	} else {
@@ -380,22 +380,22 @@ void CPlayer::PoseSkating() {
 	int lower;
 	int upper;
 	float blend;
-	if (this->speedForwards < 0.23148148f) {
+	if (this->speedForwards < KMH(5)) {
 		lower = ePLAYERMOTION_SKATE1;
 		upper = ePLAYERMOTION_SKATE1;
 		this->poseAnimation = ePLAYERMOTION_SKATE1;
 		blend = 0.0f;
-	} else if (this->speedForwards < 0.46296296f) {
-		blend = (this->speedForwards - 0.23148148f) * 4.32f;
+	} else if (this->speedForwards < KMH(10)) {
+		blend = (this->speedForwards - KMH(5)) / (KMH(10) - KMH(5));
 		lower = ePLAYERMOTION_SKATE1;
 		upper = ePLAYERMOTION_SKATE2;
 		this->poseAnimation = ePLAYERMOTION_SKATE1;
-	} else if (this->speedForwards < 0.9259259f) {
-		blend = (this->speedForwards - 0.46296296f) * 2.16f;
+	} else if (this->speedForwards < KMH(20)) {
+		blend = (this->speedForwards - KMH(10)) / (KMH(20) - KMH(10));
 		lower = ePLAYERMOTION_SKATE2;
 		upper = ePLAYERMOTION_SKATE3;
-	} else if (this->speedForwards < 1.1574074f) {
-		blend = (this->speedForwards - 0.9259259f) * 4.32f;
+	} else if (this->speedForwards < KMH(25)) {
+		blend = (this->speedForwards - KMH(20)) / (KMH(25) - KMH(20));
 		lower = ePLAYERMOTION_SKATE3;
 		upper = ePLAYERMOTION_SKATE4;
 	} else {
@@ -426,12 +426,12 @@ void CPlayer::PoseSkatingFast() {
 		int lower;
 		int upper;
 		float blend;
-		if (this->speedForwards < 0.46296296f) {
+		if (this->speedForwards < KMH(10)) {
 			lower = ePLAYERMOTION_SKATE3;
 			upper = ePLAYERMOTION_SKATE3;
 			blend = 0.0f;
-		} else if (this->speedForwards < 1.1574074f) {
-			blend = (this->speedForwards - 0.46296296f) * 1.44f;
+		} else if (this->speedForwards < KMH(25)) {
+			blend = (this->speedForwards - KMH(10)) / (KMH(25) - KMH(10));
 			lower = ePLAYERMOTION_SKATE3;
 			upper = ePLAYERMOTION_SKATE4;
 		} else {
@@ -455,13 +455,13 @@ void CPlayer::PoseSkatingFast() {
 // Address: 0x0009D7E0
 void CPlayer::PoseFirstFrame() {
 	if (this->facingBackwards != 0) {
-		PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(0x4D, 0), 0.0f);
-		this->poseAnimation = 0x4D;
+		PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(77, 0), 0.0f);
+		this->poseAnimation = 77;
 		this->animationFlags = 0;
 		return;
 	}
-	PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(0x12, 0), 0.0f);
-	this->poseAnimation = 0x12;
+	PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(18, 0), 0.0f);
+	this->poseAnimation = 18;
 	this->animationFlags = 0;
 }
 
@@ -494,17 +494,17 @@ void CPlayer::PoseBySlope() {
 void CPlayer::PoseSlideSlopeUp() {
 	int turn = ABS(AngleDiff(this->angles[1], this->downHeading));
 	float rate;
-	if (this->speedForwards < 0.23148148f) {
+	if (this->speedForwards < KMH(5)) {
 		rate = 0.5f;
 	} else {
-		rate = this->speedForwards * 2.16f;
+		rate = this->speedForwards / KMH(10);
 	}
-	if (turn < 0x4000) {
+	if (turn < DEG(90)) {
 		PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(ePLAYERMOTION_SKATE1, 0), this->animationFrame);
 		this->poseAnimation = ePLAYERMOTION_SKATE1;
-	} else if (turn < 0x6AAA) {
-		PoseTreeBlend(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(ePLAYERMOTION_SKATE1, 0), this->animationFrame, EntryAnimation(ePLAYERMOTION_SLIPUP, 0), this->animationFrame, (float)(turn - 0x4000) * 9.155832e-05f);
-		this->poseAnimation = turn < 0x5555 ? ePLAYERMOTION_SKATE1 : ePLAYERMOTION_SLIPUP;
+	} else if (turn < DEG(150)) {
+		PoseTreeBlend(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(ePLAYERMOTION_SKATE1, 0), this->animationFrame, EntryAnimation(ePLAYERMOTION_SLIPUP, 0), this->animationFrame, (float)(turn - DEG(90)) / DEG(60));
+		this->poseAnimation = turn < DEG(120) ? ePLAYERMOTION_SKATE1 : ePLAYERMOTION_SLIPUP;
 	} else {
 		PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(ePLAYERMOTION_SLIPUP, 0), this->animationFrame);
 		this->poseAnimation = ePLAYERMOTION_SLIPUP;
@@ -516,10 +516,10 @@ void CPlayer::PoseSlideSlopeUp() {
 // Address: 0x0009DB30
 void CPlayer::PoseSlideSlopeDown() {
 	float rate;
-	if (this->speedForwards < 0.23148148f) {
+	if (this->speedForwards < KMH(5)) {
 		rate = 0.5f;
 	} else {
-		rate = this->speedForwards * 2.16f;
+		rate = this->speedForwards / KMH(10);
 	}
 	PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(ePLAYERMOTION_SLIPDOWN, 0), this->animationFrame);
 	AdvanceMotionFrame(EntryAnimation(ePLAYERMOTION_SLIPDOWN, 0), &this->animationFrame, rate * g_playerStep, FALSE);
@@ -805,7 +805,7 @@ void CPlayer::UpdatePose() {
 			if (this->facingBackwards != 0) {
 				short * bone = (short *)this->previousPose->keys->arrays.rotation;
 				if (bone != 0) {
-					UINT angle = bone[1] + 0x8000 + this->angles[1];
+					UINT angle = bone[1] + DEG(180) + this->angles[1];
 					this->angles[1] = angle;
 					this->drawAngles[1] = angle;
 					bone[1] = (short)0x8000;
@@ -850,7 +850,7 @@ void CPlayer::UpdatePose() {
 		this->blendPhase = BLENDPHASE_FIRST;
 		if (this->requestedAnimation == ePLAYERANIMATION_ROLL) {
 			int speed = ABS(this->slopeAngle);
-			if (speed < 0x18E3) {
+			if (speed < DEG(35)) {
 				this->slopeBlend = (float)speed * 0.00015696124f;
 			} else {
 				this->slopeBlend = 1.0f;
@@ -885,12 +885,12 @@ void CPlayer::UpdatePose() {
 	case PlayerStateEntry::POSE_SKATE:
 	case PlayerStateEntry::POSE_SKATE_FAST:
 		if (((this->dashTimer > 0 || this->boostTimer > 0) && this->ramTimer == 0 && this->tiredTimer == 0)) {
-			this->boostPoseWeight += 0.083333336f * g_playerStep;
+			this->boostPoseWeight += 1.0f / 12.0f * g_playerStep;
 			if (this->boostPoseWeight > 1.0f) {
 				this->boostPoseWeight = 1.0f;
 			}
 		} else {
-			this->boostPoseWeight -= 0.083333336f * g_playerStep;
+			this->boostPoseWeight -= 1.0f / 12.0f * g_playerStep;
 			if (this->boostPoseWeight < 0.0f) {
 				this->boostPoseWeight = 0.0f;
 			}
@@ -901,8 +901,8 @@ void CPlayer::UpdatePose() {
 		if (this->boostPoseWeight > 0.0f && this->facingBackwards == 0) {
 			this->animationFlags |= eANIMFLAG_HEADWIND;
 		}
-		if (this->speedForwards < 0.9259259f) {
-			this->fastSkateBlend -= 0.083333336f * g_playerStep;
+		if (this->speedForwards < KMH(20)) {
+			this->fastSkateBlend -= 1.0f / 12.0f * g_playerStep;
 			if (this->fastSkateBlend < 0.0f) {
 				this->fastSkateBlend = 0.0f;
 			}
@@ -910,7 +910,7 @@ void CPlayer::UpdatePose() {
 			float speed = this->animationSpeed;
 			blend = (speed * entry->firstStep);
 		} else {
-			this->fastSkateBlend += 0.083333336f * g_playerStep;
+			this->fastSkateBlend += 1.0f / 12.0f * g_playerStep;
 			if (this->fastSkateBlend > 1.0f) {
 				this->fastSkateBlend = 1.0f;
 			}
@@ -1120,7 +1120,7 @@ void CPlayer::UpdatePose() {
 				} else {
 					this->animationFlags |= eANIMFLAG_SPRAYAIR;
 				}
-				this->sprayWeight += 0.083333336f * g_playerStep;
+				this->sprayWeight += 1.0f / 12.0f * g_playerStep;
 				if (this->sprayWeight > 1.0f) {
 					this->sprayWeight = 1.0f;
 				}
@@ -1130,7 +1130,7 @@ void CPlayer::UpdatePose() {
 					this->tagOutline = 0;
 				}
 			} else {
-				this->sprayWeight -= 0.083333336f * g_playerStep;
+				this->sprayWeight -= 1.0f / 12.0f * g_playerStep;
 				if (this->sprayWeight < 0.0f) {
 					this->sprayWeight = 0.0f;
 				}
@@ -1140,7 +1140,7 @@ void CPlayer::UpdatePose() {
 			PoseTreeBlend(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->scratchPoseA, 0.0f, this->sprayWeight);
 		}
 		if (this->layerFramesLeft > 0) {
-			this->layerWeight += 0.083333336f * g_playerStep;
+			this->layerWeight += 1.0f / 12.0f * g_playerStep;
 			if (this->layerWeight > 1.0f) {
 				this->layerWeight = 1.0f;
 			}
@@ -1148,7 +1148,7 @@ void CPlayer::UpdatePose() {
 				this->layerFramesLeft -= 1;
 			}
 		} else if (this->layerWeight > 0.0f) {
-			this->layerWeight -= 0.083333336f * g_playerStep;
+			this->layerWeight -= 1.0f / 12.0f * g_playerStep;
 			if (this->layerWeight < 0.0f) {
 				this->layerWeight = 0.0f;
 			}
@@ -1175,12 +1175,12 @@ void CPlayer::UpdatePose() {
 			PoseTreeBlend(this->models[0]->meshes, this->pose, 0, this->pose, 0.0f, this->scratchPoseA, 0.0f, this->layerWeight);
 		}
 		if (this->CountHolders() != 0) {
-			this->holdLayerWeight += 0.083333336f * g_playerStep;
+			this->holdLayerWeight += 1.0f / 12.0f * g_playerStep;
 			if (this->holdLayerWeight > 1.0f) {
 				this->holdLayerWeight = 1.0f;
 			}
 		} else {
-			this->holdLayerWeight -= 0.083333336f * g_playerStep;
+			this->holdLayerWeight -= 1.0f / 12.0f * g_playerStep;
 			if (this->holdLayerWeight < 0.0f) {
 				this->holdLayerWeight = 0.0f;
 			}
@@ -1246,7 +1246,7 @@ void CPlayer::UpdatePose() {
 
 	// The angles follow their targets
 	this->drawAngles[0] = TurnAngle(this->drawAngles[0], this->angles[0], PlayerShare(&PlayerTickOf(this)->shareRestX, ABS(AngleDiff(this->drawAngles[0], this->angles[0])), 5));
-	this->drawAngles[1] = TurnAngle(this->drawAngles[1], this->angles[1], PlayerWhole(&PlayerTickOf(this)->leanRest, 0x71C));
+	this->drawAngles[1] = TurnAngle(this->drawAngles[1], this->angles[1], PlayerWhole(&PlayerTickOf(this)->leanRest, DEG(10)));
 	this->drawAngles[2] = TurnAngle(this->drawAngles[2], this->angles[2], PlayerShare(&PlayerTickOf(this)->shareRestZ, ABS(AngleDiff(this->drawAngles[2], this->angles[2])), 5));
 
 	// The sounds of the movement flags
@@ -1294,15 +1294,15 @@ void CPlayer::UpdatePose() {
 	TranslateCoord(&this->position);
 	RotateX(this->drawAngles[0]);
 	RotateZ(this->drawAngles[2]);
-	RotateY(this->drawAngles[1] + 0x8000);
+	RotateY(this->drawAngles[1] + DEG(180));
 	this->models[0]->Animate(this->pose, 0.0f);
 	PopMatrix();
-	for (UINT i = 0; i < 0x15; i++) {
+	for (UINT i = 0; i < 21; i++) {
 		PushIdentityMatrix();
 		UINT mesh = this->attachPoints[i].mesh;
 		this->models[0]->LoadMeshMatrix(mesh);
 		TransformVertex(&this->attachPointsWorld[i], &this->attachPoints[i].position);
-		if (i == 0xB) {
+		if (i == 11) {
 			D3DVECTOR up;
 			up.x = 0.0f;
 			up.y = 1.0f;
@@ -1332,7 +1332,7 @@ void CPlayer::UpdatePose() {
 		shrink = GS(GIZA_NO_T);
 		break;
 	case PlayerStateEntry::TRAIL_SPEED:
-		if (this->speedForwards < this->stats->move[0].trickJumpThresh) {
+		if (this->speedForwards < this->stats->trickJumpSpeed) {
 			giza = 0.0f;
 		} else {
 			giza = GS(GIZA_SPEED_R) * this->moveLength * this->moveLength;
@@ -1341,7 +1341,7 @@ void CPlayer::UpdatePose() {
 		growth = GS(GIZA_SPEED_T);
 		break;
 	case PlayerStateEntry::TRAIL_GRIND:
-		if (this->speedForwards < this->stats->move[0].trickJumpThresh) {
+		if (this->speedForwards < this->stats->trickJumpSpeed) {
 			giza = 0.0f;
 		} else {
 			giza = GS(GIZA_GRIND_R) * this->moveLength * this->moveLength;
@@ -1413,19 +1413,19 @@ void CPlayer::UpdatePose() {
 }
 
 // Address: 0x0020E740
-BYTE g_skateSoundFramesA[0x1C] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+BYTE g_skateSoundFramesA[28] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 // Address: 0x0020E75C
-BYTE g_skateSoundFramesB[0x1C] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+BYTE g_skateSoundFramesB[28] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 // Address: 0x0020E778
-BYTE g_slideSlopeUpSoundFramesA[0x1C] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+BYTE g_slideSlopeUpSoundFramesA[28] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 // Address: 0x0020E794
-BYTE g_slideSlopeUpSoundFramesB[0x1C] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+BYTE g_slideSlopeUpSoundFramesB[28] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 // Address: 0x0020E7B0
-BYTE g_slideSlopeDownSoundFrames[0x1C] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+BYTE g_slideSlopeDownSoundFrames[28] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 // The points of two curves from 0 to 1, one that slows down and one that speeds up; nothing reads them
 // Address: 0x0020E7D0

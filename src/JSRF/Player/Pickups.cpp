@@ -531,7 +531,7 @@ CMysteryTape::CMysteryTape(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, My
 	this->flagIndex = param->flagIndex;
 	this->regionHandle = g_stageRegions.FindRegion(&this->position, -1);
 	this->light = g_lightStack.LightValue(&this->position, -1);
-	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0x11);
+	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 17);
 	this->animation = FileGet(eFILETYPE_MISC, 0, eMISCDATA_MOTION, 8);
 	this->animFrame = 0.0f;
 
@@ -640,7 +640,7 @@ CMysteryTapeCollectView::CMysteryTapeCollectView(CActBase * lpParent, eACTID Act
 CMysteryTapeCollectView::~CMysteryTapeCollectView() {
 	g_SaveData.WriteStateFlagUnpacked(eFLAGLIST_RIDDLETAPE, this->m_dwTapeID, 1);
 	for (UINT i = 0; i < 5; i++) {
-		g_SaveData.WriteStateFlagUnpacked(eFLAGLIST_RIDDLETAPE, this->m_dwTapeID * 5 + 0x20 + i, 1);
+		g_SaveData.WriteStateFlagUnpacked(eFLAGLIST_RIDDLETAPE, this->m_dwTapeID * 5 + 32 + i, 1);
 	}
 	g_lpActMan->setFreezeCamNextFrame(FALSE);
 }
@@ -672,7 +672,7 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 	TranslateCoord(&player->position);
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
-	RotateY(player->drawAngles[1] + 0x8000);
+	RotateY(player->drawAngles[1] + DEG(180));
 
 	void * file = this->m_lpvMiscFile;
 	in.position.x  = 0.0f;
@@ -681,7 +681,7 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 	in.target.x = 0.0f;
 	in.target.y = 0.0f;
 	in.target.z = 1.0f;
-	in.roll    = 0x3555;   // a defect: swapped with fov, seen only without a file
+	in.roll    = DEG(75);   // a defect: swapped with fov, seen only without a file
 	in.fov    = 0;
 	if (file != NULL) {
 		SampleCameraAnim(&in, (CameraAnim *)file, this->animFrame, &out);

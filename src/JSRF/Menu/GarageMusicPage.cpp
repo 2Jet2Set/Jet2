@@ -48,7 +48,7 @@ CGarageMusicPage::CGarageMusicPage(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	this->selected = menu->PageSelection(eROBOYPAGE_MUSIC);
 	this->previous = this->selected;
 	this->playing = this->selected;
-	this->songSprite = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x40);
+	this->songSprite = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 64);
 	if (this->songSprite != NULL) {
 		SET_MODEL_FLAG(this->songSprite, eMODELFLAG_LIT, FALSE);
 	}
@@ -56,13 +56,13 @@ CGarageMusicPage::CGarageMusicPage(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	this->idleAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MOTION, 3);
 	this->anim = this->idleAnim;
 	this->frame = 0.0f;
-	this->background = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x3F);
+	this->background = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 63);
 	if (this->background != NULL) {
 		SET_MODEL_FLAG(this->background, eMODELFLAG_LIT, TRUE);
 	}
 	this->backgroundAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MOTION, 0);
 	this->backgroundFrame = 0.0f;
-	this->pageTitle = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x41);
+	this->pageTitle = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 65);
 	if (this->pageTitle != NULL) {
 		SET_MODEL_FLAG(this->pageTitle, eMODELFLAG_LIT, TRUE);
 		SET_MODEL_FLAG(this->pageTitle, eMODELFLAG_CULLED, FALSE);
@@ -162,7 +162,7 @@ void CGarageMusicPage::Exec0Default() {
 		if (this->frame >= (float)this->idleAnim->frames - 1.0f) {
 			this->frame = 0.0f;
 			this->anim = this->changeAnim;
-			FadeOutMusic(0x1E);
+			FadeOutMusic(30);
 			this->state = STATE_CHANGES;
 		}
 		break;

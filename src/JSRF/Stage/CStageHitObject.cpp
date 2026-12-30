@@ -232,7 +232,7 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 		if (!(this->data.flags & RECORD_NO_FADE) && (this->visibility == eMODELVISIBILITY_FADES || this->alpha < 0xFF)) {
 			SET_ALPHA_BLEND(TRUE);
 			if (this->alpha < 0xFF) {
-				this->shown->alphaOverride = (float)this->alpha * 0.003921569f;
+				this->shown->alphaOverride = (float)this->alpha / 255.0f;
 			} else {
 				this->shown->alphaOverride = DepthFade(this->depth);
 			}
@@ -384,16 +384,16 @@ void CStageHitObject::UpdateKnocked() {
 				this->angles[0] = AddTurn(this->angles[0], TickWhole(TickRest(this, 0), rate * 182.04445f));
 			} else {
 				int turn = this->angles[0];
-				int target = (int)(this->data.rest[0] * -182.04445f);
+				int target = -DEG(this->data.rest[0]);
 				int diff = -turn - target;
-				if (diff > 0x38E) {
-					this->angles[0] = AddTurn(turn, TickWhole(TickRest(this, 0), 0x38E));
+				if (diff > DEG(5)) {
+					this->angles[0] = AddTurn(turn, TickWhole(TickRest(this, 0), DEG(5)));
 					ok = FALSE;
-				} else if (diff < -0x38E) {
-					this->angles[0] = AddTurn(turn, -TickWhole(TickRest(this, 0), 0x38E));
+				} else if (diff < -DEG(5)) {
+					this->angles[0] = AddTurn(turn, -TickWhole(TickRest(this, 0), DEG(5)));
 					ok = FALSE;
 				} else {
-					this->angles[0] = (int)(this->data.rest[0] * 182.04445f);
+					this->angles[0] = DEG(this->data.rest[0]);
 				}
 			}
 			if (FAbs(this->velocity.x) >= this->data.spinSpeedX) {
@@ -402,29 +402,29 @@ void CStageHitObject::UpdateKnocked() {
 				this->angles[2] = AddTurn(this->angles[2], TickWhole(TickRest(this, 1), rate * 182.04445f));
 			} else {
 				int turn = this->angles[2];
-				int target = (int)(this->data.rest[2] * -182.04445f);
+				int target = -DEG(this->data.rest[2]);
 				int diff = -turn - target;
-				if (diff > 0x38E) {
-					this->angles[2] = AddTurn(turn, TickWhole(TickRest(this, 1), 0x38E));
+				if (diff > DEG(5)) {
+					this->angles[2] = AddTurn(turn, TickWhole(TickRest(this, 1), DEG(5)));
 					ok = FALSE;
-				} else if (diff < -0x38E) {
-					this->angles[2] = AddTurn(turn, -TickWhole(TickRest(this, 1), 0x38E));
+				} else if (diff < -DEG(5)) {
+					this->angles[2] = AddTurn(turn, -TickWhole(TickRest(this, 1), DEG(5)));
 					ok = FALSE;
 				} else {
-					this->angles[2] = (int)(this->data.rest[2] * 182.04445f);
+					this->angles[2] = DEG(this->data.rest[2]);
 				}
 			}
 			int turn = this->angles[1];
-			int target = (int)(this->data.rest[1] * -182.04445f);
+			int target = -DEG(this->data.rest[1]);
 			int diff = -turn - target;
-			if (diff > 0x38E) {
-				this->angles[1] = turn + TickWhole(TickRest(this, 2), 0x38E);
+			if (diff > DEG(5)) {
+				this->angles[1] = turn + TickWhole(TickRest(this, 2), DEG(5));
 				ok = FALSE;
-			} else if (diff < -0x38E) {
-				this->angles[1] = turn - TickWhole(TickRest(this, 2), 0x38E);
+			} else if (diff < -DEG(5)) {
+				this->angles[1] = turn - TickWhole(TickRest(this, 2), DEG(5));
 				ok = FALSE;
 			} else {
-				this->angles[1] = (int)(this->data.rest[1] * 182.04445f);
+				this->angles[1] = DEG(this->data.rest[1]);
 			}
 		} else {
 			this->flags |= FLAG_ON_STAGE;

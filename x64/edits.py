@@ -71,7 +71,9 @@ EDITS = {
          '	UINT playerSoundUsers[48];\n	static UINT VoiceUser(UINT id) { return (id & 0xFF) + (id >> 16 ? 24 : 0); }\n'),
     ],
     'JSRF/Files/FileTypeReaders.cpp': [
-        ('	for (int i = 0; i < 0x18; i++) {\n		this->playerSoundUsers[i] = 0;', '	for (int i = 0; i < 48; i++) {\n		this->playerSoundUsers[i] = 0;'),
+        ('''	for (int i = 0; i < 24; i++) {
+		this->playerSoundUsers[i] = 0;''', '''	for (int i = 0; i < 48; i++) {
+		this->playerSoundUsers[i] = 0;'''),
         ('BOOL FileManager::BeginReadFromPath(char * filePath, void ** buf) {',
          'BOOL FileManager::BeginReadFromPath(char * filePath, void * __ptr32 * buf) {'),
         # files read from the cache need the size too (HostTalkEventLanguage)
@@ -489,8 +491,9 @@ EDITS = {
     'JSRF/Graffiti/ColourPicker.cpp': [
         # the original writes corners 2 and 3 over the next array
         ('GraffitiVertex g_pickerCursorQuad[2] = {0};', 'GraffitiVertex g_pickerCursorQuad[4] = {0};'),
-        ('\tif (++this->pickerBlink > 0x24) {',
-         '\textern BOOL g_draw60;\n\tif (g_draw60 && ++this->pickerBlink > 0x24) {'),
+        ('\tif (++this->pickerBlink > 36) {',
+         '''	extern BOOL g_draw60;
+	if (g_draw60 && ++this->pickerBlink > 36) {'''),
     ],
     'JSRF/Menu/VersusModeSelect.cpp': [
         # labels from a European disc (src/JSRF/Files/Europe.cpp). These tables are function statics, so swap them
@@ -1052,7 +1055,7 @@ HOOKS = {
         ('\t\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\t\treturn;\n\t}\n', '\t\tVirtualFree(this->tagImage.file, 0, MEM_RELEASE);\n\t\tthis->tagImage.file = NULL;\n\t\treturn;\n\t}\n'),
         ('#include "Language.hpp"\n', '#include "Language.hpp"\nvoid NetDoorsPath(char * path, UINT missionId);\nextern "C" int HostModGraffiti(int size, void * out);\nextern "C" int HostModGraffitiAny(void);\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     # names of the online doors (src/JSRF/Mission/NetDoors.cpp)
-    'JSRF/Mission/MissionWindowInterface.cpp': [('\t\t\tif (entry < 0x17) {', '\t\t\tif (entry < 0x17 || entry >= 0x100) {')],
+    'JSRF/Mission/MissionWindowInterface.cpp': [('\t\t\tif (entry < 23) {', '\t\t\tif (entry < 23 || entry >= 0x100) {')],
     'JSRF/Graffiti/GraffitiTagSave.cpp': [('#include "../Input/PadHost.hpp"\n', '#include "../Input/PadHost.hpp"\n#define memcmp(a, b, n) HostSignatureCompare(a, b, n)   // host/files.cpp\nextern "C" int __cdecl HostSignatureCompare(const void * a, const void * b, size_t bytes);\n')],
     # the save points' character page online: characters you don't own are dark, with the price at the bottom.
     # CPauseScreen::SelectItem does the buying.

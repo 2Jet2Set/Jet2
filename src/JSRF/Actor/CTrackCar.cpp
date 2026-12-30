@@ -232,9 +232,9 @@ UINT CTrackCar::ContactSide(ColliderResult ** results) {
 	}
 	PushMatrix();
 	IdentityMatrix();
-	RotateY(this->angles[1] - 0xE38);
+	RotateY(this->angles[1] - DEG(20));
 	TransformVertex(&left, &back);
-	RotateY(0x1C71);
+	RotateY(DEG(40));
 	TransformVertex(&right, &back);
 	PopMatrix();
 	for (ColliderResult * result = *results; result != NULL; result = result->next) {
@@ -396,7 +396,7 @@ void CTrackCar::RollWheels() {
 	delta.z = this->position.z - this->previous.z;
 	float scaled = vNorm(&delta) * 10.0f;
 	if (g_step == 1.0f) {
-		this->partAngles[0][0] += (int)(scaled * -182.04445f);
+		this->partAngles[0][0] -= DEG(scaled);
 	} else {
 		// keep the fraction of an angle unit for the next tick
 		float * rest = TickRest(this, 0);

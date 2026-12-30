@@ -143,7 +143,7 @@ void CBouncingStageObjects::Exec0Default() {
 				this->objects[i].sphereQuery.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 				this->objects[i].sphereQuery.mask1 = 0x800;
 				this->objects[i].sphereQuery.collider = &this->objects[i].collider;
-				this->objects[i].state = (this->objects[i].data.flags & RECORD_PART | 0x100000) >> 0x14;
+				this->objects[i].state = (this->objects[i].data.flags & RECORD_PART | 0x100000) >> 20;
 				this->objects[i].region = g_stageRegions.FindRegion(&this->objects[i].position, this->objects[i].region);
 				this->objects[i].lightValue = g_stageRegions.GetLightValue(&this->objects[i].position, this->objects[i].region);
 			case STATE_REST:
@@ -168,16 +168,16 @@ void CBouncingStageObjects::Exec0Default() {
 					this->objects[i].angles[0] = AddTurn(this->objects[i].angles[0], TickWhole(TickRest(&this->objects[i], 0), rate * 182.04445f));
 				} else {
 					int turn = this->objects[i].angles[0];
-					int target = (int)(this->objects[i].data.rest[0] * -182.04445f);
+					int target = -DEG(this->objects[i].data.rest[0]);
 					int diff = -turn - target;
-					if (diff > 0x38E) {
-						this->objects[i].angles[0] = AddTurn(turn, TickWhole(TickRest(&this->objects[i], 0), 0x38E));
+					if (diff > DEG(5)) {
+						this->objects[i].angles[0] = AddTurn(turn, TickWhole(TickRest(&this->objects[i], 0), DEG(5)));
 						atRest = 0;
-					} else if (diff < -0x38E) {
-						this->objects[i].angles[0] = AddTurn(turn, -TickWhole(TickRest(&this->objects[i], 0), 0x38E));
+					} else if (diff < -DEG(5)) {
+						this->objects[i].angles[0] = AddTurn(turn, -TickWhole(TickRest(&this->objects[i], 0), DEG(5)));
 						atRest = 0;
 					} else {
-						this->objects[i].angles[0] = (int)(this->objects[i].data.rest[0] * 182.04445f);
+						this->objects[i].angles[0] = DEG(this->objects[i].data.rest[0]);
 					}
 				}
 				if (FAbs(this->objects[i].velocity.x) >= this->objects[i].data.spinSpeedX) {
@@ -186,30 +186,30 @@ void CBouncingStageObjects::Exec0Default() {
 					this->objects[i].angles[2] = AddTurn(this->objects[i].angles[2], TickWhole(TickRest(&this->objects[i], 1), rate * 182.04445f));
 				} else {
 					int turn = this->objects[i].angles[2];
-					int target = (int)(this->objects[i].data.rest[2] * -182.04445f);
+					int target = -DEG(this->objects[i].data.rest[2]);
 					int diff = -turn - target;
-					if (diff > 0x38E) {
-						this->objects[i].angles[2] = AddTurn(turn, TickWhole(TickRest(&this->objects[i], 1), 0x38E));
+					if (diff > DEG(5)) {
+						this->objects[i].angles[2] = AddTurn(turn, TickWhole(TickRest(&this->objects[i], 1), DEG(5)));
 						atRest = 0;
-					} else if (diff < -0x38E) {
-						this->objects[i].angles[2] = AddTurn(turn, -TickWhole(TickRest(&this->objects[i], 1), 0x38E));
+					} else if (diff < -DEG(5)) {
+						this->objects[i].angles[2] = AddTurn(turn, -TickWhole(TickRest(&this->objects[i], 1), DEG(5)));
 						atRest = 0;
 					} else {
-						this->objects[i].angles[2] = (int)(this->objects[i].data.rest[2] * 182.04445f);
+						this->objects[i].angles[2] = DEG(this->objects[i].data.rest[2]);
 					}
 				}
 				{
 					int turn = this->objects[i].angles[1];
-					int target = (int)(this->objects[i].data.rest[1] * -182.04445f);
+					int target = -DEG(this->objects[i].data.rest[1]);
 					int diff = -turn - target;
-					if (diff > 0x38E) {
-						this->objects[i].angles[1] = turn + TickWhole(TickRest(&this->objects[i], 2), 0x38E);
+					if (diff > DEG(5)) {
+						this->objects[i].angles[1] = turn + TickWhole(TickRest(&this->objects[i], 2), DEG(5));
 						atRest = 0;
-					} else if (diff < -0x38E) {
-						this->objects[i].angles[1] = turn - TickWhole(TickRest(&this->objects[i], 2), 0x38E);
+					} else if (diff < -DEG(5)) {
+						this->objects[i].angles[1] = turn - TickWhole(TickRest(&this->objects[i], 2), DEG(5));
 						atRest = 0;
 					} else {
-						this->objects[i].angles[1] = (int)(this->objects[i].data.rest[1] * 182.04445f);
+						this->objects[i].angles[1] = DEG(this->objects[i].data.rest[1]);
 					}
 				}
 				if ((this->objects[i].flags & FLAG_ON_STAGE) && atRest == 1

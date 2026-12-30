@@ -16,7 +16,7 @@ CRibbon::CRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * 
 	: CActBase(lpParent, ActID, Flags) {
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_TRAIN, 0, 0);
 	this->model = file->models[2];
-	this->animation = file->animations[0x12];
+	this->animation = file->animations[18];
 	this->frame = 0.0f;
 	if (firstPoint != NULL) {
 		this->points[0] = *firstPoint;
@@ -50,7 +50,7 @@ void CRibbon::Exec0Default() {
 	// ribbon fed once a frame would start to fade between two points.
 	UINT flags = this->flags;
 	if (flags & FLAG_FADES) {
-		this->alpha = this->alpha - 0.008333334f * g_step;
+		this->alpha = this->alpha - 1.0f / 120.0f * g_step;
 		if (this->alpha < 0.0f) {
 			this->alpha = 0.0f;
 			this->SetDelete(this);
@@ -97,7 +97,7 @@ void CRibbon::DrawListDefault(unsigned phase) {
 				vAddProd(&mid, &diff, 0.5f);
 				PushMatrix();
 				TranslateCoord(&mid);
-				RotateY(angle + 0x4000);
+				RotateY(angle + DEG(90));
 				TranslateX(-1.0f);
 				TranslateY(2.0f);
 				this->model->Draw(this->animation, frame);
@@ -135,7 +135,7 @@ void CRibbon::DrawListFreezeCam(unsigned phase) {
 				vAddProd(&mid, &diff, 0.5f);
 				PushMatrix();
 				TranslateCoord(&mid);
-				RotateY(angle + 0x4000);
+				RotateY(angle + DEG(90));
 				TranslateX(-1.0f);
 				TranslateY(2.0f);
 				this->model->Draw(this->animation, frame);

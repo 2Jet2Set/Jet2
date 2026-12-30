@@ -10,9 +10,9 @@ void CPlayer::StartHalfpipeSkate(int takeSpeed, int createEffect, int playLandin
 	}
 	int slope = this->slopeAngle;
 	if (slope < 0) {
-		this->slopeRatio = (float)slope * -0.00006103515625f;
+		this->slopeRatio = (float)slope / -DEG(90);
 	} else {
-		this->slopeRatio = (float)slope * 0.00006103515625f;
+		this->slopeRatio = (float)slope / DEG(90);
 	}
 	this->slopeRatio = fmin(this->slopeRatio, 1.0f);
 	SaveHandplantAngles();
@@ -29,8 +29,8 @@ void CPlayer::StartHalfpipeSkate(int takeSpeed, int createEffect, int playLandin
 		PlayLanding();
 	}
 	this->halfpipeBaseSpeed = speed;
-	if (speed > 1.3888888f) {
-		this->halfpipeBaseSpeed = 1.3888888f;
+	if (speed > KMH(30)) {
+		this->halfpipeBaseSpeed = KMH(30);
 	}
 	this->lastAngleFromUp = this->angleFromUp;
 	SetPipeTurnLimit();
@@ -55,14 +55,14 @@ void CPlayer::UpdateHalfpipeSkate() {
 			int target = this->downHeading;
 			this->angles[1] = TurnAngle(this->angles[1], target, PlayerWhole(&PlayerTickOf(this)->turnRest, this->stats->move[this->invincible].sharpTurnRate / 60));
 		}
-		this->halfpipePushFrame = 0x77;
+		this->halfpipePushFrame = 119;
 	} else if (this->angleFromUp > this->stats->move[this->invincible].steerAngle) {
 		if (!(this->speedForwards < this->stats->move[this->invincible].steerMinSpeed) && StickMagnitude() != 0.0f) {
 			SteerHalfpipe();
 		} else {
 			SteerDownhill(this->stats->move[this->invincible].steerRate);
 		}
-		this->halfpipePushFrame = 0x77;
+		this->halfpipePushFrame = 119;
 	} else {
 		SteerHalfpipe();
 	}
@@ -120,7 +120,7 @@ void CPlayer::UpdateHandplant() {
 		if (this->animationDone != 0) {
 			this->angles[1] = this->handplantAngleY;
 			this->leavingHandplant = 1;
-			StartHalfpipeSkate(0, 0, 0, this->halfpipeBaseSpeed + 0.9259259f);
+			StartHalfpipeSkate(0, 0, 0, this->halfpipeBaseSpeed + KMH(20));
 			this->handplantCount++;
 		}
 		break;
@@ -148,8 +148,8 @@ void CPlayer::halfpipeAir() {
 	TransformNormal(&velocity, &forward);
 	PopMatrix();
 	this->verticalSpeed = velocity.y * 1.2f;
-	if (this->verticalSpeed > 3.0092592f) {
-		this->verticalSpeed = 3.0092592f;
+	if (this->verticalSpeed > KMH(65)) {
+		this->verticalSpeed = KMH(65);
 	}
 	this->airTrickPlaying = 0;
 	this->airComboOpen = 0;
@@ -164,8 +164,8 @@ void CPlayer::halfpipeAir() {
 	} else {
 		this->airTrickPlaying = 1;
 		this->airAnim = NextJumpTrickAnimation();
-		this->minAirComboTime = 0x2D;
-		this->maxAirComboTime = 0x44;
+		this->minAirComboTime = 45;
+		this->maxAirComboTime = 68;
 		ShowAirTrickPopup(this->airAnim);
 		airScore(eTRICK_START);
 		this->halfpipeAirCount++;
@@ -179,10 +179,10 @@ void CPlayer::halfpipeAir() {
 	this->halfpipeAirVelocity.x = velocity.x;
 	this->halfpipeAirVelocity.y = 0;
 	this->halfpipeAirVelocity.z = velocity.z;
-	this->halfpipeAirYaws[1] = this->downHeading - AngleDiff(this->downHeading, this->angles[1] + 0x8000);
+	this->halfpipeAirYaws[1] = this->downHeading - AngleDiff(this->downHeading, this->angles[1] + DEG(180));
 	this->speedForwards = FSqrt(this->halfpipeAirVelocity.z * this->halfpipeAirVelocity.z + this->halfpipeAirVelocity.x * this->halfpipeAirVelocity.x);
 	int heading = ATan(this->groundPlane.normal.x, this->groundPlane.normal.z);
-	int side = heading + 0x4000;
+	int side = heading + DEG(90);
 	D3DVECTOR across;
 	across.x = Sin(side);
 	across.y = 0;
@@ -190,7 +190,7 @@ void CPlayer::halfpipeAir() {
 	if (vDot(&across, &this->halfpipeAirVelocity) > 0.0f) {
 		this->lipHeading = side;
 	} else {
-		this->lipHeading = heading - 0x4000;
+		this->lipHeading = heading - DEG(90);
 	}
 	this->takeoffY = this->position.y;
 	this->triangleOffset = this->triangleMove;
@@ -212,7 +212,7 @@ void CPlayer::halfpipeAir() {
 	this->airXTricks = 0;
 	this->airYTricks = 0;
 	this->airTricks = 0;
-	this->jumpCountDelay = 0x1E;
+	this->jumpCountDelay = 30;
 }
 
 // Address: 0x00099A50

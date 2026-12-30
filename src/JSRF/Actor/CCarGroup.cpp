@@ -84,7 +84,7 @@ void CCarGroup::MakeTrackCurves() {
 				copy[j].y = source[j].position.y;
 				copy[j].z = source[j].position.z;
 			}
-			MakeLinearCurve(copy, 0x10, this->tracks[i]->entryCount, &this->curves[i]);
+			MakeLinearCurve(copy, 16, this->tracks[i]->entryCount, &this->curves[i]);
 		}
 	}
 }
@@ -252,12 +252,12 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 	if (RollHeading(child, &heading)) {
 		if (heading == angles[1]) {
 			if (child->partAngles[1][2] > 0) {
-				child->partAngles[1][2] -= (int)(child->spec.speed * 182.04445f);
+				child->partAngles[1][2] -= DEG(child->spec.speed);
 				if (child->partAngles[1][2] <= 0) {
 					child->partAngles[1][2] = 0;
 				}
 			} else if (child->partAngles[1][2] < 0) {
-				child->partAngles[1][2] -= (int)(child->spec.speed * -182.04445f);
+				child->partAngles[1][2] += DEG(child->spec.speed);
 				if (child->partAngles[1][2] >= 0) {
 					child->partAngles[1][2] = 0;
 				}
@@ -350,12 +350,12 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 	if (RollHeading(child, &heading)) {
 		if (heading == child->angles[1]) {
 			if (child->partAngles[1][2] > 0) {
-				child->partAngles[1][2] -= (int)(child->spec.speed * 182.04445f);
+				child->partAngles[1][2] -= DEG(child->spec.speed);
 				if (child->partAngles[1][2] <= 0) {
 					child->partAngles[1][2] = 0;
 				}
 			} else if (child->partAngles[1][2] < 0) {
-				child->partAngles[1][2] -= (int)(child->spec.speed * -182.04445f);
+				child->partAngles[1][2] += DEG(child->spec.speed);
 				if (child->partAngles[1][2] >= 0) {
 					child->partAngles[1][2] = 0;
 				}

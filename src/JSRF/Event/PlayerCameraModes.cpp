@@ -54,7 +54,7 @@ PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldVal
 	this->boostTexture1 = g_lpActMan->m_renderTargetKey1;
 	this->miscFile = FileGet(eFILETYPE_MISC, 0, eMISCDATA_TEXTURE, 0);
 	PushIdentityMatrix();
-	g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 20.0f);
+	g_pMGameGLInterface->SetProjection(DEG(60), 1.0f, 20.0f);
 	g_pMGameGLInterface->UnprojectFromScreen(&g_boostQuadVertices[0].position, &g_boostQuadVertices[0].position.x, 2.45f);
 	g_pMGameGLInterface->UnprojectFromScreen(&g_boostQuadVertices[1].position, &g_boostQuadVertices[1].position.x, 2.45f);
 	g_pMGameGLInterface->UnprojectFromScreen(&g_boostQuadVertices[2].position, &g_boostQuadVertices[2].position.x, 2.45f);
@@ -78,7 +78,7 @@ PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldVal
 	}
 	this->overlay = 0;
 	this->fadeDone = 1;
-	this->fadeStep = 0.0166666675f;
+	this->fadeStep = 1.0f / 60.0f;
 	this->m_ViewIndex = (eACTID)((CPlayer *)this->getParentAction())->controllerIndex;
 	this->hasKeptYaw = 0;
 	TickRateConvert(*(const void * const *)this);
@@ -266,7 +266,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 				g_boostQuadVertices[2].position.y = (float)this->m_Viewport.y2;
 				g_boostQuadVertices[3].position.x = (float)this->m_Viewport.x2;
 				g_boostQuadVertices[3].position.y = (float)this->m_Viewport.y2;
-				g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 20.0f);
+				g_pMGameGLInterface->SetProjection(DEG(60), 1.0f, 20.0f);
 				g_pMGameGLInterface->UnprojectFromScreen(&g_boostQuadVertices[0].position, &g_boostQuadVertices[0].position.x, 2.45f);
 				g_pMGameGLInterface->UnprojectFromScreen(&g_boostQuadVertices[1].position, &g_boostQuadVertices[1].position.x, 2.45f);
 				g_pMGameGLInterface->UnprojectFromScreen(&g_boostQuadVertices[2].position, &g_boostQuadVertices[2].position.x, 2.45f);
@@ -303,7 +303,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			SET_TEXTURE(1, g_textureSlots.getTexIndex(this->boostTexture1));
 			if (g_lpMusashi->pixelShaders[9]->SelectPixelShader() >= 0) {
 				g_pMGameGLInterface->SetBumpEnvMatrix(1, (DWORD *)g_boostBumpMatrix);
-				g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 20.0f);
+				g_pMGameGLInterface->SetProjection(DEG(60), 1.0f, 20.0f);
 				if (this->boostFrame != 1) {
 					this->quadList->DrawBufferEntry(this->quadEntry);
 				}
@@ -314,7 +314,7 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			SET_LIGHTING(FALSE);
 			SET_SPECULAR(FALSE);
 			if (g_tickRate == 60) {
-				if (this->boostFrame < 0x8C) {
+				if (this->boostFrame < 140) {
 					this->boostAlpha = this->boostAlpha - 4;
 				} else {
 					this->boostAlpha = this->boostAlpha + 4;
@@ -405,7 +405,7 @@ void PlayerCamera::PlaceBehindPlayer(D3DVECTOR * eye, D3DVECTOR * target) {
 	PopMatrix();
 	this->roll = 0;
 	this->cameraHeight = 0.0f;
-	this->fov = 0x3555;
+	this->fov = DEG(75);
 	FreeLookLost(this);   // free look starts over from here
 }
 
@@ -661,8 +661,8 @@ void PlayerCamera::ChaseCameraKeepDistance(D3DVECTOR * eye, D3DVECTOR * target) 
 	target->x = newTarget.x;
 	target->y = out.y;
 	target->z = newTarget.z;
-	this->fov = TurnAngle(this->fov, 0x3555, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], 0xB6));
-	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], 0xB6));
+	this->fov = TurnAngle(this->fov, DEG(75), TickWhole(&g_cameraRest[this->viewportIndex & 3][1], DEG(1)));
+	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], DEG(1)));
 }
 
 // Scales the step by which the wall and chase cameras lead the eye. The camera then moves TickApproach(0.2) of the
@@ -695,26 +695,26 @@ void PlayerCamera::GrindCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 		pull = FreeLookBehind(this, target, ATan(behind.x - target->x, behind.z - target->z), &pitch);
 		angle = ATan(this->pos.x - target->x, this->pos.z - target->z);
 		to = ATan(behind.x - target->x, behind.z - target->z);
-		if (ABS(AngleDiff(angle, to)) > 0x1555) {
-			angle = TurnAngle(angle, to, (int)(0x555 * CameraLead() * pull));
+		if (ABS(AngleDiff(angle, to)) > DEG(30)) {
+			angle = TurnAngle(angle, to, (int)(DEG(7.5) * CameraLead() * pull));
 		} else {
-			angle = TurnAngle(angle, to, (int)(0x222 * CameraLead() * pull));
+			angle = TurnAngle(angle, to, (int)(DEG(3) * CameraLead() * pull));
 		}
 	} else {
 		RotateX(player->angles[0]);
 		RotateZ(player->angles[2]);
-		RotateY(player->angles[1] + 0x8000);
+		RotateY(player->angles[1] + DEG(180));
 		TransformVertex(&behind, &g_grindEyeOffset);
 		TransformVertex(target, &g_playerTargetOffset);
 		pull = FreeLookBehind(this, target, ATan(behind.x - target->x, behind.z - target->z), &pitch);
 		angle = ATan(this->pos.x - target->x, this->pos.z - target->z);
 		to = ATan(behind.x - target->x, behind.z - target->z);
-		angle = TurnAngle(angle, to, (int)(0x111 * CameraLead() * pull));
+		angle = TurnAngle(angle, to, (int)(DEG(1.5) * CameraLead() * pull));
 	}
 	PopMatrix();
 	DistanceXZ(&this->pos, target);
 	float dist = DistanceXZ(&behind, target);
-	dist = Approach(this->eyeDistanceXZ, dist, 0.462962955f * CameraLead());
+	dist = Approach(this->eyeDistanceXZ, dist, KMH(10) * CameraLead());
 	if (dist < 33.0f) {
 		dist = 33.0f;
 	} else if (dist > 38.0f) {
@@ -728,8 +728,8 @@ void PlayerCamera::GrindCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 		eye->y = behind.y + Sin(pitch) * dist;
 		eye->z = Cos(angle) * Cos(pitch) * dist + target->z;
 	}
-	this->fov = TurnAngle(this->fov, fov, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], 0xB6));
-	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], 0xB6));
+	this->fov = TurnAngle(this->fov, fov, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], DEG(1)));
+	this->roll = TurnAngle(this->roll, 0, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], DEG(1)));
 }
 
 // Address: 0x000A3890
@@ -743,7 +743,7 @@ void PlayerCamera::WallrideCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	TranslateCoord(&player->position);
 	RotateX(player->angles[0]);
 	RotateZ(player->angles[2]);
-	RotateY(player->angles[1] + 0x8000);
+	RotateY(player->angles[1] + DEG(180));
 	TransformVertex(&behind, &offset);
 	TransformVertex(target, &g_playerTargetOffset);
 	PopMatrix();
@@ -751,10 +751,10 @@ void PlayerCamera::WallrideCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	float pull = FreeLookBehind(this, target, ATan(behind.x - target->x, behind.z - target->z), &pitch);
 	int angle = ATan(this->pos.x - target->x, this->pos.z - target->z);
 	int to = ATan(behind.x - target->x, behind.z - target->z);
-	angle = TurnAngle(angle, to, (int)(0x111 * CameraLead() * pull));
+	angle = TurnAngle(angle, to, (int)(DEG(1.5) * CameraLead() * pull));
 	DistanceXZ(&this->pos, target);
 	float dist = DistanceXZ(&behind, target);
-	dist = Approach(this->eyeDistanceXZ, dist, 0.462962955f * CameraLead());
+	dist = Approach(this->eyeDistanceXZ, dist, KMH(10) * CameraLead());
 	if (dist < 33.0f) {
 		dist = 33.0f;
 	} else if (dist > 38.0f) {
@@ -768,11 +768,11 @@ void PlayerCamera::WallrideCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 		eye->y = behind.y + Sin(pitch) * dist;
 		eye->z = Cos(angle) * Cos(pitch) * dist + target->z;
 	}
-	this->fov = TurnAngle(this->fov, fov, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], 0xB6));
+	this->fov = TurnAngle(this->fov, fov, TickWhole(&g_cameraRest[this->viewportIndex & 3][1], DEG(1)));
 	if (player->wallOnLeft != 0) {
-		this->roll = TurnAngle(this->roll, 0x4000, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], 0xB6));
+		this->roll = TurnAngle(this->roll, DEG(90), TickWhole(&g_cameraRest[this->viewportIndex & 3][2], DEG(1)));
 	} else {
-		this->roll = TurnAngle(this->roll, -0x4000, TickWhole(&g_cameraRest[this->viewportIndex & 3][2], 0xB6));
+		this->roll = TurnAngle(this->roll, -DEG(90), TickWhole(&g_cameraRest[this->viewportIndex & 3][2], DEG(1)));
 	}
 }
 
@@ -787,14 +787,14 @@ void PlayerCamera::ExecCutscene() {
 	TranslateCoord(&player->position);
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
-	RotateY(player->drawAngles[1] + 0x8000);
+	RotateY(player->drawAngles[1] + DEG(180));
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
 	in.target.x = 0.0f;
 	in.target.y = 0.0f;
 	in.target.z = 1.0f;
-	in.roll    = 0x3555;   // a defect, as in the next two: swapped with fov; seen without a file
+	in.roll    = DEG(75);   // a defect, as in the next two: swapped with fov; seen without a file
 	in.fov    = 0;
 	CameraAnim * file = player->cameraAnimations[this->animationIndex + 2];
 	if (file != NULL) {
@@ -833,14 +833,14 @@ void PlayerCamera::ExecVictory() {
 	TranslateCoord(&player->position);
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
-	RotateY(player->drawAngles[1] + 0x8000);
+	RotateY(player->drawAngles[1] + DEG(180));
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
 	in.target.x = 0.0f;
 	in.target.y = 0.0f;
 	in.target.z = 1.0f;
-	in.roll    = 0x3555;
+	in.roll    = DEG(75);
 	in.fov    = 0;
 	CameraAnim * file = player->cameraAnimations[0];
 	if (file != NULL) {
@@ -871,14 +871,14 @@ void PlayerCamera::ExecGameOver() {
 	TranslateCoord(&player->position);
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
-	RotateY(player->drawAngles[1] + 0x8000);
+	RotateY(player->drawAngles[1] + DEG(180));
 	in.position.x  = 0.0f;
 	in.position.y  = 0.0f;
 	in.position.z  = 0.0f;
 	in.target.x = 0.0f;
 	in.target.y = 0.0f;
 	in.target.z = 1.0f;
-	in.roll    = 0x3555;
+	in.roll    = DEG(75);
 	in.fov    = 0;
 	CameraAnim * file = player->cameraAnimations[1];
 	if (file != NULL) {
@@ -911,7 +911,7 @@ void PlayerCamera::EnterHalfpipeAir() {
 	TranslateCoord(&player->position);
 	RotateX(player->angles[0]);
 	RotateZ(player->angles[2]);
-	RotateY(player->halfpipeAirYaws[1] + 0x8000);
+	RotateY(player->halfpipeAirYaws[1] + DEG(180));
 	TransformVertex(&p, &g_halfpipeAirEyeOffset);
 	PopMatrix();
 	from.x = this->finalEye.x - player->position.x;
@@ -952,7 +952,7 @@ void PlayerCamera::UpdateHalfpipeAir() {
 	TranslateZ(dist);
 	TransformVertex(&this->finalEye, NULL);
 	PopMatrix();
-	this->halfpipeAirBlend += 0.0166666675f * g_tickStep;
+	this->halfpipeAirBlend += 1.0f / 60.0f * g_tickStep;
 	if (this->halfpipeAirBlend > 1.0f) {
 		this->halfpipeAirBlend = 1.0f;
 	}
@@ -973,11 +973,11 @@ void PlayerCamera::EnterHandplant() {
 	RotateX(player->handplantAngleX);
 	RotateZ(player->handplantAngleZ);
 	PushMatrix();
-	RotateY(player->handplantFacing + 0x3555);
+	RotateY(player->handplantFacing + DEG(75));
 	TransformVertex(&right, &g_handplantEyeOffset);
 	PopMatrix();
 	PushMatrix();
-	RotateY(player->handplantFacing - 0x3555);
+	RotateY(player->handplantFacing - DEG(75));
 	TransformVertex(&left, &g_handplantEyeOffset);
 	PopMatrix();
 	PopMatrix();
@@ -1069,7 +1069,7 @@ void PlayerCamera::UpdateHandplant() {
 	TransformVertex(&this->finalEye, NULL);
 	PopMatrix();
 	PopMatrix();
-	this->handplantBlend += 0.0166666675f * g_tickStep;
+	this->handplantBlend += 1.0f / 60.0f * g_tickStep;
 	if (this->handplantBlend > 1.0f) {
 		this->handplantBlend = 1.0f;
 	}
@@ -1107,7 +1107,7 @@ void PlayerCamera::UpdateCameraRegion() {
 		if (player->cameraRegionDuration != 0.0f) {
 			this->regionBlend += g_tickStep / (player->cameraRegionDuration * 60.0f);
 		} else {
-			this->regionBlend += 0.0166666675f * g_tickStep;
+			this->regionBlend += 1.0f / 60.0f * g_tickStep;
 		}
 		if (this->regionBlend > 1.0f) {
 			this->regionBlend = 1.0f;
@@ -1164,7 +1164,7 @@ void PlayerCamera::UpdateFirstPerson() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction()->m_lpParent;
 	switch (this->fpPhase) {
 	case FP_MOVES_IN:
-		this->fpBlend += 0.0833333358f * g_tickStep;
+		this->fpBlend += 1.0f / 12.0f * g_tickStep;
 		if (this->fpBlend > 1.0f) {
 			this->fpBlend = 1.0f;
 			this->fpPhase = FP_LOOKS;
@@ -1186,21 +1186,21 @@ void PlayerCamera::UpdateFirstPerson() {
 		if ((int)(state->rightStickY * -318.566681f) != 0) {
 			fpMouse = false;
 			this->fpCamPitch += this->fpPitchInput;
-			if (this->fpCamPitch < -0x2AAA) {
-				this->fpCamPitch = -0x2AAA;
+			if (this->fpCamPitch < -DEG(60)) {
+				this->fpCamPitch = -DEG(60);
 			}
-			if (this->fpCamPitch > 0x2AAA) {
-				this->fpCamPitch = 0x2AAA;
+			if (this->fpCamPitch > DEG(60)) {
+				this->fpCamPitch = DEG(60);
 			}
 		} else if (!fpMouse) {
 			if (this->fpCamPitch > 0) {
-				this->fpCamPitch -= TickWhole(&g_cameraRest[this->viewportIndex & 3][5], 0x13E);
+				this->fpCamPitch -= TickWhole(&g_cameraRest[this->viewportIndex & 3][5], DEG(1.75));
 				if (this->fpCamPitch < 0) {
 					this->fpCamPitch = 0;
 				}
 			}
 			if (this->fpCamPitch < 0) {
-				this->fpCamPitch += TickWhole(&g_cameraRest[this->viewportIndex & 3][5], 0x13E);
+				this->fpCamPitch += TickWhole(&g_cameraRest[this->viewportIndex & 3][5], DEG(1.75));
 				if (this->fpCamPitch > 0) {
 					this->fpCamPitch = 0;
 				}
@@ -1284,7 +1284,7 @@ inline void PlayerCamera::DrawListFreezeCam(unsigned) {
 D3DVECTOR g_wallrideEyeOffset = { 0.0f, 20.0f, 25.0f };
 
 // Address: 0x002153AC
-UINT g_wallrideFov = 0x3555;
+UINT g_wallrideFov = DEG(75);
 
 // Address: 0x002153B0
 D3DVECTOR g_grindEyeOffset = { 0.0f, 25.0f, 25.0f };
@@ -1296,10 +1296,10 @@ D3DVECTOR g_verticalGrindEyeOffset = { 0.0f, 0.0f, 25.0f };
 D3DVECTOR g_verticalGrindTargetOffset = { 0.0f, 0.0f, 5.0f };
 
 // Address: 0x002153D4
-UINT g_cameraFov = 0x3555;
+UINT g_cameraFov = DEG(75);
 
 // Address: 0x002153D8
-UINT g_unusedFov = 0x3555;
+UINT g_unusedFov = DEG(75);
 
 // Address: 0x002153DC
 D3DVECTOR g_playerTargetOffset = { 0.0f, 14.0f, 0.0f };

@@ -35,13 +35,13 @@ void CPeople::Draw() {
 	if (this->visibility != VISIBILITY_HIDDEN && !(this->flags & FLAG_HIDDEN)) {
 		if (this->visibility == VISIBILITY_FADES) {
 			CModel * object = g_peopleShared->models[this->kind];
-			RotateY(this->heading + 0x8000);
+			RotateY(this->heading + DEG(180));
 			object->stage1VOffset = this->light;
 			object->alphaOverride = (400.0f * DrawScale() - this->cameraDistance) * (0.01f / DrawScale());
 			object->Draw(this->animation, this->frame);
 		} else if (this->visibility != VISIBILITY_TOO_NEAR) {
 			CModel * object = g_peopleShared->models[this->kind];
-			RotateY(this->heading + 0x8000);
+			RotateY(this->heading + DEG(180));
 			object->stage1VOffset = this->light;
 			object->alphaOverride = 1.0f;
 			object->Draw(this->animation, this->frame);
@@ -212,9 +212,9 @@ void CPeople::MoveOnGround() {
 	if (this->vy > 0.0f) {
 		this->vy = 0.0f;
 	}
-	this->vy = this->vy - 0.027777778f * g_step;
-	if (this->vy < -0.2777778f) {
-		this->vy = -0.2777778f;
+	this->vy = this->vy - ACCEL(10) * g_step;
+	if (this->vy < -KMH(6)) {
+		this->vy = -KMH(6);
 	}
 	goto done;
 moved:
@@ -223,7 +223,7 @@ moved:
 		direction.x = this->target.x - this->position.x;
 		direction.y = 0.0f;
 		direction.z = this->target.z - this->position.z;
-		g_missionGeometry->TurnTowards(&this->angles.x, &direction, TickWhole(TickRest(this, 0), 0x38E));
+		g_missionGeometry->TurnTowards(&this->angles.x, &direction, TickWhole(TickRest(this, 0), DEG(5)));
 		// this tick's rise as a speed per frame
 		this->vy = (this->target.y - this->position.y) / g_step;
 	}
@@ -280,11 +280,11 @@ void CPeople::TryFlee() {
 			} else {
 				this->speed = g_peopleShared->speeds[this->nearest] * 1.1f;
 			}
-			if (this->speed < 0.23148148f) {
-				this->speed = 0.23148148f;
+			if (this->speed < KMH(5)) {
+				this->speed = KMH(5);
 			}
-			if (this->speed > 0.6944444f) {
-				this->speed = 0.6944444f;
+			if (this->speed > KMH(15)) {
+				this->speed = KMH(15);
 			}
 		}
 	}
@@ -325,14 +325,14 @@ void CPeople::Update() {
 // Address: 0x000C2500
 void CPeople::DrawFaded() {
 	TranslateCoord(&this->position);
-	RotateY(this->heading + 0x8000);
-	g_peopleShared->models[this->kind]->alphaOverride = this->cameraDistance * 0.06666667f;
+	RotateY(this->heading + DEG(180));
+	g_peopleShared->models[this->kind]->alphaOverride = this->cameraDistance / 15.0f;
 	g_peopleShared->models[this->kind]->Draw(this->animation, this->frame);
 }
 
 // Address: 0x000C2560
 void CPeople::DrawShadow() {
-	if (this->record->variant < 0x10 || this->record->variant > 0x15) {
+	if (this->record->variant < 16 || this->record->variant > 21) {
 		TranslateCoord(&this->position);
 		RotateY(g_peopleShared->shadowAngle);
 		if (this->kind < ePEOPLE_DOG1) {
@@ -346,7 +346,7 @@ void CPeople::DrawShadow() {
 // Address: 0x000C25D0
 void CPeople::DrawOutline() {
 	TranslateCoord(&this->position);
-	RotateY(this->heading + 0x8000);
+	RotateY(this->heading + DEG(180));
 	g_peopleShared->models[this->kind]->Animate(this->animation, this->frame);
 	g_peopleShared->models[this->kind]->DrawOutline();
 }
@@ -419,9 +419,9 @@ void CPeople::AlignToStageHit(SegmentStageHit * hit) {
 	vVecProd(&side, &slope, &forward);
 	int angle = ATan(slope.x, slope.z);
 	if (side.y > 0.0f) {
-		angle -= 0x4000;
+		angle -= DEG(90);
 	} else {
-		angle += 0x4000;
+		angle += DEG(90);
 	}
 	this->angles.y = angle;
 }
@@ -443,9 +443,9 @@ void CPeople::AlignToObjectHit(SegmentObjectHit * hit) {
 	vVecProd(&side, &slope, &forward);
 	int angle = ATan(slope.x, slope.z);
 	if (side.y > 0.0f) {
-		angle -= 0x4000;
+		angle -= DEG(90);
 	} else {
-		angle += 0x4000;
+		angle += DEG(90);
 	}
 	this->angles.y = angle;
 }
@@ -505,9 +505,9 @@ BOOL CPeople::IsPlayerComing() {
 // Address: 0x000C2B70
 // Turns to the side of the nearest player and picks the animation by kind and variant
 void CPeople::TurnToPlayerSide(int angle) {
-	int turned = angle + 0x8000;
+	int turned = angle + DEG(180);
 	if (this->nearestSide > 0.0f) {
-		this->angles.y = turned + 0x4000;
+		this->angles.y = turned + DEG(90);
 		if (this->kind == ePEOPLE_CAT1 || this->kind == ePEOPLE_CAT2 || this->kind == ePEOPLE_CAT3 || this->kind == ePEOPLE_CAT4) {
 			this->animation = g_peopleShared->sharedAnimations[17];
 		} else if (this->kind == ePEOPLE_DOG1 || this->kind == ePEOPLE_DOG2 || this->kind == ePEOPLE_DOG3 || this->kind == ePEOPLE_DOG4) {
@@ -520,14 +520,14 @@ void CPeople::TurnToPlayerSide(int angle) {
 			this->animation = g_peopleShared->sharedAnimations[9];
 		} else if (this->variant == 3) {
 			int side = g_peopleShared->angles[this->nearest].y;
-			turned = side + 0x8000;
-			this->angles.y = side - 0x1555;
+			turned = side + DEG(180);
+			this->angles.y = side - DEG(30);
 			this->animation = g_peopleShared->sharedAnimations[10];
 		} else if (this->variant == 2) {
 			this->animation = g_peopleShared->sharedAnimations[13];
 		}
 	} else {
-		this->angles.y = turned - 0x4000;
+		this->angles.y = turned - DEG(90);
 		if (this->kind == ePEOPLE_CAT1 || this->kind == ePEOPLE_CAT2 || this->kind == ePEOPLE_CAT3 || this->kind == ePEOPLE_CAT4) {
 			this->animation = g_peopleShared->sharedAnimations[16];
 		} else if (this->kind == ePEOPLE_DOG1 || this->kind == ePEOPLE_DOG2 || this->kind == ePEOPLE_DOG3 || this->kind == ePEOPLE_DOG4) {
@@ -540,8 +540,8 @@ void CPeople::TurnToPlayerSide(int angle) {
 			this->animation = g_peopleShared->sharedAnimations[8];
 		} else if (this->variant == 3) {
 			int side = g_peopleShared->angles[this->nearest].y;
-			turned = side + 0x8000;
-			this->angles.y = side + 0x1555;
+			turned = side + DEG(180);
+			this->angles.y = side + DEG(30);
 			this->animation = g_peopleShared->sharedAnimations[10];
 		} else if (this->variant == 2) {
 			this->animation = g_peopleShared->sharedAnimations[12];
@@ -558,7 +558,7 @@ BOOL CPeople::TurnToPathPoint() {
 	D3DVECTOR toPlayer;
 	float limit = g_pathTolerance;
 	vDiff(&toPoint, &this->record->path[this->pathIndex], &this->position);
-	g_missionGeometry->TurnTowards(&this->angles.x, &toPoint, TickWhole(TickRest(this, 0), 0x38E));
+	g_missionGeometry->TurnTowards(&this->angles.x, &toPoint, TickWhole(TickRest(this, 0), DEG(5)));
 	toPoint.y = 0.0f;
 	if (this->distance < 12.0f) {
 		toPlayer.x = g_peopleShared->positions[this->nearest].x - this->position.x;
@@ -613,7 +613,7 @@ PeopleState g_peopleStates[9] = {
 
 // Address: 0x00215E74
 float g_unusedPeopleSpeeds[2] = {
-	0.0f, 1.3888888f
+	0.0f, KMH(30)
 };
 
 // Address: 0x00215E7C
@@ -641,30 +641,30 @@ PeopleSound g_peopleSounds[47] = {
 	{ 0, 7, 0 },
 	{ 0, 8, 0 },
 	{ 0, 9, 0 },
-	{ 0, 0xa, 0 },
-	{ 0, 0xb, 0 },
-	{ 0, 0xc, 0 },
-	{ 0, 0xd, 0 },
-	{ 0, 0xe, 0 },
-	{ 0, 0xf, 0 },
+	{ 0, 10, 0 },
+	{ 0, 11, 0 },
+	{ 0, 12, 0 },
+	{ 0, 13, 0 },
+	{ 0, 14, 0 },
+	{ 0, 15, 0 },
 	{ 0, 7, 0 },
 	{ 0, 8, 0 },
 	{ 0, 9, 0 },
-	{ 0, 0xa, 0 },
-	{ 0, 0xb, 0 },
-	{ 0, 0xc, 0 },
-	{ 0, 0xd, 0 },
-	{ 0, 0xe, 0 },
-	{ 0, 0xf, 0 },
+	{ 0, 10, 0 },
+	{ 0, 11, 0 },
+	{ 0, 12, 0 },
+	{ 0, 13, 0 },
+	{ 0, 14, 0 },
+	{ 0, 15, 0 },
 	{ 0, 7, 0 },
 	{ 0, 8, 0 },
 	{ 0, 9, 0 },
-	{ 0, 0x1f, 0 },
-	{ 0, 0x1e, 0 },
+	{ 0, 31, 0 },
+	{ 0, 30, 0 },
 	{ 0, 5, 0 },
-	{ 0, 0xa, 0 },
+	{ 0, 10, 0 },
 	{ 0, 6, 0 },
-	{ 0, 0xb, 0 },
+	{ 0, 11, 0 },
 	{ 0, -1, 0 },
 	{ 0, -1, 0 },
 	{ 0, -1, 0 },
@@ -677,12 +677,12 @@ PeopleSound g_peopleSounds[47] = {
 
 // Address: 0x00216008
 PeopleSpeed g_peopleSpeeds[40] = {
-	{ 0.1388889f, 0 },
-	{ 0.1388889f, 0 },
-	{ 0.09259259f, 0 },
-	{ 0.1388889f, 0 },
-	{ 0.23148148f, 0 },
-	{ 0.18518518f, 0 },
+	{ KMH(3), 0 },
+	{ KMH(3), 0 },
+	{ KMH(2), 0 },
+	{ KMH(3), 0 },
+	{ KMH(5), 0 },
+	{ KMH(4), 0 },
 	{ 0.0f, 0 },
 	{ 0.0f, 0 },
 	{ 0.0f, 0 },
@@ -703,16 +703,16 @@ PeopleSpeed g_peopleSpeeds[40] = {
 	{ 0.0f, 0 },
 	{ 0.0f, 0 },
 	{ 0.0f, 0 },
-	{ 0.46296296f, 0 },
-	{ 0.46296296f, 0 },
-	{ 0.46296296f, 0 },
-	{ 0.46296296f, 0 },
+	{ KMH(10), 0 },
+	{ KMH(10), 0 },
+	{ KMH(10), 0 },
+	{ KMH(10), 0 },
 	{ 0.0f, 0 },
 	{ 0.0f, 0 },
-	{ 0.7407407f, 0 },
-	{ 0.7407407f, 0 },
-	{ 0.7407407f, 0 },
-	{ 0.7407407f, 0 },
+	{ KMH(16), 0 },
+	{ KMH(16), 0 },
+	{ KMH(16), 0 },
+	{ KMH(16), 0 },
 	{ 0.0f, 0 },
 	{ 0.0f, 0 },
 	{ 0.0f, 0 },

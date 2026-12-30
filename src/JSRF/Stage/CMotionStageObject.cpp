@@ -339,9 +339,9 @@ void CMotionStageObject::Exec1Default() {
 			D3DVECTOR rotated;
 			if (CharacterHitFromContacts(&this->sphereQuery.results, &hit) == 1 && hit.strength > 0.4f) {
 				if (hit.offCentre < 0.0f) {
-					RotateVectorY(&rotated, &hit.direction, 0x4000);
+					RotateVectorY(&rotated, &hit.direction, DEG(90));
 				} else {
-					RotateVectorY(&rotated, &hit.direction, -0x4000);
+					RotateVectorY(&rotated, &hit.direction, -DEG(90));
 				}
 				float side = 1.0f - hit.offCentre;
 				this->velocity.x = rotated.x * side * hit.strength * this->data.hitSpeed;

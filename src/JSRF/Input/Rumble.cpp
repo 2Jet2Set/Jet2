@@ -95,7 +95,7 @@ void CSaveMenu::DrawListDefault(unsigned) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	g_pMGameGLInterface->SetDepthBias(0);
 	g_pMGameGLInterface->setViewport(&viewport);
-	g_pMGameGLInterface->SetProjection(0x222, 0.5f, 4000.0f);
+	g_pMGameGLInterface->SetProjection(DEG(3), 0.5f, 4000.0f);
 	g_lpActMan->DrawChildren();
 }
 
@@ -220,37 +220,37 @@ void CSaveMenu::FillSlotMenu(int source) {
 // Address: 0x001FB8FC
 RumbleKey g_rumbleLongLeftKeys[3] = {
 	{ 0, 0xffff },
-	{ 0x14, 0xffff },
-	{ 0x3b, 0 }
+	{ 20, 0xffff },
+	{ 59, 0 }
 };
 
 // Address: 0x001FB908
 RumbleKey g_rumbleLongRightKeys[3] = {
 	{ 0, 0xffff },
-	{ 0x1e, 0xffff },
-	{ 0x3b, 0 }
+	{ 30, 0xffff },
+	{ 59, 0 }
 };
 
 // Address: 0x001FB914
 RumblePattern g_rumbleLongPattern[1] = {
-	{ 0x3c, g_rumbleLongLeftKeys, g_rumbleLongRightKeys }
+	{ 60, g_rumbleLongLeftKeys, g_rumbleLongRightKeys }
 };
 
 // Address: 0x001FB920
 RumbleKey g_rumbleShortLeftKeys[2] = {
 	{ 0, 0xffff },
-	{ 0x1e, 0xffff }
+	{ 30, 0xffff }
 };
 
 // Address: 0x001FB928
 RumbleKey g_rumbleShortRightKeys[2] = {
 	{ 0, 0xffff },
-	{ 0x1e, 0xffff }
+	{ 30, 0xffff }
 };
 
 // Address: 0x001FB930
 RumblePattern g_rumbleShortPattern[1] = {
-	{ 0x1e, g_rumbleShortLeftKeys, g_rumbleShortRightKeys }
+	{ 30, g_rumbleShortLeftKeys, g_rumbleShortRightKeys }
 };
 
 // Address: 0x001FB93C

@@ -249,7 +249,7 @@ BOOL CTalkEvent::AdvanceLine() {
 		}
 		if (!(this->file->flags & TalkEventNode::FLAG_NO_SPEAKER_NAME) && this->mode >= 0) {
 			if (this->lineCharacters[this->line] != eSPEAKER_NOFACE) {
-				char buffer[0x100];
+				char buffer[256];
 				strcpy(buffer, "$n");
 				strcat(buffer, g_talkSpeakerNames[this->file->language][this->lineCharacters[this->line]]);
 				strcat(buffer, "$r$e$r");
@@ -395,7 +395,7 @@ void CTalkEvent::PlaceCamera(int matrixIndex) {
 		break;
 	}
 	if (!keepRoll) {
-		int angle = (int)(roll * 182.04445f);
+		int angle = DEG(roll);
 		camera->finalRoll = angle;
 		camera->roll = angle;
 		camera->cameraRoll = angle;

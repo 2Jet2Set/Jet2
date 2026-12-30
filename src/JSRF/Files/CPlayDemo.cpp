@@ -24,7 +24,7 @@ void CUncoveredPauseMenu::Exec0UncoveredPause() {
 		}
 		break;
 	case STATE_FADES_IN:
-		this->alpha += (UINT)((0xFF - this->alpha) * 0.5f);   // a negative float cast to UINT is undefined, and came out 0
+		this->alpha += (int)((0xFF - this->alpha) * 0.5f);   // a negative float cast to UINT is undefined, and came out 0
 		if (this->alpha >= 0xFA) {
 			this->state = STATE_READS_INPUT;
 		}
@@ -37,7 +37,7 @@ void CUncoveredPauseMenu::Exec0UncoveredPause() {
 				this->ReadAllControllers();
 			}
 			this->angle += DegreesToAngle(90.0f) / 20;
-			this->highlight[this->selection] = 0x3F - (int)((Cos(this->angle) + 1.0f) * -96.0f);
+			this->highlight[this->selection] = 63 + (int)((Cos(this->angle) + 1.0f) * 96.0f);
 			this->highlight[this->selection] = ClampUnsigned(this->highlight[this->selection], 0, 0xFF);
 		}
 		break;
