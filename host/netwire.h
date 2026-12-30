@@ -393,7 +393,12 @@ template <class Paint> inline int Reputation(const Paint * paint, int gang, int 
 // best placed of them takes it all, whoever won the event.
 const int YOYO = 6, CHARACTERS = 24, BOARD_TAGS = SIZES * 28;
 const uint32_t CASH_START = 0, CASH_MARK = 1, CASH_MOST = 100000000;
-enum { BUY_CHARACTER, BUY_TAG };
+enum { BUY_CHARACTER, BUY_TAG, BUY_STAT_CLASS, EQUIP_STAT_CLASS };
+// Class indices are saved as unlock bits and sent over the wire. Append new classes in order.
+constexpr uint8_t STAT_SOURCE[] = { 0, 2, 14, 3, 18, 22, 8, 13, 5, 20, 4, 17 };
+constexpr int STAT_CLASS_COUNT = sizeof STAT_SOURCE / sizeof *STAT_SOURCE;
+constexpr uint8_t NATIVE_STAT_CLASS[CHARACTERS] = { 0, 0, 1, 3, 10, 8, 10, 10, 6, 6, 8, 2, 3, 7, 2, 6, 1, 11, 4, 7, 9, 9, 5, 0 };
+constexpr int STAT_SHOP_EXTENSION = 1;   // JOIN capability and UPDATE identifier
 struct Account { uint32_t cash, characters; uint8_t tags[(BOARD_TAGS + 7) / 8]; };
 
 // Beat, Corn, Gum, Combo, Rhyth, Soda, Yoyo, NT-3000, Garam, Boogie, Cube, Love Shockers, Poison Jam, Noise Tank,
@@ -557,7 +562,7 @@ inline int CityPiece(int mission) {
 enum { EVENT_RACE, EVENT_TAG };
 const int TAG_MINUTES = 10;
 enum { RACER_THERE = 1, RACER_DONE = 2, RACER_OUT = 4, RACER_BET = 8 };   // BET: in the event's bet
-struct Racer { uint8_t slot, flags, lap; uint16_t section; uint32_t time; };   // in order of standing, time in ms
+struct Racer { uint8_t slot, flags, lap; uint16_t section; uint32_t time; uint16_t backFrames; };   // in order of standing, time in ms
 
 // One end of a session. Each direction numbers its own packets, and the nonce's first byte is the direction, so no
 // nonce is used twice with the key. Repeated and very late packets are dropped.

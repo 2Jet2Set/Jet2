@@ -23,6 +23,7 @@ Garage's is the road behind the barriers, whose invisible wall is removed (NetDo
 #include "../Effect/CLensFlare.hpp"
 #include "../Core/CTextureSlots.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
+#include "../../MUSASHI/MMath.hpp"
 
 extern "C" int HostNetState(void);   // host/online.cpp, 3 in the online world
 extern void HostLog(const char * format, ...);
@@ -30,16 +31,16 @@ float TextStringWidth(float scaleFactor, char * text);
 int   sprintf(char *, const char *, ...);
 
 static const UINT CHAPTER = 9, GARAGE = 0, SHOWA_PARK = 81, EXPO_TRACK = 82, SEWAGE_TRACK = 83, RADEN_PARK = 84,
-                  TSUZURA_PARK = 86;   // not 85, multiples of 5 are the stages the game can begin in
+                  TSUZURA_PARK = 86, HIGHWAY_TRACK = 91;   // not 85, multiples of 5 are the stages the game can begin in
 static const UINT EXPO_SITE = 65;      // the Rokkaku Expo Stadium site
 static const UINT TOKYO_LINE = 4, SKYSCRAPER = 75;
 static const int  EXPO_FENCE = 1;      // its object list with the fence across the yard's corner
 
-// The arenas: their number in chapter 9 and the versus mission they load. First the race tracks (also in
-// host/netwire.h RACES): six City Rush tracks, Dogenzaka Hill for its story race, and the Test Runs' Jet Dashes.
-static const struct { UINT mission, chapter, versus; } s_arenas[] = {
+// Chapter 9 number, versus mission and optional chapter 9 mission for story pickups.
+// First the race tracks (host/netwire.h RACES): six City Rush tracks, Dogenzaka Hill and the Test Runs' Jet Dashes.
+static const struct { UINT mission, chapter, versus, story; } s_arenas[] = {
 	{ SHOWA_PARK, 24, 0 }, { RADEN_PARK, 24, 10 }, { TSUZURA_PARK, 24, 20 }, { EXPO_TRACK, 20, 10 }, { SEWAGE_TRACK, 20, 20 },
-	{ 87, 20, 0 }, { 88, 20, 30 }, { 89, 20, 40 }, { 91, 20, 50 }, { 92, 9, 21 }, { 98, 32, 22 }, { 99, 32, 31 },
+	{ 87, 20, 0 }, { 88, 20, 30 }, { 89, 20, 40 }, { HIGHWAY_TRACK, 20, 50, 70 }, { 92, 9, 21 }, { 98, 32, 22, 40 }, { 99, 32, 31, 60 },
 	// Stages only the story has (Media\Stage\Custom), by a mission set in each: Shibuya Terminal with the tower
 	// (three), the Site of Tokyo Line, the last fight, and eight that combine several stages for scenes between
 	// chapters. Reached with /go (HIDDEN_STAGE in host/online.cpp). Only the Site of Tokyo Line has a door.
@@ -193,6 +194,13 @@ static void ComeIn(Coordinates & place, int door, float from, float to) {
 	place.endPos.z = s_doors[door].origin.z + to * c;
 }
 
+static BOOL PickupNear(OffCnt & list, D3DVECTOR & at) {
+	MissionBinPickup * pickups = (MissionBinPickup *)list.offset.p;
+	for (UINT i = 0; i < list.count; i++)
+		if (vDistSquared(&pickups[i].position, &at) <= 5.0f * 5.0f) return TRUE;
+	return FALSE;
+}
+
 void NetDoorsMission(MissionBin * bin, UINT missionId) {
 	if (bin == NULL || !Online()) return;
 	int arena = ArenaOf(missionId);
@@ -255,40 +263,65 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		Command(start[count], CMD_SETPAUSEOPTS);
 		for (int i = 0; i < 7; i++) start[count].args[i].s = s_none;
 		start[count++].args[8].i = 1;
-		// Jet Dash tracks have few cans, so use the ones from the story's mission in the same stage (Kibogaoka Hill
-		// and Sky Dinosaurian Square)
-		if (s_arenas[arena].chapter == 32) {
-			static MissionBin * story[ARENAS];
+		if (s_arenas[arena].story) {
+			static OffCnt pickups[ARENAS];
 			static BOOL tried[ARENAS];
+			OffCnt & story = pickups[arena];
 			if (!tried[arena]) {
 				tried[arena] = TRUE;
 				char path[64];
-				sprintf(path, "D:\\Media\\Mission\\mssn09%02u.bin", s_arenas[arena].mission == 98 ? 40u : 60u);
-				void * block = HostDiscFileWhole(path, NULL);
-				story[arena] = block != NULL ? WideLoadMission(block) : NULL;
+				sprintf(path, "D:\\Media\\Mission\\mssn09%02u.bin", s_arenas[arena].story);
+				MissionBin * world = WideLoadMission(HostDiscFileWhole(path, NULL));
+				if (world) story = world->pickupLists;
 			}
-			if (story[arena] != NULL && story[arena]->pickupLists.count > 0) {
-				HostLog("doors: using the story's cans, %u lists instead of %u", story[arena]->pickupLists.count, bin->pickupLists.count);
-				bin->pickupLists = story[arena]->pickupLists;
+			if (s_arenas[arena].chapter == 32 && story.count) {
+				HostLog("doors: using the story's cans, %u lists instead of %u", story.count, bin->pickupLists.count);
+				bin->pickupLists = story;
+			} else if (s_arenas[arena].chapter == 20 && story.count == 1 && bin->pickupLists.count == 2) {
+				// Keep City Rush's cans and boxes at their original online indices.
+				static OffCnt lists[ARENAS][3];
+				OffCnt * race = (OffCnt *)bin->pickupLists.offset.p;
+				OffCnt * merged = lists[arena];
+				OffCnt & extra = merged[2];
+				if (!extra.offset.p) {
+					// Filter our private copy of the story cans once.
+					OffCnt & source = *(OffCnt *)story.offset.p;
+					MissionBinPickup * cans = (MissionBinPickup *)source.offset.p;
+					UINT n = 0;
+					for (UINT i = 0; i < source.count; i++) {
+						MissionBinPickup & can = cans[i];
+						if (can.type > 1 || PickupNear(race[0], can.position) || PickupNear(race[1], can.position)) continue;
+						cans[n++] = can;
+					}
+					List(extra, cans, n);
+				}
+				if (extra.count) {
+					merged[0] = race[0];
+					merged[1] = race[1];
+					List(bin->pickupLists, merged, 3);
+				}
 			}
 		}
 		for (UINT i = 0; i < bin->pickupLists.count && count < 12; i++) {
 			Command(start[count], CMD_SPAWNPICKUPS);
 			start[count++].args[0].i = (int)i;
 		}
-		if (arena >= SCENES && s_arenas[arena].chapter != 24) {
+		BOOL keepScene = arena >= SCENES && s_arenas[arena].chapter != 24;
+		if (keepScene || s_arenas[arena].mission == HIGHWAY_TRACK) {
 			for (UINT i = 0; i < bin->immediateCmds.count && count < 24; i++) {
 				Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
 				// Keep the story's "enemies" that are scenery: the tower (Media\Enemy\Tower) and all of the last
 				// fight's place (LastStage). 160 is their paths. Not the Site of Tokyo Line's train, which every game
 				// would have its own of.
 				BOOL scene = arena < TAGS && s_arenas[arena].mission != TOKYO_LINE && (cmd->header.opcode == CMD_SPAWNENEMYGROUP || cmd->header.opcode == 160);
-				if (cmd->header.opcode == CMD_SPAWNOBJECTS || cmd->header.opcode == CMD_SPAWNSTATIONARYCARS || scene) {
+				if (cmd->header.opcode == CMD_SPAWNOBJECTS || (keepScene && (cmd->header.opcode == CMD_SPAWNSTATIONARYCARS || scene))) {
 					start[count] = *cmd;
 					start[count].header.conditions.count = start[count].header.writes.count = 0;
 					count++;
 				}
 			}
+		}
+		if (keepScene) {
 			static Coordinates begins[ARENAS];
 			for (int i = 0; i < (int)(sizeof s_begin / sizeof *s_begin) && bin->coordinates.count == 0; i++) {
 				if (s_begin[i].mission != NumberOf(missionId)) continue;

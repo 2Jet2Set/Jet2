@@ -444,7 +444,7 @@ void NetGhostPlainModels(CPlayer * player) {
 // this player sprays (CPlayer::UpdateSpray). A player sprayed full is safe for a while, then gets a new tag.
 extern "C" int  HostNetTagTarget(int ghost);   // host/online.cpp
 extern "C" void HostNetTagged(int ghost, float sprayed, float most);
-extern "C" int  HostNetTagLeft(int ghost);
+extern "C" int  HostNetTagLeft(int ghost, int * backFrames);
 extern "C" int  HostPlayerPlace(const float * at, int angleY);   // Player/Pickups.cpp
 
 // Reports this player's spray 20 times a second. The stamina follows the server's count, which has everyone's spray.
@@ -455,15 +455,20 @@ static void TagTick(int i, Ghost & g, int target) {
 	g_lpActMan->SetGlobal((eGLOBAL)(eGLOBAL_CONTROLLER_BASE + 0x80 + slot), 0);   // the slot's next player has no tag
 	CSysTagManagerChild * tag = g.player->hasBackTag ? g_lpTagManager.FindTag(g.player->backTagId) : NULL;
 	if (tag == NULL) return;
-	if (!g.tagSet) {
+	int backFrames;
+	int left = HostNetTagLeft(i, &backFrames);
+	if (left < 0) return;
+	bool resized = backFrames > 0 && tag->maxStamina != (float)backFrames;
+	if (resized) tag->maxStamina = (float)backFrames;
+	float theirs = left * tag->maxStamina / 1000.0f;
+	if (!g.tagSet || resized) {
 		g.tagSet = TRUE;
 		tag->team = 7;   // not this player's team, which the stand-in is on
-		g.tagSeen = tag->stamina;
+		tag->stamina = g.tagSeen = theirs;
 		g.tagOwed = 0.0f;
 		g.tagSent = g.tagQuiet = 0.0;
 	}
 	double now = HostGameSeconds();
-	float theirs = HostNetTagLeft(i) * tag->maxStamina / 1000.0f;   // the server's count
 	if (target != 1) {
 		if (g_lpTagManager.IsTagActive(g.player->backTagId)) g_lpTagManager.SetTagActive(g.player->backTagId, FALSE);
 		if (theirs > 0.0f && tag->stamina <= 0.0f) tag->frontTagState = (DWORD)-1, tag->rivalOwners = (DWORD)-1;

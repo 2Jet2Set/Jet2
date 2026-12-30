@@ -86,6 +86,15 @@ std::set<uint32_t> s_itemsDone;                     // the others' actions that 
 uint16_t s_itemNumber;
 Account s_account;          // this player's cash and purchases, from the last UPDATE
 bool s_accountKnown;
+extern "C" void HostApplyOnlineStats(uint32_t characters);
+struct StatShop {
+	uint32_t cash;
+	uint16_t prices[STAT_CLASS_COUNT], owned[CHARACTERS];
+	uint8_t equipped[CHARACTERS];
+};
+StatShop s_statShop;
+bool s_statShopKnown, s_statShopTimed;
+uint32_t s_statShopStamp;
 std::string s_worldName, s_motd, s_ownName;
 bool s_followed;
 uint32_t s_serverTime;         // the server's clock in the last UPDATE
@@ -433,6 +442,7 @@ void WorldReset() {
 	s_sprays.clear();
 	s_itemsOut.clear(), s_itemsIn.clear(), s_itemsHave = 0, s_itemsDone.clear();
 	s_account = {}, s_accountKnown = false;
+	s_statShop = {}, s_statShopKnown = s_statShopTimed = false;
 	s_sprayNumber = s_sprayTaken = 0;
 	s_chosen.clear();
 	s_skins.clear();
@@ -592,6 +602,7 @@ void SendJoin() {
 	char machine[240] = "";
 	if (official) HostMachine(machine, sizeof machine);
 	w.str(machine);
+	w.u8(STAT_SHOP_EXTENSION);
 	Send(JOIN, w);
 	crypto_wipe(secret, 32);
 	crypto_wipe(w.data, sizeof w.data);
@@ -865,6 +876,7 @@ void Receive(double now) {
 			s_motd = PlainText(motd, 200) ? motd : "";
 			if (PlainText(name, NAME_MAX)) s_ownName = name;
 			s_state = CONNECTED;
+			s_statShopTimed = false;
 			s_lineTaken = s_lineNumber;
 			Log("connected to %s as %s (painter %d)%s", s_worldName.c_str(), s_ownName.c_str(), painter, s_again ? ", again" : "");
 			if (!s_again && !s_motd.empty()) ChatShow(s_motd);
@@ -930,6 +942,23 @@ void Receive(double now) {
 					if (r.ok && slot >= 1 && slot <= MOST_PLAYERS) where[slot] = (uint8_t)mission;
 				}
 				if (r.ok) memcpy(s_where, where, sizeof where);
+			}
+			if (r.ok && (!s_statShopTimed || (int32_t)(time - s_statShopStamp) > 0)) {
+				StatShop shop{};
+				bool supported = r.left && r.u8() == STAT_SHOP_EXTENSION;
+				if (supported) {
+					shop.cash = r.u32();
+					for (auto & price : shop.prices) price = r.u16();
+					for (auto & owned : shop.owned) owned = r.u16();
+					r.bytes(shop.equipped, sizeof shop.equipped);
+				}
+				if (r.ok) {
+					uint32_t changed = 0;
+					for (int i = 0; i < CHARACTERS; i++)
+						if (shop.equipped[i] != s_statShop.equipped[i]) changed |= 1u << i;
+					s_statShop = shop, s_statShopKnown = supported, s_statShopTimed = true, s_statShopStamp = time;
+					if (changed) HostApplyOnlineStats(changed);
+				}
 			}
 			break;
 		}
@@ -1082,7 +1111,7 @@ void Receive(double now) {
 			std::vector<Racer> racers;
 			int me = -1;
 			for (int n = r.u8(); n > 0 && r.ok; n--) {
-				Racer one;
+				Racer one{};
 				one.slot = r.u8(), one.flags = r.u8(), one.lap = r.u8(), one.section = r.u16(), one.time = r.u32();
 				// Nobody is out before play. Until then a server may still send how the last Tag ended.
 				if (kind == EVENT_TAG && phase < EVENT_PLAY) one.flags &= ~RACER_OUT, one.lap = 0, one.section = 1000;
@@ -1091,7 +1120,9 @@ void Receive(double now) {
 			}
 			int laps = r.u8();
 			double go = r.u32() / 1000.0;
-			std::vector<uint8_t> handicaps(r.left >= racers.size() ? racers.size() : 0);   // none from an older server
+			if (kind == EVENT_TAG && r.ok && r.left >= racers.size() * sizeof(uint16_t))
+				for (Racer & racer : racers) racer.backFrames = r.u16();
+			std::vector<uint8_t> handicaps(kind == EVENT_RACE && r.left >= racers.size() ? racers.size() : 0);
 			for (uint8_t & h : handicaps) h = std::min<uint8_t>(r.u8(), HANDICAP_COUNT - 1);
 			if (!r.ok || phase > EVENT_RESULTS || race >= (int)(sizeof RACES / sizeof *RACES) || kind > EVENT_TAG || mission > 99) break;
 			// A player who is out of a Tagger's Tag goes back to the world after a moment (Mission/NetRace.cpp). The
@@ -1807,6 +1838,35 @@ void HostNetBuy(int kind, int which) {
 	Log("this player buys %s %d", kind == BUY_CHARACTER ? "character" : "graffiti", which);
 }
 
+int HostNativeStatClass(int character) { return NATIVE_STAT_CLASS[character]; }
+int HostStatSource(int profile) { return STAT_SOURCE[profile]; }
+
+int HostNetStatShop(void) { return Connected() && s_statShopKnown; }
+
+int HostNetStatPrice(int profile) {
+	return HostNetStatShop() && profile >= 0 && profile < STAT_CLASS_COUNT ? s_statShop.prices[profile] : -1;
+}
+
+int HostNetStatCash(void) { return HostNetStatShop() ? (int)s_statShop.cash : -1; }
+
+int HostNetStatOwned(int character, int profile) {
+	return HostNetStatShop() && character >= 0 && character < CHARACTERS && profile >= 0 && profile < STAT_CLASS_COUNT
+		&& (s_statShop.owned[character] & (1u << profile));
+}
+
+int HostNetStatEquipped(int character) {
+	if (!HostNetStatShop() || character < 0 || character >= CHARACTERS) return -1;
+	int profile = s_statShop.equipped[character] - 1;
+	return HostNetStatOwned(character, profile) ? profile : -1;
+}
+
+void HostNetStatRequest(int character, int profile, int equip) {
+	if (!HostNetStatShop() || character < 0 || character >= CHARACTERS || profile < 0 || profile >= STAT_CLASS_COUNT) return;
+	s_itemsOut.push_back({ ++s_itemNumber, Item{ ITEM_BUY, (uint8_t)(equip ? EQUIP_STAT_CLASS : BUY_STAT_CLASS),
+		(uint8_t)character, (uint8_t)profile, { 0, 0, 0 } } });
+	SendDid(Now(), true);
+}
+
 int HostNetEventKind(void) { return Connected() && s_event.phase != EVENT_NONE ? s_event.kind : 0; }
 
 int HostNetTagHolds(void) { return Connected() && s_event.kind == EVENT_TAG && s_event.me >= 0 && s_event.phase >= EVENT_COUNT; }
@@ -1825,10 +1885,14 @@ int HostNetTagTarget(int ghost) {
 }
 
 // What that player's back has left, in thousandths, or -1 if they aren't in a game with this player
-int HostNetTagLeft(int ghost) {
+int HostNetTagLeft(int ghost, int * backFrames) {
+	*backFrames = 0;
 	if (HostNetTagTarget(ghost) == 0) return -1;
-	for (const Racer & racer : s_event.racers)
-		if (racer.slot == s_remotes[ghost].slot) return racer.flags & RACER_OUT ? 0 : racer.section;
+	for (const Racer & racer : s_event.racers) {
+		if (racer.slot != s_remotes[ghost].slot) continue;
+		*backFrames = racer.backFrames;
+		return racer.flags & RACER_OUT ? 0 : racer.section;
+	}
 	return -1;
 }
 
