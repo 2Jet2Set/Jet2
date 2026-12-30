@@ -864,11 +864,111 @@ static void CurtainsLow(StageBin * stage) {
 	HostLog("doors: fitted %u invisible walls of the Expo Stadium site to the visible ones (%u corners, %u left)", lowered, corners, kept);
 }
 
+// A triangle's flags say which corner is least and greatest on each axis (two bits each from bit 16), and queries take
+// its box from them (CSysColiManager::QueryStage). A moved triangle isn't found without new ones.
+static UINT Sides(const float at[3][3]) {
+	UINT sides = 0;
+	for (int k = 0; k < 3; k++) {
+		UINT least = 0, most = 0;
+		for (UINT corner = 1; corner < 3; corner++) {
+			if (at[corner][k] < at[least][k]) least = corner;
+			if (at[corner][k] > at[most][k]) most = corner;
+		}
+		sides |= (least | most << 2) << (4 * k);
+	}
+	return sides;
+}
+
+// Low fences that meet a tall one: their invisible walls share its corner and slant up to it. Each is made again as
+// high as the fence, in level pieces: its ends (x, z), where the first piece stops (0 to 1) and the pieces' tops.
+static const struct { float a[2], b[2], part, top[2]; } FENCE_TOPS[] = {
+	{ { 174, -418 }, { 174, -142 }, 0, { 0, 37 } }, { { -182, -418 }, { 174, -418 }, 0, { 0, 37 } }, { { -182, -418 }, { -182, -358 }, 0, { 0, 37 } },
+	{ { -960, -358 }, { -182, -358 }, 0, { 0, 37 } }, { { -256, -18 }, { 295, -18 }, 0.29f, { 120, 40 } }, { { -255, -12 }, { 304, -12 }, 0.284f, { 120, 40 } },
+	{ { -176, -548 }, { 304, -549 }, 0, { 0, 40 } }, { { -973, -608 }, { -176, -608 }, 0, { 0, 40 } }, { { -176, -608 }, { -176, -548 }, 0, { 0, 40 } },
+	// lane dividers at one corner, which the disc has solid only just above the road
+	{ { 114, -461 }, { 215, -461 }, 0, { 0, -10 } }, { { 114, -459 }, { 213, -459 }, 0, { 0, -10 } }, { { 174, -501 }, { 255, -501 }, 0, { 0, -10 } },
+	{ { 174, -499 }, { 253, -499 }, 0, { 0, -10 } }, { { 213, -459 }, { 213, -300 }, 0, { 0, -10 } }, { { 215, -461 }, { 215, -300 }, 0, { 0, -10 } },
+	{ { 253, -499 }, { 253, -360 }, 0, { 0, -10 } }, { { 255, -501 }, { 255, -360 }, 0, { 0, -10 } },
+};
+static void FencesLevel(StageBin * stage) {
+	enum { FENCES_LOW = sizeof FENCE_TOPS / sizeof *FENCE_TOPS, MODELS = 6, MOST = 1023 };
+	static float vertices[MODELS][MOST][4];
+	static CollisionTriangle triangles[MODELS][MOST];
+	Collisions * all = (Collisions *)stage->GetCollisions();
+	int models = 0, made = 0;
+	for (UINT g = 0; g < all->groupCnt; g++)
+		for (UINT m = 0; m < all->groups[g].modelCnt; m++) {
+			CollisionModel & model = all->groups[g].models[m];
+			if (models == MODELS || model.triangleCnt + 4 * FENCES_LOW > MOST || model.vertexCnt + 8 * FENCES_LOW > MOST) continue;
+			float (*v)[4] = vertices[models];
+			CollisionTriangle * out = triangles[models];
+			UINT corners = model.vertexCnt, count = 0;
+			bool done[FENCES_LOW] = { false }, any = false;
+			for (UINT i = 0; i < corners; i++) {
+				const float * from = (const float *)model.vertices + i * 4, * t = model.transform;
+				for (int k = 0; k < 3; k++) v[i][k] = from[0] * t[k] + from[1] * t[4 + k] + from[2] * t[8 + k] + t[12 + k];
+				v[i][3] = from[3];
+			}
+			for (UINT i = 0; i < model.triangleCnt; i++) {
+				const CollisionTriangle & triangle = model.triangles[i];
+				const float * at[3];
+				for (int c = 0; c < 3; c++) at[c] = v[(triangle.vertexIndices >> (10 * c)) & 0x3FF];
+				int fence = -1;
+				for (int f = 0; f < FENCES_LOW && fence < 0 && (triangle.flags & 4) != 0; f++) {
+					int a = 0, b = 0;
+					for (int c = 0; c < 3; c++) {
+						a += fabsf(at[c][0] - FENCE_TOPS[f].a[0]) < 1.0f && fabsf(at[c][2] - FENCE_TOPS[f].a[1]) < 1.0f;
+						b += fabsf(at[c][0] - FENCE_TOPS[f].b[0]) < 1.0f && fabsf(at[c][2] - FENCE_TOPS[f].b[1]) < 1.0f;
+					}
+					if (a > 0 && b > 0 && a + b == 3) fence = f;
+				}
+				if (fence < 0) { out[count++] = triangle; continue; }
+				any = true;
+				if (done[fence]) continue;
+				done[fence] = true;
+				made++;
+				float ends[2][2], foot = at[0][1];
+				for (int c = 1; c < 3; c++) if (at[c][1] < foot) foot = at[c][1];
+				memcpy(ends[0], FENCE_TOPS[fence].a, sizeof ends[0]);
+				memcpy(ends[1], FENCE_TOPS[fence].b, sizeof ends[1]);
+				// which way it faces, across it
+				float nx = (at[1][1] - at[0][1]) * (at[2][2] - at[0][2]) - (at[1][2] - at[0][2]) * (at[2][1] - at[0][1]);
+				float nz = (at[1][0] - at[0][0]) * (at[2][1] - at[0][1]) - (at[1][1] - at[0][1]) * (at[2][0] - at[0][0]);
+				float dx = ends[1][0] - ends[0][0], dz = ends[1][1] - ends[0][1];
+				bool turned = -dz * nx + dx * nz < 0.0f;
+				for (int piece = 0; piece < 2; piece++) {
+					float from = piece ? FENCE_TOPS[fence].part : 0.0f, to = piece ? 1.0f : FENCE_TOPS[fence].part;
+					if (from >= to) continue;
+					UINT first = corners;
+					for (int c = 0; c < 4; c++, corners++) {   // foot and top at from, then at to
+						float u = c < 2 ? from : to;
+						v[corners][0] = ends[0][0] + dx * u, v[corners][1] = c & 1 ? FENCE_TOPS[fence].top[piece] : foot, v[corners][2] = ends[0][1] + dz * u;
+						v[corners][3] = v[0][3];
+					}
+					static const UINT ORDER[2][3] = { { 0, 2, 3 }, { 0, 3, 1 } };
+					for (int half = 0; half < 2; half++) {
+						UINT c0 = first + ORDER[half][0], c1 = first + ORDER[half][turned ? 2 : 1], c2 = first + ORDER[half][turned ? 1 : 2];
+						float of[3][3];
+						memcpy(of[0], v[c0], sizeof of[0]), memcpy(of[1], v[c1], sizeof of[1]), memcpy(of[2], v[c2], sizeof of[2]);
+						out[count].vertexIndices = c0 | c1 << 10 | c2 << 20;
+						out[count++].flags = (triangle.flags & 0xF000FFFF) | Sides(of) << 16;
+					}
+				}
+			}
+			if (!any) continue;
+			models++;
+			model.vertices = (D3DVECTOR *)v, model.vertexCnt = corners;
+			model.triangles = out, model.triangleCnt = count;
+			for (int k = 0; k < 16; k++) model.transform[k] = k % 5 == 0 ? 1.0f : 0.0f;
+		}
+	HostLog("doors: levelled %d of %d walls to their fences (%d models)", made, (int)FENCES_LOW, models);
+}
+
 static void GuestLoad(StageBin * host) {
 	if (s_guest.host == host) return;
 	GuestGone();
 	// Where the middle of the tower's floor goes, and its turn around MIDDLE in degrees, counterclockwise from above
-	float at[3] = { 252.0f, 916.6f, -920.0f }, turn = 354.0f;
+	float at[3] = { 177.0f, 916.6f, -420.0f }, turn = 303.0f;   // its three poles up from the ground are in the middle field
 	static const float MIDDLE[2] = { 121.0f, -10.0f };
 	if (const char * told = getenv("JSRF_TOWER")) sscanf(told, "%f,%f,%f,%f", &at[0], &at[1], &at[2], &turn);   // for tests
 	float c = cosf(turn * 3.14159265f / 180.0f), n = sinf(turn * 3.14159265f / 180.0f);
@@ -903,9 +1003,6 @@ static void GuestLoad(StageBin * host) {
 					model.transform[row * 4 + col] = sum;
 				}
 			GuestBox(model.bounds, matrix);
-			// A triangle's flags say which corner is least and greatest on each axis (two bits each from bit 16), and
-			// queries take its box from them (CSysColiManager::QueryStage). Recompute them after the turn or walls
-			// aren't found.
 			const float * corners = (const float *)model.vertices;   // four floats a corner
 			for (UINT t = 0; t < model.triangleCnt; t++) {
 				CollisionTriangle & triangle = model.triangles[t];
@@ -915,16 +1012,7 @@ static void GuestLoad(StageBin * host) {
 					for (int k = 0; k < 3; k++)
 						at[corner][k] = from[0] * model.transform[k] + from[1] * model.transform[4 + k] + from[2] * model.transform[8 + k] + model.transform[12 + k];
 				}
-				UINT sides = 0;
-				for (int k = 0; k < 3; k++) {
-					UINT least = 0, most = 0;
-					for (UINT corner = 1; corner < 3; corner++) {
-						if (at[corner][k] < at[least][k]) least = corner;
-						if (at[corner][k] > at[most][k]) most = corner;
-					}
-					sides |= (least | most << 2) << (4 * k);
-				}
-				triangle.flags = (triangle.flags & 0xF000FFFF) | sides << 16;
+				triangle.flags = (triangle.flags & 0xF000FFFF) | Sides(at) << 16;
 			}
 		}
 		GuestBox(group.bounds, matrix);
@@ -1203,6 +1291,7 @@ void NetDoorsStage(StageBin * stage, UINT missionId) {
 	if (hall >= 0) HallWalls(stage, hall);
 	if (missionId >> 16 == CHAPTER && NumberOf(missionId) == EXPO_SITE) {
 		CurtainsLow(stage);
+		FencesLevel(stage);
 		GuestLoad(stage);
 	}
 	if (!IsGarage(missionId)) return;
