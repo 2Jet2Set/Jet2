@@ -34,7 +34,7 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 			this->fileIndex = 0;
 		}
 		UINT entry = placement->id - (file << 10);
-		StageHitRecord * table = (StageHitRecord *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 5, 6);
+		StageHitRecord * table = (StageHitRecord *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_RECORDS, eSTAGEOBJRECORDS_HIT);
 		this->data = table[entry];
 		this->inView = 1;
 		this->regionVisible = 0;
@@ -52,11 +52,11 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 		this->region = -1;
 		this->lightValue = 0.0f;
 		PushIdentityMatrix();
-		TranslateCoord(&this->placement.position.x);
+		TranslateCoord(&this->placement.position);
 		RotateCoord(this->placement.angles, 0);
-		TranslateCoord(&this->data.offset.x);
+		TranslateCoord(&this->data.offset);
 		D3DVECTOR4 here;
-		GetTranslate(&here.x);
+		GetTranslate((D3DVECTOR *)&here);
 		GetRotationCoord(this->baseAngles, 0);
 		PopMatrix();
 		this->position.x = here.x;
@@ -72,45 +72,45 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 		this->velocity.y = 0.0f;
 		this->velocity.z = 0.0f;
 		this->lift = 0.0f;
-		this->state = 0;
+		this->state = STATE_SET_UP;
 		this->stateFrames = 0;
 		this->flags = 0;
 		this->alpha = 0xFF;
 		this->radius = 0.0f;
 		this->childCount = 0;
 		this->soundHandle = -1;
-		this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 2, this->data.modelKey);
+		this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_MODEL, this->data.modelKey);
 		if (this->data.model2Key != -1) {
-			this->model2 = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 2, this->data.model2Key);
+			this->model2 = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_MODEL, this->data.model2Key);
 		} else {
-			this->flags |= 0x40000000;
+			this->flags |= FLAG_ONE_MODEL;
 		}
 		this->shown = this->model;
 		if (this->model != NULL) {
-			this->radius = this->model->meshes->sphere.w;
+			this->radius = this->model->meshes->sphere.radius;
 		} else {
-			this->state = 7;
+			this->state = STATE_GONE;
 		}
 		this->frame = 0.0f;
 		if (this->data.motionKey != -1) {
-			this->motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 3, this->data.motionKey);
+			this->motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_MOTION, this->data.motionKey);
 		}
 		this->motion = this->motions[0];
 		if (this->data.motion2Key != -1) {
-			this->motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 3, this->data.motion2Key);
+			this->motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_MOTION, this->data.motion2Key);
 		}
 		if (this->data.motionKey != -1 && this->data.motion2Key != -1) {
 			this->blend = NewAnimation(this->motions[0], this->shown->matrixCount);
 		}
-		this->collider.parts = (ColliderSpherePart *)operator new(sizeof(ColliderSpherePart));
-		this->collider.parts->type = 3;
+		this->collider.parts = new ColliderSpherePart;
+		this->collider.parts->type = eCOLLIDERTYPE_OBJECT;
 		this->collider.parts->subtype = 0;
-		this->collider.parts->sphere.w = this->radius;
+		this->collider.parts->sphere.radius = this->radius;
 		this->collider.partCnt = 1;
 		if (this->data.boxKey != -1) {
-			this->boxTemplate = (ColliderBoxPart *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 7, this->data.boxKey);
-			this->box.parts = (ColliderBoxPart *)operator new(sizeof(ColliderBoxPart));
-			this->box.parts->type = 3;
+			this->boxTemplate = (ColliderBoxPart *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_BOXPART, this->data.boxKey);
+			this->box.parts = new ColliderBoxPart;
+			this->box.parts->type = eCOLLIDERTYPE_OBJECT;
 			this->box.parts->subtype = 0;
 			this->box.partCnt = 1;
 		}
@@ -121,7 +121,7 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 		if (act != NULL) {
 			StageObjectSpawn spawn;
 			spawn.placement = *placement;
-			spawn.kind = 0x17;
+			spawn.kind = eSTAGEOBJECT_CHILD;
 			for (int k = 0; k < 16; k++) {
 				if (this->data.children[k] != -1) {
 					spawn.placement.id = this->data.children[k];
@@ -138,7 +138,7 @@ CStageHitObject::CStageHitObject(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 // Address: 0x000B9960
 void CStageHitObject::Exec0Default() {
 	TICK_EVERY(this);
-	if (!(this->data.flags & 0x80000000)) {
+	if (!(this->data.flags & RECORD_FIXED)) {
 		this->UpdateKnocked();
 	} else {
 		this->UpdateFixed();
@@ -147,10 +147,10 @@ void CStageHitObject::Exec0Default() {
 
 // Address: 0x000B9980
 void CStageHitObject::Exec1Default() {
-	if ((this->data.flags & 0x400000) && this->state == 3 && !Seen(this->inView)) {
-		this->state = 7;
+	if ((this->data.flags & RECORD_PASSES) && this->state == STATE_FLY && !Seen(this->inView)) {
+		this->state = STATE_GONE;
 	}
-	if (!(this->data.flags & 0x80000000)) {
+	if (!(this->data.flags & RECORD_FIXED)) {
 		this->ResolveContact();
 	} else {
 		this->BreakOnContact();
@@ -215,25 +215,22 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 		return;
 	}
 	this->regionVisible |= 1;
-	if (this->state == 7) {
+	if (this->state == STATE_GONE) {
 		return;
 	}
 	switch (phase) {
-	case 3:
-		if (!(this->data.flags & 0x20000000) && (this->visibility == 2 || this->visibility == 3)) {
+	case eDRAWPHASE_SORTED1:
+		if (!(this->data.flags & RECORD_NO_FADE) && (this->visibility == eMODELVISIBILITY_FAR || this->visibility == eMODELVISIBILITY_HIDDEN)) {
 			break;
 		}
 		if (this->shown == NULL) {
 			break;
 		}
-		if (this->flags & 0x10000000) {
+		if (this->flags & FLAG_GONE) {
 			break;
 		}
-		if (!(this->data.flags & 0x20000000) && (this->visibility == 1 || this->alpha < 0xFF)) {
-			if (g_alphaBlendEnabled != TRUE) {
-				g_alphaBlendEnabled = TRUE;
-				g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-			}
+		if (!(this->data.flags & RECORD_NO_FADE) && (this->visibility == eMODELVISIBILITY_FADES || this->alpha < 0xFF)) {
+			SET_ALPHA_BLEND(TRUE);
 			if (this->alpha < 0xFF) {
 				this->shown->alphaOverride = (float)this->alpha * 0.003921569f;
 			} else {
@@ -241,39 +238,32 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 			}
 		}
 		if (this->alpha >= 0xFF) {
-			if (this->data.flags & 0x40000000) {
-				if (g_alphaBlendEnabled != TRUE) {
-					g_alphaBlendEnabled = TRUE;
-					g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-				}
-			} else if (g_alphaBlendEnabled != FALSE) {
-				g_alphaBlendEnabled = FALSE;
-				g_pMGameGLInterface->setAlphaBlendEnabled(FALSE);
+			if (this->data.flags & RECORD_BLENDED) {
+				SET_ALPHA_BLEND(TRUE);
+			} else {
+				SET_ALPHA_BLEND(FALSE);
 			}
 		}
 		PushMatrix();
-		LoadMatrix(this->matrix);
-		if (this->data.flags & 0x10000000) {
-			g_pMGameGLInterface->SetCullMode(0);
+		LoadMatrix(&this->matrix);
+		if (this->data.flags & RECORD_NO_CULLING) {
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 		}
 		this->shown->stage1VOffset = this->lightValue;
 		this->shown->Draw(this->motion, this->frame);
-		if (this->data.flags & 0x10000000) {
-			g_pMGameGLInterface->SetCullMode(1);
+		if (this->data.flags & RECORD_NO_CULLING) {
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 		}
 		PopMatrix();
-		if (!(this->data.flags & 0x20000000) && (this->visibility == 1 || this->alpha < 0xFF)) {
+		if (!(this->data.flags & RECORD_NO_FADE) && (this->visibility == eMODELVISIBILITY_FADES || this->alpha < 0xFF)) {
 			this->shown->alphaOverride = -1.0f;
 		}
-		if (g_alphaBlendEnabled != blend) {
-			g_alphaBlendEnabled = blend;
-			g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-		}
+		SET_ALPHA_BLEND(blend);
 		break;
-	case 2: {
+	case eDRAWPHASE_DEPTH1: {
 		PushMatrix();
-		TranslateCoord(&this->position.x);
-		if (!(this->data.flags & 0x4000000)) {
+		TranslateCoord(&this->position);
+		if (!(this->data.flags & RECORD_NO_LIFT)) {
 			TranslateY(this->lift * -1.0f);
 		}
 		RotateCoord(this->baseAngles, 0);
@@ -281,9 +271,9 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 		ScaleCoord(this->scale);
 		float depth;
 		D3DVECTOR corner[8];
-		if (this->alpha < 0xFF && !(this->data.flags & 0x8000000)) {
+		if (this->alpha < 0xFF && !(this->data.flags & RECORD_DEPTH_OF_CENTRE)) {
 			for (int i = 0; i < 8; i++) {
-				TransformVertex(&corner[i].x, &this->data.corners[i].x);
+				TransformVertex(&corner[i], &this->data.corners[i]);
 				if (i == 0) {
 					depth = corner[0].z;
 				} else if (corner[i].z > 0.0f && corner[i].z < depth) {
@@ -294,18 +284,18 @@ void CStageHitObject::DrawListDefault(unsigned phase) {
 			corner[0].x = 0.0f;
 			corner[0].y = 0.0f;
 			corner[0].z = 0.0f;
-			TransformVertex(&corner[0].x, &corner[0].x);
+			TransformVertex(&corner[0], &corner[0]);
 			depth = corner[0].z;
 		}
 		this->visibility = GetModelVisibility(this->shown, &this->depth);
-		if ((this->data.flags & 0x400000) && (this->state != 3 || this->visibility == 0 || this->visibility == 1)) {
+		if ((this->data.flags & RECORD_PASSES) && (this->state != STATE_FLY || this->visibility == eMODELVISIBILITY_FULL || this->visibility == eMODELVISIBILITY_FADES)) {
 			this->inView |= 1;
 		}
-		if (this->visibility != 2 && this->visibility != 3) {
+		if (this->visibility != eMODELVISIBILITY_FAR && this->visibility != eMODELVISIBILITY_HIDDEN) {
 			this->visible |= 1;
 		}
 		this->m_fZ = depth;
-		StoreMatrix(this->matrix);
+		StoreMatrix(&this->matrix);
 		PopMatrix();
 		break;
 	}
@@ -319,8 +309,8 @@ void CStageHitObject::UpdateKnocked() {
 	BOOL ok = TRUE;
 	int spin;
 	switch (this->state) {
-	case 0: {
-		this->state = 1;
+	case STATE_SET_UP: {
+		this->state = STATE_REST;
 		D3DVECTOR * v = &this->position;
 		this->previous.x = this->position.x;
 		this->previous.y = this->position.y;
@@ -336,36 +326,36 @@ void CStageHitObject::UpdateKnocked() {
 		this->velocity.z = 0.0f;
 		this->shown = this->model;
 		this->stateFrames = 0;
-		this->visibility = 0;
+		this->visibility = eMODELVISIBILITY_FULL;
 		this->depth = 0.0f;
 		this->alpha = 0xFF;
-		this->query.mask = 0xF;
-		this->collider.parts->sphere.x = this->previous.x;
-		this->collider.parts->sphere.y = this->previous.y;
-		this->collider.parts->sphere.z = this->previous.z;
+		this->query.mask = eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_WALL | eSURFACE_STEP;
+		this->collider.parts->sphere.centre.x = this->previous.x;
+		this->collider.parts->sphere.centre.y = this->previous.y;
+		this->collider.parts->sphere.centre.z = this->previous.z;
 		this->collider.parts->velocity = this->velocity;
 		this->sphereQuery.collider = &this->collider;
-		this->sphereQuery.mask2 = 1;
+		this->sphereQuery.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 		this->sphereQuery.mask1 = 0x800;
 		if (this->data.boxKey != -1) {
 			PushMatrix();
-			TranslateCoord(&v->x);
+			TranslateCoord(v);
 			RotateCoord(this->baseAngles, 0);
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
 			for (int i = 0; i < 8; i++) {
-				TransformVertex(&this->box.parts->corners[i].x, &this->boxTemplate->corners[i].x);
+				TransformVertex(&this->box.parts->corners[i], &this->boxTemplate->corners[i]);
 			}
 			PopMatrix();
 			this->box.parts->velocity = this->velocity;
-			this->boxQuery.mask2 = 1;
-			this->boxQuery.mask1 = 8;
+			this->boxQuery.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
+			this->boxQuery.mask1 = 1 << eCOLLIDERTYPE_OBJECT;
 			this->boxQuery.collider = &this->box;
 		}
 		this->region = g_stageRegions.FindRegion(v, this->region);
 		this->lightValue = g_stageRegions.GetLightValue(v, this->region);
 	}
-	case 1:
+	case STATE_REST:
 		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			if (this->data.boxKey == -1) {
 				g_collisionManager.SphereColliderBounds(&this->collider);
@@ -378,7 +368,7 @@ void CStageHitObject::UpdateKnocked() {
 		break;
 	case 2:
 		break;
-	case 3:
+	case STATE_FLY:
 		this->velocity.y = this->velocity.y - this->data.gravity * g_step;
 		if (this->velocity.y < -this->radius) {
 			this->velocity.y = -this->radius;
@@ -386,7 +376,7 @@ void CStageHitObject::UpdateKnocked() {
 		this->position.x = this->velocity.x * g_step + this->position.x;
 		this->position.y = this->velocity.y * g_step + this->position.y;
 		this->position.z = this->velocity.z * g_step + this->position.z;
-		if (!(this->data.flags & 0x1000000)) {
+		if (!(this->data.flags & RECORD_NO_TURN)) {
 			ok = TRUE;
 			if (FAbs(this->velocity.z) >= this->data.spinSpeedZ) {
 				spin = rint(this->velocity.z);
@@ -437,9 +427,9 @@ void CStageHitObject::UpdateKnocked() {
 				this->angles[1] = (int)(this->data.rest[1] * 182.04445f);
 			}
 		} else {
-			this->flags |= 0x20000000;
+			this->flags |= FLAG_ON_STAGE;
 		}
-		if ((this->flags & 0x20000000) && ok == TRUE
+		if ((this->flags & FLAG_ON_STAGE) && ok == TRUE
 			&& FAbs(this->previous.x - this->position.x) <= 0.001f * g_step
 			&& FAbs(this->previous.y - this->position.y) <= 0.002f * g_step
 			&& FAbs(this->previous.z - this->position.z) <= 0.001f * g_step) {
@@ -447,17 +437,17 @@ void CStageHitObject::UpdateKnocked() {
 			this->velocity.y = 0.0f;
 			this->velocity.z = 0.0f;
 			if (this->motions[1] == NULL) {
-				this->state = 6;
+				this->state = STATE_FADE_OUT;
 			} else if (this->motions[0] == NULL) {
 				this->motion = NULL;
-				this->state = 5;
+				this->state = STATE_PLAY_SECOND;
 			} else {
 				this->blendStartFrame = this->frame;
 				this->motion = this->blend;
 				this->frame = 0.0f;
 				this->blendWeight = 0.0f;
 				PoseTreeBlend(this->shown->meshes, this->blend, 0, this->motions[0], this->blendStartFrame, this->motions[1], 0, 0.0f);
-				this->state = 4;
+				this->state = STATE_BLEND;
 			}
 		} else {
 			if (this->motions[0] != NULL) {
@@ -469,11 +459,11 @@ void CStageHitObject::UpdateKnocked() {
 			this->previous.x = this->position.x;
 			this->previous.y = this->position.y;
 			this->previous.z = this->position.z;
-			if (!(this->data.flags & 0x400000)) {
-				g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->collider.parts->sphere.w);
+			if (!(this->data.flags & RECORD_PASSES)) {
+				g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->collider.parts->sphere.radius);
 				g_collisionManager.addQuery(&this->query, -1);
 			}
-			if (!(this->data.flags & 0x4000000)) {
+			if (!(this->data.flags & RECORD_NO_LIFT)) {
 				float extent[2];
 				extent[0] = FAbs(Cos(this->angles[0]) * this->data.corners[0].y * 1.4f);
 				extent[1] = FAbs(Sin(this->angles[2]) * this->data.corners[0].x * 1.4f);
@@ -486,37 +476,37 @@ void CStageHitObject::UpdateKnocked() {
 			}
 		}
 		break;
-	case 4:
+	case STATE_BLEND:
 		PoseTreeBlend(this->shown->meshes, this->blend, 0, this->motions[0], this->blendStartFrame, this->motions[1], 0, this->blendWeight);
 		this->blendWeight += 0.2f * g_step;
 		if (this->blendWeight >= 1.0f) {
 			this->motion = this->motions[1];
-			this->state = 5;
+			this->state = STATE_PLAY_SECOND;
 		}
 		break;
-	case 5:
+	case STATE_PLAY_SECOND:
 		this->frame += g_step;
 		if (this->frame >= (float)this->motions[1]->frames - 1.0f) {
 			this->frame = (float)this->motions[1]->frames - 1.0f;
-			this->state = 6;
+			this->state = STATE_FADE_OUT;
 		}
 		break;
-	case 6:
+	case STATE_FADE_OUT:
 		this->alpha -= TickWhole(TickRest(this, 3), 5);
 		if (this->alpha < 0) {
 			this->alpha = 0;
-			this->state = 7;
-			this->flags |= 0x10000000;
+			this->state = STATE_GONE;
+			this->flags |= FLAG_GONE;
 		}
 		break;
 	}
-	this->flags &= ~0x20000000;
+	this->flags &= ~FLAG_ON_STAGE;
 }
 
 // Address: 0x000B9270
 void CStageHitObject::UpdateFixed() {
 	switch (this->state) {
-	case 0: {
+	case STATE_SET_UP: {
 		this->previous.x = this->position.x;
 		this->previous.y = this->position.y;
 		this->previous.z = this->position.z;
@@ -532,37 +522,37 @@ void CStageHitObject::UpdateFixed() {
 		this->angles[1] = 0;
 		this->angles[2] = 0;
 		this->stateFrames = 0;
-		this->visibility = 0;
+		this->visibility = eMODELVISIBILITY_FULL;
 		this->depth = 0.0f;
-		this->state = 1;
+		this->state = STATE_REST;
 		this->alpha = 0xFF;
-		this->query.mask = 0xF;
-		this->collider.parts->sphere.x = this->previous.x;
-		this->collider.parts->sphere.y = this->previous.y;
-		this->collider.parts->sphere.z = this->previous.z;
+		this->query.mask = eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_WALL | eSURFACE_STEP;
+		this->collider.parts->sphere.centre.x = this->previous.x;
+		this->collider.parts->sphere.centre.y = this->previous.y;
+		this->collider.parts->sphere.centre.z = this->previous.z;
 		this->collider.parts->velocity = this->velocity;
 		this->sphereQuery.collider = &this->collider;
-		this->sphereQuery.mask2 = 3;
+		this->sphereQuery.mask2 = (1 << eCOLLIDERTYPE_PLAYER) | (1 << eCOLLIDERTYPE_ENEMY);
 		this->sphereQuery.mask1 = 0x800;
 		if (this->data.boxKey != -1) {
 			PushMatrix();
-			TranslateCoord(&v->x);
+			TranslateCoord(v);
 			RotateCoord(this->baseAngles, 0);
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
 			for (int i = 0; i < 8; i++) {
-				TransformVertex(&this->box.parts->corners[i].x, &this->boxTemplate->corners[i].x);
+				TransformVertex(&this->box.parts->corners[i], &this->boxTemplate->corners[i]);
 			}
 			PopMatrix();
 			this->box.parts->velocity = this->velocity;
-			this->boxQuery.mask2 = 1;
-			this->boxQuery.mask1 = 8;
+			this->boxQuery.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
+			this->boxQuery.mask1 = 1 << eCOLLIDERTYPE_OBJECT;
 			this->boxQuery.collider = &this->box;
 		}
 		this->region = g_stageRegions.FindRegion(v, this->region);
 		this->lightValue = g_stageRegions.GetLightValue(v, this->region);
 	}
-	case 1:
+	case STATE_REST:
 		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			if (this->data.boxKey == -1) {
 				g_collisionManager.SphereColliderBounds(&this->collider);
@@ -581,8 +571,8 @@ void CStageHitObject::UpdateFixed() {
 // state 3 a stage contact bounces the object off the triangle's plane.
 void CStageHitObject::ResolveContact() {
 	switch (this->state) {
-	case 3: {
-		if (this->data.flags & 0x400000) {
+	case STATE_FLY: {
+		if (this->data.flags & RECORD_PASSES) {
 			return;   // Exec1Default clears the draw flags
 		}
 		if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
@@ -590,15 +580,15 @@ void CStageHitObject::ResolveContact() {
 			D3DVECTOR in;
 			D3DVECTOR out;
 			void * found;
-			if (g_collisionManager.TraceSphere(&this->query.results, &this->previous, this->collider.parts->sphere.w, &this->contacts, 0xFFFF, -1)) {
+			if (g_collisionManager.TraceSphere(&this->query.results, &this->previous, this->collider.parts->sphere.radius, &this->contacts, eSURFACEMASK_ALL, -1)) {
 				if (!PickContact(&this->contacts, &found)) {
 					SegmentStageHit * contact = (SegmentStageHit *)found;
-					MakePlane((float *)&plane, (float *)&contact->vertices[0], (float *)&contact->vertices[1], (float *)&contact->vertices[2]);
+					MakePlane(&plane, &contact->vertices[0], &contact->vertices[1], &contact->vertices[2]);
 					if (vDot(&plane.normal, &this->velocity) < 0.0f) {
 						in.x = contact->point.x + this->velocity.x;
 						in.y = contact->point.y + this->velocity.y;
 						in.z = contact->point.z + this->velocity.z;
-						DistanceToPlane((float *)&out, (float *)&in, (float *)&plane);
+						DistanceToPlane(&out, &in, &plane);
 						this->velocity.x = ((out.x - in.x) * 1.5f + in.x) - contact->point.x;
 						this->velocity.y = (((out.y - in.y) * (1.5f - this->data.gravity)) + in.y) - contact->point.y;
 						this->velocity.z = ((out.z - in.z) * 1.5f + in.z) - contact->point.z;
@@ -607,7 +597,7 @@ void CStageHitObject::ResolveContact() {
 					this->position.y = contact->offset.y + this->position.y;
 					this->position.z = contact->offset.z + this->position.z;
 				}
-				this->flags |= 0x20000000;
+				this->flags |= FLAG_ON_STAGE;
 				// contact friction, scaled to a tick
 				this->velocity.x -= this->velocity.x * TickApproach(this->data.friction);
 				this->velocity.z -= this->velocity.z * TickApproach(this->data.friction);
@@ -616,7 +606,7 @@ void CStageHitObject::ResolveContact() {
 		this->lastPosition = this->previous;
 		break;
 	}
-	case 1:
+	case STATE_REST:
 		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			ColliderResult * hit;
 			if (this->data.boxKey == -1) {
@@ -626,7 +616,7 @@ void CStageHitObject::ResolveContact() {
 			}
 			if (hit != NULL) {
 				for (; hit != NULL; hit = hit->next) {
-					if (hit->otherType == 0) {
+					if (hit->otherType == eCOLLIDERTYPE_PLAYER) {
 						break;
 					}
 				}
@@ -646,14 +636,14 @@ void CStageHitObject::ResolveContact() {
 				if (this->velocity.z >= 2.0f) {
 					this->velocity.z = 2.0f;
 				}
-				this->flags |= 0x80000000;
-				if (!(this->flags & 0x40000000)) {
+				this->flags |= FLAG_HIT;
+				if (!(this->flags & FLAG_ONE_MODEL)) {
 					this->shown = this->model2;
 				}
 				if (this->data.soundCue != -1) {
 					this->soundHandle = PlayObjectSound(this->fileIndex, 0, this->data.soundCue, &this->position, this->soundHandle);
 				}
-				this->state = 3;
+				this->state = STATE_FLY;
 			}
 		}
 		break;
@@ -663,7 +653,7 @@ void CStageHitObject::ResolveContact() {
 // Address: 0x000B97E0
 void CStageHitObject::BreakOnContact() {
 	switch (this->state) {
-	case 1:
+	case STATE_REST:
 		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			ColliderResult * hit;
 			if (this->data.boxKey == -1) {
@@ -673,7 +663,7 @@ void CStageHitObject::BreakOnContact() {
 			}
 			if (hit != NULL) {
 				for (; hit != NULL; hit = hit->next) {
-					if (hit->otherType == 0 || hit->otherType == 1) {
+					if (hit->otherType == eCOLLIDERTYPE_PLAYER || hit->otherType == eCOLLIDERTYPE_ENEMY) {
 						break;
 					}
 				}
@@ -693,14 +683,14 @@ void CStageHitObject::BreakOnContact() {
 							v[i] = -1.5f;
 						}
 					}
-					this->flags |= 0x80000000;
-					if (!(this->flags & 0x40000000)) {
+					this->flags |= FLAG_HIT;
+					if (!(this->flags & FLAG_ONE_MODEL)) {
 						this->shown = this->model2;
 					}
-					if (this->data.flags & 0x800000) {
-						this->state = 7;
+					if (this->data.flags & RECORD_VANISHES) {
+						this->state = STATE_GONE;
 					} else {
-						this->state = 3;
+						this->state = STATE_FLY;
 					}
 					if (this->data.soundCue != -1) {
 						this->soundHandle = PlayObjectSound(this->fileIndex, 0, this->data.soundCue, &this->position, this->soundHandle);

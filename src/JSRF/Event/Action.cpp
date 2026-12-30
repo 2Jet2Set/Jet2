@@ -123,7 +123,7 @@ void CActBase::drawManyDefault(
 ) {
 	CActBase * lpAct;
 
-	if (flagFilterAny1 & 0x1110) {
+	if (flagFilterAny1 & (eACTFLAG_SORTED1 | eACTFLAG_SORTED2 | eACTFLAG_SORTED3)) {
 		g_lpActMan->initSortDrawList();
 		if (this != NULL) {
 			lpAct = this;
@@ -148,20 +148,21 @@ void CActBase::drawManyDefault(
 			} while (lpAct != NULL);
 		}
 		g_lpActMan->sortDrawList();
-		lpAct = g_lpActMan->getSortList();
-		if (lpAct != NULL) {
-			do {
+		for (lpAct = g_lpActMan->getSortList(); lpAct != NULL; lpAct = lpAct->m_lpZSort) {
+			PushMatrix();
+			if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
 				PushMatrix();
 				if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
 					PushMatrix();
-					TranslateCoord(lpAct->m_vPortalOffset);
+					TranslateCoord(&lpAct->m_vPortalOffset);
 					{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg2); }
 					PopMatrix();
 				}
 				{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg2); }
 				PopMatrix();
-				lpAct = lpAct->m_lpZSort;
-			} while (lpAct != NULL);
+			}
+			lpAct->DrawListDefault(drawArg2);
+			PopMatrix();
 		}
 	} else {
 		for (lpAct = this; lpAct != NULL; lpAct = lpAct->m_lpDrawNext) {
@@ -172,7 +173,7 @@ void CActBase::drawManyDefault(
 				if ((flagFilterNone & lpAct->m_ActFlag) == 0) {
 					if ((flagFilterAny2 & lpAct->m_ActFlag) != 0) {
 						PushMatrix();
-						TranslateCoord(lpAct->m_vPortalOffset);
+						TranslateCoord(&lpAct->m_vPortalOffset);
 						{ HostDrawScope scope(lpAct); lpAct->DrawListDefault(drawArg1); }
 						PopMatrix();
 					}
@@ -277,7 +278,7 @@ void CActBase::drawManyEvent(
 ) {
 	CActBase * lpAct;
 
-	if (flagFilterAny1 & 0x1110) {
+	if (flagFilterAny1 & (eACTFLAG_SORTED1 | eACTFLAG_SORTED2 | eACTFLAG_SORTED3)) {
 		g_lpActMan->initSortDrawList();
 		if (this != NULL) {
 			lpAct = this;
@@ -301,20 +302,16 @@ void CActBase::drawManyEvent(
 			} while (lpAct != NULL);
 		}
 		g_lpActMan->sortDrawList();
-		lpAct = g_lpActMan->getSortList();
-		if (lpAct != NULL) {
-			do {
+		for (lpAct = g_lpActMan->getSortList(); lpAct != NULL; lpAct = lpAct->m_lpZSort) {
+			PushMatrix();
+			if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
 				PushMatrix();
-				if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
-					PushMatrix();
-					TranslateCoord(lpAct->m_vPortalOffset);
-					lpAct->DrawListEvent(drawArg2);
-					PopMatrix();
-				}
+				TranslateCoord(&lpAct->m_vPortalOffset);
 				lpAct->DrawListEvent(drawArg2);
 				PopMatrix();
-				lpAct = lpAct->m_lpZSort;
-			} while (lpAct != NULL);
+			}
+			lpAct->DrawListEvent(drawArg2);
+			PopMatrix();
 		}
 	} else {
 		for (lpAct = this; lpAct != NULL; lpAct = lpAct->m_lpDrawNext) {
@@ -325,7 +322,7 @@ void CActBase::drawManyEvent(
 				if ((flagFilterNone & lpAct->m_ActFlag) == 0) {
 					if ((flagFilterAny2 & lpAct->m_ActFlag) != 0) {
 						PushMatrix();
-						TranslateCoord(lpAct->m_vPortalOffset);
+						TranslateCoord(&lpAct->m_vPortalOffset);
 						lpAct->DrawListEvent(drawArg1);
 						PopMatrix();
 					}
@@ -430,7 +427,7 @@ void CActBase::drawManyCoveredPause(
 ) {
 	CActBase * lpAct;
 
-	if (flagFilterAny1 & 0x1110) {
+	if (flagFilterAny1 & (eACTFLAG_SORTED1 | eACTFLAG_SORTED2 | eACTFLAG_SORTED3)) {
 		g_lpActMan->initSortDrawList();
 		if (this != NULL) {
 			lpAct = this;
@@ -454,20 +451,16 @@ void CActBase::drawManyCoveredPause(
 			} while (lpAct != NULL);
 		}
 		g_lpActMan->sortDrawList();
-		lpAct = g_lpActMan->getSortList();
-		if (lpAct != NULL) {
-			do {
+		for (lpAct = g_lpActMan->getSortList(); lpAct != NULL; lpAct = lpAct->m_lpZSort) {
+			PushMatrix();
+			if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
 				PushMatrix();
-				if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
-					PushMatrix();
-					TranslateCoord(lpAct->m_vPortalOffset);
-					lpAct->DrawListCoveredPause(drawArg2);
-					PopMatrix();
-				}
+				TranslateCoord(&lpAct->m_vPortalOffset);
 				lpAct->DrawListCoveredPause(drawArg2);
 				PopMatrix();
-				lpAct = lpAct->m_lpZSort;
-			} while (lpAct != NULL);
+			}
+			lpAct->DrawListCoveredPause(drawArg2);
+			PopMatrix();
 		}
 	} else {
 		for (lpAct = this; lpAct != NULL; lpAct = lpAct->m_lpDrawNext) {
@@ -478,7 +471,7 @@ void CActBase::drawManyCoveredPause(
 				if ((flagFilterNone & lpAct->m_ActFlag) == 0) {
 					if ((flagFilterAny2 & lpAct->m_ActFlag) != 0) {
 						PushMatrix();
-						TranslateCoord(lpAct->m_vPortalOffset);
+						TranslateCoord(&lpAct->m_vPortalOffset);
 						lpAct->DrawListCoveredPause(drawArg1);
 						PopMatrix();
 					}
@@ -583,7 +576,7 @@ void CActBase::drawManyFreezeCam(
 ) {
 	CActBase * lpAct;
 
-	if (flagFilterAny1 & 0x1110) {
+	if (flagFilterAny1 & (eACTFLAG_SORTED1 | eACTFLAG_SORTED2 | eACTFLAG_SORTED3)) {
 		g_lpActMan->initSortDrawList();
 		if (this != NULL) {
 			lpAct = this;
@@ -607,20 +600,16 @@ void CActBase::drawManyFreezeCam(
 			} while (lpAct != NULL);
 		}
 		g_lpActMan->sortDrawList();
-		lpAct = g_lpActMan->getSortList();
-		if (lpAct != NULL) {
-			do {
+		for (lpAct = g_lpActMan->getSortList(); lpAct != NULL; lpAct = lpAct->m_lpZSort) {
+			PushMatrix();
+			if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
 				PushMatrix();
-				if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
-					PushMatrix();
-					TranslateCoord(lpAct->m_vPortalOffset);
-					lpAct->DrawListFreezeCam(drawArg2);
-					PopMatrix();
-				}
+				TranslateCoord(&lpAct->m_vPortalOffset);
 				lpAct->DrawListFreezeCam(drawArg2);
 				PopMatrix();
-				lpAct = lpAct->m_lpZSort;
-			} while (lpAct != NULL);
+			}
+			lpAct->DrawListFreezeCam(drawArg2);
+			PopMatrix();
 		}
 	} else {
 		for (lpAct = this; lpAct != NULL; lpAct = lpAct->m_lpDrawNext) {
@@ -631,7 +620,7 @@ void CActBase::drawManyFreezeCam(
 				if ((flagFilterNone & lpAct->m_ActFlag) == 0) {
 					if ((flagFilterAny2 & lpAct->m_ActFlag) != 0) {
 						PushMatrix();
-						TranslateCoord(lpAct->m_vPortalOffset);
+						TranslateCoord(&lpAct->m_vPortalOffset);
 						lpAct->DrawListFreezeCam(drawArg1);
 						PopMatrix();
 					}
@@ -736,7 +725,7 @@ void CActBase::drawManyUncoveredPause(
 ) {
 	CActBase * lpAct;
 
-	if (flagFilterAny1 & 0x1110) {
+	if (flagFilterAny1 & (eACTFLAG_SORTED1 | eACTFLAG_SORTED2 | eACTFLAG_SORTED3)) {
 		g_lpActMan->initSortDrawList();
 		if (this != NULL) {
 			lpAct = this;
@@ -760,20 +749,16 @@ void CActBase::drawManyUncoveredPause(
 			} while (lpAct != NULL);
 		}
 		g_lpActMan->sortDrawList();
-		lpAct = g_lpActMan->getSortList();
-		if (lpAct != NULL) {
-			do {
+		for (lpAct = g_lpActMan->getSortList(); lpAct != NULL; lpAct = lpAct->m_lpZSort) {
+			PushMatrix();
+			if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
 				PushMatrix();
-				if ((lpAct->m_ActFlag & flagFilterAny2) != 0) {
-					PushMatrix();
-					TranslateCoord(lpAct->m_vPortalOffset);
-					lpAct->DrawListUncoveredPause(drawArg2);
-					PopMatrix();
-				}
+				TranslateCoord(&lpAct->m_vPortalOffset);
 				lpAct->DrawListUncoveredPause(drawArg2);
 				PopMatrix();
-				lpAct = lpAct->m_lpZSort;
-			} while (lpAct != NULL);
+			}
+			lpAct->DrawListUncoveredPause(drawArg2);
+			PopMatrix();
 		}
 	} else {
 		for (lpAct = this; lpAct != NULL; lpAct = lpAct->m_lpDrawNext) {
@@ -784,7 +769,7 @@ void CActBase::drawManyUncoveredPause(
 				if ((flagFilterNone & lpAct->m_ActFlag) == 0) {
 					if ((flagFilterAny2 & lpAct->m_ActFlag) != 0) {
 						PushMatrix();
-						TranslateCoord(lpAct->m_vPortalOffset);
+						TranslateCoord(&lpAct->m_vPortalOffset);
 						lpAct->DrawListUncoveredPause(drawArg1);
 						PopMatrix();
 					}
@@ -965,14 +950,15 @@ void CActBase::Exec1UncoveredPause() {}
 
 // Address: 0x00011CA0
 void CDrawBase::SaveLastCamera() {
-	lastCameraPosition[0] = cameraPosition[0];
-	lastCameraPosition[1] = cameraPosition[1];
-	lastCameraPosition[2] = cameraPosition[2];
+	lastCameraPosition.x = cameraPosition.x;
+	lastCameraPosition.y = cameraPosition.y;
+	lastCameraPosition.z = cameraPosition.z;
 
-	lastCameraTarget[0] = cameraTarget[0];
-	lastCameraTarget[1] = cameraTarget[1];
-	lastCameraTarget[2] = cameraTarget[2];
+	lastCameraTarget.x = cameraTarget.x;
+	lastCameraTarget.y = cameraTarget.y;
+	lastCameraTarget.z = cameraTarget.z;
 
+	// a defect: these two are copied the wrong way round. Every camera sets both again before it draws.
 	cameraFov = lastCameraFov;
 	cameraRoll = lastCameraRoll;
 }

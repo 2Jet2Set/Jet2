@@ -16,9 +16,10 @@ CSpeedGauge::CSpeedGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	this->outline = NULL;
 	this->texIndex = -1;
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(ownerId);
-	int maximum = owner->GetPlayerWord(2);
+		// GetPlayerWord returns these two as the bits of a float
+	int maximum = owner->GetPlayerWord(ePLAYERWORD_SPEEDMAX);
 	this->maximum = *(float *)&maximum;
-	int value = owner->GetPlayerWord(3);
+	int value = owner->GetPlayerWord(ePLAYERWORD_SPEED);
 	this->value = *(float *)&value;
 	if (g_drawFactory->CreateQuadBatch(10, 0, &this->quad) < 0) {
 		this->SetDelete(this);
@@ -29,7 +30,7 @@ CSpeedGauge::CSpeedGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 		this->SetDeleteChild(this->m_lpChild);
 		this->outline = NULL;
 	} else {
-		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));
+		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));
 		for (int i = 0; i < 4; i++) {
 			this->vertices[0][i].colour = -1;
 			this->vertices[0][i].specular = 0xFFFFFF;
@@ -95,21 +96,15 @@ CSpeedGauge::CSpeedGauge(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 
 // Address: 0x0010D300
 CSpeedGauge::~CSpeedGauge() {
-	if (this->quad != NULL) {
-		this->quad->Release();
-		this->quad = NULL;
-	}
-	if (this->outline != NULL) {
-		this->outline->Release();
-		this->outline = NULL;
-	}
+	SAFE_RELEASE(this->quad);
+	SAFE_RELEASE(this->outline);
 }
 
 // Address: 0x0010D380
 // Sizes the fill by value / maximum. Its right side turns from blue (empty) to red (full).
 void CSpeedGauge::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	int raw = owner->GetPlayerWord(3);
+	int raw = owner->GetPlayerWord(ePLAYERWORD_SPEED);
 	float current = *(float *)&raw;
 	this->value = current;
 	if (current > this->maximum) {
@@ -137,32 +132,23 @@ void CSpeedGauge::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	UINT state;
 	switch (phase) {
-	case 0:
-	case 3:
-	case 5:
-	case 8:
-		if (owner->partFlags & 0x2000000) {
+	case eDRAWPHASE_OPAQUE1:
+	case eDRAWPHASE_SORTED1:
+	case eDRAWPHASE_OPAQUE2:
+	case eDRAWPHASE_SORTED2:
+		if (owner->partFlags & eWINDOWPART_SPEED) {
 			int raw = owner->GetPlayerWord(3);
 			s_speedShown = *(float *)&raw;
 			if (s_lastBar != this) s_barsShown++;
 			s_lastBar = this;
 			g_pMGameGLInterface->SetAlphaTestEnable(FALSE);
 			BOOL blend = g_alphaBlendEnabled;
-			if (g_alphaBlendEnabled != TRUE) {
-				g_alphaBlendEnabled = TRUE;
-				g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-			}
-			if (g_texIndexPerStage[1] != -1) {
-				g_texIndexPerStage[1] = -1;
-				g_pMGameGLInterface->setTextureByIndex(1, -1);
-			}
-			if (g_texIndexPerStage[0] != this->texIndex) {
-				g_texIndexPerStage[0] = this->texIndex;
-				g_pMGameGLInterface->setTextureByIndex(0, this->texIndex);
-			}
+			SET_ALPHA_BLEND(TRUE);
+			SET_TEXTURE(1, -1);
+			SET_TEXTURE(0, this->texIndex);
 			if (this->outline != NULL) {
 				if (this->outline->BeginBatch() >= 0) {
-					HudWriteQuad(this->outline, this->lines, 2, HudClearOfTouch(HudDx(1)));
+					HudWriteQuad(this->outline, this->lines, eQUADSOURCE_THREECORNERS, HudClearOfTouch(HudDx(1)));
 					state = this->outline->EndBatch();
 				}
 				this->outline->SetDepth(1.4f, 0.0f);
@@ -186,7 +172,7 @@ void CSpeedGauge::DrawListDefault(unsigned phase) {
 					this->vertices[2][2].v = g_fillBarCells[0].glyph.v1;
 					this->vertices[2][3].u = g_fillBarCells[0].glyph.u1;
 					this->vertices[2][3].v = g_fillBarCells[0].glyph.v1;
-					HudWriteQuad(this->quad, this->vertices[2], FALSE, HudClearOfTouch(HudDx(1)));
+					HudWriteQuad(this->quad, this->vertices[2], eQUADSOURCE_FOURCORNERS, HudClearOfTouch(HudDx(1)));
 					this->vertices[2][0].x = g_fillBarCells[6].x;
 					this->vertices[2][0].y = g_fillBarCells[6].y;
 					this->vertices[2][1].x = g_fillBarCells[6].width + this->vertices[2][0].x;
@@ -203,23 +189,20 @@ void CSpeedGauge::DrawListDefault(unsigned phase) {
 					this->vertices[2][2].v = g_fillBarCells[6].glyph.v1;
 					this->vertices[2][3].u = g_fillBarCells[6].glyph.u1;
 					this->vertices[2][3].v = g_fillBarCells[6].glyph.v1;
-					HudWriteQuad(this->quad, this->vertices[2], FALSE, HudClearOfTouch(HudDx(1)));
-					HudWriteQuad(this->quad, this->vertices[0], FALSE, HudClearOfTouch(HudDx(1)));
-					HudWriteQuad(this->quad, this->vertices[1], FALSE, HudClearOfTouch(HudDx(1)));
+					HudWriteQuad(this->quad, this->vertices[2], eQUADSOURCE_FOURCORNERS, HudClearOfTouch(HudDx(1)));
+					HudWriteQuad(this->quad, this->vertices[0], eQUADSOURCE_FOURCORNERS, HudClearOfTouch(HudDx(1)));
+					HudWriteQuad(this->quad, this->vertices[1], eQUADSOURCE_FOURCORNERS, HudClearOfTouch(HudDx(1)));
 					state = this->quad->EndBatch();
 				}
 				this->quad->SetDepth(1.42f, -0.001f);   // in front of the boost, at 1.45
 				this->quad->DrawQuads(state);
 			}
-			if (g_alphaBlendEnabled != blend) {
-				g_alphaBlendEnabled = blend;
-				g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-			}
+			SET_ALPHA_BLEND(blend);
 			g_pMGameGLInterface->SetAlphaTestEnable(TRUE);
 		}
 		break;
-	case 2:
-	case 7:
+	case eDRAWPHASE_DEPTH1:
+	case eDRAWPHASE_DEPTH2:
 		this->m_fZ = 0.9f;
 		break;
 	}

@@ -13,7 +13,7 @@ CDirectionArrow::CDirectionArrow(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	this->ownerId = ownerId;
 	this->mode = mode;
 	this->captionKind = captionKind;
-	if (mode == 0) {
+	if (mode == MODE_EXIT) {
 		if (target != NULL) {
 			this->target.x = target->x;
 			this->target.y = target->y;
@@ -44,18 +44,18 @@ CDirectionArrow::CDirectionArrow(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	this->origin.x = g_spriteOrigins[1][0].x;
 	this->origin.y = g_spriteOrigins[1][0].y;
 	this->origin.z = g_spriteOrigins[1][0].z;
-	this->state = 0;
+	this->state = STATE_SET_UP;
 	this->unused_0xA8 = 0;
 	this->captionDone = 0;
 	this->captionId = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
 	switch (this->mode) {
-	case 0:
-		this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x78);
-		new CCaption(this, this->captionId, (eACTFLAG)0x100, this->captionKind, &this->captionDone, 0, -1);
+	case MODE_EXIT:
+		this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x78);
+		new CCaption(this, this->captionId, eACTFLAG_SORTED2, this->captionKind, &this->captionDone, 0, -1);
 		break;
-	case 1:
-		this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x79);
-		new CCaption(this, this->captionId, (eACTFLAG)0x100, 0x27, &this->captionDone, 0, -1);
+	case MODE_FLAG:
+		this->sprite = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x79);
+		new CCaption(this, this->captionId, eACTFLAG_SORTED2, eCAPTION_FLAG, &this->captionDone, 0, -1);
 		break;
 	}
 }
@@ -66,65 +66,65 @@ CDirectionArrow::CDirectionArrow(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 void CDirectionArrow::Exec0Default() {
 	TICK_EVERY(this);
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	if (this->mode == 1) {
+	if (this->mode == MODE_FLAG) {
 		CurrentFlagPosition(&this->target);
 	}
 	switch (this->state) {
-	case 0:
+	case STATE_SET_UP:
 		this->alpha = 0.0f;
-		this->state = 1;
-	case 1:
-	case 6:
+		this->state = STATE_FADE_IN;
+	case STATE_FADE_IN:
+	case STATE_COME_BACK:
 		this->alpha += (1.0f / 30.0f) * g_step;
 		if (this->alpha >= 1.0f) {
 			this->alpha = 1.0f;
-			this->state = 2;
+			this->state = STATE_SHOWN;
 			PointAtTarget();
 			return;
 		}
 		break;
-	case 2:
-		if (this->mode == 1 && owner != NULL && (owner->windowFlags & 0x20000000)) {
-			this->state = 4;
+	case STATE_SHOWN:
+		if (this->mode == MODE_FLAG && owner != NULL && (owner->windowFlags & CMissionWindow::WINDOW_EXIT_SHOWN)) {
+			this->state = STATE_GIVE_WAY;
 			CCaption * caption = (CCaption *)g_lpActMan->GetAction(this->captionId);
 			if (caption != NULL) {
-				caption->SetFlagBits(0x20000000, TRUE);
+				caption->SetFlagBits(CCaption::DRAW_FADES_OUT, TRUE);
 				PointAtTarget();
 				return;
 			}
 		}
 		break;
-	case 3:
+	case STATE_FADE_OUT:
 		this->alpha -= (1.0f / 30.0f) * g_step;
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
-			this->state = 7;
+			this->state = STATE_WAIT_FOR_CAPTION;
 			PointAtTarget();
 			return;
 		}
 		break;
-	case 4:
+	case STATE_GIVE_WAY:
 		this->alpha -= (1.0f / 30.0f) * g_step;
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
-			this->state = 5;
+			this->state = STATE_AWAY;
 			PointAtTarget();
 			return;
 		}
 		break;
-	case 5:
-		if (this->mode == 1 && owner != NULL && !(owner->windowFlags & 0x20000000)) {
-			this->state = 6;
+	case STATE_AWAY:
+		if (this->mode == MODE_FLAG && owner != NULL && !(owner->windowFlags & CMissionWindow::WINDOW_EXIT_SHOWN)) {
+			this->state = STATE_COME_BACK;
 			CCaption * caption = (CCaption *)g_lpActMan->GetAction(this->captionId);
 			if (caption != NULL) {
-				caption->SetFlagBits(0x20000000, FALSE);
-				caption->SetFlagBits(0x10000000, TRUE);
+				caption->SetFlagBits(CCaption::DRAW_FADES_OUT, FALSE);
+				caption->SetFlagBits(CCaption::DRAW_FADES_IN, TRUE);
 				PointAtTarget();
 				return;
 			}
 		}
 		break;
-	case 7:
+	case STATE_WAIT_FOR_CAPTION:
 		if (this->captionDone != 0) {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
@@ -142,18 +142,18 @@ CDirectionArrow::~CDirectionArrow() {
 // Draws the model 32 right and 12 below the origin, turned by angleY and, in mode 1, angleX
 void CDirectionArrow::DrawListDefault(unsigned phase) {
 	switch (phase) {
-	case 0:
-	case 3:
-	case 5:
-	case 8:
+	case eDRAWPHASE_OPAQUE1:
+	case eDRAWPHASE_SORTED1:
+	case eDRAWPHASE_OPAQUE2:
+	case eDRAWPHASE_SORTED2:
 		if (this->alpha > 0.0f) {
 			g_pMGameGLInterface->SetDepthBias(-24.9f);
 			PushIdentityMatrix();
-			TranslateCoord((float *)&this->origin);
+			TranslateCoord(&this->origin);
 			TranslateX(32.0f);
 			TranslateY(-12.0f);
 			RotateY(this->angleY);
-			if (this->mode == 1) {
+			if (this->mode == MODE_FLAG) {
 				RotateX(this->angleX);
 			}
 			if (this->sprite != NULL) {
@@ -169,7 +169,7 @@ void CDirectionArrow::DrawListDefault(unsigned phase) {
 			g_pMGameGLInterface->SetDepthBias(0.0f);
 		}
 		break;
-	case 7:
+	case eDRAWPHASE_DEPTH2:
 		this->m_fZ = 0.9f;
 		break;
 	}
@@ -190,7 +190,7 @@ void CDirectionArrow::PointAtTarget() {
 			delta.z = this->target.z - parent->position.z;
 			this->angleY = ATan(delta.x, delta.z);
 			this->angleY -= ATan(camera->target.x - camera->pos.x, camera->target.z - camera->pos.z);
-			if (this->mode == 1) {
+			if (this->mode == MODE_FLAG) {
 				D3DVECTOR flat;
 				flat.x = delta.x;
 				flat.y = 0.0f;
@@ -204,9 +204,9 @@ void CDirectionArrow::PointAtTarget() {
 
 // Address: 0x001026B0
 void CDirectionArrow::StartFadeOut() {
-	this->state = 3;
+	this->state = STATE_FADE_OUT;
 	CCaption * caption = (CCaption *)g_lpActMan->GetAction(this->captionId);
 	if (caption != NULL) {
-		caption->SetState(6);
+		caption->SetState(CCaption::STATE_FADE_OUT);
 	}
 }

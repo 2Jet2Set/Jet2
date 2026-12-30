@@ -18,7 +18,7 @@ void CTrackCar::Brake(CCarGroup * owner) {
 		this->partAngles[1][0] += TickWhole(TickRest(this, 2), 0x24);
 		if (this->partAngles[1][0] >= 0) {
 			this->partAngles[1][0] = 0;
-			this->drive.flags &= 0xBFFFFFFF;
+			this->drive.flags &= ~CarDrive::BRAKES;
 		}
 	}
 	this->drive.distance = this->drive.speed * g_step + this->drive.distance;
@@ -36,7 +36,7 @@ void CTrackCar::Accelerate(CCarGroup * owner) {
 	this->drive.speed = this->drive.speed + 0.02f * g_step;
 	if (this->drive.speed >= this->spec.speed) {
 		this->drive.speed = this->spec.speed;
-		this->drive.flags &= 0xF7FFFFFF;
+		this->drive.flags &= ~CarDrive::ACCELERATES;
 	}
 	this->drive.distance = this->drive.speed * g_step + this->drive.distance;
 	this->RollWheels();
@@ -61,7 +61,7 @@ void CTrackCar::ChangeLane(CCarGroup * owner) {
 		this->drive.rearBlend = this->drive.rearBlend + this->drive.blendStep * g_step;
 	}
 	if (fade >= 1.0f && this->drive.rearBlend >= 1.0f) {
-		this->drive.flags &= 0x7FFFFFFF;
+		this->drive.flags &= ~CarDrive::CHANGES_LANE;
 	}
 	this->RollWheels();
 }

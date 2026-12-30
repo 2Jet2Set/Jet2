@@ -33,6 +33,11 @@ typedef void * PVOID, * LPVOID, * HANDLE;
 typedef struct HWND__ * HWND;
 typedef void * HINSTANCE;
 #define MAX_PATH 260
+#define LOWORD(value) ((WORD)(value))
+#define LOBYTE(value) ((BYTE)(value))
+#define HIBYTE(value) ((BYTE)((value) >> 8))
+#define MAKEWORD(low, high) ((WORD)((BYTE)(low) | (BYTE)(high) << 8))
+#define UInt32x32To64(a, b) ((ULONGLONG)(DWORD)(a) * (DWORD)(b))
 #define FIELD_OFFSET(type, field) ((LONG)offsetof(type, field))
 #define MAKEFOURCC(a, b, c, d) ((DWORD)(BYTE)(a) | ((DWORD)(BYTE)(b) << 8) | ((DWORD)(BYTE)(c) << 16) | ((DWORD)(BYTE)(d) << 24))
 typedef const void * LPCVOID;
@@ -62,6 +67,13 @@ typedef struct _GUID {
 	BYTE Data4[8];
 } GUID;
 typedef GUID IID, CLSID;
+#ifdef __cplusplus
+#define REFGUID const GUID &
+#define REFIID const IID &
+#define REFCLSID const CLSID &
+static inline BOOL IsEqualGUID(REFGUID a, REFGUID b) { return memcmp(&a, &b, sizeof a) == 0; }
+#define IsEqualIID IsEqualGUID
+#endif
 
 // results and errors
 
@@ -81,11 +93,18 @@ typedef GUID IID, CLSID;
 #define SUCCEEDED(result) ((HRESULT)(result) >= 0)
 #define FAILED(result) ((HRESULT)(result) < 0)
 #define ERROR_SUCCESS 0
+#define ERROR_BAD_FORMAT 11
+#define ERROR_HANDLE_EOF 38
+#define ERROR_IO_PENDING 997
+#define ERROR_MAPPED_ALIGNMENT 1132
+#define ERROR_DEVICE_NOT_CONNECTED 1167
 #define HRESULT_FROM_WIN32(error) ((HRESULT)(error) <= 0 ? (HRESULT)(error) : (HRESULT)(((error) & 0xFFFF) | 0x70000 | 0x80000000))
 
 // threads, waits, memory, files
 
 #define INFINITE 0xFFFFFFFF
+#define THREAD_PRIORITY_TIME_CRITICAL 15
+#define WAIT_OBJECT_0 0
 #define WAIT_ABANDONED_0 0x80u
 #define WAIT_IO_COMPLETION 0xC0u
 #define WAIT_TIMEOUT 258
@@ -95,6 +114,7 @@ typedef GUID IID, CLSID;
 #define MEM_COMMIT 0x1000
 #define MEM_RESERVE 0x2000
 #define MEM_RELEASE 0x8000
+#define PAGE_READONLY 2
 #define PAGE_READWRITE 4
 
 #define GENERIC_READ 0x80000000
@@ -106,7 +126,13 @@ typedef GUID IID, CLSID;
 #define OPEN_ALWAYS 4
 #define FILE_ATTRIBUTE_NORMAL 0x80
 #define FILE_FLAG_NO_BUFFERING 0x20000000
+#define FILE_FLAG_RANDOM_ACCESS 0x10000000
+#define FILE_FLAG_OVERLAPPED 0x40000000
+#define FILE_BEGIN 0
 #define FILE_CURRENT 1
+#define FILE_END 2
+#define INVALID_FILE_SIZE ((DWORD)-1)
+#define INVALID_SET_FILE_POINTER ((DWORD)-1)
 
 typedef struct _SYSTEMTIME {
 	WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds;
@@ -118,6 +144,8 @@ typedef struct _OVERLAPPED {
 	DWORD Offset, OffsetHigh;
 	HANDLE hEvent;
 } OVERLAPPED;
+
+#define HasOverlappedIoCompleted(overlapped) ((DWORD)(overlapped)->Internal != 0x103)
 
 typedef struct _WIN32_FIND_DATAA {
 	DWORD dwFileAttributes;
@@ -226,7 +254,35 @@ BOOL CopyRect(RECT * to, const RECT * from);
 
 // saves, pads, the dashboard
 
+#define XC_AV_PACK_HDTV 1
+#define XC_VIDEO_STANDARD_NTSC_M 1
+#define XC_VIDEO_STANDARD_NTSC_J 2
+#define XC_VIDEO_STANDARD_PAL_I 3
+#define XC_VIDEO_FLAGS_HDTV_720p 2
+#define XC_VIDEO_FLAGS_HDTV_1080i 4
+#define XC_VIDEO_FLAGS_HDTV_480p 8
 #define XC_VIDEO_FLAGS_PAL_60Hz 0x40
+#define XLD_LAUNCH_DASHBOARD_MEMORY 2
+#define XDEVICE_PORT0_MASK 1
+#define XDEVICE_PORT1_MASK 2
+#define XDEVICE_PORT2_MASK 4
+#define XDEVICE_PORT3_MASK 8
+#define XINPUT_GAMEPAD_DPAD_UP 0x1
+#define XINPUT_GAMEPAD_DPAD_DOWN 0x2
+#define XINPUT_GAMEPAD_DPAD_LEFT 0x4
+#define XINPUT_GAMEPAD_DPAD_RIGHT 0x8
+#define XINPUT_GAMEPAD_START 0x10
+#define XINPUT_GAMEPAD_BACK 0x20
+#define XINPUT_GAMEPAD_LEFT_THUMB 0x40
+#define XINPUT_GAMEPAD_RIGHT_THUMB 0x80
+#define XINPUT_GAMEPAD_MAX_CROSSTALK 30
+#define XINPUT_DEVSUBTYPE_GC_GAMEPAD 0x1
+#define XINPUT_DEVSUBTYPE_GC_GAMEPAD_ALT 0x2
+#define XINPUT_DEVSUBTYPE_GC_WHEEL 0x10
+#define XINPUT_DEVSUBTYPE_GC_ARCADE_STICK 0x20
+#define XINPUT_DEVSUBTYPE_GC_DIGITAL_ARCADE_STICK 0x21
+#define XINPUT_DEVSUBTYPE_GC_FLIGHT_STICK 0x30
+#define XINPUT_DEVSUBTYPE_GC_SNOWBOARD 0x40
 
 DWORD XCreateSaveGame(const char * drive, const WCHAR * name, DWORD disposition, DWORD flags, char * path, UINT size);
 DWORD XDeleteSaveGame(const char * drive, const WCHAR * name);

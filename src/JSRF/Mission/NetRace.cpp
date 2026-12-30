@@ -114,9 +114,9 @@ BOOL NetRaceApart() { return NetRaceHeld() || (s_apart && HostNetState() == 3 &&
 static void NearestStart(const float from[3]) {
 	CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (running == NULL || running->bin == NULL) return;
-	const Coordinates * places = (const Coordinates *)running->bin->coordinates.offset.p, * best = NULL;
+	const Coordinates * places = running->bin->coordinates, * best = NULL;
 	float least = 0.0f;
-	for (UINT i = 0; i < running->bin->coordinates.count; i++) {
+	for (UINT i = 0; i < running->bin->coordinateCount; i++) {
 		if (places[i].type == COORDTYPE_DEST) continue;   // only a destination
 		// A skate-in begins outside the stage, so use its end
 		const D3DVECTOR & at = places[i].type == COORDTYPE_STARTDEST ? places[i].endPos : places[i].startPos;
@@ -230,7 +230,7 @@ static void TagTick(CPlayer * me, int phase, float left, UINT mission, int at, i
 		Fresh(me, 0);   // start with no cans
 		// Bring back every can taken before the start. They would stay gone for two minutes.
 		CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
-		for (UINT i = 0; running != NULL && running->pickupListsAllocated != NULL && i < running->bin->pickupLists.count; i++) {
+		for (UINT i = 0; running != NULL && running->pickupListsAllocated != NULL && i < running->bin->pickupListCount; i++) {
 			CPickupList * list = (int)running->pickupListsAllocated[i] > 0 ? (CPickupList *)g_lpActMan->GetAction((eACTID)running->pickupListsAllocated[i]) : NULL;
 			for (UINT n = 0; list != NULL && n < list->count; n++)
 				if (!list->allocatedPickups[n].visible && list->allocatedPickups[n].hideFrames > 60) list->allocatedPickups[n].hideFrames = 60;
@@ -257,7 +257,7 @@ static void TagTick(CPlayer * me, int phase, float left, UINT mission, int at, i
 	if (phase != PLAY && phase != RESULTS) return;   // the last one out hears it with the results
 	if (outs > s_tag.outs) s_tag.outAt = now;
 	if (mine < s_tag.left) {   // play the voice as each spray begins
-		if (now - s_tag.hitAt > 1.0 && !out) me->PlayReactionVoice1();
+		if (now - s_tag.hitAt > 1.0 && !out) me->PlayHurtVoice();
 		s_tag.hitAt = now;
 	}
 	// Show on this player's own back what the others see on it
@@ -564,8 +564,8 @@ int NetRaceGoes(UINT mission, CPlayer * me, int * place) {
 		CMission * running = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 		if (running != NULL) running->pauseOptions.lapCount = HostNetEventLaps();
 		float gate = 0.0f;
-		if (running != NULL && running->bin->racePathLists.count > 0) {
-			RacePathSource * source = (RacePathSource *)running->bin->racePathLists.offset.p;
+		if (running != NULL && running->bin->racePathListCount > 0) {
+			RacePathSource * source = running->bin->racePathLists;
 			if (source->count > 0) {
 				const RaceSectionSource & g = source->sections[(UINT)path->section % source->count];
 				float dx = (g.p0.x + g.p1.x + g.p2.x + g.p3.x) * 0.25f - me->position.x, dy = (g.p0.y + g.p1.y + g.p2.y + g.p3.y) * 0.25f - me->position.y;

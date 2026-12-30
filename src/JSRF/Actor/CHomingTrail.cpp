@@ -9,16 +9,15 @@
 
 // Address: 0x002166B8
 // Collider sphere of the strips
-static ColliderSpherePart g_trailSpherePart = { { 0.0f, 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 0.0f }, 4, 0x13 };
+static ColliderSpherePart g_trailSpherePart = { { { 0.0f, 0.0f, 0.0f }, 1.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, eENEMY_AKUMU };
 // Address: 0x002166DC
-static ColliderSphere g_trailSphere = { &g_trailSpherePart, 1, { 0.0f, 0.0f, 0.0f, 2.0f } };
+static ColliderSphere g_trailSphere = { &g_trailSpherePart, 1, { { 0.0f, 0.0f, 0.0f }, 2.0f } };
 
 // Address: 0x000D01A0
 CHomingTrail::CHomingTrail(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position) : CActBase(lpParent, ActID, Flags) {
-	// The file in a local fixes which register keeps this.
 	EnemyFile * file = (EnemyFile *)FileGet(eFILETYPE_ENEMY, eENEMY_AKUMU, 0, 0);
 	this->texture = file->textureKeys[11];
-	this->state = 0;
+	this->state = STATE_GROWS;
 	this->start = *position;
 	this->frames = 1;
 	this->alpha = 1.0f;
@@ -26,12 +25,12 @@ CHomingTrail::CHomingTrail(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3
 	UINT angle = 0;
 	CHomingTrailStrip * * slot = this->strips;
 	for (; angle < 0x10000; angle += 0x2000) {
-		float direction[3] = { 0.0f, 0.707f, -0.707f };
+		D3DVECTOR direction = { 0.0f, 0.707f, -0.707f };
 		PushMatrix();
 		RotateZ(angle + 0x1000);
-		TransformNormal(direction, direction);
+		TransformNormal(&direction, &direction);
 		PopMatrix();
-		*slot = new CHomingTrailStrip(this, (D3DVECTOR *)direction, angle);
+		*slot = new CHomingTrailStrip(this, &direction, angle);
 		slot++;
 	}
 }
@@ -45,22 +44,16 @@ CHomingTrail::~CHomingTrail() {
 
 // Address: 0x000D02F0
 void CHomingTrail::DrawListDefault(unsigned phase) {
-	if (phase == 0xB && this->frames > 1) {
-		if (g_lighting) {
-			g_lighting = FALSE;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
-		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->texture)) {
-			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->texture);
-			g_pMGameGLInterface->setTextureByIndex(0, g_textureSlots.getTexIndex(this->texture));
-		}
-		g_pMGameGLInterface->SetBlendFunc(0x302, 1);
-		g_pMGameGLInterface->SetCullMode(0);
+	if (phase == eDRAWPHASE_BLENDED3 && this->frames > 1) {
+		SET_LIGHTING(FALSE);
+		SET_TEXTURE(0, g_textureSlots.getTexIndex(this->texture));
+		g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+		g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 		for (int i = 0; i < 8; i++) {
 			this->strips[i]->DrawStrip();
 		}
-		g_pMGameGLInterface->SetCullMode(1);
-		g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+		g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
+		g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 	}
 }
 
@@ -71,8 +64,8 @@ void CHomingTrail::SetEndpoints(D3DVECTOR * start, D3DVECTOR * end) {
 }
 
 // Address: 0x000CFB40
-BOOL CHomingTrail::IsNotEnded() {
-	if (!(this->flags & 1)) {
+BOOL CHomingTrail::IsRunning() {
+	if (!(this->flags & FLAG_ENDED)) {
 		return TRUE;
 	}
 	return FALSE;
@@ -80,10 +73,10 @@ BOOL CHomingTrail::IsNotEnded() {
 
 // Address: 0x000CFB50
 void CHomingTrail::RequestStop() {
-	if (this->state == 0) {
-		this->state = 1;
+	if (this->state == STATE_GROWS) {
+		this->state = STATE_FADES_OUT;
 	}
-	this->flags |= 2;
+	this->flags |= FLAG_STOP;
 }
 
 // Address: 0x000CFB70
@@ -97,16 +90,16 @@ CHomingTrailStrip::CHomingTrailStrip(CHomingTrail * owner, D3DVECTOR * direction
 	this->phase = phase;
 	for (int i = 0; i < 10; i++) {
 		this->queries[i].collider = g_collisionManager.createColliderSphere(&g_trailSphere);
-		this->queries[i].mask1 = 0x10;
-		this->queries[i].mask2 = 0x400;
+		this->queries[i].mask1 = 1 << eCOLLIDERTYPE_SLAM;
+		this->queries[i].mask2 = 1 << eCOLLIDERTYPE_MANIKIN;
 		this->queries[i].results = NULL;
 	}
-	g_pMGameGLInterface->CreateBuffers(0x142, 0x4B0, 0, 0, &this->buffer);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0x4B0, 0, 0, &this->buffer);
 	float inverse[4];
 	vNegate((D3DVECTOR *)inverse, direction);
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
-		this->handle = manager->CreateEffect(0x83, &this->points[0], (D3DVECTOR *)inverse);
+		this->handle = manager->CreateEffect(eEFFECT_HOMINGTRAIL, &this->points[0], (D3DVECTOR *)inverse);
 	}
 }
 
@@ -136,8 +129,8 @@ void CHomingTrailStrip::UpdateStrip() {
 			if (vDistSquared(&g_missionPlayer->playerPosition, &this->points[i]) < 400.0f) {
 				ColliderSphere * collider = this->queries[count].collider;
 				ColliderSpherePart * part = collider->parts;
-				*(D3DVECTOR *)&collider->bounds = this->points[i];
-				*(D3DVECTOR *)&part->sphere = this->points[i];
+				collider->bounds.centre = this->points[i];
+				part->sphere.centre = this->points[i];
 				g_collisionManager.addColliderSphereQuery(&this->queries[count]);
 				count++;
 				if (count >= 10) {
@@ -152,7 +145,7 @@ void CHomingTrailStrip::UpdateStrip() {
 int MakeHomingTrail(CActBase * parent, D3DVECTOR * position) {
 	int ActID = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (ActID >= 0) {
-		new CHomingTrail(parent, (eACTID)ActID, (eACTFLAG)0x800, position);
+		new CHomingTrail(parent, (eACTID)ActID, eACTFLAG_BLENDED3, position);
 		return ActID;
 	}
 	return -1;
@@ -162,25 +155,25 @@ int MakeHomingTrail(CActBase * parent, D3DVECTOR * position) {
 void CHomingTrail::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
-	case 2:
-		this->flags |= 1;
-		if (this->flags & 2) {
+	case STATE_ENDS:
+		this->flags |= FLAG_ENDED;
+		if (this->flags & FLAG_STOP) {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 		}
 		this->state++;
 		break;
-	case 1:
+	case STATE_FADES_OUT:
 		for (int i = 0; i < 8; i++) {
 			this->strips[i]->UpdateStrip();
 		}
 		this->alpha -= (1.0f / 60.0f) * g_step;
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
-			this->state = 2;
+			this->state = STATE_ENDS;
 		}
 		break;
-	case 0:
+	case STATE_GROWS:
 		for (int i = 0; i < 8; i++) {
 			this->strips[i]->UpdateStrip();
 		}
@@ -189,7 +182,7 @@ void CHomingTrail::Exec0Default() {
 			this->frames++;
 			if (this->frames >= 600) {
 				this->frames = 600;
-				this->state = 1;
+				this->state = STATE_FADES_OUT;
 			}
 		}
 		break;
@@ -217,64 +210,60 @@ CHomingTrailStrip::~CHomingTrailStrip() {
 // Address: 0x000CFCE0
 // Draws the strip as a ribbon, two vertices per point
 void CHomingTrailStrip::DrawStrip() {
-	HomingTrailVertex * vertex = (HomingTrailVertex *)&g_scratchPad;
+	HomingTrailVertex * vertex = (HomingTrailVertex *)g_scratchPad;
 	DWORD colour = ((int)(this->owner->alpha * 255.0f) << 24) | 0xFFFFFF;
 	D3DVECTOR previous;
 	PushMatrix();
-	TranslateCoord(&this->points[0].x);
-	TransformVertex(&previous.x, NULL);
+	TranslateCoord(&this->points[0]);
+	TransformVertex(&previous, NULL);
 	PopMatrix();
-	UINT i = 1;
-	if (this->owner->frames > i) {
-		do {
-			D3DVECTOR current;
-			PushMatrix();
-			TranslateCoord(&this->points[i].x);
-			TransformVertex(&current.x, NULL);
-			PopMatrix();
-			D3DVECTOR side;
-			vDiff(&side, &current, &previous);
-			if (vNormalizedEx(&side, &side) > 0.0f) {
-				D3DVECTOR normal;
-				vNormalized(&normal, &previous);
-				vVecProd(&side, &side, &normal);
-				vNormalized(&side, &side);
-			} else {
-				side.x = 1.0f;
-				side.y = 0.0f;
-				side.z = 0.0f;
-			}
-			vProd(&side, &side, 2.0f);
-			vSum(&vertex->position, &previous, &side);
-			float u = (float)i;
+	for (UINT i = 1; i < this->owner->frames; i++) {
+		D3DVECTOR current;
+		PushMatrix();
+		TranslateCoord(&this->points[i]);
+		TransformVertex(&current, NULL);
+		PopMatrix();
+		D3DVECTOR side;
+		vDiff(&side, &current, &previous);
+		if (vNormalizedEx(&side, &side) > 0.0f) {
+			D3DVECTOR normal;
+			vNormalized(&normal, &previous);
+			vVecProd(&side, &side, &normal);
+			vNormalized(&side, &side);
+		} else {
+			side.x = 1.0f;
+			side.y = 0.0f;
+			side.z = 0.0f;
+		}
+		vProd(&side, &side, 2.0f);
+		vSum(&vertex->position, &previous, &side);
+		float u = (float)i;
+		vertex->u = u;
+		vertex->v = 0.0f;
+		vertex->colour = colour;
+		vertex++;
+		vDiff(&vertex->position, &previous, &side);
+		vertex->u = u;
+		vertex->v = 1.0f;
+		vertex->colour = colour;
+		vertex++;
+		if (i < this->owner->frames - 1) {
+			previous = current;
+		} else {
+			vCopy(&vertex->position, &current);
 			vertex->u = u;
 			vertex->v = 0.0f;
 			vertex->colour = colour;
 			vertex++;
-			vDiff(&vertex->position, &previous, &side);
+			vCopy(&vertex->position, &current);
 			vertex->u = u;
 			vertex->v = 1.0f;
 			vertex->colour = colour;
 			vertex++;
-			if (i < this->owner->frames - 1) {
-				previous = current;
-			} else {
-				vCopy(&vertex->position, &current);
-				vertex->u = u;
-				vertex->v = 0.0f;
-				vertex->colour = colour;
-				vertex++;
-				vCopy(&vertex->position, &current);
-				vertex->u = u;
-				vertex->v = 1.0f;
-				vertex->colour = colour;
-				vertex++;
-			}
-			i++;
-		} while (i < this->owner->frames);
+		}
 	}
 	if (this->buffer->LockVertices((BYTE * *)&vertex, 0) >= 0) {
-		memcpy(vertex, &g_scratchPad, this->owner->frames * sizeof(HomingTrailVertex) * 2);
+		memcpy(vertex, g_scratchPad, this->owner->frames * sizeof(HomingTrailVertex) * 2);
 		this->buffer->UnlockVertices();
 	}
 	PushIdentityMatrix();
@@ -295,13 +284,13 @@ void CHomingTrailStrip::ExtendTrail() {
 		float dot = vDot(&toEnd, &this->direction);
 		if (FAbs(dot) < 0.999f) {
 			MGLROTATE rotation;
-			vVecProd((D3DVECTOR *)rotation.axis, &this->direction, &toEnd);
-			vNormalized((D3DVECTOR *)rotation.axis, (D3DVECTOR *)rotation.axis);
+			vVecProd(&rotation.axis, &this->direction, &toEnd);
+			vNormalized(&rotation.axis, &rotation.axis);
 			int angle = ACos(dot) & 0xFFFF;
 			rotation.angle = g_missionGeometry->MoveAngleTowards(0, angle, this->turnRate);
 			PushMatrix();
 			Rotate(&rotation);
-			TransformNormal(&this->direction.x, &this->direction.x);
+			TransformNormal(&this->direction, &this->direction);
 			PopMatrix();
 		}
 	}

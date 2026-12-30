@@ -20,7 +20,7 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 	} else {
 		this->items = NULL;
 		this->count = count;
-		this->items = (StageItem *)operator new(count * sizeof(StageItem));
+		this->items = new StageItem[count];
 		if (this->items == NULL) {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
@@ -38,28 +38,28 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 				}
 				StageItemRecord * table;
 				UINT entry = placements[i].id - (file << 10);
-				table = (StageItemRecord *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 5, 5);
+				table = (StageItemRecord *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_RECORDS, eSTAGEOBJRECORDS_SET);
 				this->items[i].record = table[entry];
-				if (placements[i].id == 0x1402 && g_SaveData.IsCharacterUnlocked((ePLAYERCHARID)0x11)) {
+				if (placements[i].id == 0x1402 && g_SaveData.IsCharacterUnlocked(ePLAYERCHARID_POTTS)) {
 					this->items[i].active = 0;
 					continue;
 				}
-				if ((Flags & 8) && IsSortedModel(this->items[i].record.modelKey)) {
+				if ((Flags & eACTFLAG_BLENDED1) && IsSortedModel(this->items[i].record.modelKey)) {
 					this->items[i].active = 0;
-					new CStageObjectSet(this, (eACTID)-1, (eACTFLAG)0x200010, &placements[i], 1);
+					new CStageObjectSet(this, eACTID_NOTINDEXED, (eACTFLAG)(eACTFLAG_SORTED1 | eACTFLAG_NOPORTALCOPY), &placements[i], 1);
 					continue;
 				}
 				this->items[i].active = 1;
 				PushIdentityMatrix();
-				TranslateCoord(&this->items[i].placement.position.x);
+				TranslateCoord(&this->items[i].placement.position);
 				RotateCoord(this->items[i].placement.angles, 0);
-				TranslateCoord(&this->items[i].record.offset.x);
+				TranslateCoord(&this->items[i].record.offset);
 				RotateX((int)(182.04445f * this->items[i].record.angles[0]));
 				RotateY((int)(182.04445f * this->items[i].record.angles[1]));
 				RotateZ((int)(182.04445f * this->items[i].record.angles[2]));
-				StoreMatrix(this->items[i].matrix);
+				StoreMatrix(&this->items[i].matrix);
 				D3DVECTOR4 here;
-				GetTranslate(&here.x);
+				GetTranslate((D3DVECTOR *)&here);
 				GetRotationCoord(this->items[i].rotation, 0);
 				PopMatrix();
 				this->items[i].translation.x = here.x;
@@ -79,59 +79,59 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 				for (int k = 0; k < 16; k++) {
 					this->items[i].effects[k] = -1;
 				}
-				this->items[i].state = 0;
+				this->items[i].state = STATE_SET_UP;
 				this->items[i].motion = NULL;
 				this->items[i].frame = this->items[i].record.startFrame;
 				this->items[i].speed = this->items[i].record.speed;
-				this->items[i].visibility = 0;
+				this->items[i].visibility = eMODELVISIBILITY_FULL;
 				if (this->items[i].record.modelKey != -1) {
-					this->items[i].model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 2, this->items[i].record.modelKey);
+					this->items[i].model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MODEL, this->items[i].record.modelKey);
 					switch ((UINT)this->items[i].record.modelKey) {
 					case 4:
-						this->items[i].model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0x11);
+						this->items[i].model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0x11);
 						break;
 					case 0x493:
 					case 0x494:
 					case 0x4B1:
 					case 0x4B2:
-						this->items[i].model->flags &= ~1;
+						this->items[i].model->flags &= ~eMODELFLAG_LIT;
 						break;
 					case 0x868:
 					case 0xC1A:
-						this->items[i].model->flags &= ~8;
+						this->items[i].model->flags &= ~eMODELFLAG_CULLED;
 						break;
 					case 0xC1C:
-						this->items[i].model->flags &= ~1;
-						this->items[i].model->flags &= ~8;
+						this->items[i].model->flags &= ~eMODELFLAG_LIT;
+						this->items[i].model->flags &= ~eMODELFLAG_CULLED;
 						break;
 					}
 				}
 				switch ((UINT)this->items[i].record.modelKey) {
 				default:
 					if (this->items[i].record.motionKey != -1) {
-						this->items[i].motion = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, this->items[i].record.motionKey);
+						this->items[i].motion = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MOTION, this->items[i].record.motionKey);
 					}
 					break;
 				case 0x86E:
 					this->items[i].kind = 1;
-					this->items[i].motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, 0x827);
-					this->items[i].motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, 0x828);
+					this->items[i].motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MOTION, 0x827);
+					this->items[i].motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MOTION, 0x828);
 					this->items[i].frames[0] = 0.0f;
 					this->items[i].frames[1] = 0.0f;
 					this->items[i].speeds[0] = 1.0f;
 					this->items[i].speeds[1] = 1.0f;
 					this->items[i].motion = this->items[i].motions[1];
-					this->items[i].secondModel = (CModel *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 2, 0x885);
+					this->items[i].secondModel = (CModel *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MODEL, 0x885);
 					break;
 				case 4:
 					if (this->items[i].record.motionKey != -1) {
-						this->items[i].motion = (Motion *)FileGet(eFILETYPE_MISC, 0, 4, 8);
+						this->items[i].motion = (Motion *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MOTION, 8);
 					}
 					break;
 				}
 				this->items[i].collisionFile = NULL;
 				if (this->items[i].record.collisionKey != -1) {
-					this->items[i].collisionFile = (CollisionTreeNode *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 4, this->items[i].record.collisionKey);
+					this->items[i].collisionFile = (CollisionTreeNode *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_COLLISIONTREE, this->items[i].record.collisionKey);
 					if (this->items[i].collisionFile != NULL) {
 						this->items[i].collisionObject = g_collisionManager.MakeObject(this->items[i].collisionFile, -1);
 						this->items[i].collisionEntry.collision = this->items[i].collisionObject;
@@ -140,14 +140,14 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 				this->items[i].railCount = 0;
 				this->items[i].rails = NULL;
 				PushMatrix();
-				TranslateCoord(&this->items[i].translation.x);
+				TranslateCoord(&this->items[i].translation);
 				RotateCoord(this->items[i].rotation, 0);
 				switch ((UINT)this->items[i].record.modelKey) {
 				case 0x868:
 					this->items[i].railCount = 1;
 					this->items[i].rails = (UINT *)operator new(this->items[i].railCount * sizeof(UINT));
 					for (UINT n = 0; n < this->items[i].railCount; n++) {
-						ObjectGrindPathFile * file = (ObjectGrindPathFile *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 6, n + 0x804);
+						ObjectGrindPathFile * file = (ObjectGrindPathFile *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_PATHORCHILDREN, n + 0x804);
 						this->items[i].rails[n] = g_collisionManager.MakeRail(file, -1);
 					}
 					break;
@@ -155,7 +155,7 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 					this->items[i].railCount = 4;
 					this->items[i].rails = (UINT *)operator new(this->items[i].railCount * sizeof(UINT));
 					for (UINT n = 0; n < this->items[i].railCount; n++) {
-						ObjectGrindPathFile * file = (ObjectGrindPathFile *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 6, n + 0x800);
+						ObjectGrindPathFile * file = (ObjectGrindPathFile *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_PATHORCHILDREN, n + 0x800);
 						UINT rail = g_collisionManager.MakeRail(file, -1);
 						this->items[i].rails[n] = rail;
 					}
@@ -164,7 +164,7 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 					this->items[i].railCount = 2;
 					this->items[i].rails = (UINT *)operator new(this->items[i].railCount * sizeof(UINT));
 					for (UINT n = 0; n < this->items[i].railCount; n++) {
-						ObjectGrindPathFile * file = (ObjectGrindPathFile *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 6, n + 0xC0F);
+						ObjectGrindPathFile * file = (ObjectGrindPathFile *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_PATHORCHILDREN, n + 0xC0F);
 						UINT rail = g_collisionManager.MakeRail(file, -1);
 						this->items[i].rails[n] = rail;
 					}
@@ -173,7 +173,7 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 					this->items[i].railCount = 2;
 					this->items[i].rails = (UINT *)operator new(this->items[i].railCount * sizeof(UINT));
 					for (UINT n = 0; n < this->items[i].railCount; n++) {
-						ObjectGrindPathFile * file = (ObjectGrindPathFile *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 6, n + 0xC11);
+						ObjectGrindPathFile * file = (ObjectGrindPathFile *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_PATHORCHILDREN, n + 0xC11);
 						UINT rail = g_collisionManager.MakeRail(file, -1);
 						this->items[i].rails[n] = rail;
 					}
@@ -193,13 +193,13 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 					this->items[i].aheadPoint.y = 0.0f;
 					this->items[i].aheadPoint.z = -127.0f;
 					PushIdentityMatrix();
-					TranslateCoord(&this->items[i].translation.x);
+					TranslateCoord(&this->items[i].translation);
 					RotateCoord(this->items[i].rotation, 0);
-					TransformVertex(&this->items[i].aheadPoint.x, &this->items[i].aheadPoint.x);
+					TransformVertex(&this->items[i].aheadPoint, &this->items[i].aheadPoint);
 					PopMatrix();
 					PushIdentityMatrix();
 					RotateCoord(this->items[i].rotation, 0);
-					TransformVertex(&this->items[i].facing.x, &forward.x);
+					TransformVertex(&this->items[i].facing, &forward);
 					PopMatrix();
 				}
 				UINT childCount;
@@ -211,21 +211,21 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 						if (this->items[i].placement.id != 0x40D) {
 							UINT id = this->items[i].placement.id;
 							if (0x81F < id && id <= 0x821) {
-								type = 6;
+								type = eSTAGEOBJECT_HIT;
 								childCount++;
 							} else {
-								type = 5;
+								type = eSTAGEOBJECT_SET;
 								childCount++;
 							}
 						} else {
-							type = 4;
+							type = eSTAGEOBJECT_MOTIONS;
 							this->items[i].model = NULL;
 							childCount++;
 						}
 					}
 				}
 				if (childCount > 0) {
-					StageObjectPlacement * spawns = (StageObjectPlacement *)operator new(childCount * sizeof(StageObjectPlacement));
+					StageObjectPlacement * spawns = new StageObjectPlacement[childCount];
 					if (spawns != NULL) {
 						UINT made = 0;
 						int k;
@@ -236,14 +236,14 @@ CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 								made++;
 							}
 						}
-						if (type != 6) {
-							// k is still 16 from the fill loop, one past childActions, so the id lands in
-							// collisionFile
+						if (type != eSTAGEOBJECT_HIT) {
+							// a defect: k is the first loop's, left at 16, so the id is written past
+							// childActions into collisionFile
 							this->items[i].childActions[k] = MakeStageObjects(this, type, spawns, childCount);
 						} else {
 							for (UINT k = 0; k < made; k++) {
 								this->items[i].childActions[k] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_STAGEOBJECT_MIN, eACTID_STAGEOBJECT_MAX);
-								new CStageHitObject(this, this->items[i].childActions[k], (eACTFLAG)0x200010, &spawns[k]);
+								new CStageHitObject(this, this->items[i].childActions[k], (eACTFLAG)(eACTFLAG_SORTED1 | eACTFLAG_NOPORTALCOPY), &spawns[k]);
 							}
 						}
 						operator delete(spawns);
@@ -283,11 +283,11 @@ CStageObjectSet::~CStageObjectSet() {
 					for (UINT j = 0; j < this->items[i].railCount; j++) {
 						g_collisionManager.RemoveRail(this->items[i].rails[j]);
 					}
-					operator delete(this->items[i].rails);
+					delete[] this->items[i].rails;
 				}
 			}
 		}
-		delete this->items;
+		delete[] this->items;
 	}
 }
 
@@ -312,80 +312,80 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->items[i].active != 0 && this->items[i].regionHandle != -1 && g_stageRegions.IsVisible(this->items[i].regionHandle) != 0) {
 			switch (phase) {
-			case 0:
+			case eDRAWPHASE_OPAQUE1:
 				if (this->items[i].model != NULL) {
 					PushMatrix();
-					TranslateCoord(&this->items[i].translation.x);
+					TranslateCoord(&this->items[i].translation);
 					RotateCoord(this->items[i].rotation, 0);
 					ScaleCoord(this->items[i].placement.scale);
 					this->items[i].model->Draw(this->items[i].motion, this->items[i].frame);
 					PopMatrix();
 				}
 				break;
-			case 1:
+			case eDRAWPHASE_BLENDED1:
 				if (this->items[i].model != NULL) {
 					if (this->items[i].kind == 0) {
 						PushMatrix();
-						TranslateCoord(&this->items[i].translation.x);
+						TranslateCoord(&this->items[i].translation);
 						RotateCoord(this->items[i].rotation, 0);
 						ScaleCoord(this->items[i].placement.scale);
-						StoreMatrix(this->items[i].poseMatrix);
+						StoreMatrix(&this->items[i].poseMatrix);
 						this->items[i].model->Animate(this->items[i].motion, this->items[i].frame);
 						PopMatrix();
 						PushMatrix();
-						LoadMatrix(this->items[i].model->matrices->m);
+						LoadMatrix(this->items[i].model->matrices);
 						this->items[i].visibility = GetModelVisibility((this->items[i].model), &this->items[i].depth);
-						if (this->items[i].visibility != 2 && this->items[i].visibility != 3) {
+						if (this->items[i].visibility != eMODELVISIBILITY_FAR && this->items[i].visibility != eMODELVISIBILITY_HIDDEN) {
 							this->items[i].visible = 1;
 						}
 						PopMatrix();
 					} else {
 						PushMatrix();
-						TranslateCoord(&this->items[i].translation.x);
+						TranslateCoord(&this->items[i].translation);
 						RotateCoord(this->items[i].rotation, 0);
 						ScaleCoord(this->items[i].placement.scale);
 						this->items[i].model->Animate(this->items[i].motions[0], this->items[i].frameACopy);
 						PopMatrix();
 						PushMatrix();
-						LoadMatrix(this->items[i].model->matrices->m);
-						StoreMatrix(this->items[i].poseMatrix);
+						LoadMatrix(this->items[i].model->matrices);
+						StoreMatrix(&this->items[i].poseMatrix);
 						this->items[i].visibility = GetModelVisibility((this->items[i].model), &this->items[i].depth);
-						if (this->items[i].visibility != 2 && this->items[i].visibility != 3) {
+						if (this->items[i].visibility != eMODELVISIBILITY_FAR && this->items[i].visibility != eMODELVISIBILITY_HIDDEN) {
 							this->items[i].visible = 1;
 						}
 						PopMatrix();
 					}
-					if ((this->items[i].record.flags & 0x1000000) || this->items[i].visible == 1) {
+					if ((this->items[i].record.flags & RECORD_NO_FADE) || this->items[i].visible == 1) {
 						if (this->items[i].model != NULL) {
-							if (!(this->items[i].record.flags & 0x1000000) && this->items[i].visibility == 1) {
+							if (!(this->items[i].record.flags & RECORD_NO_FADE) && this->items[i].visibility == eMODELVISIBILITY_FADES) {
 								this->items[i].model->alphaOverride = DepthFade(this->items[i].depth);
 							}
 							if (this->items[i].model->alphaOverride != 0.0f) {
 								PushMatrix();
-								LoadMatrix(this->items[i].poseMatrix);
+								LoadMatrix(&this->items[i].poseMatrix);
 								this->items[i].model->stage1VOffset = this->items[i].lightValue;
-								if (this->items[i].record.flags & 0x40000000) {
+								if (this->items[i].record.flags & RECORD_FACES_CAMERA) {
 									for (UINT k = 0; k < this->items[i].model->matrixCount; k++) {
 										PushMatrix();
-										TranslateCoord(this->items[i].model->meshes[k].nodeMatrix.m);
+										TranslateCoord(&this->items[i].model->meshes[k].placement.position);
 										IdentityRotate();
-										TranslateNegativeCoord(this->items[i].model->meshes[k].nodeMatrix.m);
-										StoreMatrix(this->items[i].model->matrices[k].m);
+										TranslateNegativeCoord(&this->items[i].model->meshes[k].placement.position);
+										StoreMatrix(&this->items[i].model->matrices[k]);
 										PopMatrix();
 									}
-									if (this->items[i].record.flags & 0x10000000) {
-										g_pMGameGLInterface->SetCullMode(0);
+									if (this->items[i].record.flags & RECORD_NO_CULLING) {
+										g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 									}
 									this->items[i].model->DrawAt(this->items[i].model);
-									if (this->items[i].record.flags & 0x10000000) {
-										g_pMGameGLInterface->SetCullMode(1);
+									if (this->items[i].record.flags & RECORD_NO_CULLING) {
+										g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 									}
 								} else {
 									this->items[i].model->Draw(this->items[i].motion, this->items[i].frame);
 									if (this->items[i].secondModel != NULL) {
 										this->items[i].model->Animate(this->items[i].motion, this->items[i].frame);
 										PushIdentityMatrix();
-										LoadMatrix(this->items[i].model->matrices->m);
+										LoadMatrix(this->items[i].model->matrices);
 										this->items[i].secondModel->stage1VOffset = this->items[i].lightValue;
 										this->items[i].secondModel->Draw(0, 0);
 										PopMatrix();
@@ -393,46 +393,46 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 								}
 								PopMatrix();
 							}
-							if (!(this->items[i].record.flags & 0x1000000) && this->items[i].visibility == 1) {
+							if (!(this->items[i].record.flags & RECORD_NO_FADE) && this->items[i].visibility == eMODELVISIBILITY_FADES) {
 								this->items[i].model->alphaOverride = -1.0f;
 							}
 						}
 					}
 				}
 				break;
-			case 3:
-			case 8:
-				if ((this->items[i].record.flags & 0x1000000) || (this->items[i].visibility != 2 && this->items[i].visibility != 3)) {
+			case eDRAWPHASE_SORTED1:
+			case eDRAWPHASE_SORTED2:
+				if ((this->items[i].record.flags & RECORD_NO_FADE) || (this->items[i].visibility != eMODELVISIBILITY_FAR && this->items[i].visibility != eMODELVISIBILITY_HIDDEN)) {
 					if (this->items[i].model != NULL) {
-						if (!(this->items[i].record.flags & 0x1000000) && this->items[i].visibility == 1) {
+						if (!(this->items[i].record.flags & RECORD_NO_FADE) && this->items[i].visibility == eMODELVISIBILITY_FADES) {
 							this->items[i].model->alphaOverride = DepthFade(this->items[i].depth);
 						}
 						if (this->items[i].model->alphaOverride != 0.0f) {
 							PushMatrix();
-							LoadMatrix(this->items[i].poseMatrix);
+							LoadMatrix(&this->items[i].poseMatrix);
 							this->items[i].model->stage1VOffset = this->items[i].lightValue;
-							if (this->items[i].record.flags & 0x40000000) {
+							if (this->items[i].record.flags & RECORD_FACES_CAMERA) {
 								for (UINT k = 0; k < this->items[i].model->matrixCount; k++) {
 									PushMatrix();
-									TranslateCoord(this->items[i].model->meshes[k].nodeMatrix.m);
+									TranslateCoord(&this->items[i].model->meshes[k].placement.position);
 									IdentityRotate();
-									TranslateNegativeCoord(this->items[i].model->meshes[k].nodeMatrix.m);
-									StoreMatrix(this->items[i].model->matrices[k].m);
+									TranslateNegativeCoord(&this->items[i].model->meshes[k].placement.position);
+									StoreMatrix(&this->items[i].model->matrices[k]);
 									PopMatrix();
 								}
-								if (this->items[i].record.flags & 0x10000000) {
-									g_pMGameGLInterface->SetCullMode(0);
+								if (this->items[i].record.flags & RECORD_NO_CULLING) {
+									g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 								}
 								this->items[i].model->DrawAt(this->items[i].model);
-								if (this->items[i].record.flags & 0x10000000) {
-									g_pMGameGLInterface->SetCullMode(1);
+								if (this->items[i].record.flags & RECORD_NO_CULLING) {
+									g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 								}
 							} else {
 								this->items[i].model->Draw(this->items[i].motion, this->items[i].frame);
 								if (this->items[i].secondModel != NULL) {
 									this->items[i].model->Animate(this->items[i].motion, this->items[i].frame);
 									PushIdentityMatrix();
-									LoadMatrix(this->items[i].model->matrices->m);
+									LoadMatrix(this->items[i].model->matrices);
 									this->items[i].secondModel->stage1VOffset = this->items[i].lightValue;
 									this->items[i].secondModel->Draw(0, 0);
 									PopMatrix();
@@ -440,48 +440,48 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 							}
 							PopMatrix();
 						}
-						if (!(this->items[i].record.flags & 0x1000000) && this->items[i].visibility == 1) {
+						if (!(this->items[i].record.flags & RECORD_NO_FADE) && this->items[i].visibility == eMODELVISIBILITY_FADES) {
 							this->items[i].model->alphaOverride = -1.0f;
 						}
 					}
 				}
 				break;
-			case 2:
-			case 7:
+			case eDRAWPHASE_DEPTH1:
+			case eDRAWPHASE_DEPTH2:
 				if (this->items[i].model != NULL) {
 					if (this->items[i].kind == 0) {
 						PushMatrix();
-						TranslateCoord(&this->items[i].translation.x);
+						TranslateCoord(&this->items[i].translation);
 						RotateCoord(this->items[i].rotation, 0);
 						ScaleCoord(this->items[i].placement.scale);
-						StoreMatrix(this->items[i].poseMatrix);
+						StoreMatrix(&this->items[i].poseMatrix);
 						this->items[i].model->Animate(this->items[i].motion, this->items[i].frame);
 						PopMatrix();
 						PushMatrix();
-						LoadMatrix(this->items[i].model->matrices->m);
+						LoadMatrix(this->items[i].model->matrices);
 						this->items[i].visibility = GetModelVisibility((this->items[i].model), &this->items[i].depth);
-						if (this->items[i].visibility != 2 && this->items[i].visibility != 3) {
+						if (this->items[i].visibility != eMODELVISIBILITY_FAR && this->items[i].visibility != eMODELVISIBILITY_HIDDEN) {
 							this->items[i].visible = 1;
 						}
 						PopMatrix();
 					} else {
 						PushMatrix();
-						TranslateCoord(&this->items[i].translation.x);
+						TranslateCoord(&this->items[i].translation);
 						RotateCoord(this->items[i].rotation, 0);
 						ScaleCoord(this->items[i].placement.scale);
 						this->items[i].model->Animate(this->items[i].motions[0], this->items[i].frameACopy);
 						PopMatrix();
 						PushMatrix();
-						LoadMatrix(this->items[i].model->matrices->m);
-						StoreMatrix(this->items[i].poseMatrix);
+						LoadMatrix(this->items[i].model->matrices);
+						StoreMatrix(&this->items[i].poseMatrix);
 						this->items[i].visibility = GetModelVisibility((this->items[i].model), &this->items[i].depth);
-						if (this->items[i].visibility != 2 && this->items[i].visibility != 3) {
+						if (this->items[i].visibility != eMODELVISIBILITY_FAR && this->items[i].visibility != eMODELVISIBILITY_HIDDEN) {
 							this->items[i].visible = 1;
 						}
 						PopMatrix();
 					}
 					this->m_fZ = this->items[i].depth;
-					if (this->items[i].record.flags & 0x40000000) {
+					if (this->items[i].record.flags & RECORD_FACES_CAMERA) {
 						this->m_fZ = 1.5f;
 					}
 				}
@@ -497,9 +497,9 @@ void CStageObjectSet::DrawListDefault(unsigned phase) {
 // to 25.
 void CStageObjectSet::UpdateLoopingItem(UINT index) {
 	switch (this->items[index].state) {
-	case 0:
+	case STATE_SET_UP:
 		this->items[index].effectRunning = 0;
-		this->items[index].state = 3;
+		this->items[index].state = STATE_RUN;
 		if (this->items[index].record.effectKey != -1) {
 			CEffectManager * effectManager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effectManager != NULL) {
@@ -517,7 +517,7 @@ void CStageObjectSet::UpdateLoopingItem(UINT index) {
 		}
 		if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != NULL) {
 			PushIdentityMatrix();
-			TranslateCoord(&this->items[index].translation.x);
+			TranslateCoord(&this->items[index].translation);
 			RotateCoord(this->items[index].rotation, 0);
 			ScaleCoord(this->items[index].placement.scale);
 			g_collisionManager.PoseObject(this->items[index].collisionObject);
@@ -535,7 +535,7 @@ void CStageObjectSet::UpdateLoopingItem(UINT index) {
 		if (this->items[index].motion != NULL) {
 			// the collision is posed one tick ahead of the picture, so it moves things by one tick's motion
 			this->items[index].frame += this->items[index].speed * g_step;
-			if (!(this->items[index].record.flags & 0x80000000)) {
+			if (!(this->items[index].record.flags & RECORD_BACK_AND_FORTH)) {
 				if (this->items[index].frame >= (float)this->items[index].motion->frames - 1.0f) {
 					this->items[index].frame = 0.0f;
 				}
@@ -548,9 +548,9 @@ void CStageObjectSet::UpdateLoopingItem(UINT index) {
 				this->items[index].frame = 0.0f;
 				this->items[index].speed = this->items[index].speed * -1.0f;
 			}
-			if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != NULL && !(this->items[index].record.flags & 0x800000)) {
+			if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != NULL && !(this->items[index].record.flags & RECORD_STILL_COLLISION)) {
 				float next = this->items[index].frame + this->items[index].speed * g_step;
-				if (!(this->items[index].record.flags & 0x80000000)) {
+				if (!(this->items[index].record.flags & RECORD_BACK_AND_FORTH)) {
 					if (next >= (float)this->items[index].motion->frames) {
 						next = 0.0f;
 					}
@@ -563,7 +563,7 @@ void CStageObjectSet::UpdateLoopingItem(UINT index) {
 					next = 0.0f;
 				}
 				PushIdentityMatrix();
-				TranslateCoord(&this->items[index].translation.x);
+				TranslateCoord(&this->items[index].translation);
 				RotateCoord(this->items[index].rotation, 0);
 				ScaleCoord(this->items[index].placement.scale);
 				g_collisionManager.MoveObjectCollision(this->items[index].collisionObject, this->items[index].motion, next);
@@ -582,21 +582,21 @@ void CStageObjectSet::UpdateLoopingItem(UINT index) {
 				v.z = 0.0f;
 				this->items[index].model->Animate(this->items[index].motion, this->items[index].frame);
 				PushMatrix();
-				TranslateCoord(&this->items[index].translation.x);
+				TranslateCoord(&this->items[index].translation);
 				RotateCoord(this->items[index].rotation, 0);
 				ScaleCoord(this->items[index].placement.scale);
-				MultiMatrix(this->items[index].model->matrices->m);
+				MultiMatrix(this->items[index].model->matrices);
 				switch (this->items[index].record.modelKey) {
 				case 0xC1B:
 					PushMatrix();
 					v.x = -3.0f;
 					v.y = -14.0f;
 					v.z = -7.0f;
-					TranslateCoord(&v.x);
+					TranslateCoord(&v);
 					v.x = 0.0f;
 					v.y = 0.0f;
 					v.z = 0.0f;
-					TransformVertex(&v.x, &v.x);
+					TransformVertex(&v, &v);
 					if (this->items[index].effects[0] != -1) {
 						effectManager->SetPosition(this->items[index].effects[0], &v);
 					}
@@ -605,11 +605,11 @@ void CStageObjectSet::UpdateLoopingItem(UINT index) {
 					v.x = -3.0f;
 					v.y = -14.0f;
 					v.z = 7.0f;
-					TranslateCoord(&v.x);
+					TranslateCoord(&v);
 					v.x = 0.0f;
 					v.y = 0.0f;
 					v.z = 0.0f;
-					TransformVertex(&v.x, &v.x);
+					TransformVertex(&v, &v);
 					if (this->items[index].effects[1] != -1) {
 						effectManager->SetPosition(this->items[index].effects[1], &v);
 					}
@@ -637,16 +637,16 @@ void CStageObjectSet::UpdateLoopingItem(UINT index) {
 			this->items[index].model->Animate(this->items[index].motion, this->items[index].frame);
 		}
 		PushMatrix();
-		TranslateCoord(&this->items[index].translation.x);
+		TranslateCoord(&this->items[index].translation);
 		RotateCoord(this->items[index].rotation, 0);
 		ScaleCoord(this->items[index].placement.scale);
 		if (this->items[index].motion != NULL) {
 			switch (this->items[index].record.modelKey) {
 			case 0xC43:
-				MultiMatrix(this->items[index].model->matrices[0].m);
+				MultiMatrix(&this->items[index].model->matrices[0]);
 				break;
 			case 0xC44:
-				MultiMatrix(this->items[index].model->matrices[1].m);
+				MultiMatrix(&this->items[index].model->matrices[1]);
 				break;
 			}
 		}
@@ -664,12 +664,12 @@ void CStageObjectSet::UpdateTwoMotionItem(UINT index) {
 	this->items[index].frameACopy = this->items[index].frames[0];
 	this->items[index].frame = this->items[index].frames[1];
 	switch (this->items[index].state) {
-	case 0:
+	case STATE_SET_UP:
 		this->items[index].frame = 0;
-		this->items[index].state = 3;
+		this->items[index].state = STATE_RUN;
 		if (this->items[index].record.collisionKey != -1 && this->items[index].collisionFile != NULL) {
 			PushIdentityMatrix();
-			TranslateCoord(&this->items[index].translation.x);
+			TranslateCoord(&this->items[index].translation);
 			RotateCoord(this->items[index].rotation, 0);
 			ScaleCoord(this->items[index].placement.scale);
 			g_collisionManager.PoseObject(this->items[index].collisionObject);
@@ -688,11 +688,11 @@ void CStageObjectSet::UpdateTwoMotionItem(UINT index) {
 		break;
 	}
 	PushIdentityMatrix();
-	TranslateCoord(&this->items[index].translation.x);
+	TranslateCoord(&this->items[index].translation);
 	RotateCoord(this->items[index].rotation, 0);
 	ScaleCoord(this->items[index].placement.scale);
 	this->items[index].model->Animate(this->items[index].motions[0], this->items[index].frameACopy);
-	LoadMatrix(this->items[index].model->matrices->m);
+	LoadMatrix(this->items[index].model->matrices);
 	g_collisionManager.MoveObjectCollision(this->items[index].collisionObject, this->items[index].motion, this->items[index].frame);
 	PopMatrix();
 	g_collisionManager.registerObjectCollisions(&this->items[index].collisionEntry);
@@ -722,76 +722,3 @@ StageItemUpdate g_itemUpdateMethods[2] = {
 	&CStageObjectSet::UpdateLoopingItem,
 	&CStageObjectSet::UpdateTwoMotionItem
 };
-
-struct PlacementList;
-struct NoiseTankRecords;
-struct PlacedRoboRecords;
-struct SwitchRecords;
-struct PlacedEnemyRecords;
-struct PathRecords;
-void MakeKeikan2(CMissionObject * owner);
-void __cdecl MakeBarricade(CActBase * parent, PlacementList * param);
-void __cdecl MakePlacedBarricade(CActBase * parent, PlacementList * param);
-void __cdecl MakeTower(CActBase * lpParent, PlacementList * record);
-void __cdecl MakeBlastPointList(CActBase * parent, MissionRecord * record);
-void MakeLastStage(CActBase * lpParent);
-void __cdecl MakeNoiseTank(CMissionObject * owner, NoiseTankRecords * record);
-void __cdecl MakePlacedRobo(CMissionObject * owner, PlacedRoboRecords * record);
-void __cdecl MakeSwitch(CMissionObject * owner, SwitchRecords * record);
-void __cdecl MakePlacedKigurumi(CMissionObject * owner, PlacedEnemyRecords * record);
-void __cdecl MakePlacedEnemy(CMissionObject * owner, PlacedEnemyRecords * record);
-void __cdecl MakeAkumu(CMissionObject * object, MissionRecord * record);
-void __cdecl MakeArmKaijin(CMissionObject * object, MissionRecord * record);
-void __cdecl MakeBenz(CMissionObject * object, MissionRecord * record);
-void __cdecl MakeFireKaijin(CMissionObject * owner, MissionRecord * record);
-void __cdecl MakeHarrier(CMissionObject * owner, MissionRecord * record);
-void __cdecl MakeHayashi(CMissionObject * owner, MissionRecord * record);
-void __cdecl MakeHeli(CMissionObject * owner, MissionRecord * record);
-void __cdecl MakeManikin(CMissionObject * object, MissionRecord * record);
-void __cdecl MakePatcar(CMissionObject * object, MissionRecord * record);
-void __cdecl MakeRobo(CMissionObject * object, MissionRecord * record);
-void __cdecl MakeTank(CMissionObject * owner, MissionRecord * record);
-void __cdecl MakeSearchLight(CMissionObject * owner, PathRecords * record);
-void MakeArmed(CMissionObject * owner);
-void MakeKeikan(CMissionObject * owner);
-void MakeKigurumi(CMissionObject * owner);
-void MakeZako(CMissionObject * owner);
-void __cdecl MakeTrain(CMissionObject * owner);
-
-// Address: 0x00215D68
-// Makers of the mission objects by kind. Those that take other records are cast.
-MissionSpawnFunc g_missionSpawnFuncs[eMISSIONKIND_NUM] = {
-	(MissionSpawnFunc)MakeKeikan,
-	MakeHayashi,
-	MakePatcar,
-	(MissionSpawnFunc)MakeZako,
-	(MissionSpawnFunc)MakeArmed,
-	(MissionSpawnFunc)MakeKigurumi,
-	MakeHeli,
-	MakeHarrier,
-	MakeTank,
-	MakeBenz,
-	MakeFireKaijin,
-	MakeArmKaijin,
-	MakeRobo,
-	(MissionSpawnFunc)MakeTrain,
-	0,
-	(MissionSpawnFunc)MakeNoiseTank,
-	(MissionSpawnFunc)MakeSearchLight,
-	(MissionSpawnFunc)MakeBarricade,
-	(MissionSpawnFunc)MakeBlastPointList,
-	MakeAkumu,
-	(MissionSpawnFunc)MakeLastStage,
-	(MissionSpawnFunc)MakeTower,
-	(MissionSpawnFunc)MakeSwitch,
-	MakeManikin,
-	(MissionSpawnFunc)MakePlacedEnemy,
-	(MissionSpawnFunc)MakePlacedKigurumi,
-	(MissionSpawnFunc)MakePlacedBarricade,
-	(MissionSpawnFunc)MakePlacedRobo,
-	(MissionSpawnFunc)MakeKeikan2
-};
-
-extern float g_unitZ[4];
-// Address: 0x00215DDC
-float g_unitZ[4] = { 0.0f, 0.0f, 1.0f, 0.0f };

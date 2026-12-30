@@ -15,7 +15,7 @@ void CSquadAttack::Exec0() {
 // Address: 0x000C3DA0
 // State 0: takes the state's time from the parameters and the first node of the owner's path
 void CSquadAttack::Start() {
-	this->state = 1;
+	this->state = STATE_WAIT_FOR_CHASE;
 	this->counter = this->params->startFrames;
 	this->current = this->owner->firstMember;
 }
@@ -25,23 +25,23 @@ void CSquadAttack::Start() {
 void CSquadAttack::WaitForChase() {
 	CMissionObject * owner = this->owner;
 	UINT flags = owner->flags;
-	if (flags & 2) {
+	if (flags & eOBJECTFLAG_CHASES) {
 		MissionObjectNode * node = g_missionPlayer->lists[owner->kind];
 		CMissionMember * element = owner->firstMember;
 		while (node != NULL) {
 			CMissionObject * other = node->object;
-			if (other != owner && (other->flags & 2)) {
-				owner->flags = flags & ~2;
+			if (other != owner && (other->flags & eOBJECTFLAG_CHASES)) {
+				owner->flags = flags & ~eOBJECTFLAG_CHASES;
 				return;
 			}
 			node = node->next;
 		}
-		while (element != NULL && (element->flags & 0x40) == 0) {
+		while (element != NULL && (element->flags & eMEMBERFLAG_INPLACE) == 0) {
 			element = element->next;
 		}
-		this->state = 2;
+		this->state = STATE_SEND_NEXT_MEMBER;
 		if (element != NULL) {
-			if (owner->flags & 0x400) {
+			if (owner->flags & eOBJECTFLAG_SAMEWAY) {
 				this->counter = 1;
 			}
 		} else {
@@ -56,42 +56,36 @@ void CSquadAttack::WaitForChase() {
 void CSquadAttack::RecallMembers() {
 	CMissionObject * owner = this->owner;
 	CMissionMember * element = owner->firstMember;
-	if (owner->flags & 0x10) {
-		if (element != NULL) {
-			do {
-				if (element->flags & 2) {
-					element->flags = (element->flags & ~2) | 0x80000000;
-				}
-				element = element->next;
-			} while (element != NULL);
+	if (owner->flags & eOBJECTFLAG_LEAVES) {
+		while (element != NULL) {
+			if (element->flags & eMEMBERFLAG_ATTACKS) {
+				element->flags = (element->flags & ~eMEMBERFLAG_ATTACKS) | eMEMBERFLAG_CALLEDBACK;
+			}
+			element = element->next;
 		}
-		this->state = 4;
+		this->state = STATE_WAIT_FOR_RETURN;
 		return;
 	}
 	if (this->counter == 0.0f && element != NULL) {
-		while (element != NULL && (element->flags & 2) == 0) {
+		while (element != NULL && (element->flags & eMEMBERFLAG_ATTACKS) == 0) {
 			element = element->next;
 		}
 		if (element == NULL) {
-			this->state = 0;
-			owner->flags &= ~2;
-			this->owner->flags &= ~8;
+			this->state = STATE_START;
+			owner->flags &= ~eOBJECTFLAG_CHASES;
+			this->owner->flags &= ~eOBJECTFLAG_STAYS;
 		}
 	}
 	this->counter++;
 	if (this->counter > this->params->turnFrames) {
-		element = this->owner->firstMember;
-		if (element != NULL) {
-			do {
-				if (element->flags & 2) {
-					element->flags = (element->flags & ~2) | 0x80000000;
-				}
-				element->flags &= ~4;
-				element = element->next;
-			} while (element != NULL);
+		for (element = this->owner->firstMember; element != NULL; element = element->next) {
+			if (element->flags & eMEMBERFLAG_ATTACKS) {
+				element->flags = (element->flags & ~eMEMBERFLAG_ATTACKS) | eMEMBERFLAG_CALLEDBACK;
+			}
+			element->flags &= ~eMEMBERFLAG_TOUCHED;
 		}
 		this->counter = 0;
-		this->state = 4;
+		this->state = STATE_WAIT_FOR_RETURN;
 	}
 }
 
@@ -102,14 +96,14 @@ void CSquadAttack::WaitForReturn() {
 	this->counter = count + 1;
 	if (count < 600) {
 		for (CMissionMember * element = this->owner->firstMember; element != NULL; element = element->next) {
-			if (element->flags & 0x80000000) {
+			if (element->flags & eMEMBERFLAG_CALLEDBACK) {
 				return;
 			}
 		}
 	}
-	this->state = 0;
-	this->owner->flags &= ~2;
-	this->owner->flags &= ~8;
+	this->state = STATE_START;
+	this->owner->flags &= ~eOBJECTFLAG_CHASES;
+	this->owner->flags &= ~eOBJECTFLAG_STAYS;
 	this->owner->flags &= ~4;
 }
 

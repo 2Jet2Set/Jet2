@@ -62,7 +62,7 @@ void NetItemTaken(CPickupList * list, UINT item) {
 	CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission == NULL || mission->pickupListsAllocated == NULL || !NetDoorsInWorld()) return;
 	if (NetRaceWatching()) return;
-	for (UINT i = 0; i < mission->bin->pickupLists.count; i++)
+	for (UINT i = 0; i < mission->bin->pickupListCount; i++)
 		if ((int)mission->pickupListsAllocated[i] > 0 && g_lpActMan->GetAction((eACTID)mission->pickupListsAllocated[i]) == list) {
 			HostNetItemTaken((int)i, (int)item);
 			HostLog("items: this player took pickup %u of list %u", item, i);
@@ -199,7 +199,7 @@ void NetItemsTick(CPlayer * me) {
 		D3DVECTOR place = { at[0], at[1], at[2] }, none = { 0.0f, 0.0f, 0.0f };
 		switch (kind) {
 		case TAKEN: {
-			if (mission->pickupListsAllocated == NULL || (UINT)a >= mission->bin->pickupLists.count || (int)mission->pickupListsAllocated[a] <= 0) break;
+			if (mission->pickupListsAllocated == NULL || (UINT)a >= mission->bin->pickupListCount || (int)mission->pickupListsAllocated[a] <= 0) break;
 			CPickupList * list = (CPickupList *)g_lpActMan->GetAction((eACTID)mission->pickupListsAllocated[a]);
 			if (list == NULL || (UINT)b >= list->count || !list->allocatedPickups[b].visible) break;
 			Pickup & pickup = list->allocatedPickups[b];
@@ -224,16 +224,16 @@ void NetItemsTick(CPlayer * me) {
 		case BLAST: {
 			if (mine == 1) place = me->position;
 			// set off their mine if it is here, else just the blast
-			CProjectile * close = NULL;
+			CProjectile * Close = NULL;
 			for (CProjectile * one : s_theirs) {
 				if (one == NULL) continue;
 				float dx = one->position.x - at[0], dy = one->position.y - at[1], dz = one->position.z - at[2];
-				if (dx * dx + dy * dy + dz * dz < 30.0f * 30.0f) close = one;
+				if (dx * dx + dy * dy + dz * dz < 30.0f * 30.0f) Close = one;
 			}
-			if (close != NULL && close->state != 0 && !mine) break;
-			if (close != NULL && close->state == 0) {
-				if (mine) close->position = close->prevPosition = place;
-				close->state = 1;
+			if (Close != NULL && Close->state != 0 && !mine) break;
+			if (Close != NULL && Close->state == 0) {
+				if (mine) Close->position = Close->prevPosition = place;
+				Close->state = 1;
 				break;
 			}
 			if (!Room()) break;

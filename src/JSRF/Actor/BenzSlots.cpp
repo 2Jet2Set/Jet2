@@ -2,23 +2,17 @@
 #include "CBenz.hpp"
 #include "../Core/TickRate.hpp"
 
-extern PointWalkerState g_benzStates[];
-extern ColliderSphere g_benzCollider;
-extern TagData g_benzTag;
-extern D3DVECTOR g_benzBoxTops[4];
-extern D3DVECTOR g_benzFeet[4];
-extern CarWalkParams g_benzParams;
 // Address: 0x000D77D0
 void CBenz::UpdatePose() {
 	this->UpdateAnimations();
 	this->lastYaw = this->owner->angles.y;
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->QueueFootQueries();
-	if (g_frame && this->tag != -1 && !(this->owner->flags & 1)) {
+	if (g_frame && this->tag != -1 && !(this->owner->flags & eOBJECTFLAG_WAITS)) {
 		if (this->owner->playerDistance < 100.0f) {
 			g_lpTagManager.SetTagActive(this->tag, TRUE);
 			g_missionGeometry->RefreshTagPosition(this->tag);
@@ -32,12 +26,12 @@ void CBenz::UpdatePose() {
 // Address: 0x000D7880
 void CBenz::UpdateContacts() {
 	this->SettleOnFloor();
-	if (!(this->owner->flags & 0x2000)) {
+	if (!(this->owner->flags & eOBJECTFLAG_BEATEN)) {
 		// the tag and points update once a frame
 		if (g_frame) {
-			if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
-				this->owner->flags |= 0x2000;
-				this->state = 6;
+			if (g_missionGeometry->CheckTagPainted(&this->tag, &this->tagOffset, &this->tagFraction)) {
+				this->owner->flags |= eOBJECTFLAG_BEATEN;
+				this->state = STATE_STOP_TAGGED;
 				this->owner->CountDefeated(1);
 				this->releasePoint = 1;
 			} else {
@@ -58,14 +52,14 @@ void CBenz::Patrol() {
 	CPointWalker::Patrol();
 	if (this->owner->IsPlayerInRegion()) {
 		if (this->IsPlayerNearRoute(0)) {
-			this->state = 3;
+			this->state = STATE_CHASE_PLAYER;
 		}
 	}
 	if (!g_frame) return;
 	if (this->owner->IsSoundHandlePlaying(this->handle)) {
 		this->owner->MoveSoundHandle(this->handle, &this->owner->position);
 	} else {
-		this->handle = this->owner->RunCallback(0x1E, &this->owner->position);
+		this->handle = this->owner->PlayEventSound(eENEMYSOUND_CARENGINE, &this->owner->position);
 	}
 }
 
@@ -73,6 +67,6 @@ void CBenz::Patrol() {
 void CBenz::ChasePlayer() {
 	this->WalkToPlayer();
 	if (!this->IsPlayerNearRoute(1) || !this->owner->IsPlayerInRegion()) {
-		this->state = 2;
+		this->state = STATE_PATROL;
 	}
 }

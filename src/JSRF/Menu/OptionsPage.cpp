@@ -49,66 +49,61 @@ COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 	CActBase(lpParent, ActID, ActFlag) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	memset(this->sprites, 0, sizeof(this->sprites));
+	// a defect: the size of one pointer, so icons[1] is not cleared (it is set below)
 	memset(this->icons, 0, sizeof(CModel *));
 	this->sliders[0] = NULL;
 	this->sliders[1] = NULL;
 	this->position.x = -32.0f;
 	this->position.y = 24.0f;
 	this->position.z = 1220.0f;
-	this->state = 0;
+	this->state = STATE_NEW;
 	this->musicShuffleShown = menu->ItemValue(13, 3);
-	int page = menu->PageSelection(13);
+	int page = menu->PageSelection(eROBOYPAGE_OPTIONS);
 	this->selected = page;
 	this->previous = page;
 	for (int i = 0; i < 3; i++) {
-		this->shown[i] = this->values[i].value = menu->ItemValue(13, i);
+		this->shown[i] = this->values[i].value = menu->ItemValue(eROBOYPAGE_OPTIONS, i);
 	}
-	this->sprites[0] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3A);
+	this->sprites[0] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x3A);
 	if (this->sprites[0] != NULL) {
-		this->sprites[0]->flags &= ~1;
+		SET_MODEL_FLAG(this->sprites[0], eMODELFLAG_LIT, FALSE);
 	}
-	this->sprites[1] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x39);
+	this->sprites[1] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x39);
 	if (this->sprites[1] != NULL) {
-		this->sprites[1]->flags &= ~1;
+		SET_MODEL_FLAG(this->sprites[1], eMODELFLAG_LIT, FALSE);
 	}
-	this->sprites[2] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x38);
+	this->sprites[2] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x38);
 	if (this->sprites[2] != NULL) {
-		this->sprites[2]->flags &= ~1;
+		SET_MODEL_FLAG(this->sprites[2], eMODELFLAG_LIT, FALSE);
 	}
-	this->pageTitle = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x37);
+	this->pageTitle = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x37);
 	if (this->pageTitle != NULL) {
-		this->pageTitle->flags &= ~1;
-		this->pageTitle->flags |= 1;
-		this->pageTitle->flags &= ~8;
+		SET_MODEL_FLAG(this->pageTitle, eMODELFLAG_LIT, TRUE);
+		SET_MODEL_FLAG(this->pageTitle, eMODELFLAG_CULLED, FALSE);
 	}
-	this->background = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x36);
+	this->background = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x36);
 	if (this->background != NULL) {
-		this->background->flags &= ~1;
-		this->background->flags |= 1;
+		SET_MODEL_FLAG(this->background, eMODELFLAG_LIT, TRUE);
 	}
-	this->anim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 0);
+	this->anim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MOTION, 0);
 	this->animFrame = 0.0f;
-	this->icons[0] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3B);
+	this->icons[0] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x3B);
 	if (this->icons[0] != NULL) {
-		this->icons[0]->flags &= ~1;
-		this->icons[0]->flags |= 1;
+		SET_MODEL_FLAG(this->icons[0], eMODELFLAG_LIT, TRUE);
 	}
-	this->icons[1] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3C);
+	this->icons[1] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x3C);
 	if (this->icons[1] != NULL) {
-		this->icons[1]->flags &= ~1;
-		this->icons[1]->flags |= 1;
+		SET_MODEL_FLAG(this->icons[1], eMODELFLAG_LIT, TRUE);
 	}
-	this->sliders[0] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3D);
+	this->sliders[0] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x3D);
 	if (this->sliders[0] != NULL) {
-		this->sliders[0]->flags &= ~1;
-		this->sliders[0]->flags |= 1;
+		SET_MODEL_FLAG(this->sliders[0], eMODELFLAG_LIT, TRUE);
 	}
-	this->sliders[1] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3E);
+	this->sliders[1] = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x3E);
 	if (this->sliders[1] != NULL) {
-		this->sliders[1]->flags &= ~1;
-		this->sliders[1]->flags |= 1;
+		SET_MODEL_FLAG(this->sliders[1], eMODELFLAG_LIT, TRUE);
 	}
-	this->sliderAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 1);
+	this->sliderAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MOTION, 1);
 	this->unused_0xA4 = 0;
 	this->unused_0xA8 = 0;
 	this->amount = 0;
@@ -119,22 +114,13 @@ COptionsPage::COptionsPage(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) 
 // Address: 0x0011CF10
 void COptionsPage::DrawListDefault(unsigned pass) {
 	switch (pass) {
-	case 0:
-	case 8: {
+	case eDRAWPHASE_OPAQUE1:
+	case eDRAWPHASE_SORTED2: {
 		CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 		g_pMGameGLInterface->SetDepthBias(-25.0f);
 		PushIdentityMatrix();
-		TranslateCoord(&this->position.x);
-		LightSettings light = *g_lightStack.currentPart;
-		light.lightDirection1.x = 0.0f;
-		light.lightDirection1.y = 0.0f;
-		light.lightDirection1.z = 1.0f;
-		light.fogEnable = FALSE;
-		light.lightColour = 0xFFFFFF;
-		light.ambient = 0x644600;
-		g_lightStack.PushPart();
-		g_lightStack.SetPart(&light);
-		g_lightStack.ApplyPartLights(FALSE);
+		TranslateCoord(&this->position);
+		PUSH_FRONT_LIGHT(0x644600);
 		if (this->background != NULL) {
 			this->background->Draw(this->anim, this->animFrame);
 		}
@@ -155,11 +141,11 @@ void COptionsPage::DrawListDefault(unsigned pass) {
 			PushMatrix();
 			TranslateZ(0.5f);
 			if (scale > 1.0f) {
-				TranslateCoord(&(this->sprites[this->selected])->meshes->sphere.x);
-				TranslateCoord(&(this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
+				TranslateCoord(&(this->sprites[this->selected])->meshes->sphere.centre);
+				TranslateCoord(&(this->sprites[this->selected])->meshes->placement.position);
 				Scale(scale, scale, 0.0f);
-				TranslateNegativeCoord(&(this->sprites[this->selected])->meshes->nodeMatrix.m[0]);
-				TranslateNegativeCoord(&(this->sprites[this->selected])->meshes->sphere.x);
+				TranslateNegativeCoord(&(this->sprites[this->selected])->meshes->placement.position);
+				TranslateNegativeCoord(&(this->sprites[this->selected])->meshes->sphere.centre);
 			}
 			if (this->flash < 1.0f) {
 				this->sprites[this->selected]->alphaOverride = this->flash;
@@ -209,7 +195,7 @@ void COptionsPage::DrawListDefault(unsigned pass) {
 			drawText(42.0f, 274.0f, 1.1f, shuffleColour, 0.65f, 0.65f, g_musicShuffleModeNames[shuffle]);
 		}
 	}
-	case 7:
+	case eDRAWPHASE_DEPTH2:
 		this->m_fZ = 1.0f;
 		break;
 	}
@@ -225,28 +211,28 @@ COptionsPage::~COptionsPage() {
 void COptionsPage::Exec0Default() {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (this->state) {
-	case 0:
-	case 1:
-		this->state = 3;
-		this->previous = this->selected = menu->PageSelection(13);
+	case STATE_NEW:
+	case STATE_START:
+		this->state = STATE_RUNS;
+		this->previous = this->selected = menu->PageSelection(eROBOYPAGE_OPTIONS);
 		for (int i = 0; i < 3; i++) {
-			this->shown[i] = this->values[i].value = menu->ItemValue(13, i);
+			this->shown[i] = this->values[i].value = menu->ItemValue(eROBOYPAGE_OPTIONS, i);
 		}
 		this->musicShuffleShown = menu->ItemValue(13, 3);
 		this->animFrame = 0.0f;
 		this->flash = 0.5f;
-	case 3:
-	this->selected = menu->PageSelection(13);
+	case STATE_RUNS:
+	this->selected = menu->PageSelection(eROBOYPAGE_OPTIONS);
 	if (this->selected != this->previous) {
-		playSound(eSFXFILE_SYS, 3, NULL);
+		playSound(eSFXFILE_SYS, eSYSSOUND_CURSOR, NULL);
 		this->previous = this->selected;
 		this->flash = 0.5f;
 		this->step = 1.0f;
 	}
 	for (int i = 0; i < 3; i++) {
-		this->values[i].value = menu->ItemValue(13, i);
+		this->values[i].value = menu->ItemValue(eROBOYPAGE_OPTIONS, i);
 		if (this->values[i].value != this->shown[i]) {
-			playSound(eSFXFILE_SYS, 8, NULL);
+			playSound(eSFXFILE_SYS, eSYSSOUND_CURSOR2, NULL);
 			this->shown[i] = this->values[i].value;
 		}
 	}
@@ -273,16 +259,16 @@ void COptionsPage::Exec0Default() {
 void COptionsPage::DrawSpriteTinted(CModel * sprite, float amount) {
 	if (sprite != NULL) {
 		DWORD material;
-		g_pMGameGLInterface->GetMaterialPart(sprite->meshes->parts[1].texture, 1, &material);
+		g_pMGameGLInterface->GetMaterialPart(sprite->meshes->parts[1].texture, eMATERIALPART_DIFFUSE, &material);
 		int c[4];
 		c[0] = material >> 24;
 		c[1] = (material >> 16) & 0xFF;
 		c[2] = (material >> 8) & 0xFF;
 		c[3] = material & 0xFF;
 		UINT tint = ((rint((float)(130 - c[2]) * amount) + c[2]) << 8) | ((rint((float)(130 - c[1]) * amount) + c[1]) << 16) | (rint((float)(130 - c[3]) * amount) + c[3]) | (c[0] << 24);
-		g_pMGameGLInterface->SetMaterialPart(sprite->meshes->parts[1].texture, 1, tint);
+		g_pMGameGLInterface->SetMaterialPart(sprite->meshes->parts[1].texture, eMATERIALPART_DIFFUSE, tint);
 		sprite->Draw(NULL, 0.0f);
-		g_pMGameGLInterface->SetMaterialPart(sprite->meshes->parts[1].texture, 1, material);
+		g_pMGameGLInterface->SetMaterialPart(sprite->meshes->parts[1].texture, eMATERIALPART_DIFFUSE, material);
 	}
 }
 

@@ -23,47 +23,47 @@ static struct {
 
 // Address: 0x000CD8B0
 int __cdecl PlayAkumuSound(int kind, D3DVECTOR * position) {
-	int group = g_missionGeometry->GetSoundGroup(0x13);
+	int group = g_missionGeometry->GetSoundGroup(eENEMY_AKUMU);
 	int variant = -1;
 	switch (kind) {
-	case 8:
+	case eENEMYSOUND_NOTICE:
 		variant = (int)(g_missionPlayer->random->get() * 2.0f);
 		break;
-	case 64:
+	case eENEMYSOUND_TRAILSTART:
 		variant = 2;
 		break;
-	case 65:
+	case eENEMYSOUND_BLASTSTART:
 		variant = 3;
 		break;
-	case 66:
+	case eENEMYSOUND_BLAST:
 		variant = 4;
 		break;
-	case 67:
-	case 68:
+	case eENEMYSOUND_TRAIL:
+	case eENEMYSOUND_PUNCH:
 		variant = 5;
 		break;
 	case 14:
 		variant = 6;
 		break;
-	case 15:
+	case eENEMYSOUND_REST:
 		variant = 7;
 		break;
-	case 69:
+	case eENEMYSOUND_RAMMEDONCE:
 		variant = 8;
 		break;
-	case 70:
+	case eENEMYSOUND_RAMMEDTWICE:
 		variant = 9;
 		break;
-	case 71:
+	case eENEMYSOUND_TAGGED1:
 		variant = 10;
 		break;
-	case 72:
+	case eENEMYSOUND_TAGGED2:
 		variant = 11;
 		break;
 	case 73:
 		variant = 12;
 		break;
-	case 17:
+	case eENEMYSOUND_BEATEN:
 		variant = 13;
 		break;
 	}
@@ -78,14 +78,14 @@ int __cdecl PlayAkumuSound(int kind, D3DVECTOR * position) {
 // finished tag ends the object (state 27).
 void CAkumu::LateUpdate() {
 	this->body.results = KeepContacts(this, this->body.results);
-	if (this->owner->flags & 0x8000000) {
+	if (this->owner->flags & FLAG_PAINTED) {
 		return;
 	}
 	// the tag, its sounds and the points update once a frame, the head effect follows the model every tick
 	if (!g_frame) {
-	} else if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
-		this->owner->flags |= 0x8000000;
-		this->state = 0x1B;
+	} else if (g_missionGeometry->CheckTagPainted(&this->tag, &this->tagOffset, &this->tagFraction)) {
+		this->owner->flags |= FLAG_PAINTED;
+		this->state = STATE_TAGGED;
 		this->counter = 0;
 		this->owner->CountDefeated(1);
 		this->releasePoint = 1;
@@ -93,24 +93,24 @@ void CAkumu::LateUpdate() {
 		AddMapObject(this->owner->kind, &this->owner->position);
 		if (this->tagFraction > 0.7f && this->tagStage < 3) {
 			this->tagStage++;
-			this->soundHandle = this->owner->RunCallback(0x47, &this->owner->position);
+			this->soundHandle = this->owner->PlayEventSound(eENEMYSOUND_TAGGED1, &this->owner->position);
 		} else if (this->tagFraction > 0.4f && this->tagStage < 2) {
 			this->tagStage++;
-			this->owner->RunCallback(0x48, &this->owner->position);
+			this->owner->PlayEventSound(eENEMYSOUND_TAGGED2, &this->owner->position);
 		} else if (this->tagFraction > 0.1f && this->tagStage < 1) {
 			this->tagStage++;
-			this->owner->RunCallback(0x47, &this->owner->position);
+			this->owner->PlayEventSound(eENEMYSOUND_TAGGED1, &this->owner->position);
 		}
 	}
 	if (this->point != -1) {
 		PushMatrix();
-		TranslateCoord(&this->owner->position.x);
+		TranslateCoord(&this->owner->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
-		this->models[0]->LoadMeshMatrix(9);
+		this->models[0]->LoadMeshMatrix(eBONE_CHEST);
 		D3DVECTOR place;
-		TransformVertex(&place.x, NULL);
+		TransformVertex(&place, NULL);
 		PopMatrix();
 		if (g_frame) g_pointRegistry.SetPointPosition(this->point, &place);
 	}
@@ -121,9 +121,9 @@ void CAkumu::LateUpdate() {
 		direction.y = 0.0f;
 		direction.z = -1.0f;
 		PushMatrix();
-		this->models[0]->LoadMeshMatrix(8);
-		TransformVertex(&place.x, &g_headOffset.x);
-		TransformNormal(&direction.x, &direction.x);
+		this->models[0]->LoadMeshMatrix(eBONE_WAIST);
+		TransformVertex(&place, &g_headOffset);
+		TransformNormal(&direction, &direction);
 		PopMatrix();
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
@@ -136,22 +136,11 @@ void CAkumu::LateUpdate() {
 // Address: 0x000CDCF0
 // Slot 2: draws the model and its parts. Pass 0 is the body, 0x11 and 0x12 the part drawn after the others.
 void CAkumu::Draw(unsigned phase) {
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
-	if (phase != 0) {
-		if (phase > 0x10 && phase <= 0x12) {
-			CModel * model;
-			if (this->hits == 0) {
-				model = this->models[0];
-			} else if (this->hits == 1) {
-				model = this->models[1];
-			} else {
-				model = this->models[2];
-			}
-			this->models[3]->DrawAt(model);
-		}
-	} else {
+	switch (phase) {
+	case eDRAWPHASE_OPAQUE1: {
 		if (this->releasePoint != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
 			this->releasePoint = 0;
@@ -171,7 +160,7 @@ void CAkumu::Draw(unsigned phase) {
 		model->Draw(this->pose1, 0.0f);
 		this->face->stage1VOffset = this->light;
 		this->face->DrawAt(model);
-		if (this->state != 6) {
+		if (this->state != STATE_PUNCH) {
 			this->models[8]->stage1VOffset = this->light;
 			this->models[9]->stage1VOffset = this->light;
 			this->models[8]->DrawAt(model);
@@ -183,27 +172,39 @@ void CAkumu::Draw(unsigned phase) {
 			this->models[11]->DrawAt(model);
 		}
 		if (this->hits >= 2) {
-			model->LoadMeshMatrix(8);
+			model->LoadMeshMatrix(eBONE_WAIST);
 			g_missionGeometry->DrawTagMarker(this->tag);
 		}
 		PopMatrix();
 		this->cloth1->DrawModel();
 		this->cloth2->DrawModel();
 		PushMatrix();
+		break;
+	}
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2: {
+		CModel * model;
+		if (this->hits == 0) {
+			model = this->models[0];
+		} else if (this->hits == 1) {
+			model = this->models[1];
+		} else {
+			model = this->models[2];
+		}
+		this->models[3]->DrawAt(model);
+		break;
+	}
 	}
 }
 
 // Address: 0x000CDE90
 // Slot 3: like slot 2, for the pass that doesn't need the sounds and the tag
 void CAkumu::DrawFreezeCam(unsigned phase) {
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
-	if (phase != 0) {
-		if (phase > 0x10 && phase <= 0x12) {
-			this->models[3]->DrawAt(this->models[0]);
-		}
-	} else {
+	switch (phase) {
+	case eDRAWPHASE_OPAQUE1: {
 		CModel * model;
 		if (this->hits == 0) {
 			model = this->models[0];
@@ -218,7 +219,7 @@ void CAkumu::DrawFreezeCam(unsigned phase) {
 		model->Draw(0, 0);
 		this->face->stage1VOffset = this->light;
 		this->face->DrawAt(model);
-		if (this->state != 6) {
+		if (this->state != STATE_PUNCH) {
 			this->models[8]->stage1VOffset = this->light;
 			this->models[9]->stage1VOffset = this->light;
 			this->models[8]->DrawAt(model);
@@ -233,6 +234,13 @@ void CAkumu::DrawFreezeCam(unsigned phase) {
 		this->cloth1->DrawModel();
 		this->cloth2->DrawModel();
 		PushMatrix();
+		break;
+	}
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2: {
+		this->models[3]->DrawAt(this->models[0]);
+		break;
+	}
 	}
 }
 
@@ -242,7 +250,7 @@ void CAkumu::Start() {
 	this->owner->timer = 0;
 	this->owner->flags = 0;
 	this->counter = 0;
-	this->state = 1;
+	this->state = STATE_WAIT_FOR_PLAYER;
 	this->releasePoint = 0;
 	this->hits = 0;
 	this->headEffect = -1;
@@ -254,28 +262,28 @@ void CAkumu::Start() {
 void CAkumu::Punch() {
 	D3DVECTOR place;
 	PushMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
 	this->models[0]->Animate(this->pose1, 0.0f);
-	this->models[0]->LoadMeshMatrix(0xF);
+	this->models[0]->LoadMeshMatrix(eBONE_RIGHTHAND);
 	TranslateY(-5.0f);
-	TransformVertex(&place.x, NULL);
+	TransformVertex(&place, NULL);
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager) {
 		manager->SetPosition(this->handEffectA, &place);
 	}
-	this->models[0]->LoadMeshMatrix(0x13);
+	this->models[0]->LoadMeshMatrix(eBONE_LEFTHAND);
 	TranslateY(-5.0f);
-	TransformVertex(&place.x, NULL);
+	TransformVertex(&place, NULL);
 	manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager) {
 		manager->SetPosition(this->handEffectB, &place);
 	}
 	PopMatrix();
-	if (this->animationPhase == 2) {
-		this->state = 4;
-		this->animationState = 1;
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_CHASE_PLAYER;
+		this->animationState = ANIMATION_WALK;
 	}
 }
 
@@ -296,8 +304,8 @@ void CAkumu::FireBlast() {
 		}
 	}
 	if (g_lpActMan->GetAction(this->blastId) == NULL) {
-		this->state = 0xE;
-		this->animationState = 10;
+		this->state = STATE_REST;
+		this->animationState = ANIMATION_REST;
 		this->counter = 0;
 	}
 }
@@ -306,9 +314,9 @@ void CAkumu::FireBlast() {
 // Waits 120 frames, then goes to state 16
 void CAkumu::LieForward() {
 	if (g_frame && ++this->counter > 0x78) {
-		this->state = 0x10;
-		this->animationState = 0xC;
-		this->owner->flags &= ~0x4000000;
+		this->state = STATE_GET_UP_FORWARD;
+		this->animationState = ANIMATION_GET_UP_FORWARD;
+		this->owner->flags &= ~FLAG_THROWN;
 		this->counter = 0;
 	}
 }
@@ -317,9 +325,9 @@ void CAkumu::LieForward() {
 // Waits 120 frames, then goes to state 15
 void CAkumu::LieBackward() {
 	if (g_frame && ++this->counter > 0x78) {
-		this->state = 0xF;
-		this->animationState = 0xB;
-		this->owner->flags &= ~0x4000000;
+		this->state = STATE_GET_UP_BACKWARD;
+		this->animationState = ANIMATION_GET_UP_BACKWARD;
+		this->owner->flags &= ~FLAG_THROWN;
 		this->counter = 0;
 	}
 }
@@ -327,8 +335,8 @@ void CAkumu::LieBackward() {
 // Address: 0x000CE220
 // Goes to state 19 once the animation ends
 void CAkumu::LandForward() {
-	if (this->animationPhase == 2) {
-		this->state = 0x13;
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_LIE_FORWARD;
 		this->counter = 0;
 	}
 }
@@ -336,8 +344,8 @@ void CAkumu::LandForward() {
 // Address: 0x000CE240
 // Goes to state 22 once the animation ends
 void CAkumu::LandBackward() {
-	if (this->animationPhase == 2) {
-		this->state = 0x16;
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_LIE_BACKWARD;
 		this->counter = 0;
 	}
 }
@@ -345,7 +353,7 @@ void CAkumu::LandBackward() {
 // Address: 0x000CE260
 // Stops the effect and goes to state 28
 void CAkumu::Tagged() {
-	this->state = 0x1C;
+	this->state = STATE_VANISH;
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager) {
 		manager->DeleteEffect(this->headEffect);
@@ -356,9 +364,9 @@ void CAkumu::Tagged() {
 // Address: 0x000CE2A0
 // After 60 frames marks the owner as finished (0x2020)
 void CAkumu::Vanish() {
-	if (!(this->owner->flags & 0x2000)) {
+	if (!(this->owner->flags & eOBJECTFLAG_BEATEN)) {
 		if (g_frame && ++this->counter > 0x3C) {
-			this->owner->flags |= 0x2020;
+			this->owner->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 		}
 	}
 }
@@ -371,7 +379,7 @@ BOOL CAkumu::ReactToBoostTouch() {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 		if (player != NULL && player->boostTimer > 0) {
 			this->hits++;
-			this->owner->flags |= 0x4000000;
+			this->owner->flags |= FLAG_THROWN;
 			vNegate(&this->pushDirection, &this->body.results->normal);
 			g_missionGeometry->NudgeDirection(&g_missionPlayer->moveVector, &this->pushDirection);
 			D3DVECTOR * normal = &this->body.results->normal;
@@ -382,37 +390,37 @@ BOOL CAkumu::ReactToBoostTouch() {
 			forward.z = 1.0f;
 			PushIdentityMatrix();
 			RotateY(this->owner->angles.y);
-			TransformNormal(&forward.x, &forward.x);
+			TransformNormal(&forward, &forward);
 			PopMatrix();
 			float dot = vDot(&forward, normal);
 			if (dot >= 0.707f) {
-				this->state = 0x11;
-				this->animationState = 0xD;
+				this->state = STATE_FLY_BACKWARD;
+				this->animationState = ANIMATION_FLY_BACKWARD;
 			} else if (dot <= -0.707f) {
-				this->state = 0x14;
-				this->animationState = 0xF;
+				this->state = STATE_FLY_FORWARD;
+				this->animationState = ANIMATION_FLY_FORWARD;
 			} else {
 				vVecProd(&forward, normal, &forward);
 				if (forward.y >= 0.0f) {
-					this->state = 0x17;
-					this->animationState = 0x11;
+					this->state = STATE_FLY_RIGHT;
+					this->animationState = ANIMATION_FLY_RIGHT;
 				} else {
-					this->state = 0x19;
-					this->animationState = 0x13;
+					this->state = STATE_FLY_LEFT;
+					this->animationState = ANIMATION_FLY_LEFT;
 				}
 			}
 			this->owner->speed = 2.3148148f;
 			this->owner->verticalSpeed = 0.9259259f;
 			PushMatrix();
-			TranslateCoord(&this->owner->position.x);
+			TranslateCoord(&this->owner->position);
 			ProportionalScale(2.0f);
 			this->models[0]->Animate(this->pose1, 0.0f);
-			this->models[0]->LoadMeshMatrix(8);
-			TransformVertex(&place.x, &g_headOffset.x);
+			this->models[0]->LoadMeshMatrix(eBONE_WAIST);
+			TransformVertex(&place, &g_headOffset);
 			PopMatrix();
 			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (manager) {
-				manager->CreateEffect(0x7F, &place, NULL);
+				manager->CreateEffect(eEFFECT_AKUMUHIT, &place, NULL);
 			}
 			if (this->hits == 1) {
 				if (this->headEffect >= 0) {
@@ -423,9 +431,9 @@ BOOL CAkumu::ReactToBoostTouch() {
 				}
 				manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (manager) {
-					this->headEffect = manager->CreateEffect(0x57, &place, NULL);
+					this->headEffect = manager->CreateEffect(eEFFECT_AKUMUHITONCE, &place, NULL);
 				}
-				this->owner->RunCallback(0x45, &place);
+				this->owner->PlayEventSound(eENEMYSOUND_RAMMEDONCE, &place);
 				return TRUE;
 			}
 			if (this->hits == 2) {
@@ -437,9 +445,9 @@ BOOL CAkumu::ReactToBoostTouch() {
 				}
 				manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (manager) {
-					this->headEffect = manager->CreateEffect(0x58, &place, NULL);
+					this->headEffect = manager->CreateEffect(eEFFECT_AKUMUHITTWICE, &place, NULL);
 				}
-				this->owner->RunCallback(0x46, &place);
+				this->owner->PlayEventSound(eENEMYSOUND_RAMMEDTWICE, &place);
 			}
 			return TRUE;
 		}
@@ -452,28 +460,28 @@ BOOL CAkumu::ReactToBoostTouch() {
 // boosting.
 void CAkumu::UpdateColliders() {
 	UINT flags = this->owner->flags;
-	if ((flags & 0x1000000) && !(flags & 0x4000000)) {
+	if ((flags & FLAG_NOTICED) && !(flags & FLAG_THROWN)) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 		int hasBoost = player != NULL && player->boostTimer > 0;
 		if (!hasBoost) {
-			this->body.mask1 = 0x10;
-			this->body.collider->parts[0].type = 4;
-			this->body.collider->parts[1].type = 4;
+			this->body.mask1 = 1 << eCOLLIDERTYPE_SLAM;
+			this->body.collider->parts[0].type = eCOLLIDERTYPE_SLAM;
+			this->body.collider->parts[1].type = eCOLLIDERTYPE_SLAM;
 		} else {
-			this->body.mask1 = 2;
-			this->body.collider->parts[0].type = 1;
-			this->body.collider->parts[1].type = 1;
+			this->body.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+			this->body.collider->parts[0].type = eCOLLIDERTYPE_ENEMY;
+			this->body.collider->parts[1].type = eCOLLIDERTYPE_ENEMY;
 		}
 		g_collisionManager.TransformSphereCollider(this->body.collider, &g_bodySphere);
 		g_collisionManager.addColliderSphereQuery(&this->body);
-		if (this->state == 6 || this->state == 5) {
+		if (this->state == STATE_PUNCH || this->state == STATE_WIND_UP_PUNCH) {
 			PushMatrix();
-			this->models[0]->LoadMeshMatrix(0xF);
+			this->models[0]->LoadMeshMatrix(eBONE_RIGHTHAND);
 			g_collisionManager.TransformSphereCollider(this->handL.collider, &g_handSphere);
-			this->models[0]->LoadMeshMatrix(0x13);
+			this->models[0]->LoadMeshMatrix(eBONE_LEFTHAND);
 			g_collisionManager.TransformSphereCollider(this->handR.collider, &g_handSphere);
 			PopMatrix();
-			if (this->state == 6) {
+			if (this->state == STATE_PUNCH) {
 				g_collisionManager.addColliderSphereQuery(&this->handL);
 				g_collisionManager.addColliderSphereQuery(&this->handR);
 			}
@@ -511,7 +519,7 @@ float CAkumu::MoveTowardPoint(D3DVECTOR * target) {
 	this->TurnToward(target);
 	PushIdentityMatrix();
 	RotateY(this->owner->angles.y);
-	TransformNormal(&forward.x, &forward.x);
+	TransformNormal(&forward, &forward);
 	PopMatrix();
 	vAddProd(&next, &forward, this->owner->speed * g_step);
 	vDiff(&forward, &next, &this->owner->home);
@@ -521,7 +529,7 @@ float CAkumu::MoveTowardPoint(D3DVECTOR * target) {
 	} else {
 		this->owner->position = next;
 	}
-	return DistanceXZ((float *)target, (float *)&this->owner->position);
+	return DistanceXZ(target, &this->owner->position);
 }
 
 // Address: 0x000CE8B0
@@ -534,10 +542,10 @@ void CAkumu::StepWithFall() {
 	target.z += this->pushDirection.z * this->owner->speed * g_step;
 	if (target.y > this->owner->home.y) {
 		this->owner->verticalSpeed -= 0.027777778f * g_step;
-		this->owner->flags |= 0x80;
+		this->owner->flags |= eOBJECTFLAG_INAIR;
 	} else {
 		target.y = this->owner->home.y;
-		this->owner->flags &= ~0x80;
+		this->owner->flags &= ~eOBJECTFLAG_INAIR;
 	}
 	vDiff(&direction, &target, &this->owner->home);
 	direction.y = 0.0f;
@@ -575,10 +583,10 @@ CAkumu::CAkumu(CMissionObject * owner) {
 	this->cloth2->windStrength = 0;
 	this->cloth2->wobbleStrength = 0;
 	this->animations = file->animations;
-	this->state = 0;
+	this->state = STATE_START;
 	this->previousAnimationState = 0;
-	this->animationState = 0;
-	this->animationPhase = 0;
+	this->animationState = ANIMATION_STAND;
+	this->animationPhase = eANIMATIONPHASE_START;
 	this->approachFrame = 0;
 	this->frame = 0;
 	this->overlayFrame = 0;
@@ -593,20 +601,20 @@ CAkumu::CAkumu(CMissionObject * owner) {
 	this->pose2 = NewAnimation(this->animations[0], 1);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose1, 0, this->currentAnimation, 0.0f);
 	this->body.collider = g_collisionManager.createColliderSphere(&g_bodySphere);
-	this->body.mask1 = 0x10;
-	this->body.mask2 = 1;
+	this->body.mask1 = 1 << eCOLLIDERTYPE_SLAM;
+	this->body.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->body.results = NULL;
 	this->handL.collider = g_collisionManager.createColliderSphere(&g_handSphere);
-	this->handL.mask1 = 0x10;
-	this->handL.mask2 = 1;
+	this->handL.mask1 = 1 << eCOLLIDERTYPE_SLAM;
+	this->handL.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->handL.results = NULL;
 	this->handR.collider = g_collisionManager.createColliderSphere(&g_handSphere);
-	this->handR.mask1 = 0x10;
-	this->handR.mask2 = 1;
+	this->handR.mask1 = 1 << eCOLLIDERTYPE_SLAM;
+	this->handR.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->handR.results = NULL;
-	this->tag = g_lpTagManager.AddTag(&g_akumuTag, -1, -1, 1, 7.0f, 2, owner->m_ActID, -1);
+	this->tag = g_lpTagManager.AddTag(&g_akumuTag, -1, -1, 1, 7.0f, eTAGTARGET_BOSS, owner->m_ActID, -1);
 	g_lpTagManager.SetTagActive(this->tag, 0);
-	this->point = g_pointRegistry.AddPoint(1, 0, -1, -1);
+	this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, 0, -1, -1);
 	this->releasePoint = 0;
 	this->tagFraction = 0;
 	this->tagOffset = 0;
@@ -615,34 +623,69 @@ CAkumu::CAkumu(CMissionObject * owner) {
 	this->tagStage = 0;
 }
 
-extern TagMarkSource g_akumuTagMark;
+// Address: 0x002163D8
+static TagMarkSource g_akumuTagMark = {
+	{ {
+		{ -30.0f, -18.226965f, -39.858143f },
+		{ -30.0f, 21.773045f, -39.858143f },
+		{ 30.0f, 21.773045f, -39.858143f },
+		{ 30.0f, -18.226965f, -39.858143f },
+		{ -30.0f, -18.226965f, 0.141845f },
+		{ 30.0f, -18.226965f, -39.858143f }
+	}, {
+		{ -1.0f, 0.0f, 0.0f },
+		{ 0.0f, 1.0f, 0.0f },
+		{ 1.0f, 0.0f, 0.0f },
+		{ 0.0f, 0.0f, -1.0f },
+		{ 0.0f, 0.0f, 1.0f },
+		{ 0.0f, -1.0f, 0.0f }
+	} },
+	{ 0.0f, 12.080169f, -2.320136f },
+	{ 0.0f, 3.680262f, -5.760337f }
+};
 
 // Address: 0x00216480
-TagData g_akumuTag = { { { { -30.0f, -18.226965f, -39.858143f }, { -30.0f, 21.773045f, -39.858143f }, { 30.0f, 21.773045f, -39.858143f }, { 30.0f, -18.226965f, -39.858143f }, { -30.0f, -18.226965f, 0.141845f }, { 30.0f, -18.226965f, -39.858143f } }, { { -1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f } } }, { 0.0f, 12.080169f, -2.320136f }, { { &g_akumuTagMark }, 1 }, (eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 } };
+TagData g_akumuTag = {
+	{ {
+		{ -30.0f, -18.226965f, -39.858143f },
+		{ -30.0f, 21.773045f, -39.858143f },
+		{ 30.0f, 21.773045f, -39.858143f },
+		{ 30.0f, -18.226965f, -39.858143f },
+		{ -30.0f, -18.226965f, 0.141845f },
+		{ 30.0f, -18.226965f, -39.858143f }
+	}, {
+		{ -1.0f, 0.0f, 0.0f },
+		{ 0.0f, 1.0f, 0.0f },
+		{ 1.0f, 0.0f, 0.0f },
+		{ 0.0f, 0.0f, -1.0f },
+		{ 0.0f, 0.0f, 1.0f },
+		{ 0.0f, -1.0f, 0.0f }
+	} },
+	{ 0.0f, 12.080169f, -2.320136f },
+	&g_akumuTagMark, 1,
+	eTAGTYPE_SS, 0, NULL, NULL, NULL
+};
 
 // Address: 0x00216538
 ColliderSpherePart g_bodySphereParts[2] = {
-	{ { 0.0f, 28.0f, 0.0f, 8.0f }, { 0.0f, 0.0f, 0.0f }, 4, 0x13 },
-	{ { 0.0f, 8.0f, 0.0f, 8.0f }, { 0.0f, 0.0f, 0.0f }, 4, 0x13 }
+	{ { { 0.0f, 28.0f, 0.0f }, 8.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, eENEMY_AKUMU },
+	{ { { 0.0f, 8.0f, 0.0f }, 8.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, eENEMY_AKUMU }
 };
 
-extern ColliderSpherePart g_bodySphereParts[2];
 // Address: 0x00216580
-ColliderSphere g_bodySphere = { g_bodySphereParts, 2, { { 0.0f, 18.0f, 0.0f, 18.0f } } };
+ColliderSphere g_bodySphere = { g_bodySphereParts, 2, { { 0.0f, 18.0f, 0.0f }, 18.0f } };
 
 // Address: 0x00216598
 ColliderSpherePart g_handSphereParts[1] = {
-	{ { 0.0f, -5.0f, 0.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, 4, 0x13 }
+	{ { { 0.0f, -5.0f, 0.0f }, 5.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, eENEMY_AKUMU }
 };
 
-extern ColliderSpherePart g_handSphereParts[1];
 // Address: 0x002165BC
-ColliderSphere g_handSphere = { g_handSphereParts, 1, { { 0.0f, -5.0f, 0.0f, 5.0f } } };
+ColliderSphere g_handSphere = { g_handSphereParts, 1, { { 0.0f, -5.0f, 0.0f }, 5.0f } };
 
 // Address: 0x002165D4
 D3DVECTOR g_headOffset = { 0.0f, 0.16f, -3.15f };
 
-extern D3DVECTOR g_beamOffset;
 // Address: 0x002165E0
 D3DVECTOR g_beamOffset = { -0.002f, 0.506f, -0.9143f };
 
@@ -701,12 +744,12 @@ void CAkumu::Update() {
 	if (!g_frame) {
 		// the player check and its sound run once a frame
 	} else if (this->owner->position.y - 15.0f < g_missionPlayer->playerPosition.y) {
-		if (!(this->owner->flags & 0x1000000)) {
-			this->owner->RunCallback(8, &this->owner->position);
-			this->owner->flags |= 0x1000000;
+		if (!(this->owner->flags & FLAG_NOTICED)) {
+			this->owner->PlayEventSound(eENEMYSOUND_NOTICE, &this->owner->position);
+			this->owner->flags |= FLAG_NOTICED;
 		}
 	} else {
-		this->owner->flags &= ~0x1000000;
+		this->owner->flags &= ~FLAG_NOTICED;
 	}
 	this->ownerPosition = this->owner->position;
 	this->angle = this->owner->angles.y;
@@ -735,7 +778,7 @@ void CAkumu::Update() {
 		}
 	}
 	PushIdentityMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
 	CModel * model = this->models[0];
@@ -743,26 +786,26 @@ void CAkumu::Update() {
 	// CClothGrid steps once a frame
 	if (g_frame) {
 		PushMatrix();
-		model->LoadMeshMatrix(0xA);
+		model->LoadMeshMatrix(eBONE_NECK);
 		this->cloth1->StepNodes();
-		model->LoadMeshMatrix(1);
-		D3DVECTOR4 sphere;
-		TransformVertex(&sphere.x, &g_clothPoint1.x);
-		sphere.w = 3.1603f;
+		model->LoadMeshMatrix(eBONE_HIPS);
+		Sphere sphere;
+		TransformVertex(&sphere.centre, &g_clothPoint1);
+		sphere.radius = 3.1603f;
 		this->cloth2->AddSphere(&sphere);
-		model->LoadMeshMatrix(2);
-		TransformVertex(&sphere.x, &g_clothPoint2.x);
-		sphere.w = 3.4805f;
+		model->LoadMeshMatrix(eBONE_RIGHTTHIGH);
+		TransformVertex(&sphere.centre, &g_clothPoint2);
+		sphere.radius = 3.4805f;
 		this->cloth2->AddSphere(&sphere);
-		model->LoadMeshMatrix(9);
+		model->LoadMeshMatrix(eBONE_CHEST);
 		this->cloth2->StepNodes();
 		PopMatrix();
 	}
-	if (!(this->owner->flags & 0x8000000)) {
+	if (!(this->owner->flags & FLAG_PAINTED)) {
 		this->UpdateColliders();
 		if (g_frame && this->tag != -1) {
 			if (this->hits >= 2) {
-				model->LoadMeshMatrix(8);
+				model->LoadMeshMatrix(eBONE_WAIST);
 				g_lpTagManager.SetTagActive(this->tag, 1);
 				g_missionGeometry->RefreshTagPosition(this->tag);
 				PopMatrix();
@@ -777,7 +820,7 @@ void CAkumu::Update() {
 // Address: 0x000CEF60
 // Starts the current step of the sequence once the player is level with it
 void CAkumu::WaitForPlayer() {
-	if (this->owner->flags & 0x1000000) {
+	if (this->owner->flags & FLAG_NOTICED) {
 		this->animationState = g_sequenceAnimations[this->sequenceIndex];
 		this->timer = g_sequenceTimers[this->sequenceIndex];
 		this->state = g_sequenceStates[this->sequenceIndex];
@@ -787,15 +830,15 @@ void CAkumu::WaitForPlayer() {
 // Address: 0x000CEFA0
 // Like state 1. Until then it heads home, and goes to state 1 within 10 units of it.
 void CAkumu::ReturnHome() {
-	if (this->owner->flags & 0x1000000) {
+	if (this->owner->flags & FLAG_NOTICED) {
 		this->animationState = g_sequenceAnimations[this->sequenceIndex];
 		this->timer = g_sequenceTimers[this->sequenceIndex];
 		this->state = g_sequenceStates[this->sequenceIndex];
 		return;
 	}
 	if (this->MoveTowardPoint(&this->owner->home) < 10.0f) {
-		this->state = 1;
-		this->animationState = 0;
+		this->state = STATE_WAIT_FOR_PLAYER;
+		this->animationState = ANIMATION_STAND;
 	}
 }
 
@@ -803,7 +846,7 @@ void CAkumu::ReturnHome() {
 // Waits 120 frames, then goes to state 1
 void CAkumu::Pause() {
 	if (g_frame && ++this->counter > 0x78) {
-		this->state = 1;
+		this->state = STATE_WAIT_FOR_PLAYER;
 	}
 	this->ReactToBoostTouch();
 }
@@ -814,13 +857,13 @@ void CAkumu::Pause() {
 void CAkumu::ChasePlayer() {
 	if (this->timer <= 0) {
 		this->sequenceIndex++;
-		this->state = 3;
-		this->animationState = 0;
+		this->state = STATE_PAUSE;
+		this->animationState = ANIMATION_STAND;
 		this->counter = 0;
 		this->ReactToBoostTouch();
 		return;
 	}
-	if (this->owner->flags & 0x1000000) {
+	if (this->owner->flags & FLAG_NOTICED) {
 		float distance = this->MoveTowardPoint(&g_missionPlayer->playerPosition);
 		if (distance < 30.0f) {
 			if (distance > 10.0f) {
@@ -833,20 +876,20 @@ void CAkumu::ChasePlayer() {
 				vNormalized(&toPlayer, &toPlayer);
 				PushIdentityMatrix();
 				RotateY(this->owner->angles.y);
-				TransformNormal(&forward.x, &forward.x);
+				TransformNormal(&forward, &forward);
 				PopMatrix();
 				if (!(vDot(&toPlayer, &forward) > 0.8f)) {
 					this->ReactToBoostTouch();
 					return;
 				}
 			}
-			this->state = 5;
-			this->animationState = 0;
+			this->state = STATE_WIND_UP_PUNCH;
+			this->animationState = ANIMATION_STAND;
 			this->counter = 0;
 		}
 	} else {
-		this->state = 2;
-		this->animationState = 1;
+		this->state = STATE_RETURN_HOME;
+		this->animationState = ANIMATION_WALK;
 	}
 	this->ReactToBoostTouch();
 }
@@ -856,29 +899,29 @@ void CAkumu::ChasePlayer() {
 void CAkumu::WindUpPunch() {
 	if (g_frame && ++this->counter > 30.0f) {
 		D3DVECTOR place;
-		this->state = 6;
-		this->animationState = 2;
+		this->state = STATE_PUNCH;
+		this->animationState = ANIMATION_PUNCH;
 		PushMatrix();
-		TranslateCoord(&this->owner->position.x);
+		TranslateCoord(&this->owner->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
-		this->models[0]->LoadMeshMatrix(0xF);
+		this->models[0]->LoadMeshMatrix(eBONE_RIGHTHAND);
 		TranslateY(-5.0f);
-		TransformVertex(&place.x, NULL);
+		TransformVertex(&place, NULL);
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
-			this->handEffectA = manager->CreateEffect(0x54, &place, NULL);
+			this->handEffectA = manager->CreateEffect(eEFFECT_AKUMUPUNCH, &place, NULL);
 		}
-		this->models[0]->LoadMeshMatrix(0x13);
+		this->models[0]->LoadMeshMatrix(eBONE_LEFTHAND);
 		TranslateY(-5.0f);
-		TransformVertex(&place.x, NULL);
+		TransformVertex(&place, NULL);
 		manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
-			this->handEffectB = manager->CreateEffect(0x54, &place, NULL);
+			this->handEffectB = manager->CreateEffect(eEFFECT_AKUMUPUNCH, &place, NULL);
 		}
 		PopMatrix();
-		this->owner->RunCallback(0x44, &this->owner->position);
+		this->owner->PlayEventSound(eENEMYSOUND_PUNCH, &this->owner->position);
 	}
 	this->ReactToBoostTouch();
 }
@@ -886,24 +929,24 @@ void CAkumu::WindUpPunch() {
 // Address: 0x000CF2A0
 // Once the animation ends, starts the hand effect and its sound and goes to state 8
 void CAkumu::StartTrail() {
-	if (this->animationPhase == 2) {
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
 		D3DVECTOR place;
-		this->state = 8;
-		this->animationState = 4;
+		this->state = STATE_CHARGE_TRAIL;
+		this->animationState = ANIMATION_CHARGE_TRAIL;
 		this->counter = 0;
 		PushIdentityMatrix();
-		TranslateCoord(&this->owner->position.x);
+		TranslateCoord(&this->owner->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
-		this->models[0]->LoadMeshMatrix(0xB);
-		TransformVertex(&place.x, &g_beamOffset.x);
+		this->models[0]->LoadMeshMatrix(eBONE_HEAD);
+		TransformVertex(&place, &g_beamOffset);
 		PopMatrix();
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
-			this->handEffectA = manager->CreateEffect(0x55, &place, NULL);
+			this->handEffectA = manager->CreateEffect(eEFFECT_AKUMUCHARGE, &place, NULL);
 		}
-		this->owner->RunCallback(0x40, &place);
+		this->owner->PlayEventSound(eENEMYSOUND_TRAILSTART, &place);
 	}
 	this->ReactToBoostTouch();
 }
@@ -913,15 +956,15 @@ void CAkumu::StartTrail() {
 void CAkumu::ChargeTrail() {
 	D3DVECTOR place;
 	PushIdentityMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	ProportionalScale(2.0f);
 	this->models[0]->Animate(this->pose1, 0.0f);
-	this->models[0]->LoadMeshMatrix(0xB);
-	TransformVertex(&place.x, &g_beamOffset.x);
-	if (this->animationPhase == 2) {
-		this->state = 9;
-		this->animationState = 5;
+	this->models[0]->LoadMeshMatrix(eBONE_HEAD);
+	TransformVertex(&place, &g_beamOffset);
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_FIRE_TRAIL;
+		this->animationState = ANIMATION_FIRE_TRAIL;
 		CActBase * action = g_lpActMan->GetAction((eACTID)this->trailId);
 		if (action) {
 			action->SetDelete(action);
@@ -934,9 +977,9 @@ void CAkumu::ChargeTrail() {
 		}
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
-			this->handEffectA = manager->CreateEffect(0x56, &place, NULL);
+			this->handEffectA = manager->CreateEffect(eEFFECT_AKUMUTRAIL, &place, NULL);
 		}
-		this->owner->RunCallback(0x43, &this->owner->position);
+		this->owner->PlayEventSound(eENEMYSOUND_TRAIL, &this->owner->position);
 	} else {
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
@@ -954,12 +997,12 @@ void CAkumu::FireTrail() {
 	if (!this->ReactToBoostTouch()) {
 		D3DVECTOR place;
 		PushIdentityMatrix();
-		TranslateCoord(&this->owner->position.x);
+		TranslateCoord(&this->owner->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
-		this->models[0]->LoadMeshMatrix(0xB);
-		TransformVertex(&place.x, &g_beamOffset.x);
+		this->models[0]->LoadMeshMatrix(eBONE_HEAD);
+		TransformVertex(&place, &g_beamOffset);
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager) {
 			manager->SetPosition(this->handEffectA, &place);
@@ -970,12 +1013,12 @@ void CAkumu::FireTrail() {
 			// the trail ends at the player's current position, not the one sampled on the frame
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 			trail->SetEndpoints(&place, g_step != 1.0f && player != NULL ? &player->position : &g_missionPlayer->playerPosition);
-			if (!trail->IsNotEnded()) {
+			if (!trail->IsRunning()) {
 				trail->SetDelete(trail);
 				trail->SetDeleteChild(trail->m_lpChild);
 				this->trailId = -1;
-				this->state = 0xA;
-				this->animationState = 6;
+				this->state = STATE_END_TRAIL;
+				this->animationState = ANIMATION_END_TRAIL;
 			}
 		}
 	} else {
@@ -994,15 +1037,15 @@ void CAkumu::FireTrail() {
 // Address: 0x000CF640
 // Once the animation ends, goes to state 3 for the next step, or to state 2 if the player isn't level with it
 void CAkumu::EndTrail() {
-	if (this->animationPhase == 2) {
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
 		this->sequenceIndex++;
 		this->counter = 0;
-		if (this->owner->flags & 0x1000000) {
-			this->state = 3;
-			this->animationState = 0;
+		if (this->owner->flags & FLAG_NOTICED) {
+			this->state = STATE_PAUSE;
+			this->animationState = ANIMATION_STAND;
 		} else {
-			this->state = 2;
-			this->animationState = 1;
+			this->state = STATE_RETURN_HOME;
+			this->animationState = ANIMATION_WALK;
 		}
 	}
 	this->ReactToBoostTouch();
@@ -1011,11 +1054,11 @@ void CAkumu::EndTrail() {
 // Address: 0x000CF690
 // Once the animation ends, starts its sound and goes to state 12
 void CAkumu::StartBlast() {
-	if (this->animationPhase == 2) {
-		this->state = 0xC;
-		this->animationState = 8;
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_CHARGE_BLAST;
+		this->animationState = ANIMATION_CHARGE_BLAST;
 		this->counter = 0;
-		this->owner->RunCallback(0x41, &this->owner->position);
+		this->owner->PlayEventSound(eENEMYSOUND_BLASTSTART, &this->owner->position);
 	}
 	this->ReactToBoostTouch();
 }
@@ -1023,20 +1066,20 @@ void CAkumu::StartBlast() {
 // Address: 0x000CF6D0
 // Once the animation ends, starts the effect on the model and its sound and goes to state 13
 void CAkumu::ChargeBlast() {
-	if (this->animationPhase == 2) {
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
 		D3DVECTOR place;
-		this->state = 0xD;
-		this->animationState = 9;
+		this->state = STATE_FIRE_BLAST;
+		this->animationState = ANIMATION_FIRE_BLAST;
 		PushIdentityMatrix();
-		TranslateCoord(&this->owner->position.x);
+		TranslateCoord(&this->owner->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		ProportionalScale(2.0f);
 		this->models[0]->Animate(this->pose1, 0.0f);
-		this->models[0]->LoadMeshMatrix(8);
-		TransformVertex(&place.x, NULL);
+		this->models[0]->LoadMeshMatrix(eBONE_WAIST);
+		TransformVertex(&place, NULL);
 		PopMatrix();
 		this->blastId = (eACTID)MakeExpandingBlast(this->owner, &place);
-		this->owner->RunCallback(0x42, &this->owner->position);
+		this->owner->PlayEventSound(eENEMYSOUND_BLAST, &this->owner->position);
 	} else {
 		this->ReactToBoostTouch();
 	}
@@ -1048,12 +1091,12 @@ void CAkumu::Rest() {
 	if (g_frame && ++this->counter > 0x78) {
 		this->sequenceIndex = 0;
 		this->counter = 0;
-		if (this->owner->flags & 0x1000000) {
-			this->state = 3;
-			this->animationState = 0;
+		if (this->owner->flags & FLAG_NOTICED) {
+			this->state = STATE_PAUSE;
+			this->animationState = ANIMATION_STAND;
 		} else {
-			this->state = 2;
-			this->animationState = 1;
+			this->state = STATE_RETURN_HOME;
+			this->animationState = ANIMATION_WALK;
 		}
 	}
 	this->ReactToBoostTouch();
@@ -1064,15 +1107,15 @@ void CAkumu::Rest() {
 // player isn't level with it.
 void CAkumu::GetUpBackward() {
 	this->position.y = this->owner->verticalSpeed * g_step + this->position.y;
-	if (this->animationState != 0xB) {
-		this->owner->flags &= ~0x4000000;
-		if (this->owner->flags & 0x1000000) {
+	if (this->animationState != ANIMATION_GET_UP_BACKWARD) {
+		this->owner->flags &= ~FLAG_THROWN;
+		if (this->owner->flags & FLAG_NOTICED) {
 			this->animationState = g_sequenceAnimations[this->sequenceIndex];
 			this->timer = g_sequenceTimers[this->sequenceIndex];
 			this->state = g_sequenceStates[this->sequenceIndex];
 		} else {
-			this->state = 2;
-			this->animationState = 1;
+			this->state = STATE_RETURN_HOME;
+			this->animationState = ANIMATION_WALK;
 		}
 	}
 	this->ReactToBoostTouch();
@@ -1082,15 +1125,15 @@ void CAkumu::GetUpBackward() {
 // Like state 15, for animation 0xC
 void CAkumu::GetUpForward() {
 	this->position.y = this->owner->verticalSpeed * g_step + this->position.y;
-	if (this->animationState != 0xC) {
-		this->owner->flags &= ~0x4000000;
-		if (this->owner->flags & 0x1000000) {
+	if (this->animationState != ANIMATION_GET_UP_FORWARD) {
+		this->owner->flags &= ~FLAG_THROWN;
+		if (this->owner->flags & FLAG_NOTICED) {
 			this->animationState = g_sequenceAnimations[this->sequenceIndex];
 			this->timer = g_sequenceTimers[this->sequenceIndex];
 			this->state = g_sequenceStates[this->sequenceIndex];
 		} else {
-			this->state = 2;
-			this->animationState = 1;
+			this->state = STATE_RETURN_HOME;
+			this->animationState = ANIMATION_WALK;
 		}
 	}
 	this->ReactToBoostTouch();
@@ -1100,9 +1143,9 @@ void CAkumu::GetUpForward() {
 // Falls. Goes to state 18 once it has landed and the animation has ended.
 void CAkumu::FlyBackward() {
 	this->StepWithFall();
-	if (this->animationPhase == 2 && !(this->owner->flags & 0x80)) {
-		this->state = 0x12;
-		this->animationState = 0xE;
+	if (this->animationPhase == eANIMATIONPHASE_OVER && !(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_BACKWARD;
+		this->animationState = ANIMATION_LAND_BACKWARD;
 		this->owner->speed = 0;
 	}
 }
@@ -1111,9 +1154,9 @@ void CAkumu::FlyBackward() {
 // Like state 17, but goes to state 21
 void CAkumu::FlyForward() {
 	this->StepWithFall();
-	if (this->animationPhase == 2 && !(this->owner->flags & 0x80)) {
-		this->state = 0x15;
-		this->animationState = 0x10;
+	if (this->animationPhase == eANIMATIONPHASE_OVER && !(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_FORWARD;
+		this->animationState = ANIMATION_LAND_FORWARD;
 		this->owner->speed = 0;
 	}
 }
@@ -1122,9 +1165,9 @@ void CAkumu::FlyForward() {
 // Like state 17, but goes to state 24
 void CAkumu::FlyRight() {
 	this->StepWithFall();
-	if (this->animationPhase == 2 && !(this->owner->flags & 0x80)) {
-		this->state = 0x18;
-		this->animationState = 0x12;
+	if (this->animationPhase == eANIMATIONPHASE_OVER && !(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_RIGHT;
+		this->animationState = ANIMATION_LAND_RIGHT;
 		this->owner->speed = 0;
 	}
 }
@@ -1133,9 +1176,9 @@ void CAkumu::FlyRight() {
 // Like state 17, but goes to state 26
 void CAkumu::FlyLeft() {
 	this->StepWithFall();
-	if (this->animationPhase == 2 && !(this->owner->flags & 0x80)) {
-		this->state = 0x1A;
-		this->animationState = 0x14;
+	if (this->animationPhase == eANIMATIONPHASE_OVER && !(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_LEFT;
+		this->animationState = ANIMATION_LAND_LEFT;
 		this->owner->speed = 0;
 	}
 }
@@ -1143,24 +1186,36 @@ void CAkumu::FlyLeft() {
 // Address: 0x000CF9C0
 void __cdecl MakeAkumu(CMissionObject * object, MissionRecord * record) {
 	CAkumu * machine = new CAkumu(object);
-	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | 0x8004);
+	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | eACTFLAG_OPAQUE1 | eACTFLAG_SHADOW2);
 	machine->owner = object;
 	MissionRecordData * data = record->data;
 	object->home = data->position;
 	object->position = data->position;
 	object->angles.y = data->targetAngles.x;
 	object->walker = machine;
-	object->callback = PlayAkumuSound;
+	object->playEventSound = PlayAkumuSound;
 }
 
 // Address: 0x00216664
-int g_sequenceStates[5] = { 4, 7, 7, 4, 0xb };
+int g_sequenceStates[5] = {
+	CAkumu::STATE_CHASE_PLAYER,
+	CAkumu::STATE_START_TRAIL,
+	CAkumu::STATE_START_TRAIL,
+	CAkumu::STATE_CHASE_PLAYER,
+	CAkumu::STATE_START_BLAST
+};
 
 // Address: 0x00216678
 int g_sequenceTimers[5] = { 0x4b0, 0, 0, 0x12c, 0 };
 
 // Address: 0x0021668C
-int g_sequenceAnimations[5] = { 1, 3, 3, 1, 7 };
+int g_sequenceAnimations[5] = {
+	CAkumu::ANIMATION_WALK,
+	CAkumu::ANIMATION_START_TRAIL,
+	CAkumu::ANIMATION_START_TRAIL,
+	CAkumu::ANIMATION_WALK,
+	CAkumu::ANIMATION_START_BLAST
+};
 
 // Address: 0x002166A0
 D3DVECTOR g_clothPoint2 = { -0.002f, 2.026f, -0.0081f };

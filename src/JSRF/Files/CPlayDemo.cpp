@@ -5,6 +5,7 @@
 #include "FileTypeReaders.hpp" // DemoEntry, DemoCamEntry (WideDemo.hpp)
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Mission/CMission.hpp"
+#include "../Sound/CTrtADXStreamManagerXbox.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x0007AB40
@@ -12,23 +13,23 @@
 // then fades out and closes
 void CUncoveredPauseMenu::Exec0UncoveredPause() {
 	switch (this->state) {
-	case 0:
+	case STATE_NEW:
 		this->selection = 1;
-	case 1:
+	case STATE_OPENS:
 		this->frame += 1.0f;
 		if (!(this->frame < 30.0f)) {
 			this->frame = 29.0f;
-			this->state = 2;
+			this->state = STATE_FADES_IN;
 			this->alpha = 0;
 		}
 		break;
-	case 2:
+	case STATE_FADES_IN:
 		this->alpha += (UINT)((0xFF - this->alpha) * 0.5f);   // a negative float cast to UINT is undefined, and came out 0
 		if (this->alpha >= 0xFA) {
-			this->state = 3;
+			this->state = STATE_READS_INPUT;
 		}
 		break;
-	case 3:
+	case STATE_READS_INPUT:
 		if (!this->ShowReconnectMessage()) {
 			if (this->mode == 0) {
 				this->ReadInput();
@@ -40,12 +41,12 @@ void CUncoveredPauseMenu::Exec0UncoveredPause() {
 			this->highlight[this->selection] = ClampUnsigned(this->highlight[this->selection], 0, 0xFF);
 		}
 		break;
-	case 4:
+	case STATE_MOVES_SELECTION:
 		this->fade += 0.1f;
 		this->alpha = LerpColour(0xFF, 0, this->fade);
 		this->alphaNext = LerpColour(0, 0xFF, this->fade);
 		if (this->fade >= 1.0f) {
-			this->state = 3;
+			this->state = STATE_READS_INPUT;
 			this->selection = this->selectionNext;
 			this->selectionNext = 0;
 			this->fade = 0.0f;
@@ -53,26 +54,26 @@ void CUncoveredPauseMenu::Exec0UncoveredPause() {
 			this->alpha = 0xFF;
 		}
 		break;
-	case 5:
+	case STATE_FADES_OUT:
 		this->alpha -= (UINT)(this->alpha * 0.5f);
 		if (this->alpha < 10) {
 			this->alpha = 0;
-			this->state = 6;
+			this->state = STATE_CLOSES;
 		}
 		break;
-	case 6:
+	case STATE_CLOSES:
 		this->frame -= 1.0f;
 		if (this->frame <= 0.0f) {
 			this->frame = 0.0f;
-			this->state = 8;
+			this->state = STATE_ENDS;
 		}
 		break;
-	case 7:
+	case STATE_WAITS_FOR_MESSAGE:
 		if (IsMessageBoxAbsent()) {
-			this->state = 3;
+			this->state = STATE_READS_INPUT;
 		}
 		break;
-	case 8:
+	case STATE_ENDS:
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		break;
@@ -82,10 +83,10 @@ void CUncoveredPauseMenu::Exec0UncoveredPause() {
 // Address: 0x0007AE10
 CPlayDemo::CPlayDemo(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, DWORD unused) : CActBase(lpParent, ActID, ActFlag) {
 	if (g_lpActMan->GetGlobal(eGLOBAL_ISENDING)) {
-		this->file = (LoadedDemo *)FileGet(eFILETYPE_ENDING, 0, 1, 0);
+		this->file = (LoadedDemo *)FileGet(eFILETYPE_ENDING, 0, eENDINGDATA_DEMO, 0);
 		this->faded = TRUE;
 	} else {
-		this->file = (LoadedDemo *)FileGet(eFILETYPE_TITLE, 0, 1, 0);
+		this->file = (LoadedDemo *)FileGet(eFILETYPE_TITLE, 0, eTITLEDATA_DEMO, 0);
 		this->faded = FALSE;
 		g_lpActMan->SetGlobal(eGLOBAL_CHARID_P1, this->file->charIds[0] - 1);
 		g_lpActMan->SetGlobal(eGLOBAL_CHARID_P2, this->file->charIds[1] - 1);
@@ -125,12 +126,12 @@ void CPlayDemo::Exec0Default() {
 			if (IsMissionLoaded()) {
 				this->loading = FALSE;
 				if (g_lpActMan->GetGlobal(eGLOBAL_ISENDING)) {
-					setMusic(0x1B, 0);
+					setMusic(eSONG_ENDING_S, 0);
 				} else {
-					setMusic(0, 0);
+					setMusic(eSONG_TITLE, 0);
 				}
 			}
-		} else if (GetMusicState() == 2) {
+		} else if (GetMusicState() == eSTREAMSTATE_PLAYS) {
 			this->waiting = FALSE;
 		}
 		return;
@@ -154,7 +155,7 @@ void CPlayDemo::Exec0Default() {
 		return;
 	}
 	if (this->index < this->file->count) {
-		g_lpActMan->SetGlobal((eGLOBAL)1, 1);
+		g_lpActMan->SetGlobal(eGLOBAL_KEYRECORDSSET, 1);
 		for (i = 0; i < 4; i++) {
 			g_lpActMan->SetGlobalPointer((eGLOBAL)(eGLOBAL_KEYRECORD_BASE + i), this->file->entries[this->index].players[i]);
 		}
@@ -165,12 +166,12 @@ void CPlayDemo::Exec0Default() {
 			MissionCreate(g_lpActMan->GetGlobal(eGLOBAL_CHAPTER), g_lpActMan->GetGlobal(eGLOBAL_MISSIONDIGITS34), FALSE);
 			setupMssnFromBin(TRUE);
 		}
-		new CDemoCamera(this, eACTID_DEMOCAMERA, (eACTFLAG)1, this->file->entries[this->index].cameras, this->file->entries[this->index].cameraCount);
+		new CDemoCamera(this, eACTID_DEMOCAMERA, eACTFLAG_CAMERA, this->file->entries[this->index].cameras, this->file->entries[this->index].cameraCount);
 		if (this->first) {
 			if (g_lpActMan->GetGlobal(eGLOBAL_ISENDING)) {
-				new CEndingPicturesParent(this, eACTID_ENDINGPICTURESPARENT, (eACTFLAG)0x10003);
-			} else if (g_lpActMan->GetGlobal((eGLOBAL)9) == 0) {
-				new CTitleScreenHost(this, eACTID_TITLESCREENHOST, (eACTFLAG)0x10003);
+				new CEndingPicturesParent(this, eACTID_ENDINGPICTURESPARENT, (eACTFLAG)(eACTFLAG_CAMERA | eACTFLAG_NODRAWLIST | eACTFLAG_DRAWLAST));
+			} else if (g_lpActMan->GetGlobal(eGLOBAL_DEMOWITHOUTTITLE) == 0) {
+				new CTitleScreenHost(this, eACTID_TITLESCREENHOST, (eACTFLAG)(eACTFLAG_CAMERA | eACTFLAG_NODRAWLIST | eACTFLAG_DRAWLAST));
 			}
 			this->first = FALSE;
 		}
@@ -200,10 +201,10 @@ CDemoCamera::~CDemoCamera() {
 // 4-7 aim at the average position of the players they select, bit 8 loops the animation.
 #define ENTRY (this->entries[this->entry])
 #define PLAYER_ID(manager, slot) (((CPlayerSlots *)(manager))->stateIDs[slot])
-#define PLAYER_POS(act) (&((CPlayer *)(act))->position.x)
+#define PLAYER_POS(act) (((CPlayer *)(act))->position)
 void CDemoCamera::Exec0Default() {
 	DemoCameraPose camera;
-	float sum[3];
+	D3DVECTOR sum;
 	UINT counted;
 	UINT mask;
 	BOOL average;
@@ -233,12 +234,12 @@ void CDemoCamera::Exec0Default() {
 			if (player) {
 				CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 				if (target) {
-					if (ENTRY.flags & 1) TranslateCoord(PLAYER_POS(target));
-					if (ENTRY.flags & 2) g_lpActMan->EnableDemoShadows();
+					if (ENTRY.flags & eDEMOCAMFLAG_ATPLAYER) TranslateCoord(&PLAYER_POS(target));
+					if (ENTRY.flags & eDEMOCAMFLAG_SHADOWS) g_lpActMan->EnableDemoShadows();
 					if (ENTRY.flags & 8) {
-						__asm nop
+						__asm nop   // the original has only a nop here
 					}
-					if (ENTRY.flags & 4) RotateY(((CPlayer *)target)->angles[1]);
+					if (ENTRY.flags & eDEMOCAMFLAG_TURNS) RotateY(((CPlayer *)target)->angles[1]);
 					followedOk = TRUE;
 				}
 			}
@@ -246,7 +247,7 @@ void CDemoCamera::Exec0Default() {
 	}
 
 	if (ENTRY.keys) {
-		if (ENTRY.flags & 0x100) {
+		if (ENTRY.flags & eDEMOCAMFLAG_REPEATS) {
 			float length = (float)ENTRY.keys->frames;
 			if (length <= this->keyTime) this->keyTime -= length;
 		} else {
@@ -274,77 +275,77 @@ void CDemoCamera::Exec0Default() {
 		camera.roll = out.roll;
 		this->keyTime += 0.5f * g_step;
 	} else {
-		TransformVertex(&camera.eye.x, &ENTRY.pose.eye.x);
-		TransformVertex(&camera.target.x, &ENTRY.pose.target.x);
+		TransformVertex(&camera.eye, &ENTRY.pose.eye);
+		TransformVertex(&camera.target, &ENTRY.pose.target);
 	}
 
-	if (ENTRY.flags & 0xF0) {
+	if (ENTRY.flags & (eDEMOCAMFLAG_LOOKSATP1 | eDEMOCAMFLAG_LOOKSATP2 | eDEMOCAMFLAG_LOOKSATP3 | eDEMOCAMFLAG_LOOKSATP4)) {
 		average = TRUE;
 		mask = 0;
-		sum[0] = 0;
-		sum[1] = 0;
-		sum[2] = 0;
+		sum.x = 0;
+		sum.y = 0;
+		sum.z = 0;
 		counted = 0;
 		CActBase * manager = g_lpActMan->GetAction(eACTID_PLAYERSLOTS);
 		if (manager) {
-			if (ENTRY.flags & 0x10) {
+			if (ENTRY.flags & eDEMOCAMFLAG_LOOKSATP1) {
 				CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, 0));
 				if (player) {
 					CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 					if (target) {
-						sum[0] = PLAYER_POS(target)[0];
-						sum[1] = PLAYER_POS(target)[1];
-						sum[2] = PLAYER_POS(target)[2];
+						sum.x = PLAYER_POS(target).x;
+						sum.y = PLAYER_POS(target).y;
+						sum.z = PLAYER_POS(target).z;
 						counted = 1;
-						mask = 0x10;
+						mask = eDEMOCAMFLAG_LOOKSATP1;
 					}
 				}
 			}
-			if (ENTRY.flags & 0x20) {
+			if (ENTRY.flags & eDEMOCAMFLAG_LOOKSATP2) {
 				CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, 1));
 				if (player) {
 					CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 					if (target) {
 						counted++;
-						mask |= 0x20;
-						sum[0] += PLAYER_POS(target)[0];
-						sum[1] += PLAYER_POS(target)[1];
-						sum[2] += PLAYER_POS(target)[2];
+						mask |= eDEMOCAMFLAG_LOOKSATP2;
+						sum.x += PLAYER_POS(target).x;
+						sum.y += PLAYER_POS(target).y;
+						sum.z += PLAYER_POS(target).z;
 					}
 				}
 			}
-			if (ENTRY.flags & 0x40) {
+			if (ENTRY.flags & eDEMOCAMFLAG_LOOKSATP3) {
 				CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, 2));
 				if (player) {
 					CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 					if (target) {
 						counted++;
-						mask |= 0x40;
-						sum[0] += PLAYER_POS(target)[0];
-						sum[1] += PLAYER_POS(target)[1];
-						sum[2] += PLAYER_POS(target)[2];
+						mask |= eDEMOCAMFLAG_LOOKSATP3;
+						sum.x += PLAYER_POS(target).x;
+						sum.y += PLAYER_POS(target).y;
+						sum.z += PLAYER_POS(target).z;
 					}
 				}
 			}
-			if (ENTRY.flags & 0x80) {
+			if (ENTRY.flags & eDEMOCAMFLAG_LOOKSATP4) {
 				CActBase * player = g_lpActMan->GetAction(PLAYER_ID(manager, 3));
 				if (player) {
 					CActBase * target = g_lpActMan->GetAction(((CPlayerInput *)player)->childActID);
 					if (target) {
 						counted++;
-						mask |= 0x80;
-						sum[0] += PLAYER_POS(target)[0];
-						sum[1] += PLAYER_POS(target)[1];
-						sum[2] += PLAYER_POS(target)[2];
+						mask |= eDEMOCAMFLAG_LOOKSATP4;
+						sum.x += PLAYER_POS(target).x;
+						sum.y += PLAYER_POS(target).y;
+						sum.z += PLAYER_POS(target).z;
 					}
 				}
 			}
-			if (mask == (ENTRY.flags & 0xF0)) averaged = TRUE;
+			if (mask == (ENTRY.flags & (eDEMOCAMFLAG_LOOKSATP1 | eDEMOCAMFLAG_LOOKSATP2 | eDEMOCAMFLAG_LOOKSATP3 | eDEMOCAMFLAG_LOOKSATP4))) averaged = TRUE;
 			if (counted > 0) {
 				float scale = 1.0f / (float)counted;
-				camera.target.x = sum[0] * scale;
-				camera.target.y = sum[1] * scale;
-				camera.target.z = sum[2] * scale;
+				camera.target.x = sum.x * scale;
+				camera.target.y = sum.y * scale;
+				camera.target.z = sum.z * scale;
 				camera.target.y += 12.0f;
 			}
 		}
@@ -369,12 +370,12 @@ void CDemoCamera::Exec0Default() {
 		}
 	}
 
-	this->cameraPosition[0] = this->pose.eye.x;
-	this->cameraPosition[1] = this->pose.eye.y;
-	this->cameraPosition[2] = this->pose.eye.z;
-	this->cameraTarget[0] = this->pose.target.x;
-	this->cameraTarget[1] = this->pose.target.y;
-	this->cameraTarget[2] = this->pose.target.z;
+	this->cameraPosition.x = this->pose.eye.x;
+	this->cameraPosition.y = this->pose.eye.y;
+	this->cameraPosition.z = this->pose.eye.z;
+	this->cameraTarget.x = this->pose.target.x;
+	this->cameraTarget.y = this->pose.target.y;
+	this->cameraTarget.z = this->pose.target.z;
 	this->cameraFov = this->pose.fov;
 	this->cameraRoll = this->pose.roll;
 }
@@ -387,16 +388,13 @@ void CDemoCamera::Exec0Default() {
 void CDemoCamera::DrawListDefault(unsigned phase) {
 	D3DRECT viewport = { 0, 0, 640, 480 };
 	this->getParentAction();
-	if (phase == 0x13 && this->ready) {
-		if (g_texIndex != -1) {
-			g_texIndex = -1;
-			g_pMGameGLInterface->setRenderTargetFromArray(-1);
-		}
+	if (phase == eDRAWPHASE_CAMERA && this->ready) {
+		SET_RENDER_TARGET(-1);
 		g_pMGameGLInterface->setViewport(&viewport);
 		g_pMGameGLInterface->SetProjection(this->pose.fov, 1.0f, 5000.0f);
-		LookAt(&this->pose.eye.x, &this->pose.target.x, this->pose.roll);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
+		LookAt(&this->pose.eye, &this->pose.target, this->pose.roll);
+		g_stageRegions.UpdateVisibleRegions(&this->cameraPosition);
+		g_lightStack.LoadLightSettings(&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}

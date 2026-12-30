@@ -3,8 +3,6 @@
 #include "PlayerGrind.hpp"
 #include "PlayerTick.hpp"
 
-#define ABS(x) ((x) < 0 ? -(x) : (x))
-
 // Address: 0x00097CB0
 void CPlayer::UpdateGrindState() {
 	int side;
@@ -15,50 +13,50 @@ void CPlayer::UpdateGrindState() {
 		FollowTagStamina();
 	}
 	int kind = FindPriorityContact(&side, &hitSpeed);
-	int angle = 0;
-	int result = AdvanceGrind(&angle);
+	int push = ePLAYERPUSH_NONE;
+	int result = AdvanceGrind(&push);
 	if (g_grindContactMethods[kind] != NULL && (this->*g_grindContactMethods[kind])(side, *(float *)&hitSpeed)) {
 		return;
 	}
 	if (g_grindMoveResultMethods[result] != NULL) {
-		(this->*g_grindMoveResultMethods[result])(angle);
+		(this->*g_grindMoveResultMethods[result])(push);
 	}
 }
 
 // Address: 0x00097D30
-void CPlayer::DispatchGrindInAir(int index) {
-	(this->*g_grindFallOffMethods[index])();
+void CPlayer::DispatchGrindInAir(int push) {
+	(this->*g_grindFallOffMethods[push])();
 }
 
 // Address: 0x00097D40
-void CPlayer::DispatchGrindOnGround(int index) {
-	(this->*g_grindLandMethods[index])();
+void CPlayer::DispatchGrindOnGround(int push) {
+	(this->*g_grindLandMethods[push])();
 }
 
 // Address: 0x00097D50
-void CPlayer::DispatchGrindOnRail(int index) {
-	(this->*g_grindRunMethods[index])();
+void CPlayer::DispatchGrindOnRail(int push) {
+	(this->*g_grindRunMethods[push])();
 }
 
 // Address: 0x00097D60
-void CPlayer::DispatchGrindOnWall(int index) {
-	(this->*g_grindWallrideMethods[index])();
+void CPlayer::DispatchGrindOnWall(int push) {
+	(this->*g_grindWallrideMethods[push])();
 }
 
 // Address: 0x00097D70
 int CPlayer::FallOffRail() {
 	if (this->verticalGrind != 0) {
-		Jump(3);
+		Jump(eJUMP_BACKFLIP);
 		return 1;
 	}
-	Jump(5);
+	Jump(eJUMP_FALL);
 	return 1;
 }
 
 // Address: 0x00097DA0
 int CPlayer::BumpOffRail() {
 	this->slopeAngle = 0;
-	Jump(9);
+	Jump(eJUMP_DROPOFFRAIL);
 	return 1;
 }
 
@@ -195,11 +193,11 @@ void CPlayer::grind(int unused) {
 		this->movementState = MOVESTATE_GRIND;
 		ResetComboLevel();
 		if (this->railSide != 0) {
-			ShowGrindPopup(node, 1);
+			ShowGrindPopup(node, eTRICKNAME_GRIND);
 		} else {
-			ShowGrindPopup(node, 0);
+			ShowGrindPopup(node, eTRICKNAME_FARSIDEGRIND);
 		}
-		IncrementGrindScore(1);
+		IncrementGrindScore(eTRICK_START);
 		StopFallVoice();
 		this->grindRun = 0;
 		this->verticalGrindRun = 0;
@@ -210,7 +208,7 @@ void CPlayer::grind(int unused) {
 		this->autoGrindTricks = 0;
 		return;
 	}
-	die(0x16);
+	die(ePLAYERANIMATION_DIE);
 }
 
 void CPlayer::UpdateGrindFrame() {
@@ -227,14 +225,14 @@ void CPlayer::UpdateGrindFrame() {
 int CPlayer::UpdateGrind() {
 	if (this->dead != 0) {
 		this->skipRailSearch = 1;
-		Jump(5);
+		Jump(eJUMP_FALL);
 		return 1;
 	}
 	if (this->hasBackTag != 0) {
 		CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->backTagId);
 		if (tag != NULL && tag->stamina <= 0.0f) {
 			this->skipRailSearch = 1;
-			Jump(5);
+			Jump(eJUMP_FALL);
 			return 1;
 		}
 	}
@@ -261,15 +259,15 @@ int CPlayer::UpdateGrind() {
 		}
 		return 1;
 	}
-	if (GetButtons() & 0x10000) {
+	if (GetButtons() & ePLAYERBUTTON_JUMPPRESSED) {
 		if (this->verticalGrind != 0) {
-			Jump(3);
+			Jump(eJUMP_BACKFLIP);
 			return 1;
 		}
-		Jump(2);
+		Jump(eJUMP_RAIL);
 		return 1;
 	}
-	if ((GetButtons() & 0x200000) && (this->railFlags & 2) && this->speedForwards > 0.0f && LandOnGrindSurface()) {
+	if ((GetButtons() & ePLAYERBUTTON_SLIDEPRESSED) && (this->railFlags & eGRINDPATH_LIP) && this->speedForwards > 0.0f && LandOnGrindSurface()) {
 		StartHalfpipeSkate(1, 0, 0, 0.0f);
 		return 1;
 	}
@@ -304,14 +302,14 @@ int CPlayer::UpdateGrind() {
 			yTrick = TRUE;
 		}
 	}
-	if ((GetButtons() & 0x80000) || yTrick) {
+	if ((GetButtons() & ePLAYERBUTTON_YTRICKPRESSED) || yTrick) {
 		if (this->trickLockout == 0) {
 			timer = this->grindComboTimer;
 			if ((timer >= this->trickWindowStart && timer <= this->trickWindowEnd) || timer > this->trickWindowTimeout) {
 				int node = TurnAroundAnimation();
 				this->requestedAnimation = node;
-				ShowGrindPopup(node, 2);
-				IncrementGrindScore(3);
+				ShowGrindPopup(node, eTRICKNAME_GRINDTRICK);
+				IncrementGrindScore(eTRICK_Y);
 				this->trickBoostFrames += 30;
 				this->trickWindowStart = 0x1A;
 				this->trickWindowEnd = 0x30;
@@ -326,7 +324,7 @@ int CPlayer::UpdateGrind() {
 			this->trickLockout = 1;
 		}
 	} else {
-		if (!(GetButtons() & 0x100000) && !xTrick) {
+		if (!(GetButtons() & ePLAYERBUTTON_XTRICKPRESSED) && !xTrick) {
 			goto done;
 		}
 		if (this->trickLockout == 0) {
@@ -334,8 +332,8 @@ int CPlayer::UpdateGrind() {
 			if ((timer >= this->trickWindowStart && timer <= this->trickWindowEnd) || timer > this->trickWindowTimeout) {
 				int node = AdvanceComboAnimation();
 				this->requestedAnimation = node;
-				ShowGrindPopup(node, 2);
-				IncrementGrindScore(2);
+				ShowGrindPopup(node, eTRICKNAME_GRINDTRICK);
+				IncrementGrindScore(eTRICK_X);
 				this->trickBoostFrames += 30;
 				this->trickWindowStart = 0x14;
 				this->trickWindowEnd = 0x29;
@@ -370,13 +368,13 @@ done:
 		if (this->grindStopFrames < 0) {
 			this->slopeAngle = 0;
 			this->skipRailSearch = 1;
-			Jump(9);
+			Jump(eJUMP_DROPOFFRAIL);
 		}
 	} else {
 		this->grindStopFrames = 12;
 	}
 	if (g_playerFrame) {
-		g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 1, this->speedForwards);
+		g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, eCHALLENGESTATE_GRIND, this->speedForwards);
 	}
 	return 1;
 }
@@ -398,7 +396,7 @@ PlayerContactMethod g_grindContactMethods[12] = {
 };
 
 // Address: 0x0020E494
-PlayerAngleMethod g_grindMoveResultMethods[4] = {
+PlayerPushMethod g_grindMoveResultMethods[4] = {
 	&CPlayer::DispatchGrindInAir,
 	&CPlayer::DispatchGrindOnGround,
 	&CPlayer::DispatchGrindOnRail,

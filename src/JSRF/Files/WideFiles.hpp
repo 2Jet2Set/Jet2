@@ -320,8 +320,8 @@ struct StageVisualDisc {
 	UINT  fogEnable;             // 0xD4
 	UINT  fog[3];                // 0xD8
 	float fogDensity;            // 0xE4
-	UINT  key100Index;           // 0xE8
-	UINT  key101Index;           // 0xEC
+	UINT  characterLightIndex;           // 0xE8
+	UINT  stageLightIndex;           // 0xEC
 	UINT  directionZones;        // 0xF0, offset of directionZoneCount zones of 0x30 bytes
 	UINT  directionZoneCount;    // 0xF4
 	UINT  colourZones;           // 0xF8, offset of colourZoneCount zones of 0x40 bytes
@@ -341,7 +341,7 @@ static_assert(offsetof(StageVisualDisc, colour) == 0xAC, "StageVisualDisc colour
 static_assert(offsetof(StageVisualDisc, direction2) == 0xBC, "StageVisualDisc direction2");
 static_assert(offsetof(StageVisualDisc, value) == 0xD0, "StageVisualDisc value");
 static_assert(offsetof(StageVisualDisc, fog) == 0xD8, "StageVisualDisc fog");
-static_assert(offsetof(StageVisualDisc, key100Index) == 0xE8, "StageVisualDisc key100Index");
+static_assert(offsetof(StageVisualDisc, characterLightIndex) == 0xE8, "StageVisualDisc key100Index");
 static_assert(offsetof(StageVisualDisc, directionZones) == 0xF0, "StageVisualDisc directionZones");
 static_assert(offsetof(StageVisualDisc, colourZones) == 0xF8, "StageVisualDisc colourZones");
 static_assert(offsetof(StageVisualDisc, colourZones2) == 0x100, "StageVisualDisc colourZones2");

@@ -3,20 +3,21 @@
 #include "CBarricade.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
+#include "../Mission/MissionObjectManager.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x00216E28
 // The collider's six spheres and the collider
 static ColliderSpherePart g_barricadeSphereParts[6] = {
-	{ { -7.5f, 42.5f, 0.0f, 7.5f }, { 0.0f, 0.0f, 0.0f }, 9, 0 },
-	{ { 7.5f, 42.5f, 0.0f, 7.5f }, { 0.0f, 0.0f, 0.0f }, 9, 1 },
-	{ { -7.5f, 25.0f, 0.0f, 7.5f }, { 0.0f, 0.0f, 0.0f }, 9, 2 },
-	{ { 7.5f, 25.0f, 0.0f, 7.5f }, { 0.0f, 0.0f, 0.0f }, 9, 3 },
-	{ { -7.5f, 7.5f, 0.0f, 7.5f }, { 0.0f, 0.0f, 0.0f }, 9, 4 },
-	{ { 7.5f, 7.5f, 0.0f, 7.5f }, { 0.0f, 0.0f, 0.0f }, 9, 5 }
+	{ { { -7.5f, 42.5f, 0.0f }, 7.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_BARRICADE, 0 },
+	{ { { 7.5f, 42.5f, 0.0f }, 7.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_BARRICADE, 1 },
+	{ { { -7.5f, 25.0f, 0.0f }, 7.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_BARRICADE, 2 },
+	{ { { 7.5f, 25.0f, 0.0f }, 7.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_BARRICADE, 3 },
+	{ { { -7.5f, 7.5f, 0.0f }, 7.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_BARRICADE, 4 },
+	{ { { 7.5f, 7.5f, 0.0f }, 7.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_BARRICADE, 5 }
 };
 // Address: 0x00216F00
-static ColliderSphere g_barricadeSphere = { g_barricadeSphereParts, 6, { 0.0f, 35.0f, 0.0f, 35.0f } };
+static ColliderSphere g_barricadeSphere = { g_barricadeSphereParts, 6, { { 0.0f, 35.0f, 0.0f }, 35.0f } };
 
 // Address: 0x000D5E60
 CBarricade::CBarricade(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecord * placement)
@@ -29,13 +30,13 @@ CBarricade::CBarricade(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Placem
 	this->animation = file->animations[0];
 	this->frame = 0.0f;
 	PushMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateCoord(&this->angles.x, 0);
 	this->objectCollision.collision = g_collisionManager.MakeObject(file->collisions[0], -1);
 	this->query.collider = g_collisionManager.createColliderSphere(&g_barricadeSphere);
 	g_collisionManager.TransformSphereCollider(this->query.collider, &g_barricadeSphere);
-	this->query.mask1 = 0x200;
-	this->query.mask2 = 7;
+	this->query.mask1 = 1 << eCOLLIDERTYPE_BARRICADE;
+	this->query.mask2 = (1 << eCOLLIDERTYPE_PLAYER) | (1 << eCOLLIDERTYPE_ENEMY) | (1 << eCOLLIDERTYPE_KNOCKEDENEMY);
 	this->query.results = NULL;
 	PopMatrix();
 	this->light = g_lightStack.LightValue(&this->position, -1);
@@ -72,26 +73,26 @@ void CBarricade::Exec1Default() {
 	ColliderResult * hit = this->query.results;
 	// once per frame
 	if (hit != NULL && g_frame) {
-		point = *(D3DVECTOR *)&this->query.collider->parts[hit->selfSubtype].sphere;
-		vAddProd(&point, &hit->normal, this->query.collider->parts[hit->selfSubtype].sphere.w);
+		point = this->query.collider->parts[hit->selfSubtype].sphere.centre;
+		vAddProd(&point, &hit->normal, this->query.collider->parts[hit->selfSubtype].sphere.radius);
 		if (this->counter <= 0) {
 			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
-				effects->CreateEffect(0x44, &point, NULL);
+				effects->CreateEffect(eEFFECT_BARRICADE, &point, NULL);
 			}
 			this->counter = 0x3C;
 		}
-		g_missionPlayer->RequestSound(0x22, 7, &point);
+		g_missionPlayer->RequestSound(eSFXFILE_E_CMN, 7, &point);
 	}
 }
 
 // Address: 0x000D6130
 void CBarricade::DrawListDefault(unsigned phase) {
-	TranslateCoord(&this->position.x);
-	if (phase == 7) {
-		float vertex[4];
-		TransformVertex(vertex, NULL);
-		this->m_fZ = vertex[2];
+	TranslateCoord(&this->position);
+	if (phase == eDRAWPHASE_DEPTH2) {
+		D3DVECTOR4 vertex;
+		TransformVertex((D3DVECTOR *)&vertex, NULL);
+		this->m_fZ = vertex.z;
 		return;
 	}
 	RotateCoord(&this->angles.x, 0);
@@ -101,11 +102,11 @@ void CBarricade::DrawListDefault(unsigned phase) {
 
 // Address: 0x000D6190
 void CBarricade::DrawListFreezeCam(unsigned phase) {
-	TranslateCoord(&this->position.x);
-	if (phase == 7) {
-		float vertex[4];
-		TransformVertex(vertex, NULL);
-		this->m_fZ = vertex[2];
+	TranslateCoord(&this->position);
+	if (phase == eDRAWPHASE_DEPTH2) {
+		D3DVECTOR4 vertex;
+		TransformVertex((D3DVECTOR *)&vertex, NULL);
+		this->m_fZ = vertex.z;
 		return;
 	}
 	RotateCoord(&this->angles.x, 0);
@@ -119,6 +120,6 @@ void __cdecl MakeBarricade(CActBase * parent, PlacementList * list) {
 	UINT i;
 	PlacementRecord * placement = list->placements;
 	for (i = 0; i < list->count; i++, placement++) {
-		new CBarricade(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, placement);
+		new CBarricade(parent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), eACTFLAG_SORTED2, placement);
 	}
 }

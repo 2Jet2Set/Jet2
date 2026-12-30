@@ -5,9 +5,9 @@
 
 // Address: 0x002166F4
 // Collider sphere. The constructor sets the radius (bounds.w) and Exec0Default scales it.
-static ColliderSpherePart g_blastSpherePart = { { 0.0f, 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 0.0f }, 6, 0x13 };
+static ColliderSpherePart g_blastSpherePart = { { { 0.0f, 0.0f, 0.0f }, 1.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_EXPLOSION, eENEMY_AKUMU };
 // Address: 0x00216718
-static ColliderSphere g_blastSphere = { &g_blastSpherePart, 1, { 0.0f, 0.0f, 0.0f, 1.0f } };
+static ColliderSphere g_blastSphere = { &g_blastSpherePart, 1, { { 0.0f, 0.0f, 0.0f }, 1.0f } };
 
 // Address: 0x000D0680
 CExpandingBlast::CExpandingBlast(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position) : CActBase(lpParent, ActID, Flags) {
@@ -22,13 +22,13 @@ CExpandingBlast::CExpandingBlast(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 	this->fade = 1.0f;
 	this->index = 0;
 	this->angle = 0;
-	g_blastSphere.bounds.w = this->model1->wholeMesh->sphere.w;
+	g_blastSphere.bounds.radius = this->model1->wholeMesh->sphere.radius;
 	this->query.collider = g_collisionManager.createColliderSphere(&g_blastSphere);
-	this->query.mask1 = 0x40;
-	this->query.mask2 = 1;
+	this->query.mask1 = 1 << eCOLLIDERTYPE_EXPLOSION;
+	this->query.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->query.results = NULL;
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	g_collisionManager.TransformSphereCollider(this->query.collider, &g_blastSphere);
 	g_collisionManager.TransformSphereCollider(this->query.collider, &g_blastSphere);
 	PopMatrix();
@@ -65,9 +65,9 @@ void CExpandingBlast::Exec0Default() {
 	}
 	this->angle += TickWhole(TickRest(this, 0), 0x111);
 	if (this->fade > 0.3f) {
-		float radius = g_blastSphere.bounds.w * this->scale;
-		this->query.collider->bounds.w = radius;
-		this->query.collider->parts->sphere.w = radius;
+		float radius = g_blastSphere.bounds.radius * this->scale;
+		this->query.collider->bounds.radius = radius;
+		this->query.collider->parts->sphere.radius = radius;
 		g_collisionManager.addColliderSphereQuery(&this->query);
 	}
 }
@@ -75,14 +75,14 @@ void CExpandingBlast::Exec0Default() {
 // Address: 0x000D08F0
 // Pass 12 sets the sort depth, pass 13 turns the models to the current view and draws them
 void CExpandingBlast::DrawListDefault(unsigned phase) {
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	switch (phase) {
-	case 0xD: {
+	case eDRAWPHASE_SORTED3: {
 		CDrawBase * view = (CDrawBase *)g_lpActMan->GetAction(g_lpActMan->m_CurrentDrawActID);
 		int angles[3] = { 0 };
 		if (view != NULL) {
 			D3DVECTOR direction;
-			vDiff(&direction, (D3DVECTOR *)view->cameraPosition, &this->position);
+			vDiff(&direction, &view->cameraPosition, &this->position);
 			g_missionGeometry->TurnTowards(angles, &direction, 0x8000);
 		}
 		RotateY(angles[1] + 0x8000);
@@ -95,9 +95,9 @@ void CExpandingBlast::DrawListDefault(unsigned phase) {
 		this->model2->Draw(0, 0);
 		break;
 	}
-	case 0xC: {
+	case eDRAWPHASE_DEPTH3: {
 		D3DVECTOR vertex;
-		TransformVertex(&vertex.x, NULL);
+		TransformVertex(&vertex, NULL);
 		this->m_fZ = vertex.z;
 		break;
 	}
@@ -108,7 +108,7 @@ void CExpandingBlast::DrawListDefault(unsigned phase) {
 int MakeExpandingBlast(CActBase * parent, D3DVECTOR * position) {
 	int ActID = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (ActID >= 0) {
-		new CExpandingBlast(parent, (eACTID)ActID, (eACTFLAG)0x1000, position);
+		new CExpandingBlast(parent, (eACTID)ActID, eACTFLAG_SORTED3, position);
 	}
 	return ActID;
 }

@@ -7,12 +7,12 @@
 // Address: 0x00219260
 // The three collider spheres and the collider
 static ColliderSpherePart g_shockRingSpheres[3] = {
-	{ { 0.0f, 0.0f, 0.0f, 1.5f }, { 0.0f, 0.0f, 0.0f }, 6, 0xC },
-	{ { 0.0f, 0.0f, 0.0f, 1.5f }, { 0.0f, 0.0f, 0.0f }, 6, 0xC },
-	{ { 0.0f, 0.0f, 0.0f, 1.5f }, { 0.0f, 0.0f, 0.0f }, 6, 0xC }
+	{ { { 0.0f, 0.0f, 0.0f }, 1.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_EXPLOSION, eENEMY_ROBO },
+	{ { { 0.0f, 0.0f, 0.0f }, 1.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_EXPLOSION, eENEMY_ROBO },
+	{ { { 0.0f, 0.0f, 0.0f }, 1.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_EXPLOSION, eENEMY_ROBO }
 };
 // Address: 0x002192CC
-static ColliderSphere g_shockRingSphere = { g_shockRingSpheres, 3, { 0.0f, 0.0f, 0.0f, 4.5f } };
+static ColliderSphere g_shockRingSphere = { g_shockRingSpheres, 3, { { 0.0f, 0.0f, 0.0f }, 4.5f } };
 
 // Address: 0x002192E4
 // The ring's three corners, transformed to the action's position
@@ -32,8 +32,8 @@ CShockRing::CShockRing(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVEC
 	this->alpha = 1.0f;
 	this->unused_0x58 = 0.0f;
 	this->body.collider = g_collisionManager.createColliderSphere(&g_shockRingSphere);
-	this->body.mask1 = 0x40;
-	this->body.mask2 = 0x400;
+	this->body.mask1 = 1 << eCOLLIDERTYPE_EXPLOSION;
+	this->body.mask2 = 1 << eCOLLIDERTYPE_MANIKIN;
 }
 
 // Address: 0x000EB200
@@ -74,13 +74,10 @@ CShockRing::~CShockRing() {
 // Address: 0x000EAE40
 // Pass 11 draws the model at the action's position with CMusashi's vertex shader from context 0x548
 void CShockRing::DrawListDefault(unsigned phase) {
-	if (phase == 0xB) {
+	if (phase == eDRAWPHASE_BLENDED3) {
 		CVertexShader * shader = g_lpMusashi->shockRingShader;
-		if (g_lighting != FALSE) {
-			g_lighting = FALSE;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
-		TranslateCoord(&this->position.x);
+		SET_LIGHTING(FALSE);
+		TranslateCoord(&this->position);
 		if (shader->SelectShader() >= 0) {
 			D3DVECTOR4 first;
 			D3DVECTOR4 second;
@@ -94,15 +91,12 @@ void CShockRing::DrawListDefault(unsigned phase) {
 			second.w = this->alpha;
 			shader->SetShaderConstant(0, &first, 1);
 			shader->SetShaderConstant(1, &second, 1);
-			shader->SetShaderConstant(2, NULL, 2);
-			shader->SetShaderConstant(6, NULL, 3);
-			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
-			if (g_texIndexPerStage[0] != this->model->GetPartTexture(this->model->meshes->parts->partTextureIndex)) {
-				g_texIndexPerStage[0] = this->model->GetPartTexture(this->model->meshes->parts->partTextureIndex);
-				g_pMGameGLInterface->setTextureByIndex(0, this->model->GetPartTexture(this->model->meshes->parts->partTextureIndex));
-			}
+			shader->SetShaderConstant(2, NULL, eSHADERCONSTANT_TRANSFORM);
+			shader->SetShaderConstant(6, NULL, eSHADERCONSTANT_PROJECTION);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
+			SET_TEXTURE(0, this->model->GetPartTexture(this->model->meshes->parts->partTextureIndex));
 			this->model->entryList->DrawBufferEntry(this->model->meshes->entry);
-			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 			shader->ClearShaderHandle();
 		}
 	}
@@ -120,27 +114,27 @@ void CShockRing::PlaceColliderSpheres() {
 	vDiff(&direction, &g_missionPlayer->playerPosition, &this->position);
 	int angle = ATan(direction.x, direction.z);
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateY(angle);
 	float reach = this->radius + 8.0f;
 	TranslateZ(reach);
-	TransformVertex(&first.x, &g_shockRingCorners[0].x);
-	TransformVertex(&second.x, &g_shockRingCorners[1].x);
-	TransformVertex(&third.x, &g_shockRingCorners[2].x);
+	TransformVertex(&first, &g_shockRingCorners[0]);
+	TransformVertex(&second, &g_shockRingCorners[1]);
+	TransformVertex(&third, &g_shockRingCorners[2]);
 	PopMatrix();
-	*(D3DVECTOR *)&this->body.collider->bounds = first;
+	this->body.collider->bounds.centre = first;
 	vNormalized(&parts[0].velocity, &direction);
-	*(D3DVECTOR *)&parts[0].sphere = first;
+	parts[0].sphere.centre = first;
 	vDiff(&direction, &second, &this->position);
 	vMultNorm(&direction, &direction, this->radius + 8.0f);
 	vSum(&second, &this->position, &direction);
 	vNormalized(&parts[1].velocity, &direction);
-	*(D3DVECTOR *)&parts[1].sphere = second;
+	parts[1].sphere.centre = second;
 	vDiff(&direction, &third, &this->position);
 	vMultNorm(&direction, &direction, this->radius + 8.0f);
 	vSum(&third, &this->position, &direction);
 	vNormalized(&parts[2].velocity, &direction);
-	*(D3DVECTOR *)&parts[2].sphere = third;
+	parts[2].sphere.centre = third;
 	g_collisionManager.addColliderSphereQuery(&this->body);
 }
 
@@ -148,6 +142,6 @@ void CShockRing::PlaceColliderSpheres() {
 void __cdecl MakeShockRing(CMissionObject * object, D3DVECTOR * position) {
 	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (id >= 0) {
-		new CShockRing(object, (eACTID)id, (eACTFLAG)0x800, position);
+		new CShockRing(object, (eACTID)id, eACTFLAG_BLENDED3, position);
 	}
 }

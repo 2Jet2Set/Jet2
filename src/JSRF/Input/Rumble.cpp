@@ -6,7 +6,7 @@
 #include "../../MUSASHI/dinput.h"
 #include "../Core/TickRate.hpp"
 
-extern UINT g_objectCount;
+// The vertex shader contexts of CMusashi used by the model drawing code
 
 // Address: 0x00067030
 void CRumble::Start(UINT controller, int pattern, RumblePattern * custom) {
@@ -72,7 +72,7 @@ void CRumble::Update(int controllerIndex, DWORD deviceIndex, IInputDevice * devi
 			request.diph.dwHow = DIPH_DEVICE;
 			request.lMin = speeds >> 16;
 			request.lMax = speeds & 0xFFFF;
-			device->WriteProperty(&g_rumbleProperty, &request.diph);
+			device->WriteProperty(g_rumbleProperty, &request.diph);
 			this->last[controllerIndex] = speeds;
 		}
 		Advance(controllerIndex);
@@ -85,7 +85,7 @@ void CRumble::Update(int controllerIndex, DWORD deviceIndex, IInputDevice * devi
 		request.diph.dwHow = DIPH_DEVICE;
 		request.lMin = 0;
 		request.lMax = 0;
-		device->WriteProperty(&g_rumbleProperty, &request.diph);
+		device->WriteProperty(g_rumbleProperty, &request.diph);
 		this->last[controllerIndex] = 0;
 	}
 }
@@ -116,53 +116,53 @@ BOOL CSaveMenu::IsItemEnabled(int menu, int item) {
 void CSaveMenu::ShowMenu(int which, BOOL create) {
 	CActBase * child;
 	switch (which) {
-	case 0:
+	case eSAVEMENU_MEDIA:
 		if (create) {
-			if (this->children[0] == 0) {
-				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new CSaveMediaMenu(this, this->children[0], (eACTFLAG)0x100, this->mode);
+			if (this->children[eSAVEMENU_MEDIA] == 0) {
+				this->children[eSAVEMENU_MEDIA] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CSaveMediaMenu(this, this->children[eSAVEMENU_MEDIA], eACTFLAG_SORTED2, this->mode);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[0]);
+			child = g_lpActMan->GetAction(this->children[eSAVEMENU_MEDIA]);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
-			this->children[0] = (eACTID)0;
+			this->children[eSAVEMENU_MEDIA] = (eACTID)0;
 		}
 		break;
-	case 1:
+	case eSAVEMENU_SLOTS:
 		if (create) {
-			if (this->children[1] == 0) {
-				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				if (this->menus[0].cursor == 0) {
-					new CSaveSlots(this, this->children[1], (eACTFLAG)0x100, this->mode, 0);
+			if (this->children[eSAVEMENU_SLOTS] == 0) {
+				this->children[eSAVEMENU_SLOTS] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				if (this->menus[eSAVEMENU_MEDIA].cursor == 0) {
+					new CSaveSlots(this, this->children[eSAVEMENU_SLOTS], eACTFLAG_SORTED2, this->mode, 0);
 				} else {
-					new CSaveSlots(this, this->children[1], (eACTFLAG)0x100, this->mode, 1);
+					new CSaveSlots(this, this->children[eSAVEMENU_SLOTS], eACTFLAG_SORTED2, this->mode, 1);
 				}
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[1]);
+			child = g_lpActMan->GetAction(this->children[eSAVEMENU_SLOTS]);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
-			this->children[1] = (eACTID)0;
+			this->children[eSAVEMENU_SLOTS] = (eACTID)0;
 		}
 		break;
-	case 2:
+	case eSAVEMENU_CONFIRM:
 		if (create) {
-			if (this->children[2] == 0) {
-				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new CSaveConfirmMenu(this, this->children[2], (eACTFLAG)0x100);
+			if (this->children[eSAVEMENU_CONFIRM] == 0) {
+				this->children[eSAVEMENU_CONFIRM] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CSaveConfirmMenu(this, this->children[eSAVEMENU_CONFIRM], eACTFLAG_SORTED2);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[2]);
+			child = g_lpActMan->GetAction(this->children[eSAVEMENU_CONFIRM]);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
-			this->children[2] = (eACTID)0;
+			this->children[eSAVEMENU_CONFIRM] = (eACTID)0;
 		}
 		break;
 	}
@@ -171,46 +171,46 @@ void CSaveMenu::ShowMenu(int which, BOOL create) {
 // Address: 0x000676A0
 void CSaveMenu::InitMenus() {
 	memset(this->menus, 0, 3 * sizeof(SaveMenuList));
-	this->menus[0].id = 0;
-	this->menus[0].count = 9;
-	this->menus[0].parentMenu = -1;
-	this->menus[1].id = 1;
-	this->menus[1].count = 3;
-	this->menus[1].parentMenu = 0;
-	this->menus[2].id = 2;
-	this->menus[2].count = 2;
-	this->menus[2].parentMenu = 1;
+	this->menus[eSAVEMENU_MEDIA].id = eSAVEMENU_MEDIA;
+	this->menus[eSAVEMENU_MEDIA].count = 9;
+	this->menus[eSAVEMENU_MEDIA].parentMenu = -1;
+	this->menus[eSAVEMENU_SLOTS].id = eSAVEMENU_SLOTS;
+	this->menus[eSAVEMENU_SLOTS].count = 3;
+	this->menus[eSAVEMENU_SLOTS].parentMenu = eSAVEMENU_MEDIA;
+	this->menus[eSAVEMENU_CONFIRM].id = eSAVEMENU_CONFIRM;
+	this->menus[eSAVEMENU_CONFIRM].count = 2;
+	this->menus[eSAVEMENU_CONFIRM].parentMenu = eSAVEMENU_SLOTS;
 }
 
 // Address: 0x00067730
 // Fills menu 1 from the save file (source 0, only used slots are enabled when loading) or with empty, enabled slots
 // (source 1)
 void CSaveMenu::FillSlotMenu(int source) {
-	if (this->lists[1] != NULL) {
-		memset(this->lists[1], 0, this->menus[1].count * sizeof(SaveMenuItem));
+	if (this->lists[eSAVEMENU_SLOTS] != NULL) {
+		memset(this->lists[eSAVEMENU_SLOTS], 0, this->menus[eSAVEMENU_SLOTS].count * sizeof(SaveMenuItem));
 		switch (source) {
-		case 0: {
+		case SOURCE_FILE: {
 			SaveFile * data = this->m_lpvSaveData;
 			if (data != NULL) {
-				for (int i = 0; i < this->menus[1].count; i++) {
-					this->lists[1][i].index = i;
-					this->lists[1][i].next = 2;
-					if (this->mode == 0) {
-						this->lists[1][i].enabled = TRUE;
+				for (int i = 0; i < this->menus[eSAVEMENU_SLOTS].count; i++) {
+					this->lists[eSAVEMENU_SLOTS][i].index = i;
+					this->lists[eSAVEMENU_SLOTS][i].next = eSAVEMENU_CONFIRM;
+					if (this->mode == eSAVEMODE_SAVE) {
+						this->lists[eSAVEMENU_SLOTS][i].enabled = TRUE;
 					} else if (data->slots[i].used == TRUE) {
-						this->lists[1][i].enabled = TRUE;
+						this->lists[eSAVEMENU_SLOTS][i].enabled = TRUE;
 					}
-					this->lists[1][i].slotUsed = data->slots[i].used;
+					this->lists[eSAVEMENU_SLOTS][i].slotUsed = data->slots[i].used;
 				}
 			}
 			break;
 		}
-		case 1:
-			for (int i = 0; i < this->menus[1].count; i++) {
-				this->lists[1][i].index = i;
-				this->lists[1][i].next = 2;
-				this->lists[1][i].enabled = TRUE;
-				this->lists[1][i].slotUsed = 0;
+		case SOURCE_NEW:
+			for (int i = 0; i < this->menus[eSAVEMENU_SLOTS].count; i++) {
+				this->lists[eSAVEMENU_SLOTS][i].index = i;
+				this->lists[eSAVEMENU_SLOTS][i].next = eSAVEMENU_CONFIRM;
+				this->lists[eSAVEMENU_SLOTS][i].enabled = TRUE;
+				this->lists[eSAVEMENU_SLOTS][i].slotUsed = 0;
 			}
 			break;
 		}
@@ -253,12 +253,6 @@ RumblePattern g_rumbleShortPattern[1] = {
 	{ 0x1e, g_rumbleShortLeftKeys, g_rumbleShortRightKeys }
 };
 
-extern RumbleKey g_rumbleLongLeftKeys[3];
-extern RumbleKey g_rumbleLongRightKeys[3];
-extern RumbleKey g_rumbleShortLeftKeys[2];
-extern RumbleKey g_rumbleShortRightKeys[2];
-extern RumblePattern g_rumbleLongPattern[1];
-extern RumblePattern g_rumbleShortPattern[1];
 // Address: 0x001FB93C
 RumblePattern * g_rumblePatterns[3] = {
 	g_rumbleLongPattern,

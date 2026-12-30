@@ -1,5 +1,6 @@
 #include <string.h>
 #include "WideMission.hpp"
+#include "../Stage/CTumblingStageObjects.hpp"
 #include "WideFiles.hpp"
 #include "WideDemo.hpp"   // PlayerRecordDisc
 #include "../Mission/CMission.hpp"
@@ -19,8 +20,8 @@
 // Check the members that the file's records are copied into
 static_assert(sizeof(RoutePoint) >= 0x18 && offsetof(RoutePoint, length) == 0x0C && offsetof(RoutePoint, targetCount) == 0x10, "RoutePoint");
 static_assert(sizeof(TalkCharacter) >= 0x170 && offsetof(TalkCharacter, entries) <= 0x168 + 4, "TalkCharacter");
-static_assert(sizeof(TagVolume) == 0x90, "TagVolume");
-static_assert(sizeof(D3DVECTOR) == 12 && sizeof(Angles) == 12 && sizeof(Angles) == 12, "vectors");
+static_assert(sizeof(Volume) == 0x90, "Volume");
+static_assert(sizeof(D3DVECTOR) == 12 && sizeof(Angles) == 12, "vectors");
 
 // Zeroed memory for everything one load builds, in chunks that are freed with the file's block (WideOwn)
 struct MissionArena {
@@ -65,10 +66,19 @@ static inline D3DVECTOR Vec(const float * v) {
 	return r;
 }
 
-static inline void Header(OffCnt & out, const MissionListDisc & d, void * items) {
-	out.offset.p = items;
-	out.count = d.count;
+template <class T> static inline void Header(T *& list, UINT & count, const MissionListDisc & d, void * items) {
+	list = (T *)items;
+	count = d.count;
 }
+
+// Every list of lists has this layout
+struct PlainList {
+	void * items;
+	UINT   count;
+};
+static_assert(sizeof(EnemyGroup) == sizeof(PlainList) && sizeof(AreaSource) == sizeof(PlainList) && sizeof(MissionBinPickupList) == sizeof(PlainList)
+	&& sizeof(StageObjectSpawnList) == sizeof(PlainList) && sizeof(RacePathSource) == sizeof(PlainList) && sizeof(MissionBinFlagList) == sizeof(PlainList)
+	&& sizeof(CharPreviewList) == sizeof(PlainList), "PlainList");
 
 // Opcodes whose first seven arguments are string offsets, 0 for none. All other arguments are plain words.
 static bool OpcodeHasStrings(int opcode) {
@@ -99,60 +109,60 @@ static void BuildArgs(CmdArg * out, int opcode, const UINT * args, const BYTE * 
 }
 
 // Builds a list of lists of plain items. With `always`, an item offset of 0 is the start of the file instead of NULL.
-static OffCnt * BuildLists(MissionArena & a, const BYTE * base, const MissionListDisc & list, bool always) {
-	OffCnt * out = TakeArray<OffCnt>(a, list.count);
+static PlainList * BuildLists(MissionArena & a, const BYTE * base, const MissionListDisc & list, bool always) {
+	PlainList * out = TakeArray<PlainList>(a, list.count);
 	const ListDisc * d = (const ListDisc *)(base + list.offset);
 	for (UINT i = 0; i < list.count; i++) {
-		out[i].offset.p = always ? At(base, d[i].items) : IfSet(base, d[i].items);
+		out[i].items = always ? At(base, d[i].items) : IfSet(base, d[i].items);
 		out[i].count = d[i].count;
 	}
 	return out;
 }
 
-static void BuildCmds(MissionArena & a, const BYTE * base, OffCnt & out, const MissionListDisc & list) {
+static void BuildCmds(MissionArena & a, const BYTE * base, CmdList & out, const MissionListDisc & list) {
 	out.count = list.count;
 	if (list.offset == 0) {
-		out.offset.p = NULL;
+		out.cmds = NULL;
 		return;
 	}
 	Cmd * cmds = TakeArray<Cmd>(a, list.count);
 	const CmdDisc * d = (const CmdDisc *)(base + list.offset);
 	for (UINT i = 0; i < list.count; i++) {
-		cmds[i].header.conditions.offset.p = IfSet(base, d[i].conditions.offset);
+		cmds[i].header.conditions.flags = (DWORD *)IfSet(base, d[i].conditions.offset);
 		cmds[i].header.conditions.count = d[i].conditions.count;
-		cmds[i].header.writes.offset.p = IfSet(base, d[i].writes.offset);
+		cmds[i].header.writes.flags = (DWORD *)IfSet(base, d[i].writes.offset);
 		cmds[i].header.writes.count = d[i].writes.count;
 		cmds[i].header.opcode = d[i].opcode;
 		BuildArgs(cmds[i].args, d[i].opcode, d[i].args, base);
 	}
-	out.offset.p = cmds;
+	out.cmds = cmds;
 }
 
 // Offsets are only set if their count isn't 0
 static void BuildPathGraph(MissionArena & a, const BYTE * base, PathGraph * out, const PathGraphDisc * d) {
 	out->condition = d->condition;
 	out->conditionValue = d->conditionValue;
-	memset(out->pad_0x08, 0, sizeof(out->pad_0x08));
-	memcpy(out->pad_0x08, d->pad_0x08, sizeof(out->pad_0x08));
+	memset(out->unused_0x08, 0, sizeof(out->unused_0x08));
+	memcpy(out->unused_0x08, d->unused_0x08, sizeof(out->unused_0x08));
 	out->nodes = NULL;
 	out->nodeCount = d->nodes.count;
 	out->sectionIndices = NULL;
-	out->sectionCount = (int)d->sections.count;
+	out->sectionCount = d->sections.count;
 	if (d->nodes.count > 0) {
 		PathNode * nodes = TakeArray<PathNode>(a, d->nodes.count);
 		const PathNodeDisc * n = (const PathNodeDisc *)(base + d->nodes.offset);
 		for (UINT k = 0; k < d->nodes.count; k++) {
-			memcpy(nodes[k].pad_0x00, n[k].volume, sizeof(nodes[k].pad_0x00));
+			memcpy(&nodes[k].volume, n[k].volume, sizeof(nodes[k].volume));
 			nodes[k].position = Vec(n[k].position);
 			nodes[k].kind = n[k].kind;
-			memcpy(nodes[k].pad_0xA0, n[k].pad_0xA0, sizeof(nodes[k].pad_0xA0));
+			memcpy(nodes[k].unused_0xA0, n[k].unused_0xA0, sizeof(nodes[k].unused_0xA0));
 			nodes[k].stickMagnitude = n[k].stickMagnitude;
 			nodes[k].flags = n[k].flags;
 			nodes[k].sectionIndices = n[k].sectionIndices.count > 0 ? (int *)At(base, n[k].sectionIndices.offset) : NULL;
-			nodes[k].sectionCount = (int)n[k].sectionIndices.count;
+			nodes[k].sectionCount = n[k].sectionIndices.count;
 			nodes[k].neighbours = n[k].neighbours.count > 0 ? (UINT *)At(base, n[k].neighbours.offset) : NULL;
 			nodes[k].neighbourCount = n[k].neighbours.count;
-			memcpy(nodes[k].pad_0xC4, n[k].pad_0xC4, sizeof(nodes[k].pad_0xC4));
+			memcpy(nodes[k].unused_0xC4, n[k].unused_0xC4, sizeof(nodes[k].unused_0xC4));
 		}
 		out->nodes = nodes;
 	}
@@ -161,8 +171,8 @@ static void BuildPathGraph(MissionArena & a, const BYTE * base, PathGraph * out,
 	}
 }
 
-static_assert(sizeof(((PathNode *)0)->pad_0x00) == 0x90 && sizeof(((PathNode *)0)->pad_0xA0) == 0x0C && sizeof(((PathNode *)0)->pad_0xC4) == 0x0C, "PathNode pads");
-static_assert(sizeof(((PathGraph *)0)->pad_0x08) == 8, "PathGraph pad");
+static_assert(sizeof(((PathNode *)0)->volume) == 0x90 && sizeof(((PathNode *)0)->unused_0xA0) == 0x0C && sizeof(((PathNode *)0)->unused_0xC4) == 0x0C, "PathNode pads");
+static_assert(sizeof(((PathGraph *)0)->unused_0x08) == 8, "PathGraph pad");
 
 MissionBin * WideLoadMission(void * block) {
 	const BYTE * base = (const BYTE *)block;
@@ -179,8 +189,8 @@ MissionBin * WideLoadMission(void * block) {
 	out->pickupRespawnSeconds = d->global19FValue;
 	out->multipleControllers = d->multipleControllers;
 	out->professorKMode = d->professorKMode;
-	memcpy(out->pad_0x24, d->pad_0x24, sizeof(out->pad_0x24));
-	memcpy(out->pad_0x124, d->pad_0x124, sizeof(out->pad_0x124));
+	memcpy(out->unused_0x24, d->unused_0x24, sizeof(out->unused_0x24));
+	memcpy(out->unused_0x124, d->pad_0x124, sizeof(out->unused_0x124));
 	memcpy(out->playerItemWeights, d->playerItemWeights, sizeof(out->playerItemWeights));
 	out->totalTags = d->totalTags;
 
@@ -192,30 +202,30 @@ MissionBin * WideLoadMission(void * block) {
 			for (UINT i = 0; i < d->resources.count; i++) {
 				res[i].resType = (eFILETYPE)r[i].resType;
 				res[i].dwResId = r[i].resId;
-				res[i].conditions.offset.p = IfSet(base, r[i].conditions.offset);
+				res[i].conditions.flags = (DWORD *)IfSet(base, r[i].conditions.offset);
 				res[i].conditions.count = r[i].conditions.count;
-				res[i].writes.offset.p = IfSet(base, r[i].writes.offset);
+				res[i].writes.flags = (DWORD *)IfSet(base, r[i].writes.offset);
 				res[i].writes.count = r[i].writes.count;
 				res[i].unused_0x18[0] = r[i].unused_0x18[0];
 				res[i].unused_0x18[1] = r[i].unused_0x18[1];
 			}
 			items = res;
 		}
-		Header(out->resources, d->resources, items);
+		Header(out->resources, out->resourceCount, d->resources, items);
 	}
-	Header(out->coordinates, d->coordinates, IfSet(base, d->coordinates.offset));
+	Header(out->coordinates, out->coordinateCount, d->coordinates, IfSet(base, d->coordinates.offset));
 
 	// tags: only entries of kind 0 have a record with offsets
 	{
 		void * items = NULL;
 		if (d->tagLists.offset > 0) {
-			BinTagList * lists = TakeArray<BinTagList>(a, d->tagLists.count);
+			MssnBinTagList * lists = TakeArray<MssnBinTagList>(a, d->tagLists.count);
 			const ListDisc * l = (const ListDisc *)(base + d->tagLists.offset);
 			for (UINT i = 0; i < d->tagLists.count; i++) {
-				lists[i].entries = NULL;
+				lists[i].tags = NULL;
 				lists[i].count = l[i].count;
 				if (l[i].items > 0) {
-					BinTagEntry * entries = TakeArray<BinTagEntry>(a, l[i].count);
+					MssnBinTag * entries = TakeArray<MssnBinTag>(a, l[i].count);
 					const TagEntryDisc * e = (const TagEntryDisc *)(base + l[i].items);
 					for (UINT j = 0; j < l[i].count; j++) {
 						entries[j].kind = e[j].kind;
@@ -227,25 +237,25 @@ MissionBin * WideLoadMission(void * block) {
 								TagData * tag = (TagData *)Take(a, sizeof(TagData));
 								memcpy(&tag->volume, t->volume, sizeof(tag->volume));
 								tag->position = Vec(t->position);
-								tag->marks.offset.p = IfSet(base, t->marks);
-								tag->marks.count = t->markCount;
+								tag->marks = (TagMarkSource *)IfSet(base, t->marks);
+								tag->markCount = t->markCount;
 								tag->type = (eTAGTYPE)t->type;
 								tag->idInMssnDat = t->idInMssnDat;
-								tag->pointsAndNormal.p = IfSet(base, t->points);
-								tag->graffitiStopVolume.p = IfSet(base, t->volume2);
-								tag->matrix.p = IfSet(base, t->matrix);
-								entries[j].data = (BinTagData *)tag;
+								tag->pointsAndNormal = (TagPointBlock *)IfSet(base, t->points);
+								tag->graffitiStopVolume = (Volume *)IfSet(base, t->volume2);
+								tag->matrix = (D3DMATRIX *)IfSet(base, t->matrix);
+								entries[j].data = (TagData *)tag;
 							} else {
-								entries[j].data = (BinTagData *)At(base, e[j].data);
+								entries[j].data = (TagData *)At(base, e[j].data);
 							}
 						}
 					}
-					lists[i].entries = entries;
+					lists[i].tags = entries;
 				}
 			}
 			items = lists;
 		}
-		Header(out->tagLists, d->tagLists, items);
+		Header(out->tagLists, out->tagListCount, d->tagLists, items);
 	}
 
 	// enemies: only the data of kinds 10 and 0x10 has offsets
@@ -286,7 +296,7 @@ MissionBin * WideLoadMission(void * block) {
 			}
 			items = recs;
 		}
-		Header(out->enemies, d->enemies, items);
+		Header(out->enemies, out->enemyCount, d->enemies, items);
 	}
 
 	{
@@ -297,15 +307,13 @@ MissionBin * WideLoadMission(void * block) {
 			for (UINT i = 0; i < d->enemyPaths.count; i++) {
 				graphs[i].nodeCount = g[i].count;
 				graphs[i].nodes = NULL;
-				graphs[i].matrix = (float *)IfSet(base, g[i].matrix);
+				graphs[i].matrix = (D3DMATRIX *)IfSet(base, g[i].matrix);
 				if (g[i].nodes > 0) {
 					GraphNode * nodes = TakeArray<GraphNode>(a, g[i].count);
 					const GraphNodeDisc * n = (const GraphNodeDisc *)(base + g[i].nodes);
 					for (UINT j = 0; j < g[i].count; j++) {
-						for (int k = 0; k < 3; k++) {
-							nodes[j].min[k] = n[j].min[k];
-							nodes[j].max[k] = n[j].max[k];
-						}
+						nodes[j].min = Vec(n[j].min);
+						nodes[j].max = Vec(n[j].max);
 						nodes[j].center = Vec(n[j].center);
 						nodes[j].linkCount = n[j].linkCount;
 						nodes[j].links = (GraphLink *)IfSet(base, n[j].links);
@@ -315,27 +323,27 @@ MissionBin * WideLoadMission(void * block) {
 			}
 			items = graphs;
 		}
-		Header(out->enemyGraphs, d->enemyPaths, items);
+		Header(out->enemyGraphs, out->enemyGraphCount, d->enemyPaths, items);
 	}
 
 	// lists of plain items
-	Header(out->enemyGroupLists, d->enemyGroupLists, d->enemyGroupLists.offset > 0 ? BuildLists(a, base, d->enemyGroupLists, false) : NULL);
-	Header(out->planeRegions, d->planeRegions, IfSet(base, d->planeRegions.offset));
-	Header(out->portals, d->portals, IfSet(base, d->portals.offset));
-	Header(out->teleporters, d->teleporters, IfSet(base, d->teleporters.offset));
-	Header(out->boxRegionLists, d->boxRegionLists, d->boxRegionLists.offset > 0 ? BuildLists(a, base, d->boxRegionLists, false) : NULL);
-	Header(out->pickupLists, d->pickupLists, d->pickupLists.offset > 0 ? BuildLists(a, base, d->pickupLists, false) : NULL);
-	Header(out->objectLists, d->objectLists, d->objectLists.offset > 0 ? BuildLists(a, base, d->objectLists, false) : NULL);
-	Header(out->stationaryCarsLists, d->stationaryCarsLists, d->stationaryCarsLists.offset > 0 ? BuildLists(a, base, d->stationaryCarsLists, false) : NULL);
+	Header(out->enemyGroupLists, out->enemyGroupListCount, d->enemyGroupLists, d->enemyGroupLists.offset > 0 ? BuildLists(a, base, d->enemyGroupLists, false) : NULL);
+	Header(out->planeRegions, out->planeRegionCount, d->planeRegions, IfSet(base, d->planeRegions.offset));
+	Header(out->portals, out->portalCount, d->portals, IfSet(base, d->portals.offset));
+	Header(out->teleporters, out->teleporterCount, d->teleporters, IfSet(base, d->teleporters.offset));
+	Header(out->boxRegionLists, out->boxRegionListCount, d->boxRegionLists, d->boxRegionLists.offset > 0 ? BuildLists(a, base, d->boxRegionLists, false) : NULL);
+	Header(out->pickupLists, out->pickupListCount, d->pickupLists, d->pickupLists.offset > 0 ? BuildLists(a, base, d->pickupLists, false) : NULL);
+	Header(out->objectLists, out->objectListCount, d->objectLists, d->objectLists.offset > 0 ? BuildLists(a, base, d->objectLists, false) : NULL);
+	Header(out->stationaryCarsLists, out->stationaryCarsListCount, d->stationaryCarsLists, d->stationaryCarsLists.offset > 0 ? BuildLists(a, base, d->stationaryCarsLists, false) : NULL);
 
 	// pedestrians: tables of effect records that end at kind 0xFF, so add an end record. End records have no path.
 	{
 		void * items = NULL;
 		if (d->pedestrianLists.offset > 0) {
-			OffCnt * lists = TakeArray<OffCnt>(a, d->pedestrianLists.count);
+			PeoplePathList * lists = TakeArray<PeoplePathList>(a, d->pedestrianLists.count);
 			const ListDisc * l = (const ListDisc *)(base + d->pedestrianLists.offset);
 			for (UINT i = 0; i < d->pedestrianLists.count; i++) {
-				lists[i].offset.p = NULL;
+				lists[i].records = NULL;
 				lists[i].count = l[i].count;
 				if (l[i].items > 0) {
 					PeoplePathRecord * recs = TakeArray<PeoplePathRecord>(a, l[i].count + 1);
@@ -349,12 +357,12 @@ MissionBin * WideLoadMission(void * block) {
 						memcpy(&recs[j].angles, e[j].rest, sizeof(recs[j].angles));
 					}
 					recs[l[i].count].kind = 0xFF;
-					lists[i].offset.p = recs;
+					lists[i].records = recs;
 				}
 			}
 			items = lists;
 		}
-		Header(out->pedestrianLists, d->pedestrianLists, items);
+		Header(out->pedestrianLists, out->pedestrianListCount, d->pedestrianLists, items);
 	}
 
 	{
@@ -369,9 +377,9 @@ MissionBin * WideLoadMission(void * block) {
 			}
 			items = talks;
 		}
-		Header(out->talkCharacters, d->talkCharacters, items);
+		Header(out->talkCharacters, out->talkCharacterCount, d->talkCharacters, items);
 	}
-	Header(out->graffitiSouls, d->graffitiSouls, IfSet(base, d->graffitiSouls.offset));
+	Header(out->graffitiSouls, out->graffitiSoulCount, d->graffitiSouls, IfSet(base, d->graffitiSouls.offset));
 
 	// challenge regions: offsets are set whenever the count isn't 0
 	{
@@ -381,15 +389,15 @@ MissionBin * WideLoadMission(void * block) {
 			const ListDisc * l = (const ListDisc *)(base + d->challengeRegionLists.offset);
 			for (UINT i = 0; i < d->challengeRegionLists.count; i++) {
 				lists[i].steps = NULL;
-				lists[i].unused_0x04 = l[i].count;
+				lists[i].count = l[i].count;
 				if (l[i].count > 0) {
 					ChallengeStep * steps = TakeArray<ChallengeStep>(a, l[i].count);
 					const ChallengeDisc * c = (const ChallengeDisc *)(base + l[i].items);
 					for (UINT j = 0; j < l[i].count; j++) {
 						memcpy(&steps[j], &c[j], offsetof(ChallengeStep, unused_0x0C) + sizeof(steps[j].unused_0x0C));
-						steps[j].volumes = c[j].volumes.count > 0 ? (AreaVolume *)At(base, c[j].volumes.offset) : NULL;
+						steps[j].volumes = c[j].volumes.count > 0 ? (Volume *)At(base, c[j].volumes.offset) : NULL;
 						steps[j].volumeCount = c[j].volumes.count;
-						steps[j].failVolumes = c[j].failVolumes.count > 0 ? (AreaVolume *)At(base, c[j].failVolumes.offset) : NULL;
+						steps[j].failVolumes = c[j].failVolumes.count > 0 ? (Volume *)At(base, c[j].failVolumes.offset) : NULL;
 						steps[j].failCount = c[j].failVolumes.count;
 					}
 					lists[i].steps = steps;
@@ -397,12 +405,12 @@ MissionBin * WideLoadMission(void * block) {
 			}
 			items = lists;
 		}
-		Header(out->challengeRegionLists, d->challengeRegionLists, items);
+		Header(out->challengeRegionLists, out->challengeRegionListCount, d->challengeRegionLists, items);
 	}
-	Header(out->unused_0xBC, d->unused_0xBC, IfSet(base, d->unused_0xBC.offset));
-	Header(out->exitNameRegions, d->exitNameRegions, IfSet(base, d->exitNameRegions.offset));
-	Header(out->racePathLists, d->racePathLists, d->racePathLists.offset > 0 ? BuildLists(a, base, d->racePathLists, false) : NULL);
-	Header(out->cameraRegions, d->cameraRegions, IfSet(base, d->cameraRegions.offset));
+	Header(out->unused_0xBC, out->unused_0xC0, d->unused_0xBC, IfSet(base, d->unused_0xBC.offset));
+	Header(out->exitNameRegions, out->exitNameRegionCount, d->exitNameRegions, IfSet(base, d->exitNameRegions.offset));
+	Header(out->racePathLists, out->racePathListCount, d->racePathLists, d->racePathLists.offset > 0 ? BuildLists(a, base, d->racePathLists, false) : NULL);
+	Header(out->cameraRegions, out->cameraRegionCount, d->cameraRegions, IfSet(base, d->cameraRegions.offset));
 
 	// player paths: routes of graphs and targets, and the sections they block
 	{
@@ -427,7 +435,7 @@ MissionBin * WideLoadMission(void * block) {
 							RouteTarget * target = (RouteTarget *)Take(a, sizeof(RouteTarget));
 							target->goalKind = t->goalKind;
 							target->graphs = NULL;
-							target->graphCount = (int)t->graphs.count;
+							target->graphCount = t->graphs.count;
 							if (t->graphs.count > 0) {
 								PathGraph * graphs = TakeArray<PathGraph>(a, t->graphs.count);
 								const PathGraphDisc * g = (const PathGraphDisc *)(base + t->graphs.offset);
@@ -461,7 +469,7 @@ MissionBin * WideLoadMission(void * block) {
 			}
 			items = routes;
 		}
-		Header(out->playerPaths, d->playerPaths, items);
+		Header(out->playerPaths, out->playerPathCount, d->playerPaths, items);
 	}
 
 	// recordings: offsets of player records, each followed by its input data
@@ -481,14 +489,14 @@ MissionBin * WideLoadMission(void * block) {
 				m->movementState = r->movementState;
 				m->recordOffset = r->recordOffset;
 				m->inputRecord = (DWORD *)(base + offsets[i] + sizeof(PlayerRecordDisc));
-				m->path = (void *)(size_t)r->path;
+				m->path = (Route *)(size_t)r->path;
 				table[i] = m;
 			}
 			items = table;
 		}
-		Header(out->recordings, d->recordings, items);
+		Header(out->recordings, out->recordingCount, d->recordings, items);
 	}
-	Header(out->mapObjects, d->mapObjects, IfSet(base, d->mapObjects.offset));
+	Header(out->mapObjects, out->mapObjectCount, d->mapObjects, IfSet(base, d->mapObjects.offset));
 
 	// death warps: the sections' offset is always set
 	{
@@ -510,14 +518,14 @@ MissionBin * WideLoadMission(void * block) {
 			}
 			items = warps;
 		}
-		Header(out->deathWarps, d->deathWarps, items);
+		Header(out->deathWarps, out->deathWarpCount, d->deathWarps, items);
 	}
-	Header(out->copSpawnCameras, d->copSpawnCameras, IfSet(base, d->copSpawnCameras.offset));
-	Header(out->flagLists, d->flagLists, d->flagLists.offset > 0 ? BuildLists(a, base, d->flagLists, true) : NULL);
-	Header(out->mysteryTapes, d->mysteryTapes, IfSet(base, d->mysteryTapes.offset));
-	Header(out->deathBalls, d->deathBalls, IfSet(base, d->deathBalls.offset));
+	Header(out->copSpawnCameras, out->copSpawnCameraCount, d->copSpawnCameras, IfSet(base, d->copSpawnCameras.offset));
+	Header(out->flagLists, out->flagListCount, d->flagLists, d->flagLists.offset > 0 ? BuildLists(a, base, d->flagLists, true) : NULL);
+	Header(out->mysteryTapes, out->mysteryTapeCount, d->mysteryTapes, IfSet(base, d->mysteryTapes.offset));
+	Header(out->deathBalls, out->deathBallCount, d->deathBalls, IfSet(base, d->deathBalls.offset));
 	// character previews: set only if the count isn't 0
-	Header(out->characterPreviewLists, d->characterPreviewLists, d->characterPreviewLists.count > 0 ? BuildLists(a, base, d->characterPreviewLists, true) : NULL);
+	Header(out->characterPreviewLists, out->characterPreviewListCount, d->characterPreviewLists, d->characterPreviewLists.count > 0 ? BuildLists(a, base, d->characterPreviewLists, true) : NULL);
 	if (d->characterPreviewLists.count > 0 && d->characterPreviewLists.offset == 0) {
 		// an offset of 0 is the start of the file, and BuildLists read the lists from there
 	}
@@ -537,7 +545,7 @@ MissionBin * WideLoadMission(void * block) {
 			}
 			items = exits;
 		}
-		Header(out->missionExits, d->missionExits, items);
+		Header(out->missionExits, out->missionExitCount, d->missionExits, items);
 	}
 	return out;
 }

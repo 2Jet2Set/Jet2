@@ -7,9 +7,9 @@
 
 // Address: 0x0021B218
 // Collider sphere of the bodies
-static ColliderSpherePart g_ribbonBodyPart = { { 0.0f, 2.0f, 0.0f, 2.0f }, { 0.0f, 0.0f, 0.0f }, 9, 0xD };
+static ColliderSpherePart g_ribbonBodyPart = { { { 0.0f, 2.0f, 0.0f }, 2.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_BARRICADE, eENEMY_TRAIN };
 // Address: 0x0021B23C
-static ColliderSphere g_ribbonBody = { &g_ribbonBodyPart, 1, { 0.0f, 2.0f, 0.0f, 2.0f } };
+static ColliderSphere g_ribbonBody = { &g_ribbonBodyPart, 1, { { 0.0f, 2.0f, 0.0f }, 2.0f } };
 
 // Address: 0x000F37B0
 CRibbon::CRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * firstPoint)
@@ -28,8 +28,8 @@ CRibbon::CRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * 
 	this->alpha = 1.0f;
 	for (int i = 0; i < 75; i++) {
 		this->bodies[i].collider = g_collisionManager.createColliderSphere(&g_ribbonBody);
-		this->bodies[i].mask1 = 0x200;
-		this->bodies[i].mask2 = 0x400;
+		this->bodies[i].mask1 = 1 << eCOLLIDERTYPE_BARRICADE;
+		this->bodies[i].mask2 = 1 << eCOLLIDERTYPE_MANIKIN;
 		this->bodies[i].results = NULL;
 	}
 }
@@ -49,28 +49,28 @@ void CRibbon::Exec0Default() {
 	// Bit 0 means no point has come since the last frame (AddPoint clears it). Set and test it once a frame, or a
 	// ribbon fed once a frame would start to fade between two points.
 	UINT flags = this->flags;
-	if (flags & 2) {
+	if (flags & FLAG_FADES) {
 		this->alpha = this->alpha - 0.008333334f * g_step;
 		if (this->alpha < 0.0f) {
 			this->alpha = 0.0f;
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 		}
-	} else if ((flags & 1) && g_frame) {
-		this->flags = flags | 2;
+	} else if ((flags & FLAG_NO_NEW_POINT) && g_frame) {
+		this->flags = flags | FLAG_FADES;
 	}
 	if (this->alpha > 0.5f) {
 		UINT j = 0;
 		for (UINT i = 0; i < this->count; i += 2) {
-			*(D3DVECTOR *)&this->bodies[j].collider->parts->sphere = this->points[i];
-			*(D3DVECTOR *)&this->bodies[j].collider->bounds = this->points[i];
+			this->bodies[j].collider->parts->sphere.centre = this->points[i];
+			this->bodies[j].collider->bounds.centre = this->points[i];
 			g_collisionManager.addColliderSphereQuery(&this->bodies[j]);
 			j++;
 		}
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 	if (g_frame) {
-		this->flags |= 1;
+		this->flags |= FLAG_NO_NEW_POINT;
 	}
 }
 
@@ -78,17 +78,17 @@ void CRibbon::Exec0Default() {
 void CRibbon::DrawListDefault(unsigned phase) {
 	if (this->count >= 2) {
 		switch (phase) {
-		case 0xC: {
+		case eDRAWPHASE_DEPTH3: {
 			D3DVECTOR place;
 			vLerp(&place, &this->points[0], &this->points[this->count - 1], 0.5f);
-			TransformVertex(&place.x, &place.x);
+			TransformVertex(&place, &place);
 			this->m_fZ = place.z;
 			break;
 		}
-		case 0xD: {
+		case eDRAWPHASE_SORTED3: {
 			float frame = this->frame;
 			this->model->alphaOverride = this->alpha;
-			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
 			for (UINT i = 1; i < this->count; i++) {
 				D3DVECTOR mid = this->points[i];
 				D3DVECTOR diff;
@@ -96,7 +96,7 @@ void CRibbon::DrawListDefault(unsigned phase) {
 				int angle = ATan(diff.x, diff.z);
 				vAddProd(&mid, &diff, 0.5f);
 				PushMatrix();
-				TranslateCoord(&mid.x);
+				TranslateCoord(&mid);
 				RotateY(angle + 0x4000);
 				TranslateX(-1.0f);
 				TranslateY(2.0f);
@@ -104,7 +104,7 @@ void CRibbon::DrawListDefault(unsigned phase) {
 				PopMatrix();
 				AdvanceMotionFrame(this->animation, &frame, 0.5f, FALSE);
 			}
-			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 			break;
 		}
 		}
@@ -116,17 +116,17 @@ void CRibbon::DrawListDefault(unsigned phase) {
 void CRibbon::DrawListFreezeCam(unsigned phase) {
 	if (this->count >= 2) {
 		switch (phase) {
-		case 0xC: {
+		case eDRAWPHASE_DEPTH3: {
 			D3DVECTOR place;
 			vLerp(&place, &this->points[0], &this->points[this->count - 1], 0.5f);
-			TransformVertex(&place.x, &place.x);
+			TransformVertex(&place, &place);
 			this->m_fZ = place.z;
 			break;
 		}
-		case 0xD: {
+		case eDRAWPHASE_SORTED3: {
 			float frame = this->frame;
 			this->model->alphaOverride = this->alpha;
-			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
 			for (UINT i = 1; i < this->count; i++) {
 				D3DVECTOR mid = this->points[i];
 				D3DVECTOR diff;
@@ -134,7 +134,7 @@ void CRibbon::DrawListFreezeCam(unsigned phase) {
 				int angle = ATan(diff.x, diff.z);
 				vAddProd(&mid, &diff, 0.5f);
 				PushMatrix();
-				TranslateCoord(&mid.x);
+				TranslateCoord(&mid);
 				RotateY(angle + 0x4000);
 				TranslateX(-1.0f);
 				TranslateY(2.0f);
@@ -142,7 +142,7 @@ void CRibbon::DrawListFreezeCam(unsigned phase) {
 				PopMatrix();
 				AdvanceMotionFrame(this->animation, &frame, 0.5f, FALSE);
 			}
-			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 			{ extern float g_drawStep; AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_drawStep, FALSE); }
 			break;
 		}
@@ -160,7 +160,7 @@ void CRibbon::AddPoint(D3DVECTOR * point) {
 		this->points[this->count] = *point;
 		this->count++;
 	}
-	this->flags &= ~1;
+	this->flags &= ~FLAG_NO_NEW_POINT;
 }
 
 // Address: 0x000F3DA0
@@ -168,7 +168,7 @@ int __cdecl CreateRibbon(D3DVECTOR * point) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (id >= 0) {
-		new CRibbon(mission, (eACTID)id, (eACTFLAG)0x1000, point);
+		new CRibbon(mission, (eACTID)id, eACTFLAG_SORTED3, point);
 		return id;
 	}
 	return -1;

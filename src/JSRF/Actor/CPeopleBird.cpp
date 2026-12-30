@@ -1,12 +1,13 @@
 #include "CPeople.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
+#include "../Mission/MissionObjectManager.hpp"
 #include "../Core/TickRate.hpp"
 
 float __cdecl fmin(float x, float y);
 float __cdecl fmax(float x, float y);
 
 // Address: 0x000C2010
-CPeopleBird::CPeopleBird(BYTE * record)
+CPeopleBird::CPeopleBird(PeoplePathRecord * record)
 	: CPeople(record) {
 }
 
@@ -24,9 +25,9 @@ void CPeopleBird::TryFlee() {
 	if (!g_frame) {
 		return;
 	}
-	if (this->state > 1 && this->state != 6) {
+	if (this->state > STATE_WAIT_UNSEEN && this->state != STATE_FLEE) {
 		if (this->IsPlayerComing()) {
-			this->state = 5;
+			this->state = STATE_START_FLEEING;
 		}
 	}
 }
@@ -35,17 +36,17 @@ void CPeopleBird::TryFlee() {
 // Starts the animation and makes the effect
 void CPeopleBird::StartFleeing() {
 	this->frame = 0.0f;
-	this->state = 6;
+	this->state = STATE_FLEE;
 	this->animation = g_peopleShared->sharedAnimations[3];
 	this->speed = 0.6944444f;
-	g_missionGeometry->DirectionFromAngles(&this->angles.x, &this->direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->angles.x, &this->direction);
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
-		int effect = (this->kind == 0x21) + 0x5C;
+		int effect = this->kind == ePEOPLE_PIGEON ? eEFFECT_PIGEONFLEES : eEFFECT_CROWFLEES;
 		PaddedVector inverse;
 		vNegate(&inverse, &this->direction);
 		this->handle = manager->CreateEffect(effect, &this->position, &inverse);
-		if (!IsSoundOfBankPlaying(0x34, g_peopleSounds[this->kind].soundID)) {
+		if (!IsSoundOfBankPlaying(eSFXFILE_SE_STG01_2, g_peopleSounds[this->kind].soundID)) {
 			playSound(eSFXFILE_SE_STG01_2, g_peopleSounds[this->kind].soundID, &this->position);
 		}
 	} else {
@@ -56,8 +57,8 @@ void CPeopleBird::StartFleeing() {
 // Address: 0x000C21B0
 // Moves the object and its effect
 void CPeopleBird::Flee() {
-	if (!(this->flags & 1)) {
-		this->state = 0;
+	if (!(this->flags & FLAG_SEEN)) {
+		this->state = STATE_PLACE;
 		if (this->handle != -1) {
 			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (manager != NULL) {
@@ -103,10 +104,10 @@ BOOL CPeopleBird::IsPlayerComing() {
 	if (distance > (g_peopleShared->random.get() + 0.3f) * strength * 30.0) {
 		return FALSE;
 	}
-	if (vDot(&toObject, (D3DVECTOR *)g_peopleShared->directions[this->nearest]) < 0.866f) {
+	if (vDot(&toObject, (D3DVECTOR *)&g_peopleShared->directions[this->nearest]) < 0.866f) {
 		return FALSE;
 	}
-	vVecProd(&toObject, &toObject, (D3DVECTOR *)g_peopleShared->directions[this->nearest]);
+	vVecProd(&toObject, &toObject, (D3DVECTOR *)&g_peopleShared->directions[this->nearest]);
 	this->nearestSide = toObject.y;
 	return TRUE;
 }

@@ -6,24 +6,21 @@
 #include "../../MUSASHI/MMath.hpp"
 #include "../Core/TickRate.hpp"
 
-float __cdecl FAbs(float x);
-float __cdecl FSqrt(float x);
-extern int g_texIndexPerStage[4];
+// A speed setting of the grind effects: GRIND_NS where they start, GRIND_XS where they are at full strength
+// (GRIND_NR and GRIND_XR are the strengths there). The parentheses keep the two factors apart.
+#define grindSetting(setting) ((GS(setting) * 10000.0f) * 4.6296295e-06f)
 
-// A speed from the graphics settings. Grind effects start at GRIND_NS with strength GRIND_NR and are full at GRIND_XS
-// with strength GRIND_XR.
-#define grindSetting(setting) ((g_graphicsSettings.getGraphicsSetting(setting) * 10000.0f) * 4.6296295e-06f)
-
-// Strength of the speed effects: GRIND_NR below GRIND_NS, GRIND_XR above GRIND_XS, linear between, clamped to 0..1
+// The strength of the speed effects: GRIND_NR below the speed GRIND_NS, GRIND_XR above GRIND_XS, in
+// proportion between the two, then limited to 0 to 1.
 #define speedEffectStrength(strength, player) { \
-	if (FAbs((player)->speedForwards) < grindSetting(eGRAPHICSSETTINGTYPE_GRIND_NS)) { \
-		strength = g_graphicsSettings.getGraphicsSetting(eGRAPHICSSETTINGTYPE_GRIND_NR); \
-	} else if (FAbs((player)->speedForwards) > grindSetting(eGRAPHICSSETTINGTYPE_GRIND_XS)) { \
-		strength = g_graphicsSettings.getGraphicsSetting(eGRAPHICSSETTINGTYPE_GRIND_XR); \
+	if (FAbs((player)->speedForwards) < grindSetting(GRIND_NS)) { \
+		strength = GS(GRIND_NR); \
+	} else if (FAbs((player)->speedForwards) > grindSetting(GRIND_XS)) { \
+		strength = GS(GRIND_XR); \
 	} else { \
-		strength = FAbs((player)->speedForwards) - grindSetting(eGRAPHICSSETTINGTYPE_GRIND_NS); \
-		strength = strength / (grindSetting(eGRAPHICSSETTINGTYPE_GRIND_XS) - grindSetting(eGRAPHICSSETTINGTYPE_GRIND_NS)); \
-		strength = g_graphicsSettings.getGraphicsSetting(eGRAPHICSSETTINGTYPE_GRIND_NR) + (g_graphicsSettings.getGraphicsSetting(eGRAPHICSSETTINGTYPE_GRIND_XR) - g_graphicsSettings.getGraphicsSetting(eGRAPHICSSETTINGTYPE_GRIND_NR)) * strength; \
+		strength = FAbs((player)->speedForwards) - grindSetting(GRIND_NS); \
+		strength = strength / (grindSetting(GRIND_XS) - grindSetting(GRIND_NS)); \
+		strength = GS(GRIND_NR) + (GS(GRIND_XR) - GS(GRIND_NR)) * strength; \
 	} \
 	strength = fmin(strength, 1.0f); \
 	strength = fmax(strength, 0.0f); \
@@ -140,7 +137,7 @@ CPlayerEffects::~CPlayerEffects() {
 #undef RELEASE
 
 // Address: 0x00094AB0
-// getMissionFlags5Inverted() enables groups of effects and animationFlags says which of a group are wanted
+// GetMissionEffects() enables groups of effects and animationFlags says which of a group are wanted
 void CPlayerEffects::Exec1Default() {
 	TICK_EVERY(this);
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -165,32 +162,32 @@ void CPlayerEffects::Exec1Default() {
 	boneSpan.x = player->attachPointsWorld[4].x - player->attachPointsWorld[3].x;
 	boneSpan.y = player->attachPointsWorld[4].y - player->attachPointsWorld[3].y;
 	boneSpan.z = player->attachPointsWorld[4].z - player->attachPointsWorld[3].z;
-	if (getMissionFlags5Inverted() & 1) {
+	if (GetMissionEffects() & eMISSIONEFFECT_GRIND) {
 		D3DVECTOR dir = velocity;
-		if (FAbs(player->speedForwards) >= grindSetting(eGRAPHICSSETTINGTYPE_GRIND_NS)) {
+		if (FAbs(player->speedForwards) >= grindSetting(GRIND_NS)) {
 			speedEffectStrength(strength, player);
 			vNormalized(&dir, &dir);
-			keepEffect(effects, &this->handles[0], &this->active[0], (player->animationFlags & 1) && player->grindBraking == 0, 0, &player->attachPointsWorld[0], NULL, &dir, TRUE, strength);
-			keepEffect(effects, &this->handles[1], &this->active[1], (player->animationFlags & 2) && player->grindBraking == 0, 0, &player->attachPointsWorld[1], NULL, &dir, TRUE, strength);
-			keepEffect(effects, &this->handles[2], &this->active[2], (player->animationFlags & 1) && player->grindBraking != 0, 3, &player->attachPointsWorld[0], NULL, &dir, TRUE, strength);
-			keepEffect(effects, &this->handles[3], &this->active[3], (player->animationFlags & 2) && player->grindBraking != 0, 3, &player->attachPointsWorld[1], NULL, &dir, TRUE, strength);
+			keepEffect(effects, &this->handles[0], &this->active[0], (player->animationFlags & eANIMFLAG_GRIND0) && player->grindBraking == 0, eEFFECT_GRINDSPARKS, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, strength);
+			keepEffect(effects, &this->handles[1], &this->active[1], (player->animationFlags & eANIMFLAG_GRIND1) && player->grindBraking == 0, eEFFECT_GRINDSPARKS, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, &dir, TRUE, strength);
+			keepEffect(effects, &this->handles[2], &this->active[2], (player->animationFlags & eANIMFLAG_GRIND0) && player->grindBraking != 0, eEFFECT_GRINDBRAKE, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, strength);
+			keepEffect(effects, &this->handles[3], &this->active[3], (player->animationFlags & eANIMFLAG_GRIND1) && player->grindBraking != 0, eEFFECT_GRINDBRAKE, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, &dir, TRUE, strength);
 		} else {
-			keepEffect(effects, &this->handles[0], &this->active[0], FALSE, 0, &player->attachPointsWorld[0], NULL, &dir, TRUE, 0.0f);
-			keepEffect(effects, &this->handles[1], &this->active[1], FALSE, 0, &player->attachPointsWorld[1], NULL, &dir, TRUE, 0.0f);
-			keepEffect(effects, &this->handles[2], &this->active[2], FALSE, 3, &player->attachPointsWorld[0], NULL, &dir, TRUE, 0.0f);
-			keepEffect(effects, &this->handles[3], &this->active[3], FALSE, 3, &player->attachPointsWorld[1], NULL, &dir, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[0], &this->active[0], FALSE, eEFFECT_GRINDSPARKS, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[1], &this->active[1], FALSE, eEFFECT_GRINDSPARKS, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, &dir, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[2], &this->active[2], FALSE, eEFFECT_GRINDBRAKE, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[3], &this->active[3], FALSE, eEFFECT_GRINDBRAKE, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, &dir, TRUE, 0.0f);
 		}
 	}
-	if (getMissionFlags5Inverted() & 0x800) {
+	if (GetMissionEffects() & eMISSIONEFFECT_SLIDE) {
 		D3DVECTOR dir = velocity;
-		if (FAbs(player->speedForwards) >= grindSetting(eGRAPHICSSETTINGTYPE_GRIND_NS)) {
+		if (FAbs(player->speedForwards) >= grindSetting(GRIND_NS)) {
 			speedEffectStrength(strength, player);
 			vNormalized(&dir, &dir);
-			keepEffect(effects, &this->handles[16], &this->active[16], (player->animationFlags & 0x800) != 0, 3, &player->attachPointsWorld[0], NULL, &dir, TRUE, strength);
-			keepEffect(effects, &this->handles[17], &this->active[17], (player->animationFlags & 0x1000) != 0, 3, &player->attachPointsWorld[0], NULL, &dir, TRUE, strength);
+			keepEffect(effects, &this->handles[16], &this->active[16], (player->animationFlags & eANIMFLAG_SLIDE0) != 0, eEFFECT_GRINDBRAKE, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, strength);
+			keepEffect(effects, &this->handles[17], &this->active[17], (player->animationFlags & eANIMFLAG_SLIDE1) != 0, eEFFECT_GRINDBRAKE, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, strength);
 		} else {
-			keepEffect(effects, &this->handles[16], &this->active[16], FALSE, 3, &player->attachPointsWorld[0], NULL, &dir, TRUE, 0.0f);
-			keepEffect(effects, &this->handles[17], &this->active[17], FALSE, 3, &player->attachPointsWorld[0], NULL, &dir, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[16], &this->active[16], FALSE, eEFFECT_GRINDBRAKE, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[17], &this->active[17], FALSE, eEFFECT_GRINDBRAKE, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, 0.0f);
 		}
 		D3DVECTOR dir2 = velocity;
 		if (moving) {
@@ -198,67 +195,67 @@ void CPlayerEffects::Exec1Default() {
 			strength = player->speedForwards * 0.432f;
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.2f);
-			keepEffect(effects, &this->handles[14], &this->active[14], (player->animationFlags & 0x200) != 0 && !SnowFoot(player, 0), 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, strength);
-			keepEffect(effects, &this->handles[15], &this->active[15], (player->animationFlags & 0x400) != 0 && !SnowFoot(player, 1), 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[14], &this->active[14], (player->animationFlags & eANIMFLAG_SLIDEDUST0) != 0 && !SnowFoot(player, 0), eEFFECT_FEET, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[15], &this->active[15], (player->animationFlags & eANIMFLAG_SLIDEDUST1) != 0 && !SnowFoot(player, 1), eEFFECT_FEET, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, NULL, TRUE, strength);
 		} else {
 			keepEffect(effects, &this->handles[14], &this->active[14], FALSE, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, 0.0f);
 			keepEffect(effects, &this->handles[15], &this->active[15], FALSE, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, 0.0f);
 		}
 	}
-	if (getMissionFlags5Inverted() & 4) {
+	if (GetMissionEffects() & eMISSIONEFFECT_DUST) {
 		D3DVECTOR dir2 = velocity;
 		if (moving) {
 			strength = player->speedForwards * 0.432f;
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.2f);
-			vNormalized(&dir2, &dir2);
-			keepEffect(effects, &this->handles[4], &this->active[4], (player->animationFlags & 8) != 0 && !SnowFoot(player, 0), 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, strength);
-			keepEffect(effects, &this->handles[5], &this->active[5], (player->animationFlags & 0x10) != 0 && !SnowFoot(player, 1), 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, strength);
+			vNormalized(&dir2, &dir2);   // not used
+			keepEffect(effects, &this->handles[4], &this->active[4], (player->animationFlags & eANIMFLAG_DUST0) != 0 && !SnowFoot(player, 0), eEFFECT_FEET, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[5], &this->active[5], (player->animationFlags & eANIMFLAG_DUST1) != 0 && !SnowFoot(player, 1), eEFFECT_FEET, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, NULL, TRUE, strength);
 		} else {
 			keepEffect(effects, &this->handles[4], &this->active[4], FALSE, 2, &player->attachPointsWorld[0], NULL, NULL, TRUE, 0.0f);
 			keepEffect(effects, &this->handles[5], &this->active[5], FALSE, 2, &player->attachPointsWorld[1], NULL, NULL, TRUE, 0.0f);
 		}
 	}
 	D3DVECTOR * bone = &player->attachPointsWorld[3];
-	keepEffect(effects, &this->handles[6], &this->active[6], (player->animationFlags & 0x40) != 0, 10, bone, &boneSpan, &boneSpan, FALSE, 0.0f);
-	keepEffect(effects, &this->handles[7], &this->active[7], (player->animationFlags & 0x20) != 0, 11, bone, &boneSpan, &boneSpan, FALSE, 0.0f);
-	if (getMissionFlags5Inverted() & 0x40) {
+	keepEffect(effects, &this->handles[6], &this->active[6], (player->animationFlags & eANIMFLAG_SPRAYTAG) != 0, eEFFECT_SPRAYTAG, bone, &boneSpan, &boneSpan, FALSE, 0.0f);
+	keepEffect(effects, &this->handles[7], &this->active[7], (player->animationFlags & eANIMFLAG_SPRAYAIR) != 0, eEFFECT_SPRAYAIR, bone, &boneSpan, &boneSpan, FALSE, 0.0f);
+	if (GetMissionEffects() & eMISSIONEFFECT_BOOSTTRAIL) {
 		D3DVECTOR dir = velocity;
 		vNormalized(&dir, &dir);
-		keepEffect(effects, &this->handles[8], &this->active[8], player->boostTimer != 0, 6, &player->attachPointsWorld[5], NULL, &dir, TRUE, 1.0f);
-		keepEffect(effects, &this->handles[9], &this->active[9], player->boostTimer != 0, 6, &player->attachPointsWorld[6], NULL, &dir, TRUE, 1.0f);
+		keepEffect(effects, &this->handles[8], &this->active[8], player->boostTimer != 0, eEFFECT_BOOST, &player->attachPointsWorld[ePLAYERPOINT_BOOST0], NULL, &dir, TRUE, 1.0f);
+		keepEffect(effects, &this->handles[9], &this->active[9], player->boostTimer != 0, eEFFECT_BOOST, &player->attachPointsWorld[ePLAYERPOINT_BOOST1], NULL, &dir, TRUE, 1.0f);
 	}
-	if (getMissionFlags5Inverted() & 0x10) {
+	if (GetMissionEffects() & eMISSIONEFFECT_SKATETRAIL) {
 		D3DVECTOR dir = velocity;
 		vNormalized(&dir, &dir);
-		if (player->boostTimer == 0 && (player->animationFlags & 4) && player->surfaceAttribute != 2) {
-			keepEffect(effects, &this->handles[10], &this->active[10], TRUE, 8, &player->attachPointsWorld[0], NULL, &dir, TRUE, 1.0f);
-			keepEffect(effects, &this->handles[11], &this->active[11], TRUE, 8, &player->attachPointsWorld[1], NULL, &dir, TRUE, 1.0f);
+		if (player->boostTimer == 0 && (player->animationFlags & eANIMFLAG_SKATETRAIL) && player->wallAttribute != 2) {
+			keepEffect(effects, &this->handles[10], &this->active[10], TRUE, eEFFECT_SKATETRAIL, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, 1.0f);
+			keepEffect(effects, &this->handles[11], &this->active[11], TRUE, eEFFECT_SKATETRAIL, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, &dir, TRUE, 1.0f);
 		} else {
-			keepEffect(effects, &this->handles[10], &this->active[10], FALSE, 8, &player->attachPointsWorld[0], NULL, &dir, TRUE, 1.0f);
-			keepEffect(effects, &this->handles[11], &this->active[11], FALSE, 8, &player->attachPointsWorld[1], NULL, &dir, TRUE, 1.0f);
+			keepEffect(effects, &this->handles[10], &this->active[10], FALSE, eEFFECT_SKATETRAIL, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, 1.0f);
+			keepEffect(effects, &this->handles[11], &this->active[11], FALSE, eEFFECT_SKATETRAIL, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, &dir, TRUE, 1.0f);
 		}
-		if (player->boostTimer == 0 && (player->animationFlags & 4) && player->surfaceAttribute == 2) {
-			keepEffect(effects, &this->handles[12], &this->active[12], TRUE, 0x1B, &player->attachPointsWorld[0], NULL, &dir, TRUE, 1.0f);
-			keepEffect(effects, &this->handles[13], &this->active[13], TRUE, 0x1B, &player->attachPointsWorld[1], NULL, &dir, TRUE, 1.0f);
+		if (player->boostTimer == 0 && (player->animationFlags & eANIMFLAG_SKATETRAIL) && player->wallAttribute == 2) {
+			keepEffect(effects, &this->handles[12], &this->active[12], TRUE, eEFFECT_SKATETRAIL2, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, 1.0f);
+			keepEffect(effects, &this->handles[13], &this->active[13], TRUE, eEFFECT_SKATETRAIL2, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, &dir, TRUE, 1.0f);
 		} else {
-			keepEffect(effects, &this->handles[12], &this->active[12], FALSE, 0x1B, &player->attachPointsWorld[0], NULL, &dir, TRUE, 1.0f);
-			keepEffect(effects, &this->handles[13], &this->active[13], FALSE, 0x1B, &player->attachPointsWorld[1], NULL, &dir, TRUE, 1.0f);
+			keepEffect(effects, &this->handles[12], &this->active[12], FALSE, eEFFECT_SKATETRAIL2, &player->attachPointsWorld[ePLAYERPOINT_FOOT0], NULL, &dir, TRUE, 1.0f);
+			keepEffect(effects, &this->handles[13], &this->active[13], FALSE, eEFFECT_SKATETRAIL2, &player->attachPointsWorld[ePLAYERPOINT_FOOT1], NULL, &dir, TRUE, 1.0f);
 		}
 	}
-	if (getMissionFlags5Inverted() & 0x1000) {
+	if (GetMissionEffects() & eMISSIONEFFECT_WATERTRAIL) {
 		if (FSqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z) > 0.1f) {
 			strength = player->speedForwards * 0.61714286f;
 			strength = fmin(strength, 1.0f);
 			strength = fmax(strength, 0.1f);
-			keepEffect(effects, &this->handles[18], &this->active[18], player->onGround != 0 && player->groundAttribute == 1, 0x1A, &player->groundPoint, NULL, NULL, TRUE, strength);
-			keepEffect(effects, &this->handles[19], &this->active[19], player->onGround != 0 && player->groundAttribute == 0, 0x19, &player->groundPoint, NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[18], &this->active[18], player->inWater != 0 && player->waterAttribute == 1, eEFFECT_WATERTRAIL2, &player->waterPoint, NULL, NULL, TRUE, strength);
+			keepEffect(effects, &this->handles[19], &this->active[19], player->inWater != 0 && player->waterAttribute == 0, eEFFECT_WATERTRAIL, &player->waterPoint, NULL, NULL, TRUE, strength);
 		} else {
-			keepEffect(effects, &this->handles[18], &this->active[18], FALSE, 0x1A, &player->groundPoint, NULL, NULL, TRUE, 0.0f);
-			keepEffect(effects, &this->handles[19], &this->active[19], FALSE, 0x19, &player->groundPoint, NULL, NULL, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[18], &this->active[18], FALSE, eEFFECT_WATERTRAIL2, &player->waterPoint, NULL, NULL, TRUE, 0.0f);
+			keepEffect(effects, &this->handles[19], &this->active[19], FALSE, eEFFECT_WATERTRAIL, &player->waterPoint, NULL, NULL, TRUE, 0.0f);
 		}
 	}
-	if (getMissionFlags5Inverted() & 0x2000) {
+	if (GetMissionEffects() & eMISSIONEFFECT_HEADWIND) {
 		PushIdentityMatrix();
 		RotateX(player->angles[0]);
 		RotateZ(player->angles[2]);
@@ -267,18 +264,18 @@ void CPlayerEffects::Exec1Default() {
 		forward.x = 0.0f;
 		forward.y = 0.0f;
 		forward.z = 14.0f;
-		TransformNormal(&offset.x, &forward.x);
+		TransformNormal(&offset, &forward);
 		velocity.x = 0.0f;
 		velocity.y = 0.0f;
 		velocity.z = -1.0f;
-		TransformNormal(&normal.x, &velocity.x);
+		TransformNormal(&normal, &velocity);
 		PopMatrix();
 		D3DVECTOR dir;
-		dir.x = player->attachPointsWorld[11].x;
-		dir.y = player->attachPointsWorld[11].y;
-		dir.z = player->attachPointsWorld[11].z;
+		dir.x = player->attachPointsWorld[ePLAYERPOINT_BODY].x;
+		dir.y = player->attachPointsWorld[ePLAYERPOINT_BODY].y;
+		dir.z = player->attachPointsWorld[ePLAYERPOINT_BODY].z;
 		vAdd(&dir, &offset);
-		keepEffect(effects, &this->handles[20], &this->active[20], (player->animationFlags & 0x4000) && player->boostTimer == 0, 0x17, &dir, &normal, &normal, FALSE, 0.0f);
+		keepEffect(effects, &this->handles[20], &this->active[20], (player->animationFlags & eANIMFLAG_HEADWIND) && player->boostTimer == 0, eEFFECT_HEADWIND, &dir, &normal, &normal, FALSE, 0.0f);
 	}
 }
 
@@ -321,18 +318,18 @@ void CWindEffect::Exec1Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	int id = 0;
 	switch (player->currentAnimation) {
-	WIND_STATE(0x1B, 1, 2)
-	WIND_STATE(0x23, 3, 4)
-	WIND_STATE(0x2B, 5, 6)
-	WIND_STATE(0x33, 7, 8)
-	WIND_STATE(0x3B, 9, 10)
-	WIND_STATE(0x43, 11, 12)
-	WIND_STATE(0x1C, 13, 14)
-	WIND_STATE(0x24, 15, 16)
-	WIND_STATE(0x2C, 17, 18)
-	WIND_STATE(0x34, 19, 20)
-	WIND_STATE(0x3C, 21, 22)
-	WIND_STATE(0x44, 23, 24)
+	WIND_STATE(ePLAYERANIMATION_GRIND1TURN, 1, 2)
+	WIND_STATE(ePLAYERANIMATION_GRIND2TURN, 3, 4)
+	WIND_STATE(ePLAYERANIMATION_GRIND3TURN, 5, 6)
+	WIND_STATE(ePLAYERANIMATION_GRIND4TURN, 7, 8)
+	WIND_STATE(ePLAYERANIMATION_GRIND5TURN, 9, 10)
+	WIND_STATE(ePLAYERANIMATION_GRIND6TURN, 11, 12)
+	WIND_STATE(ePLAYERANIMATION_GRIND1NEXT, 13, 14)
+	WIND_STATE(ePLAYERANIMATION_GRIND2NEXT, 15, 16)
+	WIND_STATE(ePLAYERANIMATION_GRIND3NEXT, 17, 18)
+	WIND_STATE(ePLAYERANIMATION_GRIND4NEXT, 19, 20)
+	WIND_STATE(ePLAYERANIMATION_GRIND5NEXT, 21, 22)
+	WIND_STATE(ePLAYERANIMATION_GRIND6NEXT, 23, 24)
 	}
 	D3DVECTOR up;
 	D3DVECTOR direction;
@@ -343,7 +340,7 @@ void CWindEffect::Exec1Default() {
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
 	RotateY(player->drawAngles[1] + 0x8000);
-	TransformNormal(&direction.x, &up.x);
+	TransformNormal(&direction, &up);
 	PopMatrix();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -360,7 +357,7 @@ void CWindEffect::Exec1Default() {
 				if (effects->IsOver(this->handle) == 1) {
 					this->playing = 0;
 				} else {
-					effects->SetPosition(this->handle, &player->attachPointsWorld[11]);
+					effects->SetPosition(this->handle, &player->attachPointsWorld[ePLAYERPOINT_BODY]);
 					effects->SetDirection(this->handle, &direction);
 				}
 			} else {
@@ -368,18 +365,18 @@ void CWindEffect::Exec1Default() {
 					effects->StopEmission(this->handle);
 				}
 				if (this->variant != 0) {
-					this->handle = effects->CreateEffect(4, &player->attachPointsWorld[11], &direction);
+					this->handle = effects->CreateEffect(eEFFECT_WIND, &player->attachPointsWorld[ePLAYERPOINT_BODY], &direction);
 				} else {
-					this->handle = effects->CreateEffect(5, &player->attachPointsWorld[11], &direction);
+					this->handle = effects->CreateEffect(eEFFECT_WIND2, &player->attachPointsWorld[ePLAYERPOINT_BODY], &direction);
 				}
 				this->playing = 1;
 			}
 			this->kind = id;
-		} else if (this->playing != 0) {
+		} else if (this->playing != 0) {   // a defect: kind stays, so the same turn twice in a row makes the wind once
 			effects->StopEmission(this->handle);
 			this->playing = 0;
 		}
-		if (player->movementState != 3 && this->playing != 0) {
+		if (player->movementState != MOVESTATE_GRIND && this->playing != 0) {
 			effects->StopEmission(this->handle);
 			this->playing = 0;
 		}
@@ -390,11 +387,11 @@ void CWindEffect::Exec1Default() {
 
 // Address: 0x000963E0
 CSkateRibbon::CSkateRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_AFTERSORTED1);
 	this->counts[0] = 0;
 	this->counts[1] = 0;
-	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[0]);
-	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[1]);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[0]);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[1]);
 	for (int i = 0; i < 2; i++) {
 		for (int j = 0; j < 2; j++) {
 			this->handles[i][j] = -1;
@@ -428,11 +425,11 @@ extern BYTE g_ribbonFrameFlags[2][0x1C];
 // stop, only on the 60 Hz frames.
 static void MoveRibbonHead(RibbonSegment * segments, D3DVECTOR * current, CollisionPlane * plane, CEffectManager * effects, int * handles) {
 	D3DVECTOR projected;
-	DistanceToPlane((float *)&projected, (float *)&current[0], (float *)plane);
+	DistanceToPlane(&projected, &current[0], plane);
 	segments[0].a.x = plane->normal.x * 0.5f + projected.x;
 	segments[0].a.y = plane->normal.y * 0.5f + projected.y;
 	segments[0].a.z = plane->normal.z * 0.5f + projected.z;
-	DistanceToPlane((float *)&projected, (float *)&current[1], (float *)plane);
+	DistanceToPlane(&projected, &current[1], plane);
 	segments[0].b.x = plane->normal.x * 0.5f + projected.x;
 	segments[0].b.y = plane->normal.y * 0.5f + projected.y;
 	segments[0].b.z = plane->normal.z * 0.5f + projected.z;
@@ -472,7 +469,7 @@ void CSkateRibbon::Exec1Default() {
 	}
 	for (UINT i = 0; i < 2; i++) {
 		UINT frame = (UINT)player->animationFrame;
-		BOOL leaves = player->movementState == 1 && player->currentAnimation == 7 && player->boostTimer > 0 && frame < 0x1C && g_ribbonFrameFlags[i][frame] != 0 && this->counts[i] < 0x78;
+		BOOL leaves = player->movementState == MOVESTATE_SKATE && player->currentAnimation == ePLAYERANIMATION_SKATEFAST && player->boostTimer > 0 && frame < 0x1C && g_ribbonFrameFlags[i][frame] != 0 && this->counts[i] < 0x78;
 		if (!g_frame) {
 			if (leaves && this->counts[i] > 0) {
 				MoveRibbonHead(this->segments[i], this->current[i], &player->groundPlane, effects, this->handles[i]);
@@ -488,17 +485,17 @@ void CSkateRibbon::Exec1Default() {
 				this->alphas[i][k][1] = this->alphas[i][k - 1][1];
 			}
 			D3DVECTOR projected;
-			DistanceToPlane((float *)&projected, (float *)&this->current[i][0], (float *)plane);
+			DistanceToPlane(&projected, &this->current[i][0], plane);
 			this->segments[i][0].a.x = plane->normal.x * 0.5f + projected.x;
 			this->segments[i][0].a.y = plane->normal.y * 0.5f + projected.y;
 			this->segments[i][0].a.z = plane->normal.z * 0.5f + projected.z;
-			DistanceToPlane((float *)&projected, (float *)&this->current[i][1], (float *)plane);
+			DistanceToPlane(&projected, &this->current[i][1], plane);
 			this->segments[i][0].b.x = plane->normal.x * 0.5f + projected.x;
 			this->segments[i][0].b.y = plane->normal.y * 0.5f + projected.y;
 			this->segments[i][0].b.z = plane->normal.z * 0.5f + projected.z;
 			if (effects != NULL && this->counts[i] > 1) {
 				if (this->handles[i][0] < 0) {
-					this->handles[i][0] = effects->CreateEffect(7, &this->segments[i][0].a, NULL);
+					this->handles[i][0] = effects->CreateEffect(eEFFECT_SKATERIBBON, &this->segments[i][0].a, NULL);
 				} else {
 					D3DVECTOR dirA;
 					dirA.x = this->segments[i][1].a.x - this->segments[i][0].a.x;
@@ -508,7 +505,7 @@ void CSkateRibbon::Exec1Default() {
 					effects->SetDirection(this->handles[i][0], &dirA);
 				}
 				if (this->handles[i][1] < 0) {
-					this->handles[i][1] = effects->CreateEffect(7, &this->segments[i][0].b, NULL);
+					this->handles[i][1] = effects->CreateEffect(eEFFECT_SKATERIBBON, &this->segments[i][0].b, NULL);
 				} else {
 					D3DVECTOR dirB;
 					dirB.x = this->segments[i][1].b.x - this->segments[i][0].b.x;
@@ -539,7 +536,7 @@ void CSkateRibbon::Exec1Default() {
 				this->handles[i][1] = -1;
 			}
 			if (this->counts[i] > 1) {
-				new CFadingRibbon(this, (eACTID)-1, (eACTFLAG)0, this, i);
+				new CFadingRibbon(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this, i);
 			}
 			this->counts[i] = 0;
 		}
@@ -569,7 +566,7 @@ CSkateRibbon::~CSkateRibbon() {
 // Builds a strip for each side with two or more samples (alpha from the table, the index as texture coordinate) and
 // draws it without texture and lighting
 void CSkateRibbon::DrawListDefault(unsigned phase) {
-	if (phase == 4) {
+	if (phase == eDRAWPHASE_AFTERSORTED1) {
 		void * data;
 		for (UINT i = 0; i < 2; i++) {
 			if (this->counts[i] > 1) {
@@ -591,20 +588,11 @@ void CSkateRibbon::DrawListDefault(unsigned phase) {
 				this->buffers[i]->UnlockVertices();
 			}
 		}
-		if (g_texIndexPerStage[0] != -1) {
-			g_texIndexPerStage[0] = -1;
-			g_pMGameGLInterface->setTextureByIndex(0, -1);
-		}
-		if (g_texIndexPerStage[1] != -1) {
-			g_texIndexPerStage[1] = -1;
-			g_pMGameGLInterface->setTextureByIndex(1, -1);
-		}
-		if (g_lighting != 0) {
-			g_lighting = 0;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
+		SET_TEXTURE(0, -1);
+		SET_TEXTURE(1, -1);
+		SET_LIGHTING(FALSE);
 		g_pMGameGLInterface->setWorldTransform(0, (D3DMATRIX *)-1);
-		g_pMGameGLInterface->SetVertexShader(0x142, 0x18);
+		g_pMGameGLInterface->SetVertexShader(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0x18);
 		for (UINT i = 0; i < 2; i++) {
 			if (this->counts[i] > 1) {
 				this->buffers[i]->SelectVertexShader();
@@ -612,10 +600,7 @@ void CSkateRibbon::DrawListDefault(unsigned phase) {
 				this->buffers[i]->DrawTriangleStrip(this->counts[i] * 2 - 2);
 			}
 		}
-		if (g_lighting != 1) {
-			g_lighting = 1;
-			g_pMGameGLInterface->setLighting(TRUE);
-		}
+		SET_LIGHTING(TRUE);
 	}
 }
 
@@ -623,7 +608,7 @@ void CSkateRibbon::DrawListDefault(unsigned phase) {
 // Runs DrawListDefault while the player is in movement state 0x1B
 inline void CSkateRibbon::DrawListEvent(unsigned phase) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->DrawListDefault(phase);
 	}
 }
@@ -631,7 +616,7 @@ inline void CSkateRibbon::DrawListEvent(unsigned phase) {
 // Address: 0x000967E0
 // Copies the samples of one side of the ribbon, to fade out over 0x168 frames
 CFadingRibbon::CFadingRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CSkateRibbon * source, int side) : CActBase(lpParent, ActID, ActFlag) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_AFTERSORTED1);
 	this->count = source->counts[side];
 	for (UINT i = 0; i < this->count; i++) {
 		this->segments[i].a = source->segments[side][i].a;
@@ -640,7 +625,7 @@ CFadingRibbon::CFadingRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 		this->alphas[i][1] = source->alphas[side][i][1];
 	}
 	this->framesLeft = 0x168;
-	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
 }
 
 // Address: 0x00096920
@@ -668,11 +653,11 @@ inline void CFadingRibbon::Exec1Default() {
 
 // Address: 0x000969E0
 CWallrideRibbon::CWallrideRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_AFTERSORTED1);
 	this->counts[0] = 0;
 	this->counts[1] = 0;
-	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[0]);
-	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[1]);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[0]);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffers[1]);
 	for (int i = 0; i < 2; i++) {
 		for (int j = 0; j < 2; j++) {
 			this->handles[i][j] = -1;
@@ -697,7 +682,7 @@ void CWallrideRibbon::Exec1Default() {
 		}
 	}
 	for (UINT i = 0; i < 2; i++) {
-		BOOL leaves = player->movementState == 4 && this->counts[i] < 0x78;
+		BOOL leaves = player->movementState == MOVESTATE_WALLRIDE && this->counts[i] < 0x78;
 		if (!g_frame) {
 			if (leaves && this->counts[i] > 0) {
 				MoveRibbonHead(this->segments[i], this->current[i], &player->surfacePlane, effects, this->handles[i]);
@@ -713,17 +698,17 @@ void CWallrideRibbon::Exec1Default() {
 				this->alphas[i][k][1] = this->alphas[i][k - 1][1];
 			}
 			D3DVECTOR projected;
-			DistanceToPlane((float *)&projected, (float *)&this->current[i][0], (float *)plane);
+			DistanceToPlane(&projected, &this->current[i][0], plane);
 			this->segments[i][0].a.x = plane->normal.x * 0.5f + projected.x;
 			this->segments[i][0].a.y = plane->normal.y * 0.5f + projected.y;
 			this->segments[i][0].a.z = plane->normal.z * 0.5f + projected.z;
-			DistanceToPlane((float *)&projected, (float *)&this->current[i][1], (float *)plane);
+			DistanceToPlane(&projected, &this->current[i][1], plane);
 			this->segments[i][0].b.x = plane->normal.x * 0.5f + projected.x;
 			this->segments[i][0].b.y = plane->normal.y * 0.5f + projected.y;
 			this->segments[i][0].b.z = plane->normal.z * 0.5f + projected.z;
 			if (effects != NULL && this->counts[i] > 1) {
 				if (this->handles[i][0] < 0) {
-					this->handles[i][0] = effects->CreateEffect(9, &this->segments[i][0].a, NULL);
+					this->handles[i][0] = effects->CreateEffect(eEFFECT_WALLRIDERIBBON, &this->segments[i][0].a, NULL);
 				} else {
 					D3DVECTOR dirA;
 					dirA.x = this->segments[i][1].a.x - this->segments[i][0].a.x;
@@ -733,7 +718,7 @@ void CWallrideRibbon::Exec1Default() {
 					effects->SetDirection(this->handles[i][0], &dirA);
 				}
 				if (this->handles[i][1] < 0) {
-					this->handles[i][1] = effects->CreateEffect(9, &this->segments[i][0].b, NULL);
+					this->handles[i][1] = effects->CreateEffect(eEFFECT_WALLRIDERIBBON, &this->segments[i][0].b, NULL);
 				} else {
 					D3DVECTOR dirB;
 					dirB.x = this->segments[i][1].b.x - this->segments[i][0].b.x;
@@ -764,7 +749,7 @@ void CWallrideRibbon::Exec1Default() {
 				this->handles[i][1] = -1;
 			}
 			if (this->counts[i] > 1) {
-				new CFadingWallrideRibbon(this, (eACTID)-1, (eACTFLAG)0, this, i);
+				new CFadingWallrideRibbon(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this, i);
 			}
 			this->counts[i] = 0;
 		}
@@ -793,7 +778,7 @@ CWallrideRibbon::~CWallrideRibbon() {
 // Address: 0x00096B60
 // Same as CSkateRibbon::DrawListDefault
 void CWallrideRibbon::DrawListDefault(unsigned phase) {
-	if (phase == 4) {
+	if (phase == eDRAWPHASE_AFTERSORTED1) {
 		void * data;
 		for (UINT i = 0; i < 2; i++) {
 			if (this->counts[i] > 1) {
@@ -815,20 +800,11 @@ void CWallrideRibbon::DrawListDefault(unsigned phase) {
 				this->buffers[i]->UnlockVertices();
 			}
 		}
-		if (g_texIndexPerStage[0] != -1) {
-			g_texIndexPerStage[0] = -1;
-			g_pMGameGLInterface->setTextureByIndex(0, -1);
-		}
-		if (g_texIndexPerStage[1] != -1) {
-			g_texIndexPerStage[1] = -1;
-			g_pMGameGLInterface->setTextureByIndex(1, -1);
-		}
-		if (g_lighting != 0) {
-			g_lighting = 0;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
+		SET_TEXTURE(0, -1);
+		SET_TEXTURE(1, -1);
+		SET_LIGHTING(FALSE);
 		g_pMGameGLInterface->setWorldTransform(0, (D3DMATRIX *)-1);
-		g_pMGameGLInterface->SetVertexShader(0x142, 0x18);
+		g_pMGameGLInterface->SetVertexShader(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0x18);
 		g_pMGameGLInterface->setMaterial(7);
 		for (UINT i = 0; i < 2; i++) {
 			if (this->counts[i] > 1) {
@@ -837,17 +813,14 @@ void CWallrideRibbon::DrawListDefault(unsigned phase) {
 				this->buffers[i]->DrawTriangleStrip(this->counts[i] * 2 - 2);
 			}
 		}
-		if (g_lighting != 1) {
-			g_lighting = 1;
-			g_pMGameGLInterface->setLighting(TRUE);
-		}
+		SET_LIGHTING(TRUE);
 	}
 }
 
 // Address: 0x00096DC0
 // Copies the samples of one side of the ribbon, to fade out over 0x168 frames
 CFadingWallrideRibbon::CFadingWallrideRibbon(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, CWallrideRibbon * source, int side) : CActBase(lpParent, ActID, ActFlag) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x20);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_AFTERSORTED1);
 	this->count = source->counts[side];
 	for (UINT i = 0; i < this->count; i++) {
 		this->segments[i].a = source->segments[side][i].a;
@@ -856,7 +829,7 @@ CFadingWallrideRibbon::CFadingWallrideRibbon(CActBase * lpParent, eACTID ActID, 
 		this->alphas[i][1] = source->alphas[side][i][1];
 	}
 	this->framesLeft = 0x168;
-	g_pMGameGLInterface->CreateBuffers(0x142, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
+	g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0xF0, 0, 0, (CVertexBuffer **)&this->buffer);
 }
 
 // Address: 0x00096F00
@@ -870,21 +843,21 @@ CFadingWallrideRibbon::~CFadingWallrideRibbon() {
 // Slot 5: runs Exec1Default while the player is in movement state 0x1B
 inline void CPlayerEffects::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->Exec1Default();
 	}
 }
 
 void CFadingRibbon::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->Exec1Default();
 	}
 }
 
 inline void CFadingRibbon::DrawListEvent(unsigned phase) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->DrawListDefault(phase);
 	}
 }
@@ -892,7 +865,7 @@ inline void CFadingRibbon::DrawListEvent(unsigned phase) {
 // Address: 0x00096F80
 // Like CSkateRibbon::DrawListDefault, with the alpha scaled by the fade
 inline void CFadingRibbon::DrawListDefault(unsigned phase) {
-	if (phase == 4) {
+	if (phase == eDRAWPHASE_AFTERSORTED1) {
 		void * data;
 		if (this->count > 1) {
 			this->buffer->LockVertices((BYTE * *)&data, 0);
@@ -912,60 +885,48 @@ inline void CFadingRibbon::DrawListDefault(unsigned phase) {
 			}
 			this->buffer->UnlockVertices();
 		}
-		if (g_texIndexPerStage[0] != -1) {
-			g_texIndexPerStage[0] = -1;
-			g_pMGameGLInterface->setTextureByIndex(0, -1);
-		}
-		if (g_texIndexPerStage[1] != -1) {
-			g_texIndexPerStage[1] = -1;
-			g_pMGameGLInterface->setTextureByIndex(1, -1);
-		}
-		if (g_lighting != 0) {
-			g_lighting = 0;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
+		SET_TEXTURE(0, -1);
+		SET_TEXTURE(1, -1);
+		SET_LIGHTING(FALSE);
 		g_pMGameGLInterface->setWorldTransform(0, (D3DMATRIX *)-1);
-		g_pMGameGLInterface->SetVertexShader(0x142, 0x18);
+		g_pMGameGLInterface->SetVertexShader(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0x18);
 		this->buffer->SelectVertexShader();
 		this->buffer->SetStreamSource(0);
 		this->buffer->DrawTriangleStrip(this->count * 2 - 2);
-		if (g_lighting != 1) {
-			g_lighting = 1;
-			g_pMGameGLInterface->setLighting(TRUE);
-		}
+		SET_LIGHTING(TRUE);
 	}
 }
 
 void CWallrideRibbon::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->Exec1Default();
 	}
 }
 
 void CSkateRibbon::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->Exec1Default();
 	}
 }
 
 void CFadingWallrideRibbon::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->Exec1Default();
 	}
 }
 
 inline void CWallrideRibbon::DrawListEvent(unsigned phase) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->DrawListDefault(phase);
 	}
 }
 
 inline void CFadingWallrideRibbon::DrawListDefault(unsigned phase) {
-	if (phase == 4) {
+	if (phase == eDRAWPHASE_AFTERSORTED1) {
 		void * data;
 		if (this->count > 1) {
 			this->buffer->LockVertices((BYTE * *)&data, 0);
@@ -985,33 +946,21 @@ inline void CFadingWallrideRibbon::DrawListDefault(unsigned phase) {
 			}
 			this->buffer->UnlockVertices();
 		}
-		if (g_texIndexPerStage[0] != -1) {
-			g_texIndexPerStage[0] = -1;
-			g_pMGameGLInterface->setTextureByIndex(0, -1);
-		}
-		if (g_texIndexPerStage[1] != -1) {
-			g_texIndexPerStage[1] = -1;
-			g_pMGameGLInterface->setTextureByIndex(1, -1);
-		}
-		if (g_lighting != 0) {
-			g_lighting = 0;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
+		SET_TEXTURE(0, -1);
+		SET_TEXTURE(1, -1);
+		SET_LIGHTING(FALSE);
 		g_pMGameGLInterface->setWorldTransform(0, (D3DMATRIX *)-1);
-		g_pMGameGLInterface->SetVertexShader(0x142, 0x18);
+		g_pMGameGLInterface->SetVertexShader(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, 0x18);
 		this->buffer->SelectVertexShader();
 		this->buffer->SetStreamSource(0);
 		this->buffer->DrawTriangleStrip(this->count * 2 - 2);
-		if (g_lighting != 1) {
-			g_lighting = 1;
-			g_pMGameGLInterface->setLighting(TRUE);
-		}
+		SET_LIGHTING(TRUE);
 	}
 }
 
 inline void CFadingWallrideRibbon::DrawListEvent(unsigned phase) {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->DrawListDefault(phase);
 	}
 }
@@ -1023,8 +972,8 @@ CAttachedEffect::CAttachedEffect(CActBase * lpParent, eACTID ActID, eACTFLAG Fla
 	this->type = type;
 	if (player != NULL && effects != NULL) {
 		this->point = point;
-		if (type == 0x12) {
-			this->handle = effects->CreateEffect(0x12, &player->attachPointsWorld[point], &player->upDirection);
+		if (type == eEFFECT_SHOTHITPLAYER) {
+			this->handle = effects->CreateEffect(eEFFECT_SHOTHITPLAYER, &player->attachPointsWorld[point], &player->upDirection);
 		} else {
 			this->handle = effects->CreateEffect(type, &player->attachPointsWorld[point], NULL);
 		}
@@ -1050,7 +999,7 @@ void CAttachedEffect::Exec0Default() {
 			this->SetDeleteChild(this->m_lpChild);
 		} else {
 			effects->SetPosition(this->handle, &player->attachPointsWorld[this->point]);
-			if (this->type == 0x12) {
+			if (this->type == eEFFECT_SHOTHITPLAYER) {
 				effects->SetDirection(this->handle, &player->upDirection);
 			}
 		}
@@ -1059,7 +1008,7 @@ void CAttachedEffect::Exec0Default() {
 
 void CWindEffect::Exec1Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->Exec1Default();
 	}
 }
@@ -1067,7 +1016,7 @@ void CWindEffect::Exec1Event() {
 // Address: 0x00097350
 inline void CAttachedEffect::Exec0Event() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
-	if (player->movementState == 0x1B) {
+	if (player->movementState == MOVESTATE_EVENT) {
 		this->Exec0Default();
 	}
 }

@@ -199,7 +199,7 @@ void TickRateTraceHits() {
 			if (r->otherType > 1) continue;
 			float x = r->otherVelocity.x, y = r->otherVelocity.y, z = r->otherVelocity.z;
 			HostLog("hit: type %u at %.1f %.1f %.1f strength %.4f", q->collider->parts[0].type,
-			        q->collider->parts[0].sphere.x, q->collider->parts[0].sphere.y, q->collider->parts[0].sphere.z,
+			        q->collider->parts[0].sphere.centre.x, q->collider->parts[0].sphere.centre.y, q->collider->parts[0].sphere.centre.z,
 			        (float)sqrt(x * x + y * y + z * z));
 			break;
 		}

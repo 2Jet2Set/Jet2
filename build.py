@@ -53,7 +53,6 @@ X64_REWRITES = [
     (re.compile(r'^((?:extern )?[\w ]+?)((?:\*\s*)+)(?=(?:g_lplpCurrentMatrix|s_lpSinCosTable|g_lpMMatrixLookAt|'
                 r'g_lpMatrixStackBase|g_lpMatrixStackHead|g_lpMMatrix1Vector|g_currentMatrixSlot|g_sinCosTable)\b)', re.M),
      lambda m: m.group(1) + m.group(2).replace(' ', '').replace('*', '* __ptr32 ')),
-    (re.compile(r'= \(float \* \*\)(?=lpState->m_lplpCurrentMatrix;)'), '= '),
     # size checks only hold on x86
     (re.compile(r'^[ \t]*typedef char \w+\[.*\? 1 : -1\];.*$', re.M), r'/* x64: \g<0> */'),
     # arrays of pointers allocated as count * 4
@@ -85,7 +84,7 @@ X64_LITERAL_TABLES = {
 
 X64_FUNCS = PORT / 'x64'
 SIGNATURE = re.compile(r'^(?=[A-Za-z_])(?:__declspec\([^()]*\)|[^;(){}=\n#/])*?([A-Za-z_~][\w:~]*)\s*\((?:[^;{}()]|\([^;{}()]*\))*\)\s*'
-                       r'(?:const\s*)?\{', re.M)
+                       r'(?:const\s*|throw\(\)\s*)?\{', re.M)
 
 
 def functions(text):
@@ -317,7 +316,7 @@ CLANG_FLAGS = [
 #     tests   test switches (tests/, private)
 VARIANT = ''
 VARIANT_FLAGS = {'': [], '-cover': ['-fprofile-instr-generate', '-fcoverage-mapping'],
-                 '-bounds': ['-fsanitize=array-bounds', '-fno-sanitize-trap=all'],
+                 '-bounds': ['-fsanitize=array-bounds', '-fno-sanitize-trap=all', '-fno-rtlib-defaultlib'],
                  '-tests': ['-DJET2_TESTS', f'-I{PORT / "tests"}']}
 OUT = BUILD / 'wide'   # objects and link output
 EXE = ''   # --exe
@@ -589,15 +588,6 @@ def link(target, objs):
         print(f'{len(failed)} host units failed and are left out: ' + ' '.join(f.split(':')[0] for f in failed))
     hosts = [str(r) for r in results if not isinstance(r, str)]
 
-    # CRI's common blocks from data_00269A40.asm as C arrays, twice the size to fit 64-bit pointers
-    text = (SHADOW / 'CRI/data_00269A40.asm').read_text(encoding='latin-1')
-    lines = [f'__attribute__((aligned(16))) char {name}[{int(size) * 2}];' for name, size in re.findall(r'^COMM\s+NEAR\s+_(\w+):BYTE:(\d+)', text, re.M)]
-    (out / 'commons.c').write_text('\n'.join(lines) + '\n')
-    r = subprocess.run([compiler(target, 'clang'), f'--target={target}', '-c', '-fPIC', '-o', str(out / 'commons.o'), str(out / 'commons.c')],
-                       capture_output=True, text=True)
-    if r.returncode:
-        sys.exit(r.stderr[-3000:])
-
     # The first definition wins, so the host's units go first. malloc and free are wrapped so only the program's
     # objects use the host's (crt.cpp).
     folder = fetch.programs(SYSTEM[target])
@@ -628,7 +618,6 @@ def link(target, objs):
         with ThreadPoolExecutor(JOBS) as pool:
             hosts = list(pool.map(lambda o: prepared(o, False), hosts))
             objs = list(pool.map(lambda o: prepared(o, True), objs))
-        commons = prepared(out / 'commons.o', True)
         # macOS only enables Game Mode for programs with a games Info.plist, embedded here as a section
         (out / 'Info.plist').write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -652,7 +641,7 @@ def link(target, objs):
         spirv = fetch.spirv_cross() / 'lib'
         libs = ['-lSDL3', '-lm', *[str(spirv / f'libspirv-cross-{p}.a') for p in ('c', 'msl', 'hlsl', 'cpp', 'reflect', 'glsl', 'util', 'core')],
                 *[a for f in ('Metal', 'QuartzCore', 'CoreGraphics', 'AppKit', 'IOKit', 'Foundation') for a in ('-framework', f)]]
-        inputs = [*hosts, str(out / 'real.o'), commons, *objs]
+        inputs = [*hosts, str(out / 'real.o'), *objs]
         defsym = lambda name, to: f'-Wl,-alias,{to},{name}'
     elif target == ANDROID:
         # SDL's activity loads this library and only needs SDL_main. Hide everything else so names don't clash with
@@ -663,20 +652,20 @@ def link(target, objs):
                 '-Wl,-z,max-page-size=16384', '-Wl,--build-id', '-Wl,--allow-multiple-definition', '-Wl,--error-limit=0', '-Wl,--no-demangle',
                 *[f'-Wl,--wrap={n}' for n in ('malloc', 'free', 'calloc', 'realloc')]]
         libs = [f'-Wl,--version-script={out / "exports.txt"}', f'-L{ANDROID_WORK / "sdl-build"}', '-lSDL3', '-llog', '-landroid', '-lm', '-ldl']
-        inputs = [*hosts, str(out / 'commons.o'), *objs]
+        inputs = [*hosts, *objs]
         defsym = lambda name, to: f'-Wl,--defsym={name}={to}'
     elif target == WINDOWS:
         link = [*windows_link(clang), '-o', str(exe), '-Wl,--stack,8388608', '-Wl,--error-limit=0', '-Wl,--no-demangle',
                 f'-Wl,-Map={out / "jsrf.map"}', *[f'-Wl,--wrap={n}' for n in ('malloc', 'free', 'calloc', 'realloc')]]
         libs = WINDOWS_LIBS
-        inputs = [*hosts, str(out / 'commons.o'), *objs, resources(out, 'Jet2', 'Jet2')]
+        inputs = [*hosts, *objs, resources(out, 'Jet2', 'Jet2')]
         defsym = lambda name, to: f'-Wl,-Xlink=-alternatename:{name}={to}'
     else:
         # -rpath $ORIGIN: look for SDL3 next to the program first
         link = [*clang, '-fuse-ld=lld', '-static-libstdc++', '-o', str(exe), '-Wl,-rpath,$ORIGIN', '-Wl,--allow-multiple-definition', '-Wl,--error-limit=0', '-Wl,--no-demangle',
                 *[f'-Wl,--wrap={n}' for n in ('malloc', 'free', 'calloc', 'realloc')]]
         libs = ['-lSDL3', '-lvulkan', '-lm']
-        inputs = [*hosts, str(out / 'commons.o'), *objs]
+        inputs = [*hosts, *objs]
         defsym = lambda name, to: f'-Wl,--defsym={name}={to}'
 
     def run_link(extra):

@@ -16,14 +16,10 @@ static float FallMove(float speed, float gravity) {
 	return (speed + gravity * (1.0f - g_step) * 0.5f) * g_step;
 }
 
-void  __fastcall vSub(D3DVECTOR * u, D3DVECTOR * v);
-void  __fastcall vAddProd(D3DVECTOR * u, D3DVECTOR * v, float a);
-void  __fastcall vNormalized(D3DVECTOR * out, D3DVECTOR * v);
-
 // Address: 0x000862B0
 CProjectile::CProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3DVECTOR * position, D3DVECTOR * direction)
 	: CActBase(lpParent, ActID, ActFlag) {
-	this->m_ActFlag = (eACTFLAG)0x8100;
+	this->m_ActFlag = (eACTFLAG)(eACTFLAG_SORTED2 | eACTFLAG_SHADOW2);
 	this->position = *position;
 	this->prevPosition = *position;
 	this->flightDirection = *direction;
@@ -38,23 +34,23 @@ CProjectile::CProjectile(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3
 	this->rotationZ = 0;
 	this->rotationY = 0;
 	this->rotationX = 0;
-	this->state = 0;
+	this->state = STATE_FLIES;
 	this->stateFrames = 0;
 	this->stageFrames = 0;
 	this->aliveFrames = 0;
-	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0xE);
-	this->gizaModel = (CGizaModel *)FileGet(eFILETYPE_MISC, 0, 2, 0);
-	this->shadowModel = (CShadowModel *)FileGet(eFILETYPE_MISC, 0, 3, 0);
+	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xE);
+	this->gizaModel = (CGizaModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_GIZAMODEL, 0);
+	this->shadowModel = (CShadowModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_SHADOWMODEL, 0);
 	this->radius = 10.0f;
 	memset(&this->stageQuery, 0, sizeof(this->stageQuery));
-	this->stageQuery.mask = 0xF3FF;
+	this->stageQuery.mask = eSURFACEMASK_ALL & ~(eSURFACE_ENEMYFLOOR | eSURFACE_ENEMYWALL);
 	this->projectileQuery.collider = g_collisionManager.createColliderSphere(&g_projectileCollider);
-	this->projectileQuery.mask1 = 0x40;
-	this->projectileQuery.mask2 = 0x41;
+	this->projectileQuery.mask1 = 1 << eCOLLIDERTYPE_EXPLOSION;
+	this->projectileQuery.mask2 = (1 << eCOLLIDERTYPE_PLAYER) | (1 << eCOLLIDERTYPE_EXPLOSION);
 	this->projectileQuery.resultCnt = 0;
 	this->blastQuery.collider = g_collisionManager.createColliderSphere(&g_blastCollider);
-	this->blastQuery.mask1 = 0x40;
-	this->blastQuery.mask2 = 1;
+	this->blastQuery.mask1 = 1 << eCOLLIDERTYPE_EXPLOSION;
+	this->blastQuery.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->blastQuery.resultCnt = 0;
 }
 
@@ -79,34 +75,34 @@ CProjectile::~CProjectile() {
 void CProjectile::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
-	case 0:
+	case STATE_FLIES:
 		this->UpdateFlight();
 		NetItemFlies(this);
 		return;
-	case 1:
+	case STATE_EXPLODES:
 		NetItemBlast(this);
-		this->state = 2;
+		this->state = STATE_BLAST;
 		this->stateFrames = 0;
 		PushMatrix();
-		TranslateCoord(&this->prevPosition.x);
+		TranslateCoord(&this->prevPosition);
 		g_collisionManager.TransformSphereCollider(this->blastQuery.collider, &g_blastCollider);
 		PopMatrix();
 		{
 			CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (child != NULL) {
-				child->CreateEffect(0x14, &this->prevPosition, NULL);
+				child->CreateEffect(eEFFECT_BLAST, &this->prevPosition, NULL);
 			}
 		}
-		playSound(eSFXFILE_P_CMN, 0x15, &this->prevPosition);
+		playSound(eSFXFILE_P_CMN, ePLAYERSOUND_BLAST, &this->prevPosition);
 		// fall through
-	case 2:
+	case STATE_BLAST:
 		// the blast collides on every tick of its 36 frames
 		g_collisionManager.addColliderSphereQuery(&this->blastQuery);
 		if (g_frame && ++this->stateFrames > 35) {
-			this->state = 3;
+			this->state = STATE_ENDS;
 		}
 		break;
-	case 3:
+	case STATE_ENDS:
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		break;
@@ -115,23 +111,23 @@ void CProjectile::Exec0Default() {
 
 // Address: 0x000865D0
 void CProjectile::Exec1Default() {
-	if (this->state == 0) {
+	if (this->state == STATE_FLIES) {
 		this->CheckHit();
 	}
 }
 
 // Address: 0x000865E0
 void CProjectile::DrawListDefault(unsigned phase) {
-	if (this->state <= 1) {
-		TranslateCoord(&this->prevPosition.x);
+	if (this->state <= STATE_EXPLODES) {
+		TranslateCoord(&this->prevPosition);
 		switch (phase) {
-		case 7: {
+		case eDRAWPHASE_DEPTH2: {
 			D3DVECTOR v;
-			TransformVertex(&v.x, NULL);
+			TransformVertex(&v, NULL);
 			this->m_fZ = v.z;
 			return;
 		}
-		case 8:
+		case eDRAWPHASE_SORTED2:
 			PushMatrix();
 			RotateY(this->rotationY);
 			RotateX(this->rotationX);
@@ -140,8 +136,8 @@ void CProjectile::DrawListDefault(unsigned phase) {
 			PopMatrix();
 			this->DrawGiza(phase);
 			return;
-		case 0x11:
-		case 0x12:
+		case eDRAWPHASE_SHADOWINCR2:
+		case eDRAWPHASE_SHADOWDECR2:
 			RotateY(this->rotationY);
 			RotateX(this->rotationX);
 			RotateZ(this->rotationZ);
@@ -155,7 +151,7 @@ void CProjectile::DrawListDefault(unsigned phase) {
 // Address: 0x000866F0
 void CProjectile::DrawGiza(unsigned phase) {
 	CGizaModel * giza = this->gizaModel;
-	TransformNormal(&giza->direction.x, &this->moveDirection.x);
+	TransformNormal(&giza->direction, &this->moveDirection);
 	giza->scale = 70.0f;
 	giza->alphaOverride = 1.0f;
 	giza->DrawAt(this->model);
@@ -169,7 +165,7 @@ void CProjectile::PushOutOfStage() {
 	SegmentHits probe;
 	if (g_frame) this->stageFrames++;
 	if (this->stageQuery.results.stageResultCnt > 0 || this->stageQuery.results.objectResultCnt > 0) {
-		if (g_collisionManager.TraceSphere(&this->stageQuery.results, &this->worldPosition, this->radius, &probe, 0xFFFF, -1)) {
+		if (g_collisionManager.TraceSphere(&this->stageQuery.results, &this->worldPosition, this->radius, &probe, eSURFACEMASK_ALL, -1)) {
 			int kind = g_collisionManager.NearestContact(&probe, &hit);
 			if (kind == 0) {
 				SegmentStageHit * record = (SegmentStageHit *)hit;
@@ -177,11 +173,11 @@ void CProjectile::PushOutOfStage() {
 				this->hitNormal = record->normal;
 			} else {
 				SegmentObjectHit * record = (SegmentObjectHit *)hit;
-				vAdd(&this->position, &record->tri.offset);
-				this->hitNormal = record->tri.normal;
+				vAdd(&this->position, &record->offset);
+				this->hitNormal = record->normal;
 			}
 			if (this->stageFrames > 120) {
-				this->state = 1;
+				this->state = STATE_EXPLODES;
 			}
 		}
 	}
@@ -227,7 +223,7 @@ CMine::CMine(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, D3DVECTOR * po
 // Address: 0x00086940
 void CMine::UpdateFlight() {
 	PushMatrix();
-	TranslateCoord(&this->prevPosition.x);
+	TranslateCoord(&this->prevPosition);
 	this->QueryAfterDelay();
 	PopMatrix();
 }
@@ -235,7 +231,7 @@ void CMine::UpdateFlight() {
 // Address: 0x00086960
 void CMine::CheckHit() {
 	if (this->projectileQuery.resultCnt > 0) {
-		this->state = 1;
+		this->state = STATE_EXPLODES;
 	}
 }
 
@@ -287,8 +283,8 @@ void CHomingProjectile::UpdateFlight() {
 		this->FlyOneFrame();
 	}
 	PushMatrix();
-	TranslateCoord(&this->position.x);
-	TransformVertex(&this->worldPosition.x, NULL);
+	TranslateCoord(&this->position);
+	TransformVertex(&this->worldPosition, NULL);
 	g_collisionManager.makeAABB(&this->stageQuery.bounds, &this->worldPosition, 1, this->radius);
 	g_collisionManager.addQuery(&this->stageQuery, -1);
 	this->QueryAfterDelay();
@@ -299,7 +295,7 @@ void CHomingProjectile::UpdateFlight() {
 void CHomingProjectile::CheckHit() {
 	this->PushOutOfStage();
 	if (this->projectileQuery.resultCnt > 0) {
-		this->state = 1;
+		this->state = STATE_EXPLODES;
 	}
 }
 
@@ -317,8 +313,8 @@ void CHomingProjectile::TurnTowardsTarget(CPlayer * target) {
 		if (vNormalizedEx(&dir, &dir) > 0.0f) {
 			float d = vDot(&dir, &this->flightDirection);
 			if (FAbs(d) < 0.999f) {
-				vVecProd((D3DVECTOR *)rot.axis, &this->flightDirection, &dir);
-				vNormalized((D3DVECTOR *)rot.axis, (D3DVECTOR *)rot.axis);
+				vVecProd(&rot.axis, &this->flightDirection, &dir);
+				vNormalized(&rot.axis, &rot.axis);
 				int angle = ACos(d) & 0xFFFF;
 				int limit = turnLimit;
 				if ((short)angle > limit) {
@@ -330,7 +326,7 @@ void CHomingProjectile::TurnTowardsTarget(CPlayer * target) {
 				}
 				PushMatrix();
 				Rotate(&rot);
-				TransformNormal(&this->flightDirection.x, &this->flightDirection.x);
+				TransformNormal(&this->flightDirection, &this->flightDirection);
 				PopMatrix();
 			}
 		}
@@ -342,7 +338,7 @@ void CHomingProjectile::TurnTowardsTarget(CPlayer * target) {
 	if (vNormalizedEx(&dir, &dir) > 0.0f) {
 		float d = vDot(&dir, &this->flightDirection);
 		if (FAbs(d) < 0.999f) {
-			vVecProd((D3DVECTOR *)rot.axis, &this->flightDirection, &dir);
+			vVecProd(&rot.axis, &this->flightDirection, &dir);
 			int angle = ACos(d) & 0xFFFF;
 			if ((short)angle > turnLimit) {
 				rot.angle = turnLimit;
@@ -353,16 +349,16 @@ void CHomingProjectile::TurnTowardsTarget(CPlayer * target) {
 			}
 			PushMatrix();
 			Rotate(&rot);
-			TransformNormal(&this->flightDirection.x, &this->flightDirection.x);
+			TransformNormal(&this->flightDirection, &this->flightDirection);
 			PopMatrix();
 		} else if (d < 0.0f) {
-			rot.axis[0] = 0.0f;
-			rot.axis[1] = 1.0f;
-			rot.axis[2] = 0.0f;
+			rot.axis.x = 0.0f;
+			rot.axis.y = 1.0f;
+			rot.axis.z = 0.0f;
 			rot.angle = turnLimit;
 			PushMatrix();
 			Rotate(&rot);
-			TransformNormal(&this->flightDirection.x, &this->flightDirection.x);
+			TransformNormal(&this->flightDirection, &this->flightDirection);
 			PopMatrix();
 		}
 	}
@@ -390,8 +386,8 @@ void CFallingProjectile::UpdateFlight() {
 	this->rotationZ -= TickWhole(TickRest(this, 2), 0x111);
 	this->FlyOneFrame();
 	PushMatrix();
-	TranslateCoord(&this->position.x);
-	TransformVertex(&this->worldPosition.x, NULL);
+	TranslateCoord(&this->position);
+	TransformVertex(&this->worldPosition, NULL);
 	g_collisionManager.makeAABB(&this->stageQuery.bounds, &this->worldPosition, 1, this->radius);
 	g_collisionManager.addQuery(&this->stageQuery, -1);
 	this->QueryAfterDelay();
@@ -403,11 +399,11 @@ void ThrowProjectile(D3DVECTOR * position, D3DVECTOR * direction, int target, in
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL) {
 		switch (kind) {
-		case 0:
+		case ePROJECTILE_MINE:
 			new CMine(mission, eACTID_NOTINDEXED, eACTFLAG_NONE, position, direction);
 			NetItemMine(position);
 			break;
-		case 1: {
+		case ePROJECTILE_HOMING: {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction((eACTID)target);
 			if (player != NULL && !player->invisible) {
 				new CHomingProjectile(mission, eACTID_NOTINDEXED, eACTFLAG_NONE, position, direction, (eACTID)target);
@@ -415,7 +411,7 @@ void ThrowProjectile(D3DVECTOR * position, D3DVECTOR * direction, int target, in
 			}
 		}
 			// fall through: without a visible target it's a plain throw
-		case 2:
+		case ePROJECTILE_FALLING:
 			new CFallingProjectile(mission, eACTID_NOTINDEXED, eACTFLAG_NONE, position, direction);
 			break;
 		}
@@ -424,21 +420,19 @@ void ThrowProjectile(D3DVECTOR * position, D3DVECTOR * direction, int target, in
 
 // Address: 0x0020DA18
 ColliderSpherePart g_projectileColliderParts[1] = {
-	{ { 0.0f, 0.0f, 0.0f, 10.0f }, { 0.0f, 0.0f, 0.0f }, 3, 0 }
+	{ { { 0.0f, 0.0f, 0.0f }, 10.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_OBJECT, 0 }
 };
 
-extern ColliderSpherePart g_projectileColliderParts[1];
 // Address: 0x0020DA3C
-ColliderSphere g_projectileCollider = { g_projectileColliderParts, 1, { { 0.0f, 0.0f, 0.0f, 10.0f } } };
+ColliderSphere g_projectileCollider = { g_projectileColliderParts, 1, { { 0.0f, 0.0f, 0.0f }, 10.0f } };
 
 // Address: 0x0020DA54
 ColliderSpherePart g_blastColliderParts[1] = {
-	{ { 0.0f, 0.0f, 0.0f, 12.5f }, { 0.0f, 0.0f, 0.0f }, 6, 0 }
+	{ { { 0.0f, 0.0f, 0.0f }, 12.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_EXPLOSION, 0 }
 };
 
-extern ColliderSpherePart g_blastColliderParts[1];
 // Address: 0x0020DA78
-ColliderSphere g_blastCollider = { g_blastColliderParts, 1, { { 0.0f, 0.0f, 0.0f, 12.5f } } };
+ColliderSphere g_blastCollider = { g_blastColliderParts, 1, { { 0.0f, 0.0f, 0.0f }, 12.5f } };
 
 // Address: 0x0020DA90
 FlightParams g_flightParams = { 4.1666665f, 0.54444444f, 0.027222224f, 0x444 };

@@ -1,16 +1,5 @@
 /* JSRF Decompilation: JSRF/Menu/CCharacterSelectOverlay.cpp
-Object 0x0011AC40-0x0011BAAB: CCharacterSelectOverlay (vtable 0x001D7D00, 16 slots; the exception
-handler 0x0018A038 serves its constructor). In address order: the destructor (only the
-vtable store and the jump to the base destructor), DrawListDefault (slot 3), five helpers,
-SetCancelAllowed, the constructor, the scalar deleting destructor (slot 0), the state 3 handler
-0x0011B680 and Exec0Default (slot 1).
-
-Order. The file is written from the top down: constructor, destructor, Exec0Default, the state 3
-handler and DrawListDefault, then the helpers. The constructor calls InitCells, Exec0Default the
-handler and the handler the cursor helpers, all defined behind them, so those three wait; the
-scalar deleting destructor follows the constructor and waits for the destructor. The rest comes
-out first, then the constructor, the scalar deleting destructor and the handler, and
-Exec0Default a pass later.
+CCharacterSelectOverlay, the choice of a character in a mission.
 */
 
 #include "CCharacterSelectOverlay.hpp"
@@ -101,15 +90,14 @@ int StatSource(UINT character) {
 }
 
 // Address: 0x0011B450
-// Status: matching
 CCharacterSelectOverlay::CCharacterSelectOverlay(CActBase * lpParent, eACTID ActID, eACTFLAG Flags) :
 	CActBase(lpParent, ActID, Flags) {
 	browsing = pendingEquip = -1;
 	nextStatRequest = 0;
 	localShop = HostNetState() == 0 && getenv("JSRF_STAT_SHOP");
-	this->state = 0;
+	this->state = STATE_NEW;
 	this->unused_0x48 = 0;
-	g_lpActMan->SetGlobal((eGLOBAL)0x1AF, 0);
+	g_lpActMan->SetGlobal(eGLOBAL_CHARACTERSELECTRESULT, 0);
 	this->position = g_spriteOrigins[1][0];
 	UINT charId = g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1);
 	extern BOOL NetCharacterMine(int character);
@@ -137,60 +125,54 @@ found:
 		this->repeat[i].count = 0;
 		this->repeat[i].delay = 15;
 	}
-	this->repeat[4].count = -1;
-	this->repeat[5].count = -1;
+	this->repeat[eREPEAT_STICKUP].count = -1;
+	this->repeat[eREPEAT_STICKDOWN].count = -1;
 	for (int i = 0; i < 24; i++) {
-		this->portraits[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0xD6 + i);
+		this->portraits[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0xD6 + i);
 		if (this->portraits[i] != NULL) {
-			this->portraits[i]->flags &= ~1;
-			this->portraits[i]->flags |= 1;
+			SET_MODEL_FLAG(this->portraits[i], eMODELFLAG_LIT, TRUE);
 		}
 	}
 	for (int i = 0; i < 7; i++) {
-		this->stats[i] = (CModel *)FileGet(eFILETYPE_MAP, 0, 1, 0x18 + i);
+		this->stats[i] = (CModel *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_MODEL, 0x18 + i);
 		if (this->stats[i] != NULL) {
-			this->stats[i]->flags &= ~1;
-			this->stats[i]->flags |= 1;
+			SET_MODEL_FLAG(this->stats[i], eMODELFLAG_LIT, TRUE);
 		}
 	}
-	this->frame = (CModel *)FileGet(eFILETYPE_MAP, 0, 1, 0x17);
+	this->frame = (CModel *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_MODEL, 0x17);
 	if (this->frame != NULL) {
-		this->frame->flags &= ~1;
-		this->frame->flags |= 1;
+		SET_MODEL_FLAG(this->frame, eMODELFLAG_LIT, TRUE);
 	}
-	this->values = (float *)FileGet(eFILETYPE_MAP, 0, 3, 0);
+	this->values = (float *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_TABLE, 0);
 	SetFadeStartColour(0xFF000000);
 	SetFadeEndColour(0, 0.083333336f);
 }
 
 // Address: 0x0011AC40
-// Status: matching
 // Only the vtable store and the base destructor.
 CCharacterSelectOverlay::~CCharacterSelectOverlay() {
 }
 
 // Address: 0x0011B660
-// Status: matching
 // CCharacterSelectOverlay::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x0011BA00
-// Status: matching
 void CCharacterSelectOverlay::Exec0Default() {
 	switch (this->state) {
-	case 0:
-		this->state = 2;
-	case 1:
+	case STATE_NEW:
+		this->state = STATE_STARTS;
+	case STATE_WAITS_FOR_FADE:
 		if (IsFadeOver()) {
-			this->state = 2;
+			this->state = STATE_STARTS;
 		}
 		break;
-	case 2:
-		this->state = 3;
+	case STATE_STARTS:
+		this->state = STATE_READS_INPUT;
 		break;
-	case 3:
+	case STATE_READS_INPUT:
 		if (g_inputs[g_activeController].connected == 0) {
 			showReconnectNMessage(g_activeController);
-			this->state = 5;
+			this->state = STATE_PAD_MISSING;
 		} else {
 			extern BOOL NetCharacterMine(int character);
 			if (browsing >= 0) {
@@ -209,18 +191,18 @@ void CCharacterSelectOverlay::Exec0Default() {
 			this->ReadInput();
 		}
 		break;
-	case 5:
+	case STATE_PAD_MISSING:
 		if (IsMessageBoxAbsent()) {
-			this->state = 3;
+			this->state = STATE_READS_INPUT;
 		}
 		break;
-	case 6:
+	case STATE_CANCEL_FADES:
 		if (IsFadeOver()) {
-			g_lpActMan->SetGlobal((eGLOBAL)0x1AF, 2);
-			this->state = 7;
+			g_lpActMan->SetGlobal(eGLOBAL_CHARACTERSELECTRESULT, eCHARACTERSELECTRESULT_CANCELLED);
+			this->state = STATE_ENDS;
 		}
 		break;
-	case 7:
+	case STATE_ENDS:
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		break;
@@ -228,17 +210,15 @@ void CCharacterSelectOverlay::Exec0Default() {
 }
 
 // Address: 0x0011B680
-// Status: matching
-// State 3, waiting for the pad. Confirm (A or start) takes the character under the cursor, B
-// or back (with global 0x1B0 set) fades out. The d-pad and the left stick move the cursor with
-// an auto-repeat: repeat[n].count counts the frames held and repeat[n].delay the frames to the
-// next step, which shrinks from 15 to 10 by one every step.
+// A or START takes the character under the cursor, B or BACK fades out if
+// eGLOBAL_CHARACTERSELECTCANCEL allows it. The d-pad and the left stick move the cursor and repeat: the first
+// step after 15 frames, each next one a frame sooner, down to 10.
 void CCharacterSelectOverlay::ReadInput() {
-	if (g_activeControllerInput.pressedButtonMask & 4) {
+	if (g_activeControllerInput.pressedButtonMask & ePAD_A) {
 		this->ConfirmCharacter();
 		return;
 	}
-	if (g_activeControllerInput.pressedButtonMask & 1) {
+	if (g_activeControllerInput.pressedButtonMask & ePAD_START) {
 		this->ConfirmCharacter();
 		return;
 	}
@@ -246,156 +226,155 @@ void CCharacterSelectOverlay::ReadInput() {
 		browsing = pendingEquip = -1;
 		return;
 	}
-	if (g_lpActMan->GetGlobal((eGLOBAL)0x1B0) == 1) {
-		if (g_activeControllerInput.pressedButtonMask & 8) {
+	if (g_lpActMan->GetGlobal(eGLOBAL_CHARACTERSELECTCANCEL) == 1) {
+		if (g_activeControllerInput.pressedButtonMask & ePAD_B) {
 			this->CancelSelect();
 			return;
 		}
-		if (g_activeControllerInput.pressedButtonMask & 2) {
+		if (g_activeControllerInput.pressedButtonMask & ePAD_BACK) {
 			this->CancelSelect();
 			return;
 		}
 	}
-	if (g_activeControllerInput.heldButtonMask & 0x1000) {
-		this->repeat[0].count++;
-		if (this->repeat[0].count > this->repeat[0].delay) {
-			int delay = this->repeat[0].delay - 1;
-			this->repeat[0].count = 0;
-			this->repeat[0].delay = delay;
+	if (g_activeControllerInput.heldButtonMask & ePAD_UP) {
+		this->repeat[eREPEAT_UP].count++;
+		if (this->repeat[eREPEAT_UP].count > this->repeat[eREPEAT_UP].delay) {
+			int delay = this->repeat[eREPEAT_UP].delay - 1;
+			this->repeat[eREPEAT_UP].count = 0;
+			this->repeat[eREPEAT_UP].delay = delay;
 			if (delay < 10) {
-				this->repeat[0].delay = 10;
+				this->repeat[eREPEAT_UP].delay = 10;
 			}
 		}
 	} else {
-		this->repeat[0].count = 0;
-		this->repeat[0].delay = 15;
+		this->repeat[eREPEAT_UP].count = 0;
+		this->repeat[eREPEAT_UP].delay = 15;
 	}
 	if (g_activeControllerInput.lStickY <= -0.5f) {
-		if (this->repeat[4].count == -1) {
-			this->repeat[4].count = 0;
+		if (this->repeat[eREPEAT_STICKUP].count == -1) {
+			this->repeat[eREPEAT_STICKUP].count = 0;
 		} else {
-			this->repeat[4].count++;
-			if (this->repeat[4].count > this->repeat[4].delay) {
-				int delay = this->repeat[4].delay - 1;
-				this->repeat[4].count = 0;
-				this->repeat[4].delay = delay;
+			this->repeat[eREPEAT_STICKUP].count++;
+			if (this->repeat[eREPEAT_STICKUP].count > this->repeat[eREPEAT_STICKUP].delay) {
+				int delay = this->repeat[eREPEAT_STICKUP].delay - 1;
+				this->repeat[eREPEAT_STICKUP].count = 0;
+				this->repeat[eREPEAT_STICKUP].delay = delay;
 				if (delay < 10) {
-					this->repeat[4].delay = 10;
+					this->repeat[eREPEAT_STICKUP].delay = 10;
 				}
 			}
 		}
 	} else {
-		this->repeat[4].count = -1;
-		this->repeat[4].delay = 15;
+		this->repeat[eREPEAT_STICKUP].count = -1;
+		this->repeat[eREPEAT_STICKUP].delay = 15;
 	}
-	if (g_activeControllerInput.heldButtonMask & 0x2000) {
-		this->repeat[1].count++;
-		if (this->repeat[1].count > this->repeat[1].delay) {
-			int delay = this->repeat[1].delay - 1;
-			this->repeat[1].count = 0;
-			this->repeat[1].delay = delay;
+	if (g_activeControllerInput.heldButtonMask & ePAD_DOWN) {
+		this->repeat[eREPEAT_DOWN].count++;
+		if (this->repeat[eREPEAT_DOWN].count > this->repeat[eREPEAT_DOWN].delay) {
+			int delay = this->repeat[eREPEAT_DOWN].delay - 1;
+			this->repeat[eREPEAT_DOWN].count = 0;
+			this->repeat[eREPEAT_DOWN].delay = delay;
 			if (delay < 10) {
-				this->repeat[1].delay = 10;
+				this->repeat[eREPEAT_DOWN].delay = 10;
 			}
 		}
 	} else {
-		this->repeat[1].count = 0;
-		this->repeat[1].delay = 15;
+		this->repeat[eREPEAT_DOWN].count = 0;
+		this->repeat[eREPEAT_DOWN].delay = 15;
 	}
 	if (g_activeControllerInput.lStickY >= 0.5f) {
-		if (this->repeat[5].count == -1) {
-			this->repeat[5].count = 0;
+		if (this->repeat[eREPEAT_STICKDOWN].count == -1) {
+			this->repeat[eREPEAT_STICKDOWN].count = 0;
 		} else {
-			this->repeat[5].count++;
-			if (this->repeat[5].count > this->repeat[5].delay) {
-				int delay = this->repeat[5].delay - 1;
-				this->repeat[5].count = 0;
-				this->repeat[5].delay = delay;
+			this->repeat[eREPEAT_STICKDOWN].count++;
+			if (this->repeat[eREPEAT_STICKDOWN].count > this->repeat[eREPEAT_STICKDOWN].delay) {
+				int delay = this->repeat[eREPEAT_STICKDOWN].delay - 1;
+				this->repeat[eREPEAT_STICKDOWN].count = 0;
+				this->repeat[eREPEAT_STICKDOWN].delay = delay;
 				if (delay < 10) {
-					this->repeat[5].delay = 10;
+					this->repeat[eREPEAT_STICKDOWN].delay = 10;
 				}
 			}
 		}
 	} else {
-		this->repeat[5].count = -1;
-		this->repeat[5].delay = 15;
+		this->repeat[eREPEAT_STICKDOWN].count = -1;
+		this->repeat[eREPEAT_STICKDOWN].delay = 15;
 	}
-	if (g_activeControllerInput.pressedButtonMask & 0x4000) {
+	if (g_activeControllerInput.pressedButtonMask & ePAD_LEFT) {
 		this->MoveCursorPrev();
 	}
-	if (g_activeControllerInput.heldButtonMask & 0x4000) {
-		this->repeat[3].count++;
-		if (this->repeat[3].count > this->repeat[3].delay) {
+	if (g_activeControllerInput.heldButtonMask & ePAD_LEFT) {
+		this->repeat[eREPEAT_LEFT].count++;
+		if (this->repeat[eREPEAT_LEFT].count > this->repeat[eREPEAT_LEFT].delay) {
 			this->MoveCursorPrev();
-			this->repeat[3].count = 0;
-			this->repeat[3].delay = this->repeat[3].delay - 1;
-			if (this->repeat[3].delay < 10) {
-				this->repeat[3].delay = 10;
+			this->repeat[eREPEAT_LEFT].count = 0;
+			this->repeat[eREPEAT_LEFT].delay = this->repeat[eREPEAT_LEFT].delay - 1;
+			if (this->repeat[eREPEAT_LEFT].delay < 10) {
+				this->repeat[eREPEAT_LEFT].delay = 10;
 			}
 		}
 	} else {
-		this->repeat[3].count = 0;
-		this->repeat[3].delay = 15;
+		this->repeat[eREPEAT_LEFT].count = 0;
+		this->repeat[eREPEAT_LEFT].delay = 15;
 	}
 	if (g_activeControllerInput.lStickX <= -0.5f) {
-		if (this->repeat[7].count == -1) {
-			this->repeat[7].count = 0;
+		if (this->repeat[eREPEAT_STICKLEFT].count == -1) {
+			this->repeat[eREPEAT_STICKLEFT].count = 0;
 			this->MoveCursorPrev();
 		} else {
-			this->repeat[7].count++;
-			if (this->repeat[7].count > this->repeat[7].delay) {
+			this->repeat[eREPEAT_STICKLEFT].count++;
+			if (this->repeat[eREPEAT_STICKLEFT].count > this->repeat[eREPEAT_STICKLEFT].delay) {
 				this->MoveCursorPrev();
-				this->repeat[7].count = 0;
-				this->repeat[7].delay = this->repeat[7].delay - 1;
-				if (this->repeat[7].delay < 10) {
-					this->repeat[7].delay = 10;
+				this->repeat[eREPEAT_STICKLEFT].count = 0;
+				this->repeat[eREPEAT_STICKLEFT].delay = this->repeat[eREPEAT_STICKLEFT].delay - 1;
+				if (this->repeat[eREPEAT_STICKLEFT].delay < 10) {
+					this->repeat[eREPEAT_STICKLEFT].delay = 10;
 				}
 			}
 		}
 	} else {
-		this->repeat[7].count = -1;
-		this->repeat[7].delay = 15;
+		this->repeat[eREPEAT_STICKLEFT].count = -1;
+		this->repeat[eREPEAT_STICKLEFT].delay = 15;
 	}
-	if (g_activeControllerInput.pressedButtonMask & 0x8000) {
+	if (g_activeControllerInput.pressedButtonMask & ePAD_RIGHT) {
 		this->MoveCursorNext();
 	}
-	if (g_activeControllerInput.heldButtonMask & 0x8000) {
-		this->repeat[2].count++;
-		if (this->repeat[2].count > this->repeat[2].delay) {
+	if (g_activeControllerInput.heldButtonMask & ePAD_RIGHT) {
+		this->repeat[eREPEAT_RIGHT].count++;
+		if (this->repeat[eREPEAT_RIGHT].count > this->repeat[eREPEAT_RIGHT].delay) {
 			this->MoveCursorNext();
-			this->repeat[2].count = 0;
-			this->repeat[2].delay = this->repeat[2].delay - 1;
-			if (this->repeat[2].delay < 10) {
-				this->repeat[2].delay = 10;
+			this->repeat[eREPEAT_RIGHT].count = 0;
+			this->repeat[eREPEAT_RIGHT].delay = this->repeat[eREPEAT_RIGHT].delay - 1;
+			if (this->repeat[eREPEAT_RIGHT].delay < 10) {
+				this->repeat[eREPEAT_RIGHT].delay = 10;
 			}
 		}
 	} else {
-		this->repeat[2].count = 0;
-		this->repeat[2].delay = 15;
+		this->repeat[eREPEAT_RIGHT].count = 0;
+		this->repeat[eREPEAT_RIGHT].delay = 15;
 	}
 	if (g_activeControllerInput.lStickX >= 0.5f) {
-		if (this->repeat[6].count == -1) {
-			this->repeat[6].count = 0;
+		if (this->repeat[eREPEAT_STICKRIGHT].count == -1) {
+			this->repeat[eREPEAT_STICKRIGHT].count = 0;
 			this->MoveCursorNext();
 		} else {
-			this->repeat[6].count++;
-			if (this->repeat[6].count > this->repeat[6].delay) {
+			this->repeat[eREPEAT_STICKRIGHT].count++;
+			if (this->repeat[eREPEAT_STICKRIGHT].count > this->repeat[eREPEAT_STICKRIGHT].delay) {
 				this->MoveCursorNext();
-				this->repeat[6].count = 0;
-				this->repeat[6].delay = this->repeat[6].delay - 1;
-				if (this->repeat[6].delay < 10) {
-					this->repeat[6].delay = 10;
+				this->repeat[eREPEAT_STICKRIGHT].count = 0;
+				this->repeat[eREPEAT_STICKRIGHT].delay = this->repeat[eREPEAT_STICKRIGHT].delay - 1;
+				if (this->repeat[eREPEAT_STICKRIGHT].delay < 10) {
+					this->repeat[eREPEAT_STICKRIGHT].delay = 10;
 				}
 			}
 		}
 	} else {
-		this->repeat[6].count = -1;
-		this->repeat[6].delay = 15;
+		this->repeat[eREPEAT_STICKRIGHT].count = -1;
+		this->repeat[eREPEAT_STICKRIGHT].delay = 15;
 	}
 }
 
 // Address: 0x0011AC50
-// Status: matching
 // Draws the previous, the current and the next unlocked character: a portrait and the name
 // each, and for the current one the seven stat bars with their names.
 void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
@@ -412,7 +391,7 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 	if (this->state == 3 || (this->state > 4 && this->state <= 6)) {
 		g_pMGameGLInterface->SetDepthBias(-25.0f);
 		PushIdentityMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		LightSettings light = *g_lightStack.currentPart;
 		light.lightDirection1.x = 0.0f;
 		light.lightDirection1.y = 0.0f;
@@ -448,12 +427,12 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 			CModel * icon = this->portraits[id];
 			if (icon) {
 				PushMatrix();
-				TranslateNegativeCoord(icon->meshes->nodeMatrix.m);
+				TranslateNegativeCoord(&icon->meshes->placement.position);
 				Translate(32.0f + side * 19.0f, -39.0f, -2.0f);
 				if (side) {
-					TranslateCoord(icon->meshes->nodeMatrix.m);
+					TranslateCoord(&icon->meshes->placement.position);
 					Scale(0.6f, 0.6f, 1.0f);
-					TranslateNegativeCoord(icon->meshes->nodeMatrix.m);
+					TranslateNegativeCoord(&icon->meshes->placement.position);
 				}
 				icon->SetPartColour(0xFF323232);
 				icon->Draw(NULL, 0.0f);
@@ -467,9 +446,9 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 		for (int i = 0; i < 7; i++) {
 			if (this->stats[i] != NULL) {
 				PushMatrix();
-				TranslateCoord(this->stats[i]->meshes->nodeMatrix.m);
+				TranslateCoord(&this->stats[i]->meshes->placement.position);
 				ScaleX(this->values[barId * 7 + i]);
-				TranslateNegativeCoord(this->stats[i]->meshes->nodeMatrix.m);
+				TranslateNegativeCoord(&this->stats[i]->meshes->placement.position);
 				this->stats[i]->Draw(NULL, 0.0f);
 				PopMatrix();
 			}
@@ -489,7 +468,6 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x0011B240
-// Status: matching
 // Copies the cell table and marks the cells of the unlocked characters.
 void CCharacterSelectOverlay::InitCells() {
 	memcpy(this->cells, g_charSelectCells, sizeof(this->cells));
@@ -501,13 +479,12 @@ void CCharacterSelectOverlay::InitCells() {
 }
 
 // Address: 0x0011B290
-// Status: matching
 // Confirm: keeps the character under the cursor in global 0xD and closes (state 7).
 BOOL NetCharacterTake(int character);
 void CCharacterSelectOverlay::ConfirmCharacter() {
 	int chosen = g_portraitCharIds[this->cells[this->cursor].id];
 	if (!NetCharacterTake(chosen)) return;
-	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {
+	if (g_lpActMan->GetGlobal(eGLOBAL_CHARACTERLOADING) == 0) {
 		if (HostNetStatShop()) {
 			if (browsing < 0) {
 				PreviewStats(chosen, EquippedStats(chosen));
@@ -531,26 +508,24 @@ void CCharacterSelectOverlay::ConfirmCharacter() {
 			equipped[chosen] = browsing + 1;
 		}
 		g_lpActMan->SetGlobal(eGLOBAL_CHARID_P1, chosen);
-		g_lpActMan->SetGlobal((eGLOBAL)0x1AF, 1);
-		this->state = 7;
+		g_lpActMan->SetGlobal(eGLOBAL_CHARACTERSELECTRESULT, eCHARACTERSELECTRESULT_CONFIRMED);
+		this->state = STATE_ENDS;
 	}
 }
 
 // Address: 0x0011B2F0
-// Status: matching
-// Cancel: fades out (state 6).
+// Cancel: fades out.
 void CCharacterSelectOverlay::CancelSelect() {
-	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {
+	if (g_lpActMan->GetGlobal(eGLOBAL_CHARACTERLOADING) == 0) {
 		SetFadeEndColour(0xFF000000, (1.0f / 60.0f));
-		this->state = 6;
+		this->state = STATE_CANCEL_FADES;
 	}
 }
 
 // Address: 0x0011B330
-// Status: matching
 // Moves the cursor to the previous unlocked cell.
 void CCharacterSelectOverlay::MoveCursorPrev() {
-	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {
+	if (g_lpActMan->GetGlobal(eGLOBAL_CHARACTERLOADING) == 0) {
 		if (browsing >= 0) {
 			PreviewStats(g_portraitCharIds[this->cells[this->cursor].id], (browsing + profileCount - 1) % profileCount);
 			return;
@@ -570,10 +545,9 @@ void CCharacterSelectOverlay::MoveCursorPrev() {
 }
 
 // Address: 0x0011B3A0
-// Status: matching
 // Moves the cursor to the next unlocked cell.
 void CCharacterSelectOverlay::MoveCursorNext() {
-	if (g_lpActMan->GetGlobal((eGLOBAL)0x1AD) == 0) {
+	if (g_lpActMan->GetGlobal(eGLOBAL_CHARACTERLOADING) == 0) {
 		if (browsing >= 0) {
 			PreviewStats(g_portraitCharIds[this->cells[this->cursor].id], (browsing + 1) % profileCount);
 			return;
@@ -593,13 +567,12 @@ void CCharacterSelectOverlay::MoveCursorNext() {
 }
 
 // Address: 0x0011B420
-// Status: matching
 void SetCancelAllowed(int allowed) {
 	if (allowed != 0) {
-		g_lpActMan->SetGlobal((eGLOBAL)0x1B0, 1);
+		g_lpActMan->SetGlobal(eGLOBAL_CHARACTERSELECTCANCEL, 1);
 		return;
 	}
-	g_lpActMan->SetGlobal((eGLOBAL)0x1B0, 0);
+	g_lpActMan->SetGlobal(eGLOBAL_CHARACTERSELECTCANCEL, 0);
 }
 
 // Address: 0x00225110
@@ -685,11 +658,6 @@ char * g_statNamesSpanish[7] = {
 	"GRIND"
 };
 
-extern char * g_statNamesJapanese[7];
-extern char * g_statNamesEnglish[7];
-extern char * g_statNamesGerman[7];
-extern char * g_statNamesFrench[7];
-extern char * g_statNamesSpanish[7];
 // Address: 0x0022549C
 char ** statNames[5] = {
 	g_statNamesJapanese,

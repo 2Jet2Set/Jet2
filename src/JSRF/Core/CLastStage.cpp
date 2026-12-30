@@ -18,7 +18,7 @@ CLastStage::CLastStage(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	}
 	CActBase * manager = g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
-		this->effect = ((CEffectManager *)manager)->CreateEffect(0x82, &g_lastStagePlace, NULL);
+		this->effect = ((CEffectManager *)manager)->CreateEffect(eEFFECT_LASTSTAGE, &g_lastStagePlace, NULL);
 	}
 }
 
@@ -37,8 +37,8 @@ void CLastStage::Exec0Default() {
 
 // Address: 0x000E3640
 void CLastStage::DrawListDefault(unsigned phase) {
-	if (phase == 1) {
-		TranslateCoord(&g_lastStagePlace.x);
+	if (phase == eDRAWPHASE_BLENDED1) {
+		TranslateCoord(&g_lastStagePlace);
 		for (UINT i = 0; i < 4; i++) {
 			this->models[i]->Draw(this->animations[i], this->frames[i]);
 		}
@@ -55,6 +55,6 @@ inline void CLastStage::DrawListUncoveredPause(unsigned phase) {
 
 // Address: 0x000E3690
 void MakeLastStage(CActBase * lpParent) {
-	new CLastStage(lpParent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)8);
+	new CLastStage(lpParent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), eACTFLAG_BLENDED1);
 }
 

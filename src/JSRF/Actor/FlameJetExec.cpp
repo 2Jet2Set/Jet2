@@ -8,30 +8,30 @@
 void CFlameJet::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
-	case 0:
+	case STATE_EMIT:
 		// one every second frame for 61 frames
 		if (g_frame) {
 			this->EmitEffect();
 			this->emitFrames++;
 			if (this->emitFrames > 60) {
-				this->state = 1;
+				this->state = STATE_DIE_OUT;
 				this->UpdateEffects();
 				this->QueueEffectQueries();
 				return;
 			}
 		}
 		break;
-	case 1:
-		if (this->flags & 1) {
-			this->state = 2;
+	case STATE_DIE_OUT:
+		if (this->flags & FLAG_EFFECTS_OVER) {
+			this->state = STATE_DONE;
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 		}
 		break;
-	case 2:
+	case STATE_DONE:
 		return;
-	case 3:
-		if (this->flags & 1) {
+	case STATE_STOPPED:
+		if (this->flags & FLAG_EFFECTS_OVER) {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 		}
@@ -47,7 +47,7 @@ void CFlameJet::Exec1Default() {
 	if (!g_frame) {
 		return;
 	}
-	if (this->state != 2) {
+	if (this->state != STATE_DONE) {
 		this->TestJetHit();
 	}
 }

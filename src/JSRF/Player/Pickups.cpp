@@ -73,17 +73,16 @@ extern "C" int HostPlayerPlace(const float * at, int angleY) {
 extern GraffitiSoulList g_graffitiSoulList;
 extern D3DRECT g_fullScreenRect;
 
-extern UINT g_pickupColliderTag;
 // Address: 0x001F90EC
 // Viewport of CMysteryTapeCollectView, the full screen
 D3DRECT g_fullScreenRect = { 0, 0, 640, 480 };
 
 // Address: 0x001F90FC
-static ColliderSpherePart g_pickupColliderPart = { { 0.0f, 0.0f, 0.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 0, 0 };
+static ColliderSpherePart g_pickupColliderPart = { { { 0.0f, 0.0f, 0.0f }, 3.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_PLAYER, 0 };
 
 // Address: 0x001F9120
 // Template for the pickup colliders: one sphere of radius 3
-ColliderSphere g_colliderSphereTemplatePickup = { &g_pickupColliderPart, 1, { 0.0f, 0.0f, 0.0f, 3.0f } };
+ColliderSphere g_colliderSphereTemplatePickup = { &g_pickupColliderPart, 1, { { 0.0f, 0.0f, 0.0f }, 3.0f } };
 
 // Address: 0x0018ADB0
 // Address: 0x0018C9D0
@@ -103,14 +102,15 @@ UINT g_pickupColliderTag = 0;
 inline void Appear(CActBase * act, BOOL * seen, float * fade);
 
 // Address: 0x00043C00
-CPickupList::CPickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffCnt * pickupList) :
+CPickupList::CPickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, MissionBinPickupList * pickupList) :
 	CActBase(lpParent, ActID, Flags) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0xC);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_OPAQUE1 | eACTFLAG_BLENDED1);
 	this->count = pickupList->count;
 	this->allocatedPickups = new Pickup[this->count];
 
 	for (UINT i = 0; i < this->count; i++) {
-		memcpy(&this->allocatedPickups[i], &((MissionBinPickup *)pickupList->offset.p)[i], sizeof(MissionBinPickup));
+		// copied field by field the loop compiles differently
+		memcpy(&this->allocatedPickups[i], &pickupList->pickups[i], sizeof(MissionBinPickup));
 
 		this->allocatedPickups[i].regionHandle = g_stageRegions.FindRegion(&this->allocatedPickups[i].position, -1);
 		this->allocatedPickups[i].model0Frame = 0.0f;
@@ -122,31 +122,31 @@ CPickupList::CPickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffC
 
 		PushMatrix();
 		this->allocatedPickups[i].query.collider = g_collisionManager.createColliderSphere(&g_colliderSphereTemplatePickup);
-		TranslateCoord(&this->allocatedPickups[i].position.x);
+		TranslateCoord(&this->allocatedPickups[i].position);
 		g_collisionManager.TransformSphereCollider(this->allocatedPickups[i].query.collider, &g_colliderSphereTemplatePickup);
 
 		switch (this->allocatedPickups[i].type) {
-			case 0:
-			case 1:
-				this->allocatedPickups[i].query.mask1 = 0x4000;
-				this->allocatedPickups[i].query.mask2 = 0x2000;
-				this->allocatedPickups[i].query.collider->parts->type = 0xE;
+			case ePICKUP_YELLOWCAN:
+			case ePICKUP_BLUECAN:
+				this->allocatedPickups[i].query.mask1 = 1 << eCOLLIDERTYPE_CAN;
+				this->allocatedPickups[i].query.mask2 = 1 << eCOLLIDERTYPE_TAKESCANS;
+				this->allocatedPickups[i].query.collider->parts->type = eCOLLIDERTYPE_CAN;
 				break;
-			case 2:
-			case 3:
-				this->allocatedPickups[i].query.mask1 = 0x10000;
-				this->allocatedPickups[i].query.mask2 = 0x8000;
-				this->allocatedPickups[i].query.collider->parts->type = 0x10;
+			case ePICKUP_REDCAN:
+			case ePICKUP_REDCAN2:
+				this->allocatedPickups[i].query.mask1 = 1 << eCOLLIDERTYPE_STAMINACAN;
+				this->allocatedPickups[i].query.mask2 = 1 << eCOLLIDERTYPE_TAKESSTAMINACANS;
+				this->allocatedPickups[i].query.collider->parts->type = eCOLLIDERTYPE_STAMINACAN;
 				break;
-			case 4:
-				this->allocatedPickups[i].query.mask1 = 0x100000;
-				this->allocatedPickups[i].query.mask2 = 0x80000;
-				this->allocatedPickups[i].query.collider->parts->type = 0x14;
+			case ePICKUP_UNUSED:
+				this->allocatedPickups[i].query.mask1 = 1 << eCOLLIDERTYPE_VSITEM;
+				this->allocatedPickups[i].query.mask2 = 1 << eCOLLIDERTYPE_TAKESVSITEMS;
+				this->allocatedPickups[i].query.collider->parts->type = eCOLLIDERTYPE_VSITEM;
 				break;
-			case 5:
-				this->allocatedPickups[i].query.mask1 = 0x100000;
-				this->allocatedPickups[i].query.mask2 = 0x80000;
-				this->allocatedPickups[i].query.collider->parts->type = 0x14;
+			case ePICKUP_VSITEM:
+				this->allocatedPickups[i].query.mask1 = 1 << eCOLLIDERTYPE_VSITEM;
+				this->allocatedPickups[i].query.mask2 = 1 << eCOLLIDERTYPE_TAKESVSITEMS;
+				this->allocatedPickups[i].query.collider->parts->type = eCOLLIDERTYPE_VSITEM;
 				break;
 		}
 
@@ -164,10 +164,10 @@ CPickupList::CPickupList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, OffC
 inline void CPickupList::GetModels() {
 	UINT j;
 	for (j = 0; j < 18; j++) {
-		g_miscFile1Pointers[j] = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, j);
+		g_miscFile1Pointers[j] = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, j);
 	}
 	for (j = 0; j < 9; j++) {
-		g_miscFile4Pointers[j] = (Motion *)FileGet(eFILETYPE_MISC, 0, 4, j);
+		g_miscFile4Pointers[j] = (Motion *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MOTION, j);
 	}
 }
 
@@ -211,22 +211,22 @@ void CPickupList::Exec1Default() {
 	for (UINT i = 0; i < this->count; i++) {
 		if (this->allocatedPickups[i].visible) {
 			switch (this->allocatedPickups[i].type) {
-				case 0:
+				case ePICKUP_YELLOWCAN:
 					AdvanceMotionFrame(g_miscFile4Pointers[0], &this->allocatedPickups[i].model0Frame, 0.5f * g_step, FALSE);
 					break;
-				case 1:
+				case ePICKUP_BLUECAN:
 					AdvanceMotionFrame(g_miscFile4Pointers[0], &this->allocatedPickups[i].model0Frame, 0.5f * g_step, FALSE);
 					break;
-				case 2:
+				case ePICKUP_REDCAN:
 					AdvanceMotionFrame(g_miscFile4Pointers[2], &this->allocatedPickups[i].model0Frame, 0.5f * g_step, FALSE);
 					break;
-				case 3:
+				case ePICKUP_REDCAN2:
 					AdvanceMotionFrame(g_miscFile4Pointers[2], &this->allocatedPickups[i].model0Frame, 0.5f * g_step, FALSE);
 					break;
-				case 4:
+				case ePICKUP_UNUSED:
 					AdvanceMotionFrame(g_miscFile4Pointers[1], &this->allocatedPickups[i].model0Frame, 0.5f * g_step, FALSE);
 					break;
-				case 5:
+				case ePICKUP_VSITEM:
 					AdvanceMotionFrame(g_miscFile4Pointers[5], &this->allocatedPickups[i].model0Frame, 0.5f * g_step, FALSE);
 					AdvanceMotionFrame(g_miscFile4Pointers[6], &this->allocatedPickups[i].model1Frame, 0.5f * g_step, FALSE);
 					break;
@@ -235,12 +235,12 @@ void CPickupList::Exec1Default() {
 			if (g_frame && this->allocatedPickups[i].drawn && this->allocatedPickups[i].query.results != NULL) {
 				NetItemTaken(this, i);   // the others in an online race lose it too (Mission/NetItems.cpp)
 				switch (this->allocatedPickups[i].type) {
-					case 5:
+					case ePICKUP_VSITEM:
 						this->allocatedPickups[i].hideFrames = 120;
 						this->allocatedPickups[i].visible = FALSE;
 						break;
-					case 0:
-					case 1:
+					case ePICKUP_YELLOWCAN:
+					case ePICKUP_BLUECAN:
 						this->allocatedPickups[i].hideFrames = CanHideFrames();
 						this->allocatedPickups[i].visible = FALSE;
 						break;
@@ -276,7 +276,7 @@ void CPickupList::DrawListDefault(unsigned phase) {
 	UINT i;
 
 	switch (phase) {
-		case 0:
+		case eDRAWPHASE_OPAQUE1:
 			g_pMGameGLInterface->SetNormalizeNormals(TRUE);
 			g_pMGameGLInterface->SetAlphaTestEnable(FALSE);
 			for (i = 0; i < this->count; i++) {
@@ -285,45 +285,46 @@ void CPickupList::DrawListDefault(unsigned phase) {
 					continue;
 				}
 				PushMatrix();
-				TranslateCoord(&this->allocatedPickups[i].position.x);
+				TranslateCoord(&this->allocatedPickups[i].position);
 				Scale(this->allocatedPickups[i].scale, this->allocatedPickups[i].scale, this->allocatedPickups[i].scale);
 				switch (this->allocatedPickups[i].type) {
-					case 0:
+					case ePICKUP_YELLOWCAN:
 						if (GetFadeInView(&g_miscFile1Pointers[0]->alphaOverride)) {
 							g_miscFile1Pointers[0]->stage1VOffset = this->allocatedPickups[i].light;
 							g_miscFile1Pointers[0]->Draw(g_miscFile4Pointers[0], this->allocatedPickups[i].model0Frame);
 							this->allocatedPickups[i].drawn = TRUE;
 						}
 						break;
-					case 1:
+					case ePICKUP_BLUECAN:
 						if (GetFadeInView(&g_miscFile1Pointers[1]->alphaOverride)) {
 							g_miscFile1Pointers[1]->stage1VOffset = this->allocatedPickups[i].light;
 							g_miscFile1Pointers[1]->Draw(g_miscFile4Pointers[0], this->allocatedPickups[i].model0Frame);
 							this->allocatedPickups[i].drawn = TRUE;
 						}
 						break;
-					case 2:
+					case ePICKUP_REDCAN:
 						if (GetFadeInView(&g_miscFile1Pointers[3]->alphaOverride)) {
 							g_miscFile1Pointers[3]->stage1VOffset = this->allocatedPickups[i].light;
 							g_miscFile1Pointers[3]->Draw(g_miscFile4Pointers[2], this->allocatedPickups[i].model0Frame);
 							this->allocatedPickups[i].drawn = TRUE;
 						}
 						break;
-					case 3:
+					case ePICKUP_REDCAN2:
 						if (GetFadeInView(&g_miscFile1Pointers[3]->alphaOverride)) {
 							g_miscFile1Pointers[3]->stage1VOffset = this->allocatedPickups[i].light;
 							g_miscFile1Pointers[3]->Draw(g_miscFile4Pointers[2], this->allocatedPickups[i].model0Frame);
 							this->allocatedPickups[i].drawn = TRUE;
 						}
 						break;
-					case 4:
+					case ePICKUP_UNUSED:
 						if (GetFadeInView(&g_miscFile1Pointers[2]->alphaOverride)) {
 							g_miscFile1Pointers[2]->stage1VOffset = this->allocatedPickups[i].light;
 							g_miscFile1Pointers[2]->Draw(g_miscFile4Pointers[1], this->allocatedPickups[i].model0Frame);
 							this->allocatedPickups[i].drawn = TRUE;
 						}
 						break;
-					case 5:
+					case ePICKUP_VSITEM:
+						// a defect: the fade goes to model 0, but model 12 is drawn
 						if (GetFadeInView(&g_miscFile1Pointers[0]->alphaOverride)) {
 							g_miscFile1Pointers[12]->stage1VOffset = this->allocatedPickups[i].light;
 							g_miscFile1Pointers[12]->Draw(g_miscFile4Pointers[5], this->allocatedPickups[i].model0Frame);
@@ -337,7 +338,7 @@ void CPickupList::DrawListDefault(unsigned phase) {
 			g_pMGameGLInterface->SetAlphaTestEnable(TRUE);
 			break;
 
-		case 1:
+		case eDRAWPHASE_BLENDED1:
 			g_pMGameGLInterface->SetNormalizeNormals(TRUE);
 			for (i = 0; i < this->count; i++) {
 				if (this->allocatedPickups[i].visible == FALSE ||
@@ -345,9 +346,9 @@ void CPickupList::DrawListDefault(unsigned phase) {
 					continue;
 				}
 				PushMatrix();
-				TranslateCoord(&this->allocatedPickups[i].position.x);
+				TranslateCoord(&this->allocatedPickups[i].position);
 				Scale(this->allocatedPickups[i].scale, this->allocatedPickups[i].scale, this->allocatedPickups[i].scale);
-				if (this->allocatedPickups[i].type == 5 && this->allocatedPickups[i].drawn) {
+				if (this->allocatedPickups[i].type == ePICKUP_VSITEM && this->allocatedPickups[i].drawn) {
 					g_miscFile1Pointers[13]->stage1VOffset = this->allocatedPickups[i].light;
 					g_miscFile1Pointers[13]->Draw(g_miscFile4Pointers[6], this->allocatedPickups[i].model1Frame);
 				}
@@ -362,18 +363,20 @@ void CPickupList::DrawListDefault(unsigned phase) {
 // Whether the current matrix origin (radius 5) is visible and within 500 units. out gets a fade from 1 at 450 to 0 at
 // 500. Both distances scale with DrawScale.
 int CActBase::GetFadeInView(float * out) {
-	D3DVECTOR4 v = { 0.0f, 0.0f, 0.0f, 5.0f };
+	Sphere sphere = { { 0.0f, 0.0f, 0.0f }, 5.0f };
 
-	TransformVertex(&v.x, NULL);
-	if (!(v.z > 500.0f * DrawScale())) {
-		if (g_pMGameGLInterface->SphereVisibility(&v)) {
-			if (v.z < 450.0f * DrawScale()) {
+	TransformVertex(&sphere.centre, NULL);
+	if (!(sphere.centre.z > 500.0f * DrawScale())) {
+		if (g_pMGameGLInterface->SphereVisibility(&sphere)) {
+			if (sphere.centre.z < 450.0f * DrawScale()) {
 				*out = 1.0f;
 				return TRUE;
 			}
-			*out = (500.0f * DrawScale() - v.z) * (0.02f / DrawScale());
+			*out = (500.0f * DrawScale() - sphere.centre.z) * (0.02f / DrawScale());
 			return TRUE;
 		}
+		*out = (500.0f - sphere.centre.z) * 0.02f;
+		return TRUE;
 	}
 	return FALSE;
 }
@@ -381,7 +384,7 @@ int CActBase::GetFadeInView(float * out) {
 // Address: 0x00044250
 CSpawnedGraffitiSoul::CSpawnedGraffitiSoul(CActBase * parent, eACTID index, eACTFLAG bitfieldValue, GraffitiSoul * soul) :
 	CActBase(parent, index, bitfieldValue) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x1004);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_OPAQUE1 | eACTFLAG_SORTED3);
 	this->soul = *soul;
 	this->regionHandle = g_stageRegions.FindRegion(&soul->position, -1);
 	this->animFrame = 0.0f;
@@ -393,17 +396,17 @@ CSpawnedGraffitiSoul::CSpawnedGraffitiSoul(CActBase * parent, eACTID index, eACT
 
 	PushMatrix();
 	this->query.collider = g_collisionManager.createColliderSphere(&g_colliderSphereTemplatePickup);
-	TranslateCoord(&soul->position.x);
+	TranslateCoord(&soul->position);
 	g_collisionManager.TransformSphereCollider(this->query.collider, &g_colliderSphereTemplatePickup);
-	this->query.mask1 = 0x40000;
-	this->query.mask2 = 0x20000;
-	this->query.collider->parts->type    = 0x12;
+	this->query.mask1 = 1 << eCOLLIDERTYPE_GRAFFITISOUL;
+	this->query.mask2 = 1 << eCOLLIDERTYPE_TAKESSOULS;
+	this->query.collider->parts->type    = eCOLLIDERTYPE_GRAFFITISOUL;
 	this->query.collider->parts->subtype = this->nodeId;
 	PopMatrix();
 
-	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 4);
-	this->secondModel = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 5);
-	this->animation = FileGet(eFILETYPE_MISC, 0, 4, 3);
+	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 4);
+	this->secondModel = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 5);
+	this->animation = FileGet(eFILETYPE_MISC, 0, eMISCDATA_MOTION, 3);
 }
 
 // Address: 0x000448B0
@@ -441,19 +444,19 @@ void CSpawnedGraffitiSoul::DrawListDefault(unsigned phase) {
 	if (this->uncollected == FALSE) {
 		return;
 	}
-	if (phase == 0) {
+	if (phase == eDRAWPHASE_OPAQUE1) {
 		if (!g_stageRegions.IsVisible(this->regionHandle)) {
 			return;
 		}
 		PushMatrix();
-		TranslateCoord(&this->soul.position.x);
+		TranslateCoord(&this->soul.position);
 		Appear(this, &this->inView, &this->fade);
 		PopMatrix();
 	} else if (this->inView != FALSE) {
 		switch (phase) {
-			case 13:
+			case eDRAWPHASE_SORTED3:
 				PushMatrix();
-				TranslateCoord(&this->soul.position.x);
+				TranslateCoord(&this->soul.position);
 				this->model->stage1VOffset = this->light;
 				this->model->alphaOverride = this->fade;
 				this->model->Draw((Motion *)this->animation, this->animFrame);
@@ -462,9 +465,9 @@ void CSpawnedGraffitiSoul::DrawListDefault(unsigned phase) {
 				this->secondModel->Draw((Motion *)this->animation, this->animFrame);
 				PopMatrix();
 				break;
-			case 12: {
+			case eDRAWPHASE_DEPTH3: {
 				D3DVECTOR v;
-				TransformVertex(&v.x, &this->soul.position.x);
+				TransformVertex(&v, &this->soul.position);
 				this->m_fZ = v.z;
 				break;
 			}
@@ -520,31 +523,26 @@ inline void GraffitiSoulList::Erase(GraffitiSoulNode * node) {
 	delete node;
 }
 
-// Address: 0x00043700
-eLANGUAGE Language::Get() {
-	return this->id;
-}
-
 // Address: 0x00043710
 CMysteryTape::CMysteryTape(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, MysteryTapePlacement * param) :
 	CActBase(lpParent, ActID, Flags) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x1004);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_OPAQUE1 | eACTFLAG_SORTED3);
 	this->position = param->position;
 	this->flagIndex = param->flagIndex;
 	this->regionHandle = g_stageRegions.FindRegion(&this->position, -1);
 	this->light = g_lightStack.LightValue(&this->position, -1);
-	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0x11);
-	this->animation = FileGet(eFILETYPE_MISC, 0, 4, 8);
+	this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0x11);
+	this->animation = FileGet(eFILETYPE_MISC, 0, eMISCDATA_MOTION, 8);
 	this->animFrame = 0.0f;
 
 	PushMatrix();
 	this->query.collider = g_collisionManager.createColliderSphere(&g_colliderSphereTemplatePickup);
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	g_collisionManager.TransformSphereCollider(this->query.collider, &g_colliderSphereTemplatePickup);
 	PopMatrix();
-	this->query.mask1 = 0x1000000;
-	this->query.mask2 = 0x800000;
-	this->query.collider->parts->type    = 0x18;
+	this->query.mask1 = 1 << eCOLLIDERTYPE_MYSTERYTAPE;
+	this->query.mask2 = 1 << eCOLLIDERTYPE_TAKESTAPES;
+	this->query.collider->parts->type    = eCOLLIDERTYPE_MYSTERYTAPE;
 	this->query.collider->parts->subtype = this->flagIndex;
 
 	this->notCollected = !g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, this->flagIndex);
@@ -592,26 +590,26 @@ void CMysteryTape::DrawListDefault(unsigned phase) {
 	if (this->notCollected == FALSE) {
 		return;
 	}
-	if (phase == 0) {
+	if (phase == eDRAWPHASE_OPAQUE1) {
 		if (!g_stageRegions.IsVisible(this->regionHandle)) {
 			return;
 		}
 		PushMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		Appear(this, &this->inView, &this->fade);
 		PopMatrix();
 	} else if (this->inView != FALSE) {
 		switch (phase) {
-			case 13:
+			case eDRAWPHASE_SORTED3:
 				PushMatrix();
-				TranslateCoord(&this->position.x);
+				TranslateCoord(&this->position);
 				this->model->stage1VOffset = this->light;
 				this->model->Draw((Motion *)this->animation, this->animFrame);
 				PopMatrix();
 				break;
-			case 12: {
+			case eDRAWPHASE_DEPTH3: {
 				D3DVECTOR v;
-				TransformVertex(&v.x, &this->position.x);
+				TransformVertex(&v, &this->position);
 				this->m_fZ = v.z;
 				break;
 			}
@@ -630,7 +628,7 @@ inline void Appear(CActBase * act, BOOL * seen, float * fade) {
 CMysteryTapeCollectView::CMysteryTapeCollectView(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD dwTapeID) :
 	CDrawBase(lpParent, ActID, Flags) {
 	this->m_Viewport    = g_fullScreenRect;
-	this->m_lpvMiscFile = FileGet(eFILETYPE_MISC, 0, 5, 1);
+	this->m_lpvMiscFile = FileGet(eFILETYPE_MISC, 0, eMISCDATA_CAMERAMOTION, 1);
 	this->animFrame      = 0;
 	this->soundPlayed      = 0;
 	this->m_dwTapeID    = dwTapeID;
@@ -653,7 +651,7 @@ CMysteryTapeCollectView::~CMysteryTapeCollectView() {
 void CMysteryTapeCollectView::Exec0FreezeCam() {
 	TICK_EVERY(this);
 	if (this->soundPlayed == FALSE) {
-		playSound(eSFXFILE_P_CMN, 0x17, NULL);
+		playSound(eSFXFILE_P_CMN, ePLAYERSOUND_COLLECT, NULL);
 		this->soundPlayed = TRUE;
 	}
 	this->SaveLastCamera();
@@ -671,7 +669,7 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 	CameraBlock out;
 
 	PushIdentityMatrix();
-	TranslateCoord(&player->position.x);
+	TranslateCoord(&player->position);
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
 	RotateY(player->drawAngles[1] + 0x8000);
@@ -683,7 +681,7 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 	in.target.x = 0.0f;
 	in.target.y = 0.0f;
 	in.target.z = 1.0f;
-	in.roll    = 0x3555;
+	in.roll    = 0x3555;   // a defect: swapped with fov, seen only without a file
 	in.fov    = 0;
 	if (file != NULL) {
 		SampleCameraAnim(&in, (CameraAnim *)file, this->animFrame, &out);
@@ -692,37 +690,34 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 			this->SetDeleteChild(this->m_lpChild);
 		}
 	} else {
-		out = in;
+		out = in;   // only the first eight values are set
 	}
 	PopMatrix();
 
-	this->cameraPosition[0] = out.position.x;
-	this->cameraPosition[1] = out.position.y;
-	this->cameraPosition[2] = out.position.z;
-	this->cameraTarget[0] = out.target.x;
-	this->cameraTarget[1] = out.target.y;
-	this->cameraTarget[2] = out.target.z;
+	this->cameraPosition.x = out.position.x;
+	this->cameraPosition.y = out.position.y;
+	this->cameraPosition.z = out.position.z;
+	this->cameraTarget.x = out.target.x;
+	this->cameraTarget.y = out.target.y;
+	this->cameraTarget.z = out.target.z;
 	this->cameraFov    = out.fov;
 	this->cameraRoll    = out.roll;
 }
 
 void CMysteryTapeCollectView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
-	case 0x14:
+	case eDRAWPHASE_AFTERCAMERA:
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
 		g_lpActMan->DrawChildren();
 		break;
-	case 0x13:
-		if (g_texIndex != -1) {
-			g_texIndex = -1;
-			g_pMGameGLInterface->setRenderTargetFromArray(-1);
-		}
+	case eDRAWPHASE_CAMERA:
+		SET_RENDER_TARGET(-1);
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
-		LookAt(this->cameraPosition, this->cameraTarget, this->cameraRoll);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
+		LookAt(&this->cameraPosition, &this->cameraTarget, this->cameraRoll);
+		g_stageRegions.UpdateVisibleRegions(&this->cameraPosition);
+		g_lightStack.LoadLightSettings(&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 		break;
@@ -742,7 +737,7 @@ int SpawnMysteryTape(CActBase * parent, MysteryTapePlacement * param) {
 // Address: 0x00044740
 // Spawns a CPickupList on the next free action ID in 0x15B4..0x19B4. Returns the ID, or eACTID_NOTINDEXED if none is
 // free.
-eACTID spawnPickupList(CActBase * parent, OffCnt * pickupList) {
+eACTID spawnPickupList(CActBase * parent, MissionBinPickupList * pickupList) {
 	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_PICKUP_MIN, eACTID_PICKUP_MAX);
 	if ((int)ActID >= 0) {
 		new CPickupList(parent, ActID, eACTFLAG_NONE, pickupList);

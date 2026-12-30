@@ -3,8 +3,6 @@
 #include "PlayerGrind.hpp"
 #include "PlayerTick.hpp"
 
-#define ABS(x) ((x) < 0 ? -(x) : (x))
-
 // Address: 0x000992D0
 void CPlayer::StartHalfpipeSkate(int takeSpeed, int createEffect, int playLanding, float speed) {
 	if (this->cameraMode != CAMMODE_LOCKON) {
@@ -19,7 +17,7 @@ void CPlayer::StartHalfpipeSkate(int takeSpeed, int createEffect, int playLandin
 	this->slopeRatio = fmin(this->slopeRatio, 1.0f);
 	SaveHandplantAngles();
 	this->halfpipePushFrame = 0;
-	this->requestedAnimation = 9;
+	this->requestedAnimation = ePLAYERANIMATION_HALFPIPE;
 	if (takeSpeed != 0) {
 		this->leavingHandplant = 0;
 		this->halfpipeSpeed = this->speedForwards;
@@ -70,7 +68,7 @@ void CPlayer::UpdateHalfpipeSkate() {
 	}
 	UpdateHalfpipeSpeed();
 	if (this->halfpipePushFrame == 0) {
-		this->requestedAnimation = 10;
+		this->requestedAnimation = ePLAYERANIMATION_HALFPIPEPUSH;
 		this->animationLocked = 1;
 		this->lastAngleFromUp = this->angleFromUp;
 		return;
@@ -81,7 +79,7 @@ void CPlayer::UpdateHalfpipeSkate() {
 // Address: 0x00099560
 void CPlayer::ContinueHalfpipeSkate() {
 	if (this->animationLocked == 0) {
-		this->requestedAnimation = 9;
+		this->requestedAnimation = ePLAYERANIMATION_HALFPIPE;
 	}
 	useItem(1);
 	ApproachSlopeRatio();
@@ -100,25 +98,25 @@ void CPlayer::UpdateHandplant() {
 	FindPriorityContact(&side, &hitSpeed);
 	useItem(0);
 	switch (this->handplantPhase) {
-	case 0:
+	case HANDPLANT_STARTS:
 		if (this->animationDone != 0) {
-			this->requestedAnimation = 0x79;
-			this->handplantPhase = 1;
+			this->requestedAnimation = ePLAYERANIMATION_HANDPLANTHOLD;
+			this->handplantPhase = HANDPLANT_HOLDS;
 		}
 		break;
-	case 1: {
+	case HANDPLANT_HOLDS: {
 		if (!g_playerFrame) {
 			break;
 		}
 		UINT frames = this->handplantFrames - 1;
 		this->handplantFrames = frames;
 		if (frames == 0 || (this->handplantHeld == 0 && frames < 174.0)) {
-			this->requestedAnimation = 0x7A;
-			this->handplantPhase = 2;
+			this->requestedAnimation = ePLAYERANIMATION_HANDPLANTEND;
+			this->handplantPhase = HANDPLANT_ENDS;
 		}
 		break;
 	}
-	case 2:
+	case HANDPLANT_ENDS:
 		if (this->animationDone != 0) {
 			this->angles[1] = this->handplantAngleY;
 			this->leavingHandplant = 1;
@@ -147,7 +145,7 @@ void CPlayer::halfpipeAir() {
 	forward.z = this->speedForwards;
 	forward.x = 0;
 	forward.y = 0;
-	TransformNormal(&velocity.x, &forward.x);
+	TransformNormal(&velocity, &forward);
 	PopMatrix();
 	this->verticalSpeed = velocity.y * 1.2f;
 	if (this->verticalSpeed > 3.0092592f) {
@@ -160,16 +158,16 @@ void CPlayer::halfpipeAir() {
 	this->maxAirComboTime = 0;
 	if (this->verticalSpeed < this->halfpipeMinRiseSpeed) {
 		this->verticalSpeed = this->halfpipeMinRiseSpeed;
-		this->airAnim = 0x6A;
+		this->airAnim = ePLAYERANIMATION_JUMPFAST;
 	} else if (this->verticalSpeed < this->stats->airTrickSpeed) {
-		this->airAnim = 0x6A;
+		this->airAnim = ePLAYERANIMATION_JUMPFAST;
 	} else {
 		this->airTrickPlaying = 1;
 		this->airAnim = NextJumpTrickAnimation();
 		this->minAirComboTime = 0x2D;
 		this->maxAirComboTime = 0x44;
 		ShowAirTrickPopup(this->airAnim);
-		airScore(1);
+		airScore(eTRICK_START);
 		this->halfpipeAirCount++;
 		this->airComboOpen = 1;
 		if (this->maxAirSpeed < this->speedForwards) {
@@ -207,7 +205,7 @@ void CPlayer::halfpipeAir() {
 	this->movementState = MOVESTATE_PIPEAIR;
 	this->comboList = &g_comboLists[playerRNG(g_comboListCount << 8) >> 8];
 	this->comboIndex = 0;
-	this->airState = 0;
+	this->airState = AIRSTATE_JUMP;
 	if (this->jumpCountDelay > 0) {
 		this->jumpCount++;
 	}
@@ -220,7 +218,7 @@ void CPlayer::halfpipeAir() {
 // Address: 0x00099A50
 void CPlayer::UpdateHalfpipeAirFrame() {
 	if (this->jumpHeld != 0) {
-		this->jumpHeld = this->GetButtons() & 1;
+		this->jumpHeld = this->GetButtons() & ePLAYERBUTTON_JUMP;
 	}
 	this->UpdateHalfpipeAir();
 	this->AddStageQueries();

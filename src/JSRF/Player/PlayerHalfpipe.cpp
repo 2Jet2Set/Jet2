@@ -3,8 +3,6 @@
 #include "PlayerGrind.hpp"
 #include "PlayerTick.hpp"
 
-#define ABS(x) ((x) < 0 ? -(x) : (x))
-
 // Address: 0x00098760
 void CPlayer::SteerDownhill(int turnRate) {
 	int target = this->downHeading;
@@ -105,16 +103,16 @@ void CPlayer::SteerHalfpipe() {
 		if (this->tagOutline != NULL) {
 			yaw = FollowTagOutline(this->angles[1]);
 		}
-		float down[3];
-		down[0] = Sin(yaw) * 10.0f;
-		down[1] = 0.0f;
-		down[2] = Cos(yaw) * 10.0f;
+		D3DVECTOR down;
+		down.x = Sin(yaw) * 10.0f;
+		down.y = 0.0f;
+		down.z = Cos(yaw) * 10.0f;
 		D3DVECTOR heading;
 		PushIdentityMatrix();
 		RotateX(this->angles[0]);
 		RotateZ(this->angles[2]);
 		TransposeMatrix();
-		TransformNormal((float *)&heading, down);
+		TransformNormal(&heading, &down);
 		PopMatrix();
 		if (vNorm(&heading) > 0.1f) {
 			int target = ATan(heading.x, heading.z);
@@ -150,8 +148,8 @@ void CPlayer::SteerHalfpipe() {
 void CPlayer::handplant() {
 	this->cameraMode = CAMMODE_HANDPLANT;
 	this->handplantFrames = 180;
-	this->handplantPhase = 0;
-	this->requestedAnimation = 120;
+	this->handplantPhase = HANDPLANT_STARTS;
+	this->requestedAnimation = ePLAYERANIMATION_HANDPLANT;
 	this->leavingHandplant = 0;
 	this->angles[0] = this->handplantAngleX;
 	this->angles[2] = this->handplantAngleZ;
@@ -169,7 +167,7 @@ void CPlayer::UpdateHandplantFrame() {
 	PlaceBackTag();
 	UpdateTalkTrigger(0);
 	SetupSphereQuery();
-	if (this->handplantHeld != 0 && !(GetButtons() & 0x10)) {
+	if (this->handplantHeld != 0 && !(GetButtons() & ePLAYERBUTTON_XTRICK)) {
 		this->handplantHeld = 0;
 	}
 }
@@ -185,34 +183,34 @@ void CPlayer::UpdateHalfpipeAirState() {
 	}
 	int kind = FindPriorityContact(&side, &hitSpeed);
 	UINT buttons = (BYTE)GetButtons();
-	int angle = 0;
-	int result = MovePipeAir(&angle, buttons >> 4 & 1);
+	int push = ePLAYERPUSH_NONE;
+	int result = MovePipeAir(&push, (buttons & ePLAYERBUTTON_XTRICK) != 0);
 	if (g_halfpipeAirContactMethods[kind] != NULL && (this->*g_halfpipeAirContactMethods[kind])(side, *(float *)&hitSpeed)) {
 		return;
 	}
 	if (g_halfpipeAirMoveResultMethods[result] != NULL) {
-		(this->*g_halfpipeAirMoveResultMethods[result])(angle);
+		(this->*g_halfpipeAirMoveResultMethods[result])(push);
 	}
 }
 
 // Address: 0x00098D80
-void CPlayer::DispatchHalfpipeJumpInAir(int index) {
-	(this->*g_halfpipeItemMethods[index])();
+void CPlayer::DispatchHalfpipeJumpInAir(int push) {
+	(this->*g_halfpipeItemMethods[push])();
 }
 
 // Address: 0x00098D90
-void CPlayer::DispatchHalfpipeJumpOnGround(int index) {
-	(this->*g_halfpipeLandingMethods[index])();
+void CPlayer::DispatchHalfpipeJumpOnGround(int push) {
+	(this->*g_halfpipeLandingMethods[push])();
 }
 
 // Address: 0x00098DA0
-void CPlayer::DispatchHalfpipeJumpOnRail(int index) {
-	(this->*g_halfpipeGrindMethods[index])();
+void CPlayer::DispatchHalfpipeJumpOnRail(int push) {
+	(this->*g_halfpipeGrindMethods[push])();
 }
 
 // Address: 0x00098DB0
-void CPlayer::DispatchHalfpipeJumpOnWall(int index) {
-	(this->*g_halfpipeWallrideMethods[index])();
+void CPlayer::DispatchHalfpipeJumpOnWall(int push) {
+	(this->*g_halfpipeWallrideMethods[push])();
 }
 
 // Address: 0x00098DC0
@@ -228,7 +226,7 @@ int CPlayer::StartGrindAtVerticalSpeed() {
 void CPlayer::UpdateHalfpipeAir() {
 	BOOL expired = FALSE;
 	if (this->airTrickPlaying != 0 && this->animationDone != 0) {
-		this->requestedAnimation = 0x7E;
+		this->requestedAnimation = ePLAYERANIMATION_FALL;
 	}
 	BOOL yTrick = FALSE;
 	BOOL xTrick = FALSE;
@@ -244,7 +242,7 @@ void CPlayer::UpdateHalfpipeAir() {
 			this->comboIndex = index + 1;
 		}
 	}
-	if (((GetButtons() & 0x100000) || xTrick) && this->airComboOpen != 0) {
+	if (((GetButtons() & ePLAYERBUTTON_XTRICKPRESSED) || xTrick) && this->airComboOpen != 0) {
 		if (this->airComboTimer < this->minAirComboTime || this->airComboTimer > this->maxAirComboTime) {
 			PlayTrickFail();
 			this->airComboOpen = 0;
@@ -254,18 +252,18 @@ void CPlayer::UpdateHalfpipeAir() {
 			this->airAnim = node;
 			this->requestedAnimation = node;
 			ShowAirTrickPopup(node);
-			airScore(2);
-			new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
+			airScore(eTRICK_X);
+			new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_AIRTRICK, ePLAYERPOINT_BODY);
 			playLongVoice();
 			this->airComboTimer = 0;
 			this->minAirComboTime = 0x2D;
 			this->maxAirComboTime = 0x44;
-			this->airAnim = 0x6A;
+			this->airAnim = ePLAYERANIMATION_JUMPFAST;
 			this->airXTricks++;
 			this->airTricks++;
 		}
 	}
-	if (((GetButtons() & 0x80000) || yTrick) && this->airComboOpen != 0) {
+	if (((GetButtons() & ePLAYERBUTTON_YTRICKPRESSED) || yTrick) && this->airComboOpen != 0) {
 		if (this->airComboTimer < this->minAirComboTime || this->airComboTimer > this->maxAirComboTime) {
 			PlayTrickFail();
 			this->airComboOpen = 0;
@@ -275,13 +273,13 @@ void CPlayer::UpdateHalfpipeAir() {
 			this->airAnim = node;
 			this->requestedAnimation = node;
 			ShowAirTrickPopup(node);
-			airScore(3);
+			airScore(eTRICK_Y);
 			playLongVoice();
 			this->airComboTimer = 0;
 			this->minAirComboTime = 0x3E;
 			this->maxAirComboTime = 0x57;
-			new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0xD, 0xB);
-			this->airAnim = 0x6A;
+			new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_AIRTRICK, ePLAYERPOINT_BODY);
+			this->airAnim = ePLAYERANIMATION_JUMPFAST;
 			this->airYTricks++;
 			this->airTricks++;
 		}
@@ -291,35 +289,35 @@ void CPlayer::UpdateHalfpipeAir() {
 		expired = TRUE;
 	}
 	switch (this->airState) {
-	case 0:
+	case AIRSTATE_JUMP:
 		if (this->animationDone == 0 || this->airTrickPlaying != 0) {
 			break;
 		}
 		if (!expired) {
-			this->requestedAnimation = 0x7E;
+			this->requestedAnimation = ePLAYERANIMATION_FALL;
 		}
-		this->airState = 1;
+		this->airState = AIRSTATE_FALL;
 		this->airStartY = this->position.y;
 		break;
-	case 1:
+	case AIRSTATE_FALL:
 		if (this->airStartY - this->position.y > 25.0f) {
-			this->requestedAnimation = 0x7E;
+			this->requestedAnimation = ePLAYERANIMATION_FALL;
 			this->airStartY = this->position.y;
-			this->airState = 2;
+			this->airState = AIRSTATE_FALL2;
 		}
 		break;
-	case 2:
+	case AIRSTATE_FALL2:
 		if (this->airStartY - this->position.y > 200.0f) {
 			this->airStartY = this->position.y;
-			this->requestedAnimation = 0x9C;
-			this->airState = 3;
+			this->requestedAnimation = ePLAYERANIMATION_FALLVOICE;
+			this->airState = AIRSTATE_FALL3;
 			StartFallVoice();
 		}
 		break;
-	case 3:
+	case AIRSTATE_FALL3:
 		if (this->airStartY - this->position.y > 125.0f) {
-			this->requestedAnimation = 0x80;
-			this->airState = 4;
+			this->requestedAnimation = ePLAYERANIMATION_LONGFALL;
+			this->airState = AIRSTATE_FALL4;
 			this->airStartY = this->position.y;
 		}
 		break;
@@ -366,7 +364,7 @@ PlayerContactMethod g_halfpipeAirContactMethods[12] = {
 };
 
 // Address: 0x0020E554
-PlayerAngleMethod g_halfpipeAirMoveResultMethods[4] = {
+PlayerPushMethod g_halfpipeAirMoveResultMethods[4] = {
 	&CPlayer::DispatchHalfpipeJumpInAir,
 	&CPlayer::DispatchHalfpipeJumpOnGround,
 	&CPlayer::DispatchHalfpipeJumpOnRail,

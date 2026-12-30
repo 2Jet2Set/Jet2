@@ -1,4 +1,4 @@
-/* x64 versions of the assembly in Jet2's MUSASHI/DrawObjects.cpp */
+/* x64 versions of the assembly in Jet2's MUSASHI/CPointBuffer.cpp */
 #include <intrin.h>
 
 // Address: 0x00158DF0

@@ -15,9 +15,9 @@ CTrickCounter::CTrickCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	this->shown = 0;
 	this->value = 0;
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(ownerId);
-	this->shown = this->value = owner->GetPlayerWord(10);
+	this->shown = this->value = owner->GetPlayerWord(ePLAYERWORD_TRICKCOUNT);
 	WriteDigits(this->value, 4, this->digits, 0);
-	this->state = 0;
+	this->state = STATE_NEW;
 	this->alpha = 1.0f;
 	this->slide = 0.0f;
 	if (g_drawFactory->CreateQuadBatch(5, 0, &this->quad) < 0) {
@@ -25,7 +25,7 @@ CTrickCounter::CTrickCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 		this->SetDeleteChild(this->m_lpChild);
 		this->quad = NULL;
 	} else {
-		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));
+		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));
 		for (int i = 0; i < 4; i++) {
 			this->vertices[i].colour = -1;
 			this->vertices[i].specular = 0xFFFFFF;
@@ -45,10 +45,7 @@ CTrickCounter::CTrickCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 
 // Address: 0x00101D60
 CTrickCounter::~CTrickCounter() {
-	if (this->quad != NULL) {
-		this->quad->Release();
-		this->quad = NULL;
-	}
+	SAFE_RELEASE(this->quad);
 }
 
 // Address: 0x00101DC0
@@ -56,46 +53,46 @@ CTrickCounter::~CTrickCounter() {
 void CTrickCounter::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
-		this->value = owner->GetPlayerWord(10);
+		this->value = owner->GetPlayerWord(ePLAYERWORD_TRICKCOUNT);
 		if (this->value != this->shown) {
 			this->counter = 0;
 			this->alpha = 1.0f;
-			if (this->state > 3) {
-				this->state = 3;
+			if (this->state > STATE_WAITS) {
+				this->state = STATE_WAITS;
 			}
 			this->shown = this->value;
 			WriteDigits(this->value, 4, this->digits, 0);
 		}
 		switch (this->state) {
-		case 0:
+		case STATE_NEW:
 			this->counter = 0;
 			this->alpha = 1.0f;
 			this->slide = 0.0f;
-			this->state = 2;
-		case 2:
+			this->state = STATE_SLIDES_IN;
+		case STATE_SLIDES_IN:
 			this->slide += 0.1f;
 			if (this->slide >= 1.0f) {
 				this->slide = 1.0f;
-				this->state = 3;
+				this->state = STATE_WAITS;
 				return;
 			}
 			break;
-		case 3:
+		case STATE_WAITS:
 			this->counter++;
 			if (this->counter > 0x78) {
-				this->state = 5;
+				this->state = STATE_FADES_OUT;
 				return;
 			}
 			break;
-		case 5:
+		case STATE_FADES_OUT:
 			this->alpha -= (1.0f / 30.0f);
 			if (this->alpha < 0.0f) {
 				this->alpha = 0.0f;
-				this->state = 6;
+				this->state = STATE_ENDS;
 				return;
 			}
 			break;
-		case 6:
+		case STATE_ENDS:
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 			break;
@@ -109,25 +106,16 @@ void CTrickCounter::DrawListDefault(unsigned phase) {
 	CActBase * owner = g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
 		switch (phase) {
-		case 0:
-		case 3:
-		case 5:
-		case 8:
-			if (this->alpha > 0.0f && (((CMissionWindow *)owner)->partFlags & 0x20000000)) {
+		case eDRAWPHASE_OPAQUE1:
+		case eDRAWPHASE_SORTED1:
+		case eDRAWPHASE_OPAQUE2:
+		case eDRAWPHASE_SORTED2:
+			if (this->alpha > 0.0f && (((CMissionWindow *)owner)->partFlags & eWINDOWPART_TRICKCOUNTER)) {
 				DWORD colour = rint(this->alpha * 255.0f) << 24 | 0xFFFFFF;
 				BOOL blend = g_alphaBlendEnabled;
-				if (g_alphaBlendEnabled != TRUE) {
-					g_alphaBlendEnabled = TRUE;
-					g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-				}
-				if (g_texIndexPerStage[0] != this->texIndex) {
-					g_texIndexPerStage[0] = this->texIndex;
-					g_pMGameGLInterface->setTextureByIndex(0, this->texIndex);
-				}
-				if (g_texIndexPerStage[1] != -1) {
-					g_texIndexPerStage[1] = -1;
-					g_pMGameGLInterface->setTextureByIndex(1, -1);
-				}
+				SET_ALPHA_BLEND(TRUE);
+				SET_TEXTURE(0, this->texIndex);
+				SET_TEXTURE(1, -1);
 				if (this->quad->BeginBatch() >= 0) {
 					for (int i = 0; i < 4; i++) {
 						this->vertices[0].colour = colour;
@@ -150,7 +138,7 @@ void CTrickCounter::DrawListDefault(unsigned phase) {
 						this->vertices[2].v = g_hudDigitGlyphs[this->digits[i]].v1;
 						this->vertices[3].u = g_hudDigitGlyphs[this->digits[i]].u1;
 						this->vertices[3].v = g_hudDigitGlyphs[this->digits[i]].v1;
-						HudWriteQuad(this->quad, this->vertices, FALSE, HudDxAt(this->label[0].x));
+						HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDxAt(this->label[0].x));
 					}
 					this->label[0].colour = colour;
 					this->label[1].colour = colour;
@@ -164,29 +152,23 @@ void CTrickCounter::DrawListDefault(unsigned phase) {
 					this->label[2].y = g_hudGlyphSizes[eHUDGLYPH_TRICKS][1] + this->label[0].y;
 					this->label[3].x = this->label[1].x;
 					this->label[3].y = this->label[2].y;
-					HudWriteQuad(this->quad, this->label, FALSE, HudDxAt(this->label[0].x));
+					HudWriteQuad(this->quad, this->label, eQUADSOURCE_FOURCORNERS, HudDxAt(this->label[0].x));
 					this->saved = this->quad->EndBatch();
 					this->quad->SetDepth(1.4f, 0.0f);
 					this->quad->DrawQuads(this->saved);
 				}
-				if (g_alphaBlendEnabled != blend) {
-					g_alphaBlendEnabled = blend;
-					g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-				}
+				SET_ALPHA_BLEND(blend);
 			}
 			break;
-		case 2:
-		case 7:
+		case eDRAWPHASE_DEPTH1:
+		case eDRAWPHASE_DEPTH2:
 			this->m_fZ = 0.9f;
 			break;
 		}
 	}
 }
 
-// 0x001022A0 is the scalar deleting destructor (slot 0), generated with the destructor.
-
 // Address: 0x001022A0
-// Status: matching
 // CTrickCounter::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x00220238

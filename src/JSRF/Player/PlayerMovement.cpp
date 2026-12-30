@@ -9,10 +9,10 @@ int CPlayer::FindEnemyContact(int * side, float * hitSpeed) {
 	float depth = 0.0f;
 	float longest = 0.0f;
 	ColliderResult * deepest = NULL;
-	int result = 3;
+	int result = ePLAYERCONTACT_ENEMY;
 	ColliderResult * contact;
 	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
-		if (contact->otherType == 1) {
+		if (contact->otherType == eCOLLIDERTYPE_ENEMY) {
 			if (contact->depth > depth) {
 				depth = contact->depth;
 				deepest = contact;
@@ -33,7 +33,7 @@ int CPlayer::FindEnemyContact(int * side, float * hitSpeed) {
 		*side = 0;
 		*hitSpeed = 0.0f;
 	}
-	return this->invulnerableTimer > 0 ? 0 : result;
+	return this->invulnerableTimer > 0 ? ePLAYERCONTACT_NONE : result;
 }
 
 // Address: 0x0008E200
@@ -43,7 +43,7 @@ int CPlayer::FindSlamContact(int * side, float * hitSpeed) {
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
 	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
-		if (contact->otherType == 4) {
+		if (contact->otherType == eCOLLIDERTYPE_SLAM) {
 			if (contact->depth > depth) {
 				depth = contact->depth;
 				deepest = contact;
@@ -61,7 +61,7 @@ int CPlayer::FindSlamContact(int * side, float * hitSpeed) {
 		*side = 0;
 		*hitSpeed = 0.0f;
 	}
-	return 4;
+	return ePLAYERCONTACT_SLAM;
 }
 
 // Address: 0x0008E2C0
@@ -71,7 +71,7 @@ int CPlayer::FindTrainOrFootContact(int * side, float * hitSpeed) {
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
 	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
-		if (contact->otherType == 5) {
+		if (contact->otherType == eCOLLIDERTYPE_TRAIN) {
 			if (contact->depth > depth) {
 				depth = contact->depth;
 				deepest = contact;
@@ -89,7 +89,7 @@ int CPlayer::FindTrainOrFootContact(int * side, float * hitSpeed) {
 		*side = 0;
 		*hitSpeed = 0.0f;
 	}
-	return 11;
+	return ePLAYERCONTACT_TRAIN;
 }
 
 // Address: 0x0008E380
@@ -98,7 +98,7 @@ int CPlayer::FindBarricadeContact(int * side, float * hitSpeed) {
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
 	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
-		if (contact->otherType == 9) {
+		if (contact->otherType == eCOLLIDERTYPE_BARRICADE) {
 			if (depth < contact->depth) {
 				deepest = contact;
 				depth = contact->depth;
@@ -112,7 +112,7 @@ int CPlayer::FindBarricadeContact(int * side, float * hitSpeed) {
 		*side = 0;
 		*hitSpeed = 0.0f;
 	}
-	return 5;
+	return ePLAYERCONTACT_BARRICADE;
 }
 
 // Address: 0x0008E400
@@ -121,7 +121,7 @@ int CPlayer::FindExplosionContact(int * side, float * hitSpeed) {
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
 	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
-		if (contact->otherType == 6) {
+		if (contact->otherType == eCOLLIDERTYPE_EXPLOSION) {
 			if (depth < contact->depth) {
 				deepest = contact;
 				depth = contact->depth;
@@ -135,7 +135,7 @@ int CPlayer::FindExplosionContact(int * side, float * hitSpeed) {
 		*side = 0;
 		*hitSpeed = 0.0f;
 	}
-	return 6;
+	return ePLAYERCONTACT_EXPLOSION;
 }
 
 // Address: 0x0008E480
@@ -144,7 +144,7 @@ int CPlayer::FindFireContact(int * side, float * hitSpeed) {
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
 	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
-		if (contact->otherType == 7) {
+		if (contact->otherType == eCOLLIDERTYPE_FIRE) {
 			if (depth < contact->depth) {
 				deepest = contact;
 				depth = contact->depth;
@@ -158,7 +158,7 @@ int CPlayer::FindFireContact(int * side, float * hitSpeed) {
 		*side = 0;
 		*hitSpeed = 0.0f;
 	}
-	return this->invulnerableTimer > 0 ? 0 : 7;
+	return this->invulnerableTimer > 0 ? ePLAYERCONTACT_NONE : ePLAYERCONTACT_FIRE;
 }
 
 // Address: 0x0008E510
@@ -167,7 +167,7 @@ int CPlayer::FindGunContact(int * side, float * hitSpeed) {
 	ColliderResult * deepest = NULL;
 	ColliderResult * contact;
 	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
-		if (contact->otherType == 8) {
+		if (contact->otherType == eCOLLIDERTYPE_SHOT) {
 			if (depth < contact->depth) {
 				deepest = contact;
 				depth = contact->depth;
@@ -181,7 +181,7 @@ int CPlayer::FindGunContact(int * side, float * hitSpeed) {
 		*side = 0;
 		*hitSpeed = 0.0f;
 	}
-	return this->invulnerableTimer > 0 ? 0 : 8;
+	return this->invulnerableTimer > 0 ? ePLAYERCONTACT_NONE : ePLAYERCONTACT_SHOT;
 }
 
 // Address: 0x0008E5A0
@@ -194,11 +194,11 @@ void CPlayer::TakePickups() {
 	for (contact = this->sphereQuery.results; contact != NULL; contact = contact->next) {
 		UINT type = contact->otherType;
 		switch (type) {
-		case 0xE:
-		case 0x10:
-		case 0x12:
-		case 0x14:
-		case 0x18: {
+		case eCOLLIDERTYPE_CAN:
+		case eCOLLIDERTYPE_STAMINACAN:
+		case eCOLLIDERTYPE_GRAFFITISOUL:
+		case eCOLLIDERTYPE_VSITEM:
+		case eCOLLIDERTYPE_MYSTERYTAPE: {
 			UINT i;
 			for (i = 0; i < count; i++) {
 				if (ids[i] == contact->otherSubtype) {
@@ -210,51 +210,51 @@ void CPlayer::TakePickups() {
 			}
 			ids[count++] = contact->otherSubtype;
 			switch (type) {
-			case 0x12: {
+			case eCOLLIDERTYPE_GRAFFITISOUL: {
 				GraffitiSoulNode * node = g_graffitiSoulList.FindNode(contact->otherSubtype);
 				if (node != NULL) {
 					PlayerCamera * cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 					if (cam != NULL) {
-						ShowWindowPopup(cam->windowID, 3, node->soul.soulId, 0, 0);
+						ShowWindowPopup(cam->windowID, eWINDOWPOPUP_SOULNUMBER, node->soul.soulId, 0, 0);
 					}
 					createGraffitiSoulCollectView(this, node->soul.soulId);
-					new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0x16, 0xB);
+					new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_PICKUP, ePLAYERPOINT_BODY);
 					this->PlayProfKGotGraffitiSoul();
 				}
 				break;
 			}
-			case 0x18:
+			case eCOLLIDERTYPE_MYSTERYTAPE:
 				createMysteryTapeCollectView(contact->otherSubtype);
-				new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0x16, 0xB);
+				new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_PICKUP, ePLAYERPOINT_BODY);
 				break;
 			default:
 				switch (contact->otherSubtype & 0xFF) {
-				case 0: // yellow can
+				case ePICKUP_YELLOWCAN:
 					this->cans++;
 					if (this->cans >= this->cansMax) {
 						this->cans = this->cansMax;
 					}
 					this->PlayCanPickup();
 					break;
-				case 1: // blue can
+				case ePICKUP_BLUECAN:
 					this->cans += 5;
 					if (this->cans >= this->cansMax) {
 						this->cans = this->cansMax;
 					}
 					this->PlayCanPickup();
 					break;
-				case 2: // red cans
-				case 3:
+				case ePICKUP_REDCAN:
+				case ePICKUP_REDCAN2:
 					if (this->stamina < this->staminaMax) {
 						this->stamina += this->params->canStamina;
 						if (this->stamina > this->staminaMax) {
 							this->stamina = this->staminaMax;
 						}
-						new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0x13, 0xB);
+						new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_STAMINACAN, ePLAYERPOINT_BODY);
 						this->PlayStaminaPickup();
 					}
 					break;
-				case 5: // vs. item
+				case ePICKUP_VSITEM:
 					if (this->vsItemPicture == 0) {
 						this->heldItem = ITEM_NONE;
 						PlayerCamera * cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
@@ -268,7 +268,7 @@ void CPlayer::TakePickups() {
 						this->heldItem = this->rollVsItem();
 						this->itemDelay = 0x78;
 						this->PlayVsItemPickup();
-						new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0x16, 0xB);
+						new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_PICKUP, ePLAYERPOINT_BODY);
 					}
 					break;
 				}
@@ -276,14 +276,15 @@ void CPlayer::TakePickups() {
 			}
 			break;
 		}
-		case 0x16:
+		case eCOLLIDERTYPE_FLAG:
 			if (GiveActiveFlag(this->controllerIndex, this->team, contact->otherSubtype)) {
 				this->PlayFlagGet();
-				new CAttachedEffect(this, (eACTID)-1, (eACTFLAG)0, 0x16, 0xB);
+				new CAttachedEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE, eEFFECT_PICKUP, ePLAYERPOINT_BODY);
 			}
 			break;
-		case 0xC:
+		case eCOLLIDERTYPE_BALL:
 			if (g_CarriedBall.PickUp(this->controllerIndex, this->team)) {
+				int * carry = &this->carryAnimation;   // without the pointer it compiles differently
 				this->heldItem = ITEM_BALL;
 				if (this->vsItemPicture != 0) {
 					PlayerCamera * cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
@@ -292,44 +293,43 @@ void CPlayer::TakePickups() {
 					}
 					this->vsItemPicture = 0;
 				}
-				if (contact->otherSubtype == 0 && this->movementState == 1) {
-					this->requestedAnimation = 0xC6;
+				if (contact->otherSubtype == CBall::CONTACT_LOOSE && this->movementState == MOVESTATE_SKATE) {
+					this->requestedAnimation = ePLAYERANIMATION_TAKEBALL;
 					this->animationLocked = 1;
-					this->carryAnimation = 0x10F;
+					*carry = ePLAYERMOTION_CARRYBALL;
 					this->carryFrame = 0.0f;
 				} else {
-					if (contact->otherSubtype == 1) {
+					if (contact->otherSubtype == CBall::CONTACT_PASSED) {
 						this->passedBall = TRUE;
 					}
 					switch (this->ContactSide((ColliderResult *)contact)) {
-					case 1:
-					case 4:
-					case 7:
-					case 10:
-						this->carryAnimation = 0x10B;
+					case eHITSIDE_FRONTLEFT:
+					case eHITSIDE_FRONTLEFTSAMEWAY:
+					case eHITSIDE_REARLEFT:
+					case eHITSIDE_REARLEFTSAMEWAY:
+						*carry = ePLAYERMOTION_CATCHBALLLEFT;
 						this->carryFrame = 0.0f;
 						break;
-					case 2:
-					case 5:
-					case 8:
-					case 11:
-						this->carryAnimation = 0x10C;
+					case eHITSIDE_FRONTRIGHT:
+					case eHITSIDE_FRONTRIGHTSAMEWAY:
+					case eHITSIDE_REARRIGHT:
+					case eHITSIDE_REARRIGHTSAMEWAY:
+						*carry = ePLAYERMOTION_CATCHBALLRIGHT;
 						this->carryFrame = 0.0f;
 						break;
 					default: {
 						UINT r = this->playerRNG(30);
-						if (this->movementState == 1 && !this->IsFacingBackwards() && r < 20) {
+						if (this->movementState == MOVESTATE_SKATE && !this->IsFacingBackwards() && r < 20) {
 							this->animationLocked = 1;
-							int * state = &this->carryAnimation;
 							if (r < 10) {
-								this->requestedAnimation = 0xC4;
-								*state = 0x10F;
+								this->requestedAnimation = ePLAYERANIMATION_CATCHBALL1;
+								*carry = ePLAYERMOTION_CARRYBALL;
 							} else {
-								this->requestedAnimation = 0xC5;
-								*state = 0x10F;
+								this->requestedAnimation = ePLAYERANIMATION_CATCHBALL2;
+								*carry = ePLAYERMOTION_CARRYBALL;
 							}
 						} else {
-							this->carryAnimation = 0x10A;
+							*carry = ePLAYERMOTION_CATCHBALL;
 						}
 						this->carryFrame = 0.0f;
 						break;
@@ -348,8 +348,8 @@ void CPlayer::TakePickups() {
 // Address: 0x0008EAA0
 // One step on the ground: speedForwards along the heading, plus the push out of the stage. On a contact *angle gets
 // the heading to take. Returns 2 when FindRailOrGround keeps the player where they were.
-int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
-	int result = 0;
+int CPlayer::MoveStep(int * push, D3DVECTOR * from) {
+	int result = ePLAYERMOVE_AIR;
 	D3DVECTOR pos;
 	int angles[3];
 	D3DVECTOR next;
@@ -371,20 +371,20 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 		carried.y *= g_playerStep;
 	}
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	PushMatrix();
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	RotateY(this->angles[1]);
-	TransformVertex(&body.x, &this->probePoints[0].x);
+	TransformVertex(&body, &this->probePoints[0]);
 	PopMatrix();
-	TranslateCoord(&carried.x);
-	TranslateCoord(&this->contactPush.x);
+	TranslateCoord(&carried);
+	TranslateCoord(&this->contactPush);
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	RotateY(this->angles[1]);
 	TranslateZ(this->speedForwards * g_playerStep);
-	TransformVertex(&next.x, NULL);
+	TransformVertex(&next, NULL);
 	PopMatrix();
 	this->triangleMove.x = 0.0f;
 	this->triangleMove.y = 0.0f;
@@ -400,32 +400,32 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 	if (this->stageQuery.results.stageResultCnt > 0 || this->stageQuery.results.objectResultCnt > 0 || this->stageQuery.results.stageGrindPathResultCnt > 0 || this->stageQuery.results.objectGrindPathResultCnt > 0) {
 		CollisionPlane * plane;
 		result = this->FindRailOrGround(&pos, angles, &body, &this->groundPlane);
-		if (result != 0) {
-			if (result == 2) {
+		if (result != ePLAYERMOVE_AIR) {
+			if (result == ePLAYERMOVE_RAIL) {
 				this->position = pos;
-				return 2;
+				return ePLAYERMOVE_RAIL;
 			}
 			plane = &this->groundPlane;
 		} else {
 			plane = NULL;
-			result = 0;
+			result = ePLAYERMOVE_AIR;
 		}
 		PushIdentityMatrix();
-		TranslateCoord(&pos.x);
+		TranslateCoord(&pos);
 		RotateX(angles[0]);
 		RotateZ(angles[2]);
 		RotateY(angles[1]);
-		TransformVertex(&points[0].x, &this->probePoints[3].x);
-		TransformVertex(&points[1].x, &this->probePoints[4].x);
-		TransformVertex(&points[2].x, &this->probePoints[5].x);
-		TransformVertex(&points[3].x, &this->probePoints[6].x);
-		TransformVertex(&points[4].x, &this->probePoints[7].x);
+		TransformVertex(&points[0], &this->probePoints[3]);
+		TransformVertex(&points[1], &this->probePoints[4]);
+		TransformVertex(&points[2], &this->probePoints[5]);
+		TransformVertex(&points[3], &this->probePoints[6]);
+		TransformVertex(&points[4], &this->probePoints[7]);
 		PopMatrix();
-		UINT count = this->SweepSphere(&this->bodyPoints[0], &points[0], 0, contacts, 0, 0x1124, this->stats->move[this->invincible].stepDistance);
-		count = this->SweepSphere(&this->bodyPoints[1], &points[1], 0, contacts, count, 0x1124, this->stats->move[this->invincible].stepDistance);
-		count = this->SweepSphere(&this->bodyPoints[2], &points[2], 0, contacts, count, 0x1124, this->stats->move[this->invincible].stepDistance);
-		count = this->SweepSphere(&this->bodyPoints[3], &points[3], 0, contacts, count, 0x1124, this->stats->move[this->invincible].stepDistance);
-		count = this->SweepSphere(&this->bodyPoints[4], &points[4], 0, contacts, count, 0x1124, this->stats->move[this->invincible].stepDistance);
+		UINT count = this->SweepSphere(&this->bodyPoints[0], &points[0], 0, contacts, 0, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+		count = this->SweepSphere(&this->bodyPoints[1], &points[1], 0, contacts, count, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+		count = this->SweepSphere(&this->bodyPoints[2], &points[2], 0, contacts, count, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+		count = this->SweepSphere(&this->bodyPoints[3], &points[3], 0, contacts, count, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+		count = this->SweepSphere(&this->bodyPoints[4], &points[4], 0, contacts, count, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
 		if (count > 0) {
 			this->PushOut(&offset, contacts, count, plane);
 			vSum(&moved[0], &points[0], &offset);
@@ -434,7 +434,7 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 			vSum(&moved[3], &points[3], &offset);
 			vSum(&moved[4], &points[4], &offset);
 			vAdd(&pos, &offset);
-			UINT count2 = this->SweepBody(&moved[0], &points[0], contacts, count, 0x1124, this->stats->move[this->invincible].stepDistance);
+			UINT count2 = this->SweepBody(&moved[0], &points[0], contacts, count, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
 			if (count2 > count) {
 				pos.x = next.x;
 				pos.y = next.y;
@@ -443,32 +443,32 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 				vAdd(&pos, &offset2);
 			}
 			if (from != NULL) {
-				*angle = this->DirectionClass(from, &pos);
+				*push = this->PushDirection(from, &pos);
 			} else {
-				*angle = this->DirectionClass(&next, &pos);
+				*push = this->PushDirection(&next, &pos);
 			}
 		}
 	}
-	if (this->surfaceFlags & 0x200) {
+	if (this->surfaceFlags & eSURFACE_NOSTANDING) {
 		this->FindFreePlace(&pos, angles);
-		result = 0;
-	} else if (result == 1) {
-		this->FindGround(&pos, angles);
+		result = ePLAYERMOVE_AIR;
+	} else if (result == ePLAYERMOVE_GROUND) {
+		this->FindWater(&pos, angles);
 	}
 	this->angles[0] = angles[0];
 	this->angles[1] = angles[1];
 	this->angles[2] = angles[2];
 	PushIdentityMatrix();
-	TranslateCoord(&pos.x);
+	TranslateCoord(&pos);
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	RotateY(this->angles[1]);
-	TransformVertex(&this->position.x, NULL);
-	TransformVertex(&this->bodyPoints[0].x, &this->probePoints[3].x);
-	TransformVertex(&this->bodyPoints[1].x, &this->probePoints[4].x);
-	TransformVertex(&this->bodyPoints[2].x, &this->probePoints[5].x);
-	TransformVertex(&this->bodyPoints[3].x, &this->probePoints[6].x);
-	TransformVertex(&this->bodyPoints[4].x, &this->probePoints[7].x);
+	TransformVertex(&this->position, NULL);
+	TransformVertex(&this->bodyPoints[0], &this->probePoints[3]);
+	TransformVertex(&this->bodyPoints[1], &this->probePoints[4]);
+	TransformVertex(&this->bodyPoints[2], &this->probePoints[5]);
+	TransformVertex(&this->bodyPoints[3], &this->probePoints[6]);
+	TransformVertex(&this->bodyPoints[4], &this->probePoints[7]);
 	PopMatrix();
 	this->groundY = this->position.y;
 	if (result == 1 && g_playerFrame) {
@@ -480,11 +480,11 @@ int CPlayer::MoveStep(int * angle, D3DVECTOR * from) {
 // Address: 0x0008F070
 // One step in the air: sweeps the five body points, resolves a ceiling contact, then tests for a wall ride.
 // contacts[0].flags is read before contactCount is checked, as in the original.
-int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
+int CPlayer::MoveAirborne(int * push, D3DVECTOR * from) {
 	D3DVECTOR offset;
 	D3DVECTOR pos;
 	D3DVECTOR vertical;
-	int result = 0;
+	int result = ePLAYERMOVE_AIR;
 	float savedSpeed;
 	D3DVECTOR next;
 	D3DVECTOR probeOffset;
@@ -505,16 +505,16 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	carried.y *= g_playerStep;
 	carried.z *= g_playerStep;
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
-	TranslateCoord(&carried.x);
-	TranslateCoord(&this->contactPush.x);
+	TranslateCoord(&this->position);
+	TranslateCoord(&carried);
+	TranslateCoord(&this->contactPush);
 	RotateY(this->angles[1]);
 	RotateX(-this->pitch);
 	// this move's fall correction from UpdateAir or ApplyFallStep (PlayerFallAdd)
 	float fallAdd = PlayerTickOf(this)->fallAdd;
 	PlayerTickOf(this)->fallAdd = 0.0f;
 	Translate(0.0f, this->movementState == 2 && PlayerTickOf(this)->riseWaits ? 0.0f : (this->verticalSpeed + fallAdd) * g_playerStep, this->speedForwards * g_playerStep);
-	TransformVertex(&next.x, &this->probePoints[8].x);
+	TransformVertex(&next, &this->probePoints[8]);
 	PopMatrix();
 	this->triangleMove.x = 0.0f;
 	this->triangleMove.y = 0.0f;
@@ -527,26 +527,26 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	if (this->skipRailSearch == 0) {
 		if (this->FindRailAhead(&pos, this->angles, &this->bodyPoint5) ||
 		    this->FindRailAhead(&pos, this->angles, &this->bodyPoint6)) {
-			return 2;
+			return ePLAYERMOVE_RAIL;
 		}
 	}
 	if (this->stageQuery.results.stageResultCnt > 0 || this->stageQuery.results.objectResultCnt > 0 || this->stageQuery.results.stageGrindPathResultCnt > 0 || this->stageQuery.results.objectGrindPathResultCnt > 0) {
 		PushIdentityMatrix();
-		TranslateCoord(&pos.x);
+		TranslateCoord(&pos);
 		RotateY(this->angles[1]);
 		RotateX(-this->pitch);
 		Translate(-this->probePoints[8].x, -this->probePoints[8].y, -this->probePoints[8].z);
-		TransformVertex(&points[0].x, &this->probePoints[9].x);
-		TransformVertex(&points[1].x, &this->probePoints[10].x);
-		TransformVertex(&points[2].x, &this->probePoints[11].x);
-		TransformVertex(&points[3].x, &this->probePoints[12].x);
-		TransformVertex(&points[4].x, &this->probePoints[13].x);
+		TransformVertex(&points[0], &this->probePoints[9]);
+		TransformVertex(&points[1], &this->probePoints[10]);
+		TransformVertex(&points[2], &this->probePoints[11]);
+		TransformVertex(&points[3], &this->probePoints[12]);
+		TransformVertex(&points[4], &this->probePoints[13]);
 		PopMatrix();
-		contactCount = this->SweepSphere(&this->bodyPoints[0], &points[0], 0, contacts, 0, 0x1124, this->stats->move[this->invincible].stepDistance);
-		contactCount = this->SweepSphere(&this->bodyPoints[1], &points[1], 0, contacts, contactCount, 0x1124, this->stats->move[this->invincible].stepDistance);
-		contactCount = this->SweepSphere(&this->bodyPoints[2], &points[2], 0, contacts, contactCount, 0x1124, this->stats->move[this->invincible].stepDistance);
-		contactCount = this->SweepSphere(&this->bodyPoints[3], &points[3], 0, contacts, contactCount, 0x1124, this->stats->move[this->invincible].stepDistance);
-		contactCount = this->SweepSphere(&this->bodyPoints[4], &points[4], 0, contacts, contactCount, 0x1124, this->stats->move[this->invincible].stepDistance);
+		contactCount = this->SweepSphere(&this->bodyPoints[0], &points[0], 0, contacts, 0, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+		contactCount = this->SweepSphere(&this->bodyPoints[1], &points[1], 0, contacts, contactCount, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+		contactCount = this->SweepSphere(&this->bodyPoints[2], &points[2], 0, contacts, contactCount, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+		contactCount = this->SweepSphere(&this->bodyPoints[3], &points[3], 0, contacts, contactCount, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+		contactCount = this->SweepSphere(&this->bodyPoints[4], &points[4], 0, contacts, contactCount, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
 		if (contactCount > 0) {
 			this->PushOut(&offset, contacts, contactCount, NULL);
 			vSum(&moved[0], &points[0], &offset);
@@ -556,7 +556,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 			vSum(&moved[4], &points[4], &offset);
 			vAdd(&pos, &offset);
 			UINT previousCount = contactCount;
-			contactCount = this->SweepBody(&moved[0], &points[0], contacts, contactCount, 0x1124, this->stats->move[this->invincible].stepDistance);
+			contactCount = this->SweepBody(&moved[0], &points[0], contacts, contactCount, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
 			if (contactCount > previousCount) {
 				pos = next;
 				this->PushOut(&offset, contacts, contactCount, NULL);
@@ -576,14 +576,15 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 				vSum(&dropped[2], &shifted[2], &vertical);
 				vSum(&dropped[3], &shifted[3], &vertical);
 				vSum(&dropped[4], &shifted[4], &vertical);
-				UINT count0 = this->SweepSphere(&shifted[0], &dropped[0], 0, ceiling, 0, 0x1124, this->stats->move[this->invincible].stepDistance);
-				UINT count1 = this->SweepSphere(&shifted[1], &dropped[1], 0, ceiling, count0, 0x1124, this->stats->move[this->invincible].stepDistance);
-				UINT count2 = this->SweepSphere(&shifted[2], &dropped[2], 0, ceiling, count1, 0x1124, this->stats->move[this->invincible].stepDistance);
-				UINT count3 = this->SweepSphere(&shifted[3], &dropped[3], 0, ceiling, count2, 0x1124, this->stats->move[this->invincible].stepDistance);
-				UINT count4 = this->SweepSphere(&shifted[4], &dropped[4], 0, ceiling, count3, 0x1124, this->stats->move[this->invincible].stepDistance);
+				UINT count0 = this->SweepSphere(&shifted[0], &dropped[0], 0, ceiling, 0, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+				UINT count1 = this->SweepSphere(&shifted[1], &dropped[1], 0, ceiling, count0, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+				UINT count2 = this->SweepSphere(&shifted[2], &dropped[2], 0, ceiling, count1, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+				UINT count3 = this->SweepSphere(&shifted[3], &dropped[3], 0, ceiling, count2, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
+				UINT count4 = this->SweepSphere(&shifted[4], &dropped[4], 0, ceiling, count3, eSURFACEMASK_WALLS, this->stats->move[this->invincible].stepDistance);
 				UINT count = this->DropSteepContacts(ceiling, count4);
 				if (count > 0) {
 					this->PushOut(&offset, ceiling, count, NULL);
+					// a flat ceiling one step above the last point; behind the array when there are 20 contacts
 					ceiling[count].plane.point.x = dropped[4].x;
 					ceiling[count].madeBySphere = 0;
 					ceiling[count].plane.point.y = dropped[4].y + this->stats->move[this->invincible].stepDistance;
@@ -603,33 +604,34 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 				}
 			}
 			if (from != NULL) {
-				*angle = this->TargetDirectionClass(from, &pos, -this->pitch);
+				*push = this->PushDirectionAtPitch(from, &pos, -this->pitch);
 			} else {
-				*angle = this->TargetDirectionClass(&next, &pos, -this->pitch);
+				*push = this->PushDirectionAtPitch(&next, &pos, -this->pitch);
 			}
 		}
 		result = this->HitStage(&pos, this->angles, &this->bodyPoint5);
-		if (result == 0) {
+		if (result == ePLAYERMOVE_AIR) {
 			result = this->HitStage(&pos, this->angles, &this->bodyPoint6);
 		}
-		if (result == 1) {
+		if (result == ePLAYERMOVE_GROUND) {
 			PushIdentityMatrix();
-			TranslateCoord(&pos.x);
-			TransformVertex(&this->position.x, NULL);
-			TransformVertex(&this->bodyPoints[0].x, &this->probePoints[3].x);
-			TransformVertex(&this->bodyPoints[1].x, &this->probePoints[4].x);
-			TransformVertex(&this->bodyPoints[2].x, &this->probePoints[5].x);
-			TransformVertex(&this->bodyPoints[3].x, &this->probePoints[6].x);
-			TransformVertex(&this->bodyPoints[4].x, &this->probePoints[7].x);
+			TranslateCoord(&pos);
+			TransformVertex(&this->position, NULL);
+			TransformVertex(&this->bodyPoints[0], &this->probePoints[3]);
+			TransformVertex(&this->bodyPoints[1], &this->probePoints[4]);
+			TransformVertex(&this->bodyPoints[2], &this->probePoints[5]);
+			TransformVertex(&this->bodyPoints[3], &this->probePoints[6]);
+			TransformVertex(&this->bodyPoints[4], &this->probePoints[7]);
 			PopMatrix();
 			savedSpeed = this->speedForwards;
 			this->speedForwards = 0.0f;
-			int movedResult = this->MoveStep(angle, NULL);
+			int movedResult = this->MoveStep(push, NULL);
 			this->speedForwards = savedSpeed;
 			return movedResult;
 		}
 	}
-	if ((contacts[0].flags & 0x20) && contactCount > 0 && this->skipRailSearch == 0) {
+	// contacts[0] is read before the test that there is one
+	if ((contacts[0].flags & eSURFACE_WALLRIDE) && contactCount > 0 && this->skipRailSearch == 0) {
 		int heading = this->HeadingOnPlane(&contacts[0].plane);
 		int difference = AngleDiff(this->angles[1], heading);
 		int limit = this->params->railHeadingLimit;
@@ -637,25 +639,25 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 			// the original computes this angle and discards it
 			ATan(contacts[0].plane.point.x, contacts[0].plane.point.z);
 			PushIdentityMatrix();
-			TranslateCoord(&pos.x);
+			TranslateCoord(&pos);
 			RotateY(heading);
 			RotateX(-this->pitch);
-			TranslateCoord(&this->probePoints[22].x);
-			TransformVertex(&points[0].x, NULL);
+			TranslateCoord(&this->probePoints[22]);
+			TransformVertex(&points[0], NULL);
 			probeOffset.x = this->stats->move[this->invincible].wallProbe[0];
 			probeOffset.y = 0.0f;
 			probeOffset.z = 0.0f;
-			TransformVertex(&points[1].x, &probeOffset.x);
+			TransformVertex(&points[1], &probeOffset);
 			probeOffset.x = -this->stats->move[this->invincible].wallProbe[0];
 			probeOffset.y = 0.0f;
 			probeOffset.z = 0.0f;
-			TransformVertex(&points[2].x, &probeOffset.x);
+			TransformVertex(&points[2], &probeOffset);
 			PopMatrix();
 			BOOL wall = FALSE;
-			if (g_collisionManager.TraceSegment(&this->stageQuery.results, &points[0], &points[1], &probe, 0x20, -1)) {
+			if (g_collisionManager.TraceSegment(&this->stageQuery.results, &points[0], &points[1], &probe, eSURFACE_WALLRIDE, -1)) {
 				this->wallOnLeft = 0;
 				wall = TRUE;
-			} else if (g_collisionManager.TraceSegment(&this->stageQuery.results, &points[0], &points[2], &probe, 0x20, -1)) {
+			} else if (g_collisionManager.TraceSegment(&this->stageQuery.results, &points[0], &points[2], &probe, eSURFACE_WALLRIDE, -1)) {
 				this->wallOnLeft = 1;
 				wall = TRUE;
 			}
@@ -663,16 +665,16 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 				void * hit;
 				if (g_collisionManager.NearestContact(&probe, &hit)) {
 					SegmentObjectHit * object = (SegmentObjectHit *)hit;
-					offset = object->tri.point;
-					vertical = object->tri.normal;
-					this->surfaceAttribute = object->tri.attribute;
-					MakePlane((float *)&this->surfacePlane, (float *)&object->vertices[0], (float *)&object->tri.vertices[1], (float *)&object->tri.vertices[2]);
+					offset = object->point;
+					vertical = object->normal;
+					this->wallAttribute = object->attribute;
+					MakePlane(&this->surfacePlane, &object->vertices[0], &object->vertices[4], &object->vertices[5]);
 				} else {
 					SegmentStageHit * tri = (SegmentStageHit *)hit;
 					offset = tri->point;
 					vertical = tri->normal;
-					this->surfaceAttribute = tri->attribute;
-					MakePlane((float *)&this->surfacePlane, (float *)&tri->vertices[0], (float *)&tri->vertices[1], (float *)&tri->vertices[2]);
+					this->wallAttribute = tri->attribute;
+					MakePlane(&this->surfacePlane, &tri->vertices[0], &tri->vertices[1], &tri->vertices[2]);
 				}
 				vertical.y = 0.0f;
 				vNormalized(&vertical, &vertical);
@@ -681,7 +683,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 				wallPos.z = vertical.z * this->stats->move[this->invincible].wallProbe[1] + offset.z;
 				BOOL take = TRUE;
 				if (this->lastWallPlane != 0 && vDot(&this->lastWallPlane->normal, &this->surfacePlane.normal) > 0.0f) {
-					if (DistanceToPlane((float *)&projection, (float *)&offset, (float *)this->lastWallPlane) < 1.0f) {
+					if (DistanceToPlane(&projection, &offset, this->lastWallPlane) < 1.0f) {
 						take = FALSE;
 					} else {
 						delta.x = offset.x - projection.x;
@@ -695,7 +697,7 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 				if (take) {
 					this->angles[1] = heading;
 					this->savedPitch = this->pitch;
-					result = 3;
+					result = ePLAYERMOVE_WALL;
 					pos = wallPos;
 					this->wallPlane = this->surfacePlane;
 					this->lastWallPlane = &this->wallPlane;
@@ -705,17 +707,17 @@ int CPlayer::MoveAirborne(int * angle, D3DVECTOR * from) {
 	}
 	this->bodyPoint5 = pos;
 	PushIdentityMatrix();
-	TranslateCoord(&pos.x);
+	TranslateCoord(&pos);
 	RotateY(this->angles[1]);
 	RotateX(-this->pitch);
-	TransformVertex(&this->bodyPoint6.x, &g_bodyPoint6Offset.x);
+	TransformVertex(&this->bodyPoint6, &g_bodyPoint6Offset);
 	Translate(-this->probePoints[8].x, -this->probePoints[8].y, -this->probePoints[8].z);
-	TransformVertex(&this->position.x, NULL);
-	TransformVertex(&this->bodyPoints[0].x, &this->probePoints[9].x);
-	TransformVertex(&this->bodyPoints[1].x, &this->probePoints[10].x);
-	TransformVertex(&this->bodyPoints[2].x, &this->probePoints[11].x);
-	TransformVertex(&this->bodyPoints[3].x, &this->probePoints[12].x);
-	TransformVertex(&this->bodyPoints[4].x, &this->probePoints[13].x);
+	TransformVertex(&this->position, NULL);
+	TransformVertex(&this->bodyPoints[0], &this->probePoints[9]);
+	TransformVertex(&this->bodyPoints[1], &this->probePoints[10]);
+	TransformVertex(&this->bodyPoints[2], &this->probePoints[11]);
+	TransformVertex(&this->bodyPoints[3], &this->probePoints[12]);
+	TransformVertex(&this->bodyPoints[4], &this->probePoints[13]);
 	PopMatrix();
 	this->railFrontOnly = 0;
 	this->ignoreHalfpipe = 0;
@@ -742,11 +744,11 @@ static BOOL FindSideRailAtEnd(CPlayer * player, D3DVECTOR * base, D3DVECTOR * ne
 }
 
 // Address: 0x0008FE10
-int CPlayer::AdvanceGrind(int * angle) {
+int CPlayer::AdvanceGrind(int * push) {
 	float length;
 	float pos;
 	int prev;
-	int result = 2;
+	int result = ePLAYERMOVE_RAIL;
 	float dot;
 	struct {
 		D3DVECTOR next;
@@ -758,12 +760,12 @@ int CPlayer::AdvanceGrind(int * angle) {
 		D3DVECTOR nb;
 	} rail;
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
-	TranslateCoord(&this->contactPush.x);
+	TranslateCoord(&this->position);
+	TranslateCoord(&this->contactPush);
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	RotateY(this->angles[1]);
-	TransformVertex(&rail.base.x, NULL);
+	TransformVertex(&rail.base, NULL);
 	PopMatrix();
 	this->triangleMove.x = 0.0f;
 	this->triangleMove.y = 0.0f;
@@ -785,7 +787,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 		} else {
 			// count stays uninitialized, it isn't read when points is NULL
 			points = NULL;
-			result = 0;
+			result = ePLAYERMOVE_AIR;
 		}
 	}
 	rail.next = rail.base;
@@ -838,7 +840,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 					this->slopeAngle = this->Elevation(&this->railDirection);
 				} while (pos > length || pos < 0.0f);
 				if (index <= 0 || index >= count) {
-					result = 0;
+					result = ePLAYERMOVE_AIR;
 				}
 			}
 		} else {
@@ -888,7 +890,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 					this->slopeAngle = this->Elevation(&this->railDirection);
 				} while (pos > length || pos < 0.0f);
 				if (index <= 0 || index >= count) {
-					result = 0;
+					result = ePLAYERMOVE_AIR;
 				}
 			}
 		}
@@ -898,7 +900,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 	rail.up.z = 0.0f;
 	vNormalized(&this->railDirection, &this->railDirection);
 	dot = vDot(&this->railDirection, &rail.up);
-	if (result == 2) {
+	if (result == ePLAYERMOVE_RAIL) {
 		// this tick's move along the rail, for its end (FindSideRailAtEnd)
 		PlayerTickState * tick = PlayerTickOf(this);
 		vDiff(&tick->grindMove, &rail.next, &rail.base);
@@ -915,7 +917,7 @@ int CPlayer::AdvanceGrind(int * angle) {
 			this->verticalGrind = 0;
 		}
 	} else if (FindSideRailAtEnd(this, &rail.base, &rail.next)) {
-		result = 2;
+		result = ePLAYERMOVE_RAIL;
 		PlayerTickOf(this)->grindMoveStep = 0.0f;   // onto another rail, so no move along it yet
 	} else {
 		// Off the end of the rail: step a whole 60 Hz frame's move. With a shorter step the push out of a wall at the
@@ -925,23 +927,23 @@ int CPlayer::AdvanceGrind(int * angle) {
 		PlayerTickOf(this)->grindMoveStep = 0.0f;
 		g_playerStep = 1.0f;
 		g_step = 1.0f;
-		int moved = this->MoveStep(angle, &rail.next);
+		int moved = this->MoveStep(push, &rail.next);
 		g_playerStep = step;
 		g_step = step;
 		return moved;
 	}
 	PushIdentityMatrix();
-	TranslateCoord(&rail.next.x);
+	TranslateCoord(&rail.next);
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	RotateY(this->angles[1]);
-	TransformVertex(&this->position.x, NULL);
-	TransformVertex(&this->bodyPoints[0].x, &this->probePoints[17].x);
-	TransformVertex(&this->bodyPoints[1].x, &this->probePoints[18].x);
-	TransformVertex(&this->bodyPoints[2].x, &this->probePoints[19].x);
-	TransformVertex(&this->bodyPoints[3].x, &this->probePoints[20].x);
-	TransformVertex(&this->bodyPoints[4].x, &this->probePoints[21].x);
+	TransformVertex(&this->position, NULL);
+	TransformVertex(&this->bodyPoints[0], &this->probePoints[17]);
+	TransformVertex(&this->bodyPoints[1], &this->probePoints[18]);
+	TransformVertex(&this->bodyPoints[2], &this->probePoints[19]);
+	TransformVertex(&this->bodyPoints[3], &this->probePoints[20]);
+	TransformVertex(&this->bodyPoints[4], &this->probePoints[21]);
 	PopMatrix();
 	this->groundY = this->position.y;
-	return 2;
+	return ePLAYERMOVE_RAIL;
 }

@@ -59,15 +59,13 @@ CCityMap::CCityMap(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CDrawB
         this->speed = 1.0f;
         for (int i = 0; i < 23; i++) {
             if (owner->stageOpen[i] == 1) {
-                this->stagePieces[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, i + 0xA7);
+                this->stagePieces[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 0xA7);
                 if (this->stagePieces[i] != NULL) {
-                    this->stagePieces[i]->flags &= ~1;
-                    this->stagePieces[i]->flags |= 1;
+                    SET_MODEL_FLAG(this->stagePieces[i], eMODELFLAG_LIT, TRUE);
                 }
-                this->stageNames[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, i + 0xBE);
+                this->stageNames[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 0xBE);
                 if (this->stageNames[i] != NULL) {
-                    this->stageNames[i]->flags &= ~1;
-                    this->stageNames[i]->flags |= 1;
+                    SET_MODEL_FLAG(this->stageNames[i], eMODELFLAG_LIT, TRUE);
                 }
             }
         }
@@ -102,13 +100,13 @@ void CCityMap::Exec0CoveredPause() {
 // Draws the flagged pins' panels, each with its mark projected on top
 void CCityMap::DrawListCoveredPause(unsigned pass) {
     if (PauseSettingsOpen()) return;
-    float origin[3];
+    D3DVECTOR origin;
     float screen[2];
     D3DVECTOR projected;
     D3DRECT rect;
-    origin[0] = 0.0f;
-    origin[1] = 0.0f;
-    origin[2] = 0.0f;
+    origin.x = 0.0f;
+    origin.y = 0.0f;
+    origin.z = 0.0f;
     float a = this->progress;
     if (a > 1.0f) a = 1.0f;
     rint(a * 255.0f);
@@ -122,23 +120,14 @@ void CCityMap::DrawListCoveredPause(unsigned pass) {
     g_lpActMan->DrawChildren();
     if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) != NULL) {
         switch (pass) {
-        case 0:
-        case 8:
-        case 0x13: {
+        case eDRAWPHASE_OPAQUE1:
+        case eDRAWPHASE_SORTED2:
+        case eDRAWPHASE_CAMERA: {
             PushIdentityMatrix();
-            TranslateCoord(&this->eye.x);
+            TranslateCoord(&this->eye);
             RotateCoord(this->angles, 0);
-            LookAt(&this->target.x, origin, 0);
-            LightSettings light = *g_lightStack.currentPart;
-            light.lightDirection1.x = 0.0f;
-            light.lightDirection1.y = 0.0f;
-            light.lightDirection1.z = 1.0f;
-            light.fogEnable = FALSE;
-            light.lightColour = 0xFFFFFF;
-            light.ambient = 0xFFFFFF;
-            g_lightStack.PushPart();
-            g_lightStack.SetPart(&light);
-            g_lightStack.ApplyPartLights(FALSE);
+            LookAt(&this->target, &origin, 0);
+            PUSH_FRONT_LIGHT(0xFFFFFF);
             // save the fog state: enable, mode, start, end and density (consecutive), and colour
             DWORD fog[6];
             memcpy(fog, &D3D__RenderState[D3DRS_FOGENABLE], 5 * sizeof(DWORD));
@@ -160,11 +149,11 @@ void CCityMap::DrawListCoveredPause(unsigned pass) {
                 }
                 if (this->stageNames[i] != NULL) {
                     PushMatrix();
-                    TransformVertex(&projected.x, (float *)&this->stagePieces[i]->meshes->nodeMatrix);
+                    TransformVertex(&projected, &this->stagePieces[i]->meshes->placement.position);
                     g_pMGameGLInterface->ProjectToScreen(screen, &projected);
                     PopMatrix();
                     PushIdentityMatrix();
-                    TranslateCoord(&this->offset.x);
+                    TranslateCoord(&this->offset);
                     TranslateX(screen[0] * 0.1f);
                     TranslateY(screen[1] * -0.1f);
                     this->stageNames[i]->Draw(NULL, 0.0f);
@@ -177,7 +166,7 @@ void CCityMap::DrawListCoveredPause(unsigned pass) {
             g_pMGameGLInterface->SetDepthBias(0.0f);
             break;
         }
-        case 7:
+        case eDRAWPHASE_DEPTH2:
             this->m_fZ = 5.0f;
             break;
         }

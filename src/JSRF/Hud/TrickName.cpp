@@ -4,6 +4,7 @@
 #include "HudEdge.hpp"
 #include "../Files/Language.hpp"
 #include "../Mission/CMissionWindow.hpp"
+#include "../Mission/MissionWindowInterface.hpp" // eTRICKNAME
 
 // Address: 0x00104490
 // Takes the trick and its kind from the parent window
@@ -11,7 +12,7 @@ CTrickName::CTrickName(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, int 
 	CActBase(lpParent, ActID, ActFlag) {
 	this->row = row;
 	this->trick = 0;
-	this->state = 0;
+	this->state = STATE_NEW;
 	this->counter = 0;
 	this->slide = 0.0f;
 	this->unused_0x48 = 0;
@@ -29,35 +30,35 @@ CTrickName::~CTrickName() {
 void CTrickName::Exec0Default() {
 	if (this->m_lpParent != NULL) {
 		switch (this->state) {
-		case 0:
+		case STATE_NEW:
 			this->counter = 0;
 			this->alpha = 1.0f;
 			this->slide = 0.0f;
-			this->state = 2;
-		case 2:
+			this->state = STATE_SLIDES_IN;
+		case STATE_SLIDES_IN:
 			this->slide += 0.1f;
 			if (this->slide >= 1.0f) {
 				this->slide = 1.0f;
-				this->state = 3;
+				this->state = STATE_WAITS;
 				return;
 			}
 			break;
-		case 3:
+		case STATE_WAITS:
 			this->counter++;
 			if (this->counter > 0x78) {
-				this->state = 5;
+				this->state = STATE_FADES_OUT;
 				return;
 			}
 			break;
-		case 5:
+		case STATE_FADES_OUT:
 			this->alpha -= (1.0f / 30.0f);
 			if (this->alpha < 0.0f) {
 				this->alpha = 0.0f;
-				this->state = 6;
+				this->state = STATE_ENDS;
 				return;
 			}
 			break;
-		case 6:
+		case STATE_ENDS:
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 			break;
@@ -68,12 +69,12 @@ void CTrickName::Exec0Default() {
 // Address: 0x001045D0
 // Draws the name while the parent's partFlags has bit 28, sliding in by its width. The Japanese font is smaller.
 void CTrickName::DrawListDefault(unsigned phase) {
-	if (this->m_lpParent != NULL && (((CMissionWindow *)this->m_lpParent)->partFlags & 0x10000000) && this->alpha != 0.0f) {
+	if (this->m_lpParent != NULL && (((CMissionWindow *)this->m_lpParent)->partFlags & eWINDOWPART_TRICKNAME) && this->alpha != 0.0f) {
 		float scale = 1.0f;
 		if (g_Language.Get() == eLANGUAGE_JA) {
 			scale = 0.8f;
 		}
-		if (this->kind == 3) {
+		if (this->kind == eTRICKNAME_INVERT) {
 			float width = TextStringWidth(scale, invertTrickNames[g_Language.Get()][this->trick]);
 			drawText(HudDx(-1) + g_textRowPositions[this->row][0] - (1.0f - this->slide) * width, HudDy(-1) + g_textRowPositions[this->row][1], 1.1f,
 			         rint(this->alpha * 255.0f) << 24 | 0xFFFFFF, scale, scale, invertTrickNames[g_Language.Get()][this->trick]);
@@ -89,36 +90,6 @@ void CTrickName::DrawListDefault(unsigned phase) {
 	}
 }
 
-extern char * g_airTrickNamesJapanese[76];
+// Address: 0x00104790
+// CTrickName::`scalar_deleting_destructor', generated with the vtable.
 
-extern char * g_airTrickNamesEnglish[76];
-
-extern char * g_airTrickNamesFrench[76];
-
-extern char * g_airTrickNamesGerman[76];
-
-extern char * g_airTrickNamesSpanish[75];
-
-extern char * g_grindTrickNamesJapanese[70];
-
-extern char * g_grindTrickNamesEnglish[70];
-
-extern char * g_grindTrickNamesFrench[70];
-
-extern char * g_grindTrickNamesGerman[70];
-
-extern char * g_grindTrickNamesSpanish[69];
-
-extern char ** grindTrickNames[5];
-
-extern char * g_invertTrickNamesJapanese[3];
-
-extern char * g_invertTrickNamesEnglish[3];
-
-extern char * g_invertTrickNamesFrench[3];
-
-extern char * g_invertTrickNamesGerman[3];
-
-extern char * g_invertTrickNamesSpanish[3];
-
-extern char ** invertTrickNames[5];

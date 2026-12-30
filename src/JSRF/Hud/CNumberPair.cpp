@@ -13,7 +13,7 @@ CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	this->count = first;
 	this->total = second;
 	this->quad = NULL;
-	this->state = 0;
+	this->state = STATE_NEW;
 	this->counter = 0;
 	this->alpha = 1.0f;
 	if (g_drawFactory->CreateQuadBatch(5, 0, &this->quad) < 0) {
@@ -23,7 +23,7 @@ CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	} else {
 		WriteDigits(this->count, 2, this->countDigits, -1);
 		WriteDigits(this->total, 2, this->totalDigits, 0);
-		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));
+		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));
 		for (int i = 0; i < 4; i++) {
 			this->vertices[i].colour = -1;
 			this->vertices[i].specular = 0xFFFFFF;
@@ -51,10 +51,7 @@ CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 
 // Address: 0x00103F50
 CNumberPair::~CNumberPair() {
-	if (this->quad != NULL) {
-		this->quad->Release();
-		this->quad = NULL;
-	}
+	SAFE_RELEASE(this->quad);
 }
 
 // Address: 0x00103FB0
@@ -62,30 +59,30 @@ CNumberPair::~CNumberPair() {
 void CNumberPair::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	switch (this->state) {
-	case 0:
+	case STATE_NEW:
 		this->counter = 0;
 		this->alpha = 1.0f;
 		WriteDigits(this->count, 2, this->countDigits, -1);
 		WriteDigits(this->total, 2, this->totalDigits, 0);
-		this->state = 2;
+		this->state = STATE_WAITS;
 		break;
-	case 2:
+	case STATE_WAITS:
 		this->counter++;
 		if (this->counter >= 0x78) {
-			this->state = 3;
+			this->state = STATE_FADES_OUT;
 			return;
 		}
 		break;
-	case 3:
+	case STATE_FADES_OUT:
 		this->alpha -= 0.05f;
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
-			this->state = 4;
+			this->state = STATE_ENDS;
 			return;
 		}
 		break;
-	case 4:
-		owner->ForgetPart(0xC);
+	case STATE_ENDS:
+		owner->ForgetPart(CMissionWindow::PART_NUMBERPAIR);
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		break;
@@ -98,24 +95,15 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 	DWORD colour = rint(this->alpha * 255.0f) << 24 | 0xFFFFFF;
 	g_lpActMan->GetAction(this->ownerId);
 	switch (phase) {
-	case 0:
-	case 3:
-	case 5:
-	case 8:
+	case eDRAWPHASE_OPAQUE1:
+	case eDRAWPHASE_SORTED1:
+	case eDRAWPHASE_OPAQUE2:
+	case eDRAWPHASE_SORTED2:
 		if (this->alpha > 0.0f) {
 			BOOL blend = g_alphaBlendEnabled;
-			if (g_alphaBlendEnabled != TRUE) {
-				g_alphaBlendEnabled = TRUE;
-				g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-			}
-			if (g_texIndexPerStage[0] != this->texIndex) {
-				g_texIndexPerStage[0] = this->texIndex;
-				g_pMGameGLInterface->setTextureByIndex(0, this->texIndex);
-			}
-			if (g_texIndexPerStage[1] != -1) {
-				g_texIndexPerStage[1] = -1;
-				g_pMGameGLInterface->setTextureByIndex(1, -1);
-			}
+			SET_ALPHA_BLEND(TRUE);
+			SET_TEXTURE(0, this->texIndex);
+			SET_TEXTURE(1, -1);
 			if (this->quad->BeginBatch() >= 0) {
 				for (int i = 0; i < 2; i++) {
 					if (this->countDigits[i] >= 0) {
@@ -139,7 +127,7 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						this->vertices[2].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v1;
 						this->vertices[3].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u1;
 						this->vertices[3].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v1;
-						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(1));
+						HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(1));
 					}
 				}
 				for (int i = 0; i < 2; i++) {
@@ -164,26 +152,23 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						this->vertices[2].v = g_hudDigitGlyphs[this->totalDigits[i]].v1;
 						this->vertices[3].u = g_hudDigitGlyphs[this->totalDigits[i]].u1;
 						this->vertices[3].v = g_hudDigitGlyphs[this->totalDigits[i]].v1;
-						HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(1));
+						HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(1));
 					}
 				}
 				this->slash[0].colour = colour;
 				this->slash[1].colour = colour;
 				this->slash[2].colour = colour;
 				this->slash[3].colour = colour;
-				HudWriteQuad(this->quad, this->slash, FALSE, HudDx(1));
+				HudWriteQuad(this->quad, this->slash, eQUADSOURCE_FOURCORNERS, HudDx(1));
 				this->saved = this->quad->EndBatch();
 				this->quad->SetDepth(1.3f, 0.0f);
 				this->quad->DrawQuads(this->saved);
 			}
-			if (g_alphaBlendEnabled != blend) {
-				g_alphaBlendEnabled = blend;
-				g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-			}
+			SET_ALPHA_BLEND(blend);
 		}
 		break;
-	case 2:
-	case 7:
+	case eDRAWPHASE_DEPTH1:
+	case eDRAWPHASE_DEPTH2:
 		this->m_fZ = 0.9f;
 		break;
 	}

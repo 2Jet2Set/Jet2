@@ -44,30 +44,30 @@ static TagData g_manikinTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.067516f, 0.0f },
-	{ { &g_manikinTagMark }, 1 },
-	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
+	&g_manikinTagMark, 1,
+	(eTAGTYPE)0, 0, NULL, NULL, NULL
 };
 
 // Address: 0x00218D30
 static ColliderSpherePart g_manikinSphereParts[2] = {
-	{ { 0.0f, 14.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 0xA, 0x17 },
-	{ { 0.0f, 4.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 0xA, 0x17 }
+	{ { { 0.0f, 14.0f, 0.0f }, 4.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_MANIKIN, eENEMY_MANIKIN },
+	{ { { 0.0f, 4.0f, 0.0f }, 4.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_MANIKIN, eENEMY_MANIKIN }
 };
 // Address: 0x00218D78
-static ColliderSphere g_manikinSphere = { g_manikinSphereParts, 2, { 0.0f, 9.0f, 0.0f, 9.0f } };
+static ColliderSphere g_manikinSphere = { g_manikinSphereParts, 2, { { 0.0f, 9.0f, 0.0f }, 9.0f } };
 
 // Address: 0x000E5450
 // Slot 2: draws the model and the tag
 void CManikin::Draw(unsigned phase) {
-	if (phase == 0) {
-		TranslateCoord(&this->owner->position.x);
+	if (phase == eDRAWPHASE_OPAQUE1) {
+		TranslateCoord(&this->owner->position);
 		RotateY(this->heading + 0x8000);
 		this->model->layerAlpha[0] = this->tagFraction;
 		this->model->layerV[0] = this->tagOffset;
 		this->model->stage1VOffset = this->light;
 		this->model->Draw(this->clip, this->frame);
 		g_missionGeometry->UpdatePointSprite(this->point);
-		if (!(this->owner->flags & 0x2000) && (this->owner->flags & 0x8000)) {
+		if (!(this->owner->flags & eOBJECTFLAG_BEATEN) && (this->owner->flags & FLAG_LIES)) {
 			g_missionGeometry->DrawTagMarker(this->tag);
 		}
 	}
@@ -83,13 +83,13 @@ void CManikin::Place() {
 	this->owner->verticalSpeed = 0.0f;
 	this->owner->speed = 0.0f;
 	this->counter = 0;
-	this->state = 1;
+	this->state = STATE_STAND;
 	direction.x = 0.0f;
 	direction.y = 0.0f;
 	direction.z = -1.0f;
 	PushIdentityMatrix();
 	RotateCoord(&this->owner->angles.x, 0);
-	TransformNormal(&direction.x, &direction.x);
+	TransformNormal(&direction, &direction);
 	PopMatrix();
 	g_missionGeometry->TurnTowards(&this->owner->angles.x, &direction, 0x8000);
 	this->owner->angles.z = 0;
@@ -105,11 +105,11 @@ void CManikin::LieAhead() {
 	}
 	this->counter++;
 	if (this->counter > 0xF0) {
-		this->phase = 0;
+		this->phase = eANIMATIONPHASE_START;
 		this->counter = 0;
-		this->state = 6;
-		this->animation = 4;
-		this->owner->flags &= 0xFEFEFFFF;
+		this->state = STATE_GET_UP_AHEAD;
+		this->animation = ANIMATION_GET_UP_AHEAD;
+		this->owner->flags &= ~(FLAG_STILL | FLAG_KNOCKED);
 	}
 }
 
@@ -120,26 +120,26 @@ void CManikin::LieBehind() {
 	}
 	this->counter++;
 	if (this->counter > 0xF0) {
-		this->phase = 0;
+		this->phase = eANIMATIONPHASE_START;
 		this->counter = 0;
-		this->state = 0xB;
-		this->animation = 8;
-		this->owner->flags &= 0xFEFEFFFF;
+		this->state = STATE_GET_UP_BEHIND;
+		this->animation = ANIMATION_GET_UP_BEHIND;
+		this->owner->flags &= ~(FLAG_STILL | FLAG_KNOCKED);
 	}
 }
 
 // Address: 0x000E5650
 void CManikin::LandBehind() {
-	if (this->phase == 2) {
-		this->state = 0xA;
+	if (this->phase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_LIE_BEHIND;
 		this->counter = 0;
 	}
 }
 
 // Address: 0x000E5670
 void CManikin::LandAhead() {
-	if (this->phase == 2) {
-		this->state = 5;
+	if (this->phase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_LIE_AHEAD;
 		this->counter = 0;
 	}
 }
@@ -147,10 +147,10 @@ void CManikin::LandAhead() {
 // Address: 0x000E5690
 // Animation 0: loops the clip at 0.5 a frame
 void CManikin::PlayStand() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[0];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, FALSE);
@@ -159,157 +159,157 @@ void CManikin::PlayStand() {
 // Address: 0x000E56D0
 // Animations 1 to 12: play a clip of the table once at 0.5 a frame
 void CManikin::PlayKnockAheadSlow() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[6];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E5720
 void CManikin::PlayKnockAheadFast() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[7];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E5770
 void CManikin::PlayLandAhead() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[8];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E57C0
 void CManikin::PlayGetUpAhead() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[2];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E5810
 void CManikin::PlayKnockBehindSlow() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[3];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E5860
 void CManikin::PlayKnockBehindFast() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[4];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E58B0
 void CManikin::PlayLandBehind() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[5];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E5900
 void CManikin::PlayGetUpBehind() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[1];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E5950
 void CManikin::PlayKnockSideBehind() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[9];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E59A0
 void CManikin::PlayLandSideBehind() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[10];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E59F0
 void CManikin::PlayKnockSideAhead() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[11];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000E5A40
 void CManikin::PlayLandSideAhead() {
-	if (this->phase == 0) {
+	if (this->phase == eANIMATIONPHASE_START) {
 		this->clip = this->animations[12];
 		this->frame = 0.0f;
-		this->phase = 1;
+		this->phase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->clip, &this->frame, 0.5f * g_step, TRUE)) {
-		this->phase = 2;
+		this->phase = eANIMATIONPHASE_OVER;
 	}
 }
 
@@ -321,15 +321,15 @@ void CManikin::StartKnockAhead(ColliderResult * hit) {
 	if (this->owner->speed < 1.1574074f) {
 		this->owner->speed = this->owner->speed * 0.7f;
 		this->owner->verticalSpeed = 0.9259259f;
-		this->state = 2;
-		this->animation = 1;
+		this->state = STATE_KNOCK_AHEAD_SLOW;
+		this->animation = ANIMATION_KNOCK_AHEAD_SLOW;
 	} else {
 		this->owner->speed = this->owner->speed * 0.8f;
 		this->owner->verticalSpeed = 1.3888888f;
-		this->state = 3;
-		this->animation = 2;
+		this->state = STATE_KNOCK_AHEAD_FAST;
+		this->animation = ANIMATION_KNOCK_AHEAD_FAST;
 	}
-	this->phase = 0;
+	this->phase = eANIMATIONPHASE_START;
 	g_missionGeometry->TurnTowards(angles, &this->velocity, 0x8000);
 	this->angle = angles[1];
 }
@@ -341,15 +341,15 @@ void CManikin::StartKnockBehind(ColliderResult * hit) {
 	if (this->owner->speed < 1.1574074f) {
 		this->owner->speed = this->owner->speed * 0.7f;
 		this->owner->verticalSpeed = 0.9259259f;
-		this->state = 7;
-		this->animation = 5;
+		this->state = STATE_KNOCK_BEHIND_SLOW;
+		this->animation = ANIMATION_KNOCK_BEHIND_SLOW;
 	} else {
 		this->owner->speed = this->owner->speed * 0.8f;
 		this->owner->verticalSpeed = 1.3888888f;
-		this->state = 8;
-		this->animation = 6;
+		this->state = STATE_KNOCK_BEHIND_FAST;
+		this->animation = ANIMATION_KNOCK_BEHIND_FAST;
 	}
-	this->phase = 0;
+	this->phase = eANIMATIONPHASE_START;
 	vNegate(&inverse, &this->velocity);
 	g_missionGeometry->TurnTowards(angles, &inverse, 0x8000);
 	this->angle = angles[1];
@@ -366,9 +366,9 @@ void CManikin::StartKnockSideBehind(ColliderResult * hit) {
 		this->owner->speed = this->owner->speed * 0.8f;
 		this->owner->verticalSpeed = 1.3888888f;
 	}
-	this->state = 0xC;
-	this->animation = 9;
-	this->phase = 0;
+	this->state = STATE_KNOCK_SIDE_BEHIND;
+	this->animation = ANIMATION_KNOCK_SIDE_BEHIND;
+	this->phase = eANIMATIONPHASE_START;
 	vNegate(&inverse, &this->velocity);
 	g_missionGeometry->TurnTowards(angles, &inverse, 0x8000);
 	this->angle = angles[1];
@@ -384,9 +384,9 @@ void CManikin::StartKnockSideAhead(ColliderResult * hit) {
 		this->owner->speed = this->owner->speed * 0.8f;
 		this->owner->verticalSpeed = 1.3888888f;
 	}
-	this->state = 0xE;
-	this->animation = 0xB;
-	this->phase = 0;
+	this->state = STATE_KNOCK_SIDE_AHEAD;
+	this->animation = ANIMATION_KNOCK_SIDE_AHEAD;
+	this->phase = eANIMATIONPHASE_START;
 	g_missionGeometry->TurnTowards(angles, &this->velocity, 0x8000);
 	this->angle = angles[1];
 }
@@ -395,22 +395,22 @@ void CManikin::StartKnockSideAhead(ColliderResult * hit) {
 // Queues the three probes (at the model's nodes 0 and 1 and above the head) and the sphere
 void CManikin::QueueQueries() {
 	UINT flags = this->owner->flags;
-	if (!(flags & 0x1000000) && (this->owner->speed != 0.0f || this->owner->verticalSpeed != 0.0f || this->distance != 0.0f || (flags & 0x80))) {
+	if (!(flags & FLAG_STILL) && (this->owner->speed != 0.0f || this->owner->verticalSpeed != 0.0f || this->distance != 0.0f || (flags & eOBJECTFLAG_INAIR))) {
 		D3DVECTOR offset;
 		offset.x = 0.0f;
 		offset.y = 3.5f;
 		offset.z = 0.0f;
 		PushMatrix();
 		this->model->LoadMeshMatrix(0);
-		TransformVertex(&this->probes[0].x, &offset.x);
+		TransformVertex(&this->probes[0], &offset);
 		g_collisionManager.makeAABB(&this->queries[0].bounds, &this->probes[0], 1, 3.5f);
 		g_collisionManager.addQuery(&this->queries[0], -1);
 		this->model->LoadMeshMatrix(1);
-		TransformVertex(&this->probes[1].x, NULL);
+		TransformVertex(&this->probes[1], NULL);
 		g_collisionManager.makeAABB(&this->queries[1].bounds, &this->probes[1], 1, 3.5f);
 		g_collisionManager.addQuery(&this->queries[1], -1);
 		offset.y = 5.0f;
-		TransformVertex(&this->probes[2].x, &offset.x);
+		TransformVertex(&this->probes[2], &offset);
 		PopMatrix();
 		g_collisionManager.makeAABB(&this->queries[2].bounds, &this->probes[2], 1, 3.5f);
 		g_collisionManager.addQuery(&this->queries[2], -1);
@@ -419,7 +419,7 @@ void CManikin::QueueQueries() {
 		memset(&this->queries[1].results, 0, sizeof(CollisionQueryResults));
 		memset(&this->queries[2].results, 0, sizeof(CollisionQueryResults));
 	}
-	if (!(this->owner->flags & 0x10000) && this->owner->playerDistance < 100.0f) {
+	if (!(this->owner->flags & FLAG_KNOCKED) && this->owner->playerDistance < 100.0f) {
 		g_collisionManager.TransformSphereCollider(this->body.collider, &g_manikinSphere);
 		g_collisionManager.addColliderSphereQuery(&this->body);
 		return;
@@ -434,7 +434,7 @@ BOOL CManikin::PushOutOfContacts(CollisionQuery * query, D3DVECTOR * position) {
 	BOOL result = FALSE;
 	SegmentHits contacts;
 	D3DVECTOR sum;
-	if (g_collisionManager.TraceSphere(&query->results, position, 3.5f, &contacts, 0xFFFF, -1)) {
+	if (g_collisionManager.TraceSphere(&query->results, position, 3.5f, &contacts, eSURFACEMASK_ALL, -1)) {
 		UINT i;
 		sum.x = 0.0f;
 		sum.y = 0.0f;
@@ -442,20 +442,20 @@ BOOL CManikin::PushOutOfContacts(CollisionQuery * query, D3DVECTOR * position) {
 		SegmentStageHit * stage = contacts.stage;
 		for (i = 0; i < contacts.stageCnt; i++, stage++) {
 			vAdd(&sum, &stage->offset);
-			if (stage->flags & 0x2413) {
+			if (stage->flags & (eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_SLIDE | eSURFACE_ENEMYFLOOR | eSURFACE_THROWSUP)) {
 				result = TRUE;
-				if (this->owner->flags & 0x10000) {
+				if (this->owner->flags & FLAG_KNOCKED) {
 					this->position.y = stage->point.y;
 				}
 			}
 		}
 		SegmentObjectHit * object = contacts.object;
-		for (i = 0; i < contacts.objectCnt; i++) {
-			vAdd(&sum, &object->tri.offset);
-			if (object->tri.flags & 0x2413) {
+		for (i = 0; i < contacts.objectCnt; i++) {   // a defect: object is never stepped, so the first counts for all
+			vAdd(&sum, &object->offset);
+			if (object->flags & (eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_SLIDE | eSURFACE_ENEMYFLOOR | eSURFACE_THROWSUP)) {
 				result = TRUE;
-				if (this->owner->flags & 0x10000) {
-					this->position.y = object->tri.point.y;
+				if (this->owner->flags & FLAG_KNOCKED) {
+					this->position.y = object->point.y;
 				}
 			}
 		}
@@ -469,7 +469,7 @@ BOOL CManikin::PushOutOfContacts(CollisionQuery * query, D3DVECTOR * position) {
 // Adds a CManikin to a mission object, at the record's place and angles
 void __cdecl MakeManikin(CMissionObject * object, MissionRecord * record) {
 	CManikin * machine = new CManikin(object);
-	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | 4);
+	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | eACTFLAG_OPAQUE1);
 	machine->owner = object;
 	object->walker = machine;
 	object->firstMember = NULL;
@@ -487,22 +487,22 @@ CManikin::CManikin(CMissionObject * owner) {
 	this->clip = this->animations[0];
 	this->frame = 0.0f;
 	this->distance = 0.0f;
-	this->state = 0;
-	this->animation = 0;
-	this->phase = 0;
+	this->state = STATE_PLACE;
+	this->animation = ANIMATION_STAND;
+	this->phase = eANIMATIONPHASE_START;
 	memset(this->queries, 0, sizeof(this->queries));
-	this->queries[0].mask = 0xBDFF;
-	this->queries[1].mask = 0xBDFF;
-	this->queries[2].mask = 0xBDFF;
+	this->queries[0].mask = eSURFACEMASK_ALL & ~(eSURFACE_NOSTANDING | eSURFACE_RAILS);
+	this->queries[1].mask = eSURFACEMASK_ALL & ~(eSURFACE_NOSTANDING | eSURFACE_RAILS);
+	this->queries[2].mask = eSURFACEMASK_ALL & ~(eSURFACE_NOSTANDING | eSURFACE_RAILS);
 	this->body.collider = g_collisionManager.createColliderSphere(&g_manikinSphere);
-	this->body.mask1 = 0x400;
-	this->body.mask2 = 1;
+	this->body.mask1 = 1 << eCOLLIDERTYPE_MANIKIN;
+	this->body.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->body.results = NULL;
-	this->tag = g_lpTagManager.AddTag(&g_manikinTag, -1, -1, TRUE, 0.1f, 1, owner->m_ActID, -1);
+	this->tag = g_lpTagManager.AddTag(&g_manikinTag, -1, -1, TRUE, 0.1f, eTAGTARGET_ENEMY, owner->m_ActID, -1);
 	g_lpTagManager.SetTagActive(this->tag, FALSE);
 	this->tagFraction = 0.0f;
 	this->tagOffset = 0.0f;
-	this->point = g_pointRegistry.AddPoint(1, FALSE, -1, -1);
+	this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, FALSE, -1, -1);
 }
 
 // Address: 0x000E6900
@@ -517,8 +517,8 @@ void CManikin::LateUpdate() {
 		return;
 	}
 	AddMapObject(this->owner->kind, &this->owner->position);
-	if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
-		this->owner->flags |= 0x2000;
+	if (g_missionGeometry->CheckTagPainted(&this->tag, &this->tagOffset, &this->tagFraction)) {
+		this->owner->flags |= eOBJECTFLAG_BEATEN;
 	}
 }
 
@@ -531,11 +531,11 @@ void CManikin::Stand() {
 // Address: 0x000E69A0
 void CManikin::GetUp() {
 	this->position.y += this->owner->verticalSpeed * g_step;
-	if (this->phase == 2) {
-		this->animation = 0;
-		this->phase = 0;
-		this->state = 1;
-		this->owner->flags &= 0xFFFF7FFF;
+	if (this->phase == eANIMATIONPHASE_OVER) {
+		this->animation = ANIMATION_STAND;
+		this->phase = eANIMATIONPHASE_START;
+		this->state = STATE_STAND;
+		this->owner->flags &= ~FLAG_LIES;
 	}
 	this->ReactToContact();
 }
@@ -578,24 +578,24 @@ void CManikin::Update() {
 	(this->*g_manikinStateList[this->state])();
 	(this->*g_manikinAnimationStates[this->animation])();
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	this->model->Animate(this->clip, this->frame);
 	this->QueueQueries();
 	PopMatrix();
 	PushMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->heading + 0x8000);
 	this->model->Animate(this->clip, this->frame);
 	if (g_frame) {
-		if ((this->owner->flags & 0x8000) && this->tag != -1) {
+		if ((this->owner->flags & FLAG_LIES) && this->tag != -1) {
 			g_lpTagManager.SetTagActive(this->tag, TRUE);
 			g_missionGeometry->RefreshTagPosition(this->tag);
 		} else {
 			g_lpTagManager.SetTagActive(this->tag, FALSE);
 		}
 		this->model->LoadMeshMatrix(1);
-		TransformVertex(&place.x, NULL);
+		TransformVertex(&place, NULL);
 		g_pointRegistry.SetPointPosition(this->point, &place);
 	}
 	PopMatrix();
@@ -607,11 +607,11 @@ void CManikin::KnockAheadSlow() {
 	this->position.y += this->owner->verticalSpeed * g_step;
 	this->position.z += this->velocity.z * this->owner->speed * g_step;
 	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, TickWhole(TickRest(this, 0), 0x444));
-	if (this->phase == 2) {
+	if (this->phase == eANIMATIONPHASE_OVER) {
 		this->counter = 0;
-		this->state = 5;
+		this->state = STATE_LIE_AHEAD;
 		this->owner->speed = 0.0f;
-		this->owner->flags |= 0x1008000;
+		this->owner->flags |= FLAG_STILL | FLAG_LIES;
 	}
 }
 
@@ -621,12 +621,12 @@ void CManikin::KnockAheadFast() {
 	this->position.y += this->owner->verticalSpeed * g_step;
 	this->position.z += this->velocity.z * this->owner->speed * g_step;
 	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, TickWhole(TickRest(this, 0), 0x444));
-	if (this->phase == 2 && !(this->owner->flags & 0x80)) {
-		this->state = 4;
-		this->animation = 3;
-		this->phase = 0;
+	if (this->phase == eANIMATIONPHASE_OVER && !(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_AHEAD;
+		this->animation = ANIMATION_LAND_AHEAD;
+		this->phase = eANIMATIONPHASE_START;
 		this->owner->speed = 0.0f;
-		this->owner->flags |= 0x1008000;
+		this->owner->flags |= FLAG_STILL | FLAG_LIES;
 	}
 }
 
@@ -636,11 +636,11 @@ void CManikin::KnockBehindSlow() {
 	this->position.y += this->owner->verticalSpeed * g_step;
 	this->position.z += this->velocity.z * this->owner->speed * g_step;
 	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, TickWhole(TickRest(this, 0), 0x444));
-	if (this->phase == 2) {
+	if (this->phase == eANIMATIONPHASE_OVER) {
 		this->counter = 0;
-		this->state = 0xA;
+		this->state = STATE_LIE_BEHIND;
 		this->owner->speed = 0.0f;
-		this->owner->flags |= 0x1008000;
+		this->owner->flags |= FLAG_STILL | FLAG_LIES;
 	}
 }
 
@@ -650,12 +650,12 @@ void CManikin::KnockBehindFast() {
 	this->position.y += this->owner->verticalSpeed * g_step;
 	this->position.z += this->velocity.z * this->owner->speed * g_step;
 	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, TickWhole(TickRest(this, 0), 0x444));
-	if (this->phase == 2 && !(this->owner->flags & 0x80)) {
-		this->state = 9;
-		this->animation = 7;
-		this->phase = 0;
+	if (this->phase == eANIMATIONPHASE_OVER && !(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_BEHIND;
+		this->animation = ANIMATION_LAND_BEHIND;
+		this->phase = eANIMATIONPHASE_START;
 		this->owner->speed = 0.0f;
-		this->owner->flags |= 0x1008000;
+		this->owner->flags |= FLAG_STILL | FLAG_LIES;
 	}
 }
 
@@ -665,12 +665,12 @@ void CManikin::KnockSideBehind() {
 	this->position.y += this->owner->verticalSpeed * g_step;
 	this->position.z += this->velocity.z * this->owner->speed * g_step;
 	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, TickWhole(TickRest(this, 0), 0x444));
-	if (this->phase == 2 && !(this->owner->flags & 0x80)) {
-		this->state = 0xD;
-		this->animation = 0xA;
-		this->phase = 0;
+	if (this->phase == eANIMATIONPHASE_OVER && !(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_SIDE_BEHIND;
+		this->animation = ANIMATION_LAND_SIDE_BEHIND;
+		this->phase = eANIMATIONPHASE_START;
 		this->owner->speed = 0.0f;
-		this->owner->flags |= 0x1008000;
+		this->owner->flags |= FLAG_STILL | FLAG_LIES;
 	}
 }
 
@@ -680,12 +680,12 @@ void CManikin::KnockSideAhead() {
 	this->position.y += this->owner->verticalSpeed * g_step;
 	this->position.z += this->velocity.z * this->owner->speed * g_step;
 	this->owner->angles.y = g_missionGeometry->MoveAngleTowards(this->owner->angles.y, this->angle, TickWhole(TickRest(this, 0), 0x444));
-	if (this->phase == 2 && !(this->owner->flags & 0x80)) {
-		this->state = 0xF;
-		this->animation = 0xC;
-		this->phase = 0;
+	if (this->phase == eANIMATIONPHASE_OVER && !(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_SIDE_AHEAD;
+		this->animation = ANIMATION_LAND_SIDE_AHEAD;
+		this->phase = eANIMATIONPHASE_START;
 		this->owner->speed = 0.0f;
-		this->owner->flags |= 0x1008000;
+		this->owner->flags |= FLAG_STILL | FLAG_LIES;
 	}
 }
 
@@ -695,7 +695,7 @@ void CManikin::KnockSideAhead() {
 void CManikin::ReactToContact() {
 	ColliderResult * hit = this->body.results;
 	while (hit != NULL) {
-		if (hit->otherType == 0) {
+		if (hit->otherType == eCOLLIDERTYPE_PLAYER) {
 			break;
 		}
 		hit = hit->next;
@@ -721,7 +721,7 @@ void CManikin::ReactToContact() {
 		this->position.x += this->velocity.x;
 		this->position.z += this->velocity.z;
 	} else {
-		g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward.x);
+		g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward);
 		float side = vDot(&this->velocity, &forward);
 		this->owner->speed = speed;
 		if (side > 0.7f) {
@@ -740,8 +740,8 @@ void CManikin::ReactToContact() {
 			this->owner->speed = 1.6203704f;
 		}
 		g_missionGeometry->NudgeDirection(&g_missionPlayer->moveVector, &this->velocity);
-		this->owner->flags |= 0x10000;
-		this->owner->flags &= 0xFFFF7FFF;
+		this->owner->flags |= FLAG_KNOCKED;
+		this->owner->flags &= ~FLAG_LIES;
 	}
 }
 
@@ -759,15 +759,15 @@ void CManikin::ResolveProbes() {
 		hit |= this->PushOutOfContacts(&this->queries[2], &this->probes[2]);
 	}
 	if (hit) {
-		if (!(this->owner->flags & 0x10000)) {
+		if (!(this->owner->flags & FLAG_KNOCKED)) {
 			this->owner->verticalSpeed = 0.0f;
 		}
-		this->owner->flags &= 0xFFFFFF7F;
+		this->owner->flags &= ~eOBJECTFLAG_INAIR;
 	} else {
 		this->owner->verticalSpeed -= 0.05f * g_step;
 		if (this->owner->verticalSpeed < -1.3888888f) {
 			this->owner->verticalSpeed = -1.3888888f;
 		}
-		this->owner->flags |= 0x80;
+		this->owner->flags |= eOBJECTFLAG_INAIR;
 	}
 }

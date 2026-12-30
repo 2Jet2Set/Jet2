@@ -3,7 +3,6 @@
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-void PoseTreeAdded(struct ModelMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
 // Address: 0x00216F18
 static TagMarkSource g_benzTagMark = {
 	{ {
@@ -43,8 +42,8 @@ TagData g_benzTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 22.762514f, 0.0f },
-	{ { &g_benzTagMark }, 1 },
-	eTAGTYPE_SS, 0, { 0 }, { 0 }, { 0 }
+	&g_benzTagMark, 1,
+	eTAGTYPE_SS, 0, NULL, NULL, NULL
 };
 
 // Address: 0x00217078
@@ -54,12 +53,12 @@ CarWalkParams g_benzParams = {
 
 // Address: 0x002170A8
 static ColliderSpherePart g_benzColliderParts[3] = {
-	{ { -10.0f, 3.0f, -20.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 4, 9 },
-	{ { 0.0f, 3.0f, -20.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 4, 9 },
-	{ { 10.0f, 3.0f, -20.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 4, 9 }
+	{ { { -10.0f, 3.0f, -20.0f }, 3.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, eENEMY_BENZ },
+	{ { { 0.0f, 3.0f, -20.0f }, 3.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, eENEMY_BENZ },
+	{ { { 10.0f, 3.0f, -20.0f }, 3.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, eENEMY_BENZ }
 };
 // Address: 0x00217114
-ColliderSphere g_benzCollider = { g_benzColliderParts, 3, { 0.0f, 3.0f, -20.0f, 13.0f } };
+ColliderSphere g_benzCollider = { g_benzColliderParts, 3, { { 0.0f, 3.0f, -20.0f }, 13.0f } };
 
 // Address: 0x0021712C
 // Corners of the boxes tested against the stage, above (0x0021712C) and below (0x0021715C) the object
@@ -77,18 +76,16 @@ D3DVECTOR g_benzFeet[4] = {
 	{ 6.0f, 0.0f, 18.0f }
 };
 
-extern PointWalkerState g_benzStates[];
-
 // Address: 0x000D79E0
 // Plays the walk and turn animations, blended by how fast the object speeds up and turns
 void CBenz::UpdateAnimations() {
-	if (this->owner->flags & 0x100) {
+	if (this->owner->flags & eOBJECTFLAG_HIDDEN) {
 		return;
 	}
 	float step = this->owner->speed * 0.16f * g_step;
 	AdvanceMotionFrame(this->animations[0], &this->walkFrame, step, FALSE);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[0], this->walkFrame);
-	if (this->state == 4) {
+	if (this->state == STATE_SLIDE_AWAY) {
 		// change per frame (lastSpeed is from the last tick)
 		float change = (this->owner->speed - this->lastSpeed) / g_step;
 		if (change != 0.0f || this->accelFrame != 1.0f) {

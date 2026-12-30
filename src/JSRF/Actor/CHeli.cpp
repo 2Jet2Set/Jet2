@@ -44,8 +44,8 @@ static TagData g_heliTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 28.0260086f, 0.0f },
-	{ { &g_heliTagMark }, 1 },
-	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
+	&g_heliTagMark, 1,
+	(eTAGTYPE)0, 0, NULL, NULL, NULL
 };
 
 // Address: 0x00217D10
@@ -61,12 +61,12 @@ static HeliRecord g_heliRecord = {
 // Address: 0x00217D60
 // Three spheres of radius 20 along the z axis
 static ColliderSpherePart g_heliColliderParts[3] = {
-	{ { 0.0f, 0.0f, -30.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 6 },
-	{ { 0.0f, 0.0f, 0.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 6 },
-	{ { 0.0f, 0.0f, 30.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 6 }
+	{ { { 0.0f, 0.0f, -30.0f }, 20.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_HELI },
+	{ { { 0.0f, 0.0f, 0.0f }, 20.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_HELI },
+	{ { { 0.0f, 0.0f, 30.0f }, 20.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_HELI }
 };
 // Address: 0x00217DCC
-static ColliderSphere g_heliCollider = { g_heliColliderParts, 3, { 0.0f, 8.0f, 0.0f, 11.0f } };
+static ColliderSphere g_heliCollider = { g_heliColliderParts, 3, { { 0.0f, 8.0f, 0.0f }, 11.0f } };
 
 // Address: 0x00217DE4
 // Positions of the throw effects, in model space
@@ -84,27 +84,27 @@ HeliState g_heliStates[13] = {
 };
 
 // Address: 0x00217E30
-static int g_heliEffectIds[2] = { 0x2D, 0x2E };
+static int g_heliEffectIds[2] = { eEFFECT_HELISHOT, eEFFECT_HELISHOT2 };
 
 // Address: 0x000E03A0
 // Sound callback for the owner's events
 int __cdecl PlayHeliSound(int event, D3DVECTOR * soundPosition) {
 	D3DVECTOR * position = soundPosition;
-	int group = g_missionGeometry->GetSoundGroup(6);
+	int group = g_missionGeometry->GetSoundGroup(eENEMY_HELI);
 	int kind;
 	switch (event) {
-	case 35:
+	case eENEMYSOUND_FLY:
 		kind = 0;
 		break;
-	case 36:
+	case eENEMYSOUND_HOVER:
 		kind = 1;
 		break;
-	case 4:
+	case eENEMYSOUND_GUN:
 		kind = 2;
 		break;
-	case 3:
+	case eENEMYSOUND_BLOWUP:
 		group = 0x22;
-	case 5:
+	case eENEMYSOUND_GUNHITS:
 		kind = 3;
 		break;
 	default:
@@ -122,8 +122,8 @@ CHeli::CHeli(CMissionObject * owner) {
 	CShadowModel * model = (CShadowModel *)models[2];
 	model->shadowLength = 300.0f;
 	model->shadowOffset = 3.0f;
-	this->state = 0;
-	this->mode = 0;
+	this->state = STATE_PLACE_AT_START;
+	this->mode = MODE_HOLD_FIRE;
 	this->restFrame = 0;
 	this->fireFrame = 0;
 	this->viewSphere = this->models[1]->wholeMesh->sphere;
@@ -131,12 +131,12 @@ CHeli::CHeli(CMissionObject * owner) {
 	this->blend = NewAnimation(this->animations[0], 1);
 	this->collider = g_collisionManager.createColliderSphere(&g_heliCollider);
 	this->shape = &g_heliCollider;
-	this->sphereQuery.mask1 = 2;
-	this->sphereQuery.mask2 = 1;
-	if (owner->flags & 0x4000) {
-		this->tag = g_lpTagManager.AddTag(&g_heliTag, -1, -1, TRUE, 0.3f, 1, owner->m_ActID, -1);
+	this->sphereQuery.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+	this->sphereQuery.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
+	if (owner->flags & eOBJECTFLAG_TAGGABLE) {
+		this->tag = g_lpTagManager.AddTag(&g_heliTag, -1, -1, TRUE, 0.3f, eTAGTARGET_ENEMY, owner->m_ActID, -1);
 		g_lpTagManager.SetTagActive(this->tag, FALSE);
-		this->point = g_pointRegistry.AddPoint(1, FALSE, -1, -1);
+		this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, FALSE, -1, -1);
 	} else {
 		this->tag = -1;
 		this->point = -1;
@@ -180,18 +180,18 @@ CHeli::~CHeli() {
 // Address: 0x000E0710
 void CHeli::Draw(unsigned phase) {
 	UINT flags = this->owner->flags;
-	if (flags & 0x8000000) {
+	if (flags & FLAG_GONE) {
 		return;
 	}
-	if (!(flags & 0x1000000)) {
-		TranslateCoord(&this->owner->position.x);
+	if (!(flags & FLAG_FLIES)) {
+		TranslateCoord(&this->owner->position);
 		RotateCoord(&this->owner->angles.x, 0);
 	}
 	this->models[0]->Animate(this->blend, 0.0f);
 	switch (phase) {
-	case 3: {
+	case eDRAWPHASE_SORTED1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
-		this->owner->flags &= ~0x400000;
+		this->owner->flags &= ~FLAG_OUT_OF_VIEW;
 		model->LoadMeshMatrix(0);
 		if (this->releasePoint != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
@@ -208,13 +208,13 @@ void CHeli::Draw(unsigned phase) {
 		this->models[1]->DrawAt(model);
 		break;
 	}
-	case 2:
+	case eDRAWPHASE_DEPTH1:
 		this->models[0]->LoadMeshMatrix(1);
-		TransformVertex(&this->viewSphere.x, NULL);
-		this->owner->m_fZ = this->viewSphere.z;
+		TransformVertex(&this->viewSphere.centre, NULL);
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 0x11:
-	case 0x12:
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2:
 		this->models[2]->DrawAt(this->models[0]);
 		break;
 	}
@@ -222,21 +222,22 @@ void CHeli::Draw(unsigned phase) {
 
 // Address: 0x000E08A0
 void CHeli::DrawFreezeCam(unsigned phase) {
-	if (this->owner->flags & 0x8000000) {
+	if (this->owner->flags & FLAG_GONE) {
 		return;
 	}
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateCoord(&this->owner->angles.x, 0);
 	switch (phase) {
-	case 0: {
+	case eDRAWPHASE_OPAQUE1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		PointWalkParams * params = this->params;
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
-		BOOL shown = this->visibility == 1 || this->visibility == 2;
+		// in a variable of its own: in the if it compiles differently
+		BOOL shown = this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE;
 		if (shown) {
-			model->flags |= 0x10;
-		} else if (this->visibility == 3) {
-			model->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+		} else if (this->visibility == eVISIBILITY_FADES) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
 		} else {
 			return;
 		}
@@ -248,16 +249,16 @@ void CHeli::DrawFreezeCam(unsigned phase) {
 		this->models[1]->DrawAt(model);
 		break;
 	}
-	case 2:
+	case eDRAWPHASE_DEPTH1:
 		this->models[0]->Animate(this->blend, 0.0f);
 		PushMatrix();
 		this->models[0]->LoadMeshMatrix(1);
-		TransformVertex(&this->viewSphere.x, NULL);
+		TransformVertex(&this->viewSphere.centre, NULL);
 		PopMatrix();
-		this->owner->m_fZ = this->viewSphere.z;
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 0x11:
-	case 0x12:
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2:
 		this->models[0]->Animate(this->blend, 0.0f);
 		this->models[2]->DrawAt(this->models[0]);
 		break;
@@ -270,14 +271,14 @@ void CHeli::HoldFire() {
 // Address: 0x000E0A20
 // Stands still on its first point and lets it turn
 void CHeli::PlaceAtStart() {
-	this->owner->flags &= ~0x101;
+	this->owner->flags &= ~(eOBJECTFLAG_HIDDEN | eOBJECTFLAG_WAITS);
 	this->pointIndex = rint(this->points[0].speed);
 	this->nearest = 0;
 	if (this->count <= 1) {
-		this->state = 5;
+		this->state = STATE_HOVER_IN_PLACE;
 		this->owner->position = this->points[0].position;
 	} else {
-		this->state = 4;
+		this->state = STATE_HOVER_AT_POINT;
 		Motion * animation = this->animations[5 + this->pointIndex * 2];
 		AnimPose place;
 		SampleBonePose(animation, (float)animation->frames - 1.0f, 0, &place);
@@ -313,8 +314,8 @@ void CHeli::FlyToPoint() {
 		this->owner->angles.z = 0;
 		this->owner->angles.x = 0;
 		this->pointAnimation = NULL;
-		this->owner->flags &= ~0x1000000;
-		this->state = 4;
+		this->owner->flags &= ~FLAG_FLIES;
+		this->state = STATE_HOVER_AT_POINT;
 	}
 }
 
@@ -322,16 +323,16 @@ void CHeli::FlyToPoint() {
 // The attack lands
 void CHeli::BlowUp() {
 	PushMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateCoord(&this->owner->angles.x, 0);
-	SpawnFadingModel(3);
+	SpawnFadingModel(eFADINGMODEL_HELI);
 	PopMatrix();
-	MakeExplosion(NULL, &this->owner->position, 2);
+	MakeExplosion(NULL, &this->owner->position, eEXPLOSION_LARGE2);
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
-		effects->CreateEffect(0x2F, &this->owner->position, NULL);
+		effects->CreateEffect(eEFFECT_HELIEXPLOSION, &this->owner->position, NULL);
 	}
-	this->state = 7;
+	this->state = STATE_HIDE_AFTER_BLAST;
 	this->counter = 0;
 	this->owner->speed = 0.0f;
 	g_missionGeometry->ShowDefeatedCount();
@@ -343,11 +344,11 @@ void CHeli::HideAfterBlast() {
 	if (!g_frame) return;
 	this->counter++;
 	if (this->counter > 0x78) {
-		this->state = 8;
+		this->state = STATE_REMOVE;
 		return;
 	}
-	if (!(this->owner->flags & 0x8000000) && this->counter > 5) {
-		this->owner->flags |= 0x8000000;
+	if (!(this->owner->flags & FLAG_GONE) && this->counter > 5) {
+		this->owner->flags |= FLAG_GONE;
 	}
 }
 
@@ -358,14 +359,14 @@ void CHeli::Remove() {
 		owner->SetDelete(owner);
 		owner->SetDeleteChild(owner->m_lpChild);
 	}
-	this->owner->flags |= 0x2020;
+	this->owner->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 }
 
 // Address: 0x000E0CC0
 // Mode 1
 void CHeli::StartAttack() {
 	this->modeFrames = this->record->firstShotFrames;
-	this->mode = 2;
+	this->mode = MODE_SHOOT;
 	this->shotsLeft = this->record->shotCount;
 }
 
@@ -376,12 +377,12 @@ void CHeli::Shoot() {
 	D3DVECTOR to;
 	D3DVECTOR offset;
 	PushMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateCoord(&this->owner->angles.x, 0);
 	this->models[0]->Animate(this->blend, 0.0f);
 	this->models[0]->LoadMeshMatrix(3);
-	TransformVertex(&from.x, &g_heliMuzzleLine[0].x);
-	TransformVertex(&to.x, &g_heliMuzzleLine[1].x);
+	TransformVertex(&from, &g_heliMuzzleLine[0]);
+	TransformVertex(&to, &g_heliMuzzleLine[1]);
 	vSub(&to, &from);
 	PopMatrix();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -396,42 +397,42 @@ void CHeli::Shoot() {
 	}
 	// the effects follow the model every tick, throws and sounds run once a frame
 	if (!g_frame) return;
-	if (!(this->owner->flags & 0x4000000)) {
+	if (!(this->owner->flags & FLAG_PAINTED)) {
 		vDiff(&offset, &g_missionPlayer->olderPositionCopy, &this->owner->position);
 		offset.y = 0.0f;
 		if (this->record->playerRange > vNormalizedEx(&offset, &offset)) {
 			this->modeFrames--;
 			if (this->modeFrames <= 0) {
-				this->owner->flags |= 0x2000000;
+				this->owner->flags |= FLAG_SHOOTS;
 				this->modeFrames = this->record->shotInterval;
 				this->sinceShot = 0.0f;
-				SpawnShot(NULL, &from, &to, 1);
+				SpawnShot(NULL, &from, &to, eSHOT_HELI);
 				this->shotsLeft--;
 				if (this->shotsLeft == 0) {
-					this->mode = 3;
-					this->owner->flags &= ~0x2000000;
+					this->mode = MODE_REARM;
+					this->owner->flags &= ~FLAG_SHOOTS;
 					this->modeFrames = this->record->rearmFrames;
 				}
 			}
 		} else {
-			this->mode = 3;
-			this->owner->flags &= ~0x2000000;
+			this->mode = MODE_REARM;
+			this->owner->flags &= ~FLAG_SHOOTS;
 			this->modeFrames = this->record->rearmFrames;
 		}
 	} else {
-		this->mode = 3;
-		this->owner->flags &= ~0x2000000;
+		this->mode = MODE_REARM;
+		this->owner->flags &= ~FLAG_SHOOTS;
 		this->modeFrames = 0x7FFFFFFF;
 	}
 	if (this->owner->IsSoundHandlePlaying(this->gunSound)) {
 		this->owner->MoveSoundHandle(this->gunSound, &this->owner->position);
 	} else {
-		this->gunSound = this->owner->RunCallback(4, &this->owner->position);
+		this->gunSound = this->owner->PlayEventSound(eENEMYSOUND_GUN, &this->owner->position);
 	}
 	if (this->owner->IsSoundHandlePlaying(this->hitSound)) {
 		this->owner->MoveSoundHandle(this->hitSound, &g_missionPlayer->playerPosition);
 	} else {
-		this->hitSound = this->owner->RunCallback(5, &g_missionPlayer->playerPosition);
+		this->hitSound = this->owner->PlayEventSound(eENEMYSOUND_GUNHITS, &g_missionPlayer->playerPosition);
 	}
 }
 
@@ -450,7 +451,7 @@ void CHeli::Rearm() {
 	if (!g_frame) return;
 	this->modeFrames--;
 	if (this->modeFrames <= 0) {
-		this->mode = 0;
+		this->mode = MODE_HOLD_FIRE;
 		this->sinceShot = -1.0f;
 	}
 	this->owner->StopSoundHandle(&this->gunSound);
@@ -458,13 +459,13 @@ void CHeli::Rearm() {
 }
 
 // Address: 0x000E1000
-// Turns toward the direction by a limited angle. Returns TRUE within reach of the point.
-BOOL CHeli::TurnTowardPoint(int * angles, float distance, float * direction) {
+// Turns by turnSpeed, which grows to maxTurn and slows down again. TRUE within reachDistance.
+BOOL CHeli::TurnTowardPoint(int * angles, float distance, D3DVECTOR * direction) {
 	if (distance < this->params->reachDistance) {
 		return TRUE;
 	}
 	int target[3];
-	g_missionGeometry->TurnTowards(target, (D3DVECTOR *)direction, 0x8000);
+	g_missionGeometry->TurnTowards(target, direction, 0x8000);
 	int turnA = g_missionGeometry->AngleDifference(angles[0], target[0]);
 	int turnB = g_missionGeometry->AngleDifference(angles[1], target[1]);
 	turnA = max(turnA, -turnA);
@@ -496,13 +497,13 @@ void CHeli::AimGunAtPlayer() {
 	D3DVECTOR place = { 0.0f, -18.0f, -18.0f };
 	D3DVECTOR direction;
 	PushMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateCoord(&this->owner->angles.x, 0);
-	TransformVertex(&place.x, &place.x);
+	TransformVertex(&place, &place);
 	vDiff(&direction, &g_missionPlayer->playerPosition, &place);
 	direction.y += 1.0f;
 	TransposeMatrix();
-	TransformNormal(&direction.x, &direction.x);
+	TransformNormal(&direction, &direction);
 	PopMatrix();
 	float ground = FSqrt(direction.x * direction.x + direction.z * direction.z);
 	int angle = ATan(direction.y, ground);
@@ -554,6 +555,6 @@ void __cdecl MakeHeli(CMissionObject * owner, MissionRecord * record) {
 	machine->points = (WalkPoint *)record->data;
 	owner->walker = machine;
 	owner->firstMember = NULL;
-	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x8010);
-	owner->callback = PlayHeliSound;
+	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | eACTFLAG_SORTED1 | eACTFLAG_SHADOW2);
+	owner->playEventSound = PlayHeliSound;
 }

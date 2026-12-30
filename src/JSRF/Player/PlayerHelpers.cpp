@@ -25,30 +25,10 @@ extern "C" int HostNetState(void);   // host/online.cpp, 3 in the online world
 int NetGhostIndex(const CPlayer * player);
 extern "C" void HostSkinOwner(int ghost);   // host/skins.cpp
 
-#define ABS(x) ((x) < 0 ? -(x) : (x))
-
-// Graphics settings (GST_ values are eGRAPHICSSETTINGTYPE). GS_LERP maps v in place from the range of settings n and
-// x to the range of nv and xv.
-#define GS(x) g_graphicsSettings.getGraphicsSetting((eGRAPHICSSETTINGTYPE)(x))
+// Takes v from the range (n, x) to the range (nv, xv), in place; all four are graphics settings.
 #define GS_LERP(v, n, x, nv, xv) { v -= GS(n); v /= GS(x) - GS(n); v = v * (GS(xv) - GS(nv)) + GS(nv); }
-enum {
-	GST_GIZA_CAMZ_ND     = 58,
-	GST_GIZA_CAMZ_XD     = 59,
-	GST_GIZA_CAMZ_NR     = 60,
-	GST_GIZA_CAMZ_XR     = 61,
-	GST_GIZA_CAMTRT_ND   = 63,
-	GST_GIZA_CAMTRT_XD   = 64,
-	GST_GIZA_CAMTRT_NR   = 65,
-	GST_GIZA_CAMTRT_XR   = 66,
-	GST_GIZA_CAMANG_XA   = 68,
-	GST_GIZA_CAMANG_NR   = 69,
-	GST_GIZA_CAMANG_XR   = 70,
-	GST_GIZA_MESH        = 71
-};
 
-// Scales a vector in place. The scale expression is repeated per component;
-// VC7 computes it once and consumes it in the last multiply, which a float
-// local does not reproduce (PathPoint).
+// Scales a vector in place; s is worked out for each component.
 #define VSCALE(v, s) { (v).x = (v).x * (s); (v).y = (v).y * (s); (v).z = (v).z * (s); }
 
 typedef char CPlayerSizeCheck[sizeof(CPlayer) == 0x1178 ? 1 : -1];
@@ -58,14 +38,14 @@ typedef char CPlayerSizeCheck[sizeof(CPlayer) == 0x1178 ? 1 : -1];
 CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup * slot)
 	: CPlayerBase(lpParent, ActID, Flags) {
 	this->m_dwDrawChildMask = 4;
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x805040);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_OPAQUE2 | eACTFLAG_SORTED3 | eACTFLAG_SHADOW1 | eACTFLAG_REFLECTED);
 	this->controllerIndex = slot->controllerIndex;
 	this->team = slot->team;
 	this->charID = slot->charId & 0xFFFF;   // the files may be another player's own model (NetGhost.cpp)
 	this->cameraActID = slot->cameraActID;
 	this->params = &g_playerParams;
 
-	PlayerStatsBlock * stats = (PlayerStatsBlock *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 6, 0);
+	PlayerStatsBlock * stats = (PlayerStatsBlock *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, ePLAYERDATA_STATS, 0);
 	this->probePoints = stats->probePoints;
 	this->colliderSphereTemplate = WideBuildPlayerSphere(stats);
 	int net = HostNetState();
@@ -82,7 +62,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->animationParts = stats->animationParts;
 	this->attachPoints = stats->attachPoints;
 	this->parts = stats->parts;
-	PlayerTables * tables = (PlayerTables *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 7, 0);
+	PlayerTables * tables = (PlayerTables *)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, ePLAYERDATA_TABLES, 0);
 	this->popupTable = tables->popupTable;
 	this->comboStarts = tables->comboStarts;
 	this->backTagCorners = tables->backTagCorners;
@@ -97,11 +77,11 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->finished = 0;
 	this->finishTime = 0;
 	this->cameraRegionActive = 0;
-	this->cameraRegionMode = 0;
+	this->cameraRegionMode = eCAMERAREGION_FIXED;
 	this->cameraRegionPosition.x = 0.0f;
 	this->cameraRegionPosition.y = 0.0f;
 	this->cameraRegionPosition.z = 0.0f;
-	memset(this->cameraRegionSettings, 0, sizeof(this->cameraRegionSettings));
+	memset(&this->cameraRegionPlane, 0, sizeof(this->cameraRegionPlane));
 	this->teleported = 0;
 	this->lookingAround = 0;
 	this->standingIdle = 0;
@@ -129,13 +109,13 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->CreateCurves();
 
 	new CPlayerEffects(this, eACTID_NOTINDEXED, eACTFLAG_NONE);
-	if (getMissionFlags5Inverted() & 2) {
+	if (GetMissionEffects() & eMISSIONEFFECT_WIND) {
 		new CWindEffect(this, eACTID_NOTINDEXED, eACTFLAG_NONE);
 	}
-	if (getMissionFlags5Inverted() & 0x20) {
+	if (GetMissionEffects() & eMISSIONEFFECT_SKATERIBBON) {
 		new CSkateRibbon(this, eACTID_NOTINDEXED, eACTFLAG_NONE);
 	}
-	if (getMissionFlags5Inverted() & 8) {
+	if (GetMissionEffects() & eMISSIONEFFECT_WALLRIDERIBBON) {
 		new CWallrideRibbon(this, eACTID_NOTINDEXED, eACTFLAG_NONE);
 	}
 
@@ -156,9 +136,9 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->cameraRegionMember = g_CameraRegionManager.AddMember();
 	this->deathWarpMember = g_DeathWarpManager.AddMember();
 	this->challengeRegionMember = g_ChallengeRegionManager.AddMember(this->controllerIndex);
-	this->commonSfxFileID = (UINT)(size_t)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 9, 0);
-	this->playerSfxFileID = (UINT)(size_t)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 10, 0);
-	this->ownLockOnPoint = g_pointRegistry.AddPoint(0, FALSE, this->m_ActID, this->team);
+	this->commonSfxFileID = (UINT)(size_t)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, ePLAYERDATA_COMMONSFXFILE, 0);
+	this->playerSfxFileID = (UINT)(size_t)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, ePLAYERDATA_SFXFILE, 0);
+	this->ownLockOnPoint = g_pointRegistry.AddPoint(ePOINTTYPE_PLAYER, FALSE, this->m_ActID, this->team);
 	new CPointSprite(this, eACTID_NOTINDEXED, eACTFLAG_NONE, this->ownLockOnPoint);
 
 	this->sphereQuery.collider = this->colliderSphere1 = g_collisionManager.createColliderSphere(this->colliderSphereTemplate);
@@ -169,11 +149,11 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->colliderCylinder1 = cylinder;
 	this->cylinderQuery.collider = cylinder;
 	this->cylinderQuery.mask1 = 0x800;
-	this->cylinderQuery.mask2 = 0x402;
+	this->cylinderQuery.mask2 = (1 << eCOLLIDERTYPE_ENEMY) | (1 << eCOLLIDERTYPE_MANIKIN);
 	memset(&this->tagQuery, 0, sizeof(this->tagQuery));
 	memset(&this->talkTrigger, 0, sizeof(this->talkTrigger));
-	this->tagOverlayShown = 0;
-	this->markOverlayShown = 0;
+	this->tagSizeShown = 0;
+	this->markTargetShown = 0;
 	this->grindLoopKind = 0;
 	this->grindLoopSound = -1;
 	this->boostLoopSound = -1;
@@ -191,64 +171,64 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	this->hasBackTag = slot->hasBackTag;
 	if (this->hasBackTag != 0) {
 		this->backTag = (TagData *)operator new(sizeof(TagData) + sizeof(TagMarkSource));
-		this->backTag->marks.offset.p = (BYTE *)this->backTag + sizeof(TagData);
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[0].x = this->backTagCorners[0].x;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[0].y = this->backTagCorners[0].y;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[0].z = this->backTagCorners[0].z;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[1].x = this->backTagCorners[0].x;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[1].y = this->backTagCorners[0].y;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[1].z = this->backTagCorners[0].z;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[2].x = this->backTagCorners[0].x;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[2].y = this->backTagCorners[0].y;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[2].z = this->backTagCorners[0].z;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[3].x = this->backTagCorners[1].x;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[3].y = this->backTagCorners[1].y;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[3].z = this->backTagCorners[1].z;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[4].x = this->backTagCorners[1].x;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[4].y = this->backTagCorners[1].y;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[4].z = this->backTagCorners[1].z;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[5].x = this->backTagCorners[1].x;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[5].y = this->backTagCorners[1].y;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.points[5].z = this->backTagCorners[1].z;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[0].x = -1.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[0].y = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[0].z = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[1].x = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[1].y = -1.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[1].z = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[2].x = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[2].y = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[2].z = -1.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[3].x = 1.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[3].y = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[3].z = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[4].x = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[4].y = 1.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[4].z = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[5].x = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[5].y = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->volume.normals[5].z = 1.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->position.x = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->position.y = 14.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->position.z = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->cameraPosition.x = 0.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->cameraPosition.y = 14.0f;
-		((TagMarkSource *)this->backTag->marks.offset.p)->cameraPosition.z = 0.0f;
-		this->backTag->volume = ((TagMarkSource *)this->backTag->marks.offset.p)->volume;
+		this->backTag->marks = (TagMarkSource *)(this->backTag + 1);
+		this->backTag->marks->volume.points[0].x = this->backTagCorners[0].x;
+		this->backTag->marks->volume.points[0].y = this->backTagCorners[0].y;
+		this->backTag->marks->volume.points[0].z = this->backTagCorners[0].z;
+		this->backTag->marks->volume.points[1].x = this->backTagCorners[0].x;
+		this->backTag->marks->volume.points[1].y = this->backTagCorners[0].y;
+		this->backTag->marks->volume.points[1].z = this->backTagCorners[0].z;
+		this->backTag->marks->volume.points[2].x = this->backTagCorners[0].x;
+		this->backTag->marks->volume.points[2].y = this->backTagCorners[0].y;
+		this->backTag->marks->volume.points[2].z = this->backTagCorners[0].z;
+		this->backTag->marks->volume.points[3].x = this->backTagCorners[1].x;
+		this->backTag->marks->volume.points[3].y = this->backTagCorners[1].y;
+		this->backTag->marks->volume.points[3].z = this->backTagCorners[1].z;
+		this->backTag->marks->volume.points[4].x = this->backTagCorners[1].x;
+		this->backTag->marks->volume.points[4].y = this->backTagCorners[1].y;
+		this->backTag->marks->volume.points[4].z = this->backTagCorners[1].z;
+		this->backTag->marks->volume.points[5].x = this->backTagCorners[1].x;
+		this->backTag->marks->volume.points[5].y = this->backTagCorners[1].y;
+		this->backTag->marks->volume.points[5].z = this->backTagCorners[1].z;
+		this->backTag->marks->volume.normals[0].x = -1.0f;
+		this->backTag->marks->volume.normals[0].y = 0.0f;
+		this->backTag->marks->volume.normals[0].z = 0.0f;
+		this->backTag->marks->volume.normals[1].x = 0.0f;
+		this->backTag->marks->volume.normals[1].y = -1.0f;
+		this->backTag->marks->volume.normals[1].z = 0.0f;
+		this->backTag->marks->volume.normals[2].x = 0.0f;
+		this->backTag->marks->volume.normals[2].y = 0.0f;
+		this->backTag->marks->volume.normals[2].z = -1.0f;
+		this->backTag->marks->volume.normals[3].x = 1.0f;
+		this->backTag->marks->volume.normals[3].y = 0.0f;
+		this->backTag->marks->volume.normals[3].z = 0.0f;
+		this->backTag->marks->volume.normals[4].x = 0.0f;
+		this->backTag->marks->volume.normals[4].y = 1.0f;
+		this->backTag->marks->volume.normals[4].z = 0.0f;
+		this->backTag->marks->volume.normals[5].x = 0.0f;
+		this->backTag->marks->volume.normals[5].y = 0.0f;
+		this->backTag->marks->volume.normals[5].z = 1.0f;
+		this->backTag->marks->position.x = 0.0f;
+		this->backTag->marks->position.y = 14.0f;
+		this->backTag->marks->position.z = 0.0f;
+		this->backTag->marks->cameraPosition.x = 0.0f;
+		this->backTag->marks->cameraPosition.y = 14.0f;
+		this->backTag->marks->cameraPosition.z = 0.0f;
+		this->backTag->volume = this->backTag->marks->volume;
 		this->backTag->position.x = 0.0f;
 		this->backTag->position.y = 14.0f;
 		this->backTag->position.z = 0.0f;
-		this->backTag->marks.count = 1;
+		this->backTag->markCount = 1;
 		this->backTag->type = eTAGTYPE_SS;
 		this->backTag->idInMssnDat = (UINT)-1;
-		this->backTag->pointsAndNormal.p = NULL;
-		this->backTag->graffitiStopVolume.p = NULL;
-		this->backTag->matrix.p = NULL;
+		this->backTag->pointsAndNormal = NULL;
+		this->backTag->graffitiStopVolume = NULL;
+		this->backTag->matrix = NULL;
 		if (this->stats->gStamina > 0.0f) {
-			this->backTagId = g_lpTagManager.AddTag(this->backTag, (UINT)-1, (UINT)-1, TRUE, this->stats->gStamina, 0, this->m_ActID, this->team);
+			this->backTagId = g_lpTagManager.AddTag(this->backTag, (UINT)-1, (UINT)-1, TRUE, this->stats->gStamina, eTAGTARGET_STAGE, this->m_ActID, this->team);
 			this->gStamina = this->stats->gStamina;
 		} else {
-			this->backTagId = g_lpTagManager.AddTag(this->backTag, (UINT)-1, (UINT)-1, TRUE, 5.0f, 0, this->m_ActID, this->team);
+			this->backTagId = g_lpTagManager.AddTag(this->backTag, (UINT)-1, (UINT)-1, TRUE, 5.0f, eTAGTARGET_STAGE, this->m_ActID, this->team);
 			this->gStamina = 5.0f;
 		}
 	} else {
@@ -267,7 +247,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	param.width = 1.0f;
 	param.maxPoints = 30;
 	param.colour = -1;
-	param.texFile = (UINT)(size_t)FileGet(eFILETYPE_MISC, 0, 0, 2);
+	param.texFile = (UINT)(size_t)FileGet(eFILETYPE_MISC, 0, eMISCDATA_TEXTURE, 2);
 	param.alongStart = 0.0f;
 	param.acrossFirst = 0.0f;
 	param.alongEnd = 0.98f;
@@ -283,7 +263,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	param.width = vDist(&points[15].position, &points[16].position) * 0.5f;
 	param.maxPoints = 30;
 	param.colour = -1;
-	param.texFile = (UINT)(size_t)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 5, 0);
+	param.texFile = (UINT)(size_t)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, ePLAYERDATA_RIBBONTEXTURE, 0);
 	param.alongStart = 0.0f;
 	param.acrossFirst = 0.0f;
 	param.alongEnd = 0.98f;
@@ -299,7 +279,7 @@ CPlayer::CPlayer(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlayerSetup 
 	param.width = vDist(&points[17].position, &points[18].position) * 0.5f;
 	param.maxPoints = 30;
 	param.colour = -1;
-	param.texFile = (UINT)(size_t)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, 5, 0);
+	param.texFile = (UINT)(size_t)FileGet(eFILETYPE_CURRENT_PLAYER, slot->charId, ePLAYERDATA_RIBBONTEXTURE, 0);
 	param.alongStart = 0.0f;
 	param.acrossFirst = 0.0f;
 	param.alongEnd = 0.98f;
@@ -334,7 +314,7 @@ CPlayer::~CPlayer() {
 	g_BoxRegionManager.RemoveMember(this->boxRegionMember);
 	g_ExitNameRegionManager.RemoveMember(this->exitNameRegionMember);
 	g_RacePathManager.RemoveMember(this->racePathMember);
-	g_CameraRegionManager.RemoveCameraMember(this->cameraRegionMember);
+	g_CameraRegionManager.RemoveMember(this->cameraRegionMember);
 	g_DeathWarpManager.RemoveMember(this->deathWarpMember);
 	g_ChallengeRegionManager.RemoveMember(this->challengeRegionMember);
 	g_routeSectionManager.RemoveMember(this->routeSectionMember);
@@ -355,7 +335,7 @@ CPlayer::~CPlayer() {
 	g_lpTagManager.RemoveTag(this->backTagId);
 	if (this->controllerIndex == 0 && this->cameraActID != eACTID_NOTINDEXED) {
 		g_lpActMan->SetGlobal(eGLOBAL_SAVEDCANCOUNT, this->cans);
-		g_lpActMan->SetGlobal((eGLOBAL)(this->charID + 0x151), this->stamina);
+		g_lpActMan->SetGlobal((eGLOBAL)(this->charID + eGLOBAL_STAMINA_BASE), this->stamina);
 	}
 }
 
@@ -438,7 +418,7 @@ void CPlayer::Exec0Default() {
 			}
 		}
 
-		if (this->GetButtons() & 0x400000) {
+		if (this->GetButtons() & ePLAYERBUTTON_CAMERAPRESSED) {
 			this->placeCameraBehind = 1;
 		}
 
@@ -462,23 +442,23 @@ void CPlayer::Exec0Default() {
 				this->airStartY += this->portalMember->destination.y;
 				this->takeoffY += this->portalMember->destination.y;
 				this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x80000);
-				this->m_vPortalOffset[0] = -this->portalMember->destination.x;
-				this->m_vPortalOffset[1] = -this->portalMember->destination.y;
-				this->m_vPortalOffset[2] = -this->portalMember->destination.z;
+				this->m_vPortalOffset.x = -this->portalMember->destination.x;
+				this->m_vPortalOffset.y = -this->portalMember->destination.y;
+				this->m_vPortalOffset.z = -this->portalMember->destination.z;
 				cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 				if (cam != NULL) {
-					vAdd((D3DVECTOR *)cam->cameraPosition, &this->portalMember->destination);
-					vAdd((D3DVECTOR *)cam->lastCameraPosition, &this->portalMember->destination);
-					vAdd((D3DVECTOR *)cam->cameraTarget, &this->portalMember->destination);
-					vAdd((D3DVECTOR *)cam->lastCameraTarget, &this->portalMember->destination);
+					vAdd(&cam->cameraPosition, &this->portalMember->destination);
+					vAdd(&cam->lastCameraPosition, &this->portalMember->destination);
+					vAdd(&cam->cameraTarget, &this->portalMember->destination);
+					vAdd(&cam->lastCameraTarget, &this->portalMember->destination);
 					vAdd(&cam->pos, &this->portalMember->destination);
 					vAdd(&cam->target, &this->portalMember->destination);
 					vAdd(&cam->finalEye, &this->portalMember->destination);
 					vAdd(&cam->finalTarget, &this->portalMember->destination);
 					cam->m_ActFlag = (eACTFLAG)(cam->m_ActFlag | 0x100000);
-					cam->m_vPortalOffset[0] = this->portalMember->destination.x;
-					cam->m_vPortalOffset[1] = this->portalMember->destination.y;
-					cam->m_vPortalOffset[2] = this->portalMember->destination.z;
+					cam->m_vPortalOffset.x = this->portalMember->destination.x;
+					cam->m_vPortalOffset.y = this->portalMember->destination.y;
+					cam->m_vPortalOffset.z = this->portalMember->destination.z;
 				}
 			} else {
 				this->m_ActFlag = (eACTFLAG)(this->m_ActFlag & ~0x80000);
@@ -570,7 +550,7 @@ void CPlayer::Exec0Default() {
 			this->sprayHoldFrames = 0;
 			this->sprayHeldLong = 0;
 		}
-		if (this->tagOverlayShown != 0 && ((CPlayerInput *)this->getParentAction())->state == 4
+		if (this->tagSizeShown != 0 && ((CPlayerInput *)this->getParentAction())->state == 4
 			&& (((CPlayerInput *)this->getParentAction())->nodeFlags & 0x10)) {
 			this->autoskateSpraying = 1;
 		} else {
@@ -633,7 +613,7 @@ void CPlayer::Exec1Default() {
 	// The state, the pose and what follows the bones run every tick, the rest counts in 60 Hz frames
 	PlayerTickBegin();
 	this->grindBraking = 0;
-	this->onGround = 0;
+	this->inWater = 0;
 	if (g_movementStateMethods[this->movementState] != NULL) {
 		(this->*g_movementStateMethods[this->movementState])();
 	}
@@ -653,7 +633,7 @@ void CPlayer::Exec1Default() {
 				zero.z = 0.0f;
 				PushMatrix();
 				((CModel *)this->models[this->modelIndex])->LoadMeshMatrix(g_holdBoneIndices[i]);
-				TransformVertex((float *)&this->holdPositions[i], (float *)&zero);
+				TransformVertex(&this->holdPositions[i], &zero);
 				PopMatrix();
 			}
 		}
@@ -665,7 +645,7 @@ void CPlayer::Exec1Default() {
 		goto opacity;
 	}
 	PlayerTickFrame();
-	if (this->animationFlags & 0x1800) {
+	if (this->animationFlags & (eANIMFLAG_SLIDE1 | eANIMFLAG_SLIDE0)) {
 		if (this->slideLoopSound < 0) {
 			this->slideLoopSound = this->StartSlideLoop();
 		} else if (IsSoundPlaying(this->slideLoopSound)) {
@@ -684,21 +664,21 @@ void CPlayer::Exec1Default() {
 				this->talkPrompt = 0;
 				cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 				if (cam != NULL) {
-					SetWindowParts(cam->windowID, 0x2000, FALSE);
+					SetWindowParts(cam->windowID, eWINDOWPART_TALK, FALSE);
 				}
 			}
 		} else {
 			this->talkPrompt = 0;
 			cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 			if (cam != NULL) {
-				SetWindowParts(cam->windowID, 0x2000, FALSE);
+				SetWindowParts(cam->windowID, eWINDOWPART_TALK, FALSE);
 			}
 		}
 	} else if (this->IsInPlay() && this->talkTrigger.canTalk != 0) {
 		this->talkPrompt = 1;
 		cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 		if (cam != NULL) {
-			SetWindowParts(cam->windowID, 0x2000, TRUE);
+			SetWindowParts(cam->windowID, eWINDOWPART_TALK, TRUE);
 		}
 	}
 
@@ -735,7 +715,7 @@ void CPlayer::Exec1Default() {
 		RotateX(this->angles[0]);
 		RotateZ(this->angles[2]);
 		RotateY(this->angles[1] + 0x8000);
-		TransformNormal((float *)&dir, (float *)&back);
+		TransformNormal(&dir, &back);
 		PopMatrix();
 		if (vDot(&dir, &this->racePlaneNormal) < -0.707f) {
 			this->wrongWayFrames++;
@@ -750,13 +730,13 @@ void CPlayer::Exec1Default() {
 		if (this->wrongWayShown == 0) {
 			this->wrongWayShown = 1;
 			if (cam != NULL) {
-				SetWindowParts(cam->windowID, 0x20000, TRUE);
+				SetWindowParts(cam->windowID, eWINDOWPART_WRONGWAY, TRUE);
 			}
 		}
 	} else if (this->wrongWayShown != 0) {
 		this->wrongWayShown = 0;
 		if (cam != NULL) {
-			SetWindowParts(cam->windowID, 0x20000, FALSE);
+			SetWindowParts(cam->windowID, eWINDOWPART_WRONGWAY, FALSE);
 		}
 	}
 
@@ -766,7 +746,7 @@ void CPlayer::Exec1Default() {
 			if (this->cameraRegionActive == 0) {
 				this->cameraRegionMode = region->mode;
 				this->cameraRegionPosition = region->cameraPosition;
-				memcpy(this->cameraRegionSettings, &region->plane, sizeof(this->cameraRegionSettings));
+				memcpy(&this->cameraRegionPlane, &region->plane, sizeof(this->cameraRegionPlane));
 				this->cameraRegionDuration = region->duration;
 				this->cameraRegionActive = 1;
 			}
@@ -778,10 +758,10 @@ void CPlayer::Exec1Default() {
 	if (this->tagQuery.atGraffitiStop != 0 && this->controllerIndex == 0) {
 		if (this->tagMenuShown == 0) {
 			this->tagMenuShown = 1;
-			SetPauseMenuFlag(1, TRUE);
+			SetPauseMenuFlag(ePAUSEMENU_CITYFULL, TRUE);
 			cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 			if (cam != NULL) {
-				SetWindowParts(cam->windowID, 0x1000, TRUE);
+				SetWindowParts(cam->windowID, eWINDOWPART_STARTBUTTON, TRUE);
 			}
 			CSysTagManagerChild * tag = g_lpTagManager.FindTag(this->tagQuery.tagID);
 			if (tag != NULL) {
@@ -790,10 +770,10 @@ void CPlayer::Exec1Default() {
 		}
 	} else if (this->tagMenuShown != 0) {
 		this->tagMenuShown = 0;
-		SetPauseMenuFlag(1, FALSE);
+		SetPauseMenuFlag(ePAUSEMENU_CITYFULL, FALSE);
 		cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 		if (cam != NULL) {
-			SetWindowParts(cam->windowID, 0x1000, FALSE);
+			SetWindowParts(cam->windowID, eWINDOWPART_STARTBUTTON, FALSE);
 		}
 		g_lpActMan->SetGlobal(eGLOBAL_TAGSPAWNPOSINDEX, (DWORD)-1);
 	}
@@ -826,17 +806,17 @@ void CPlayer::Exec1Default() {
 			this->talkCharacter = this->talkTrigger.character;
 			CMission * mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 			if (mission != NULL) {
-				new CTalkEvent(this, eACTID_TALKEVENT, (eACTFLAG)0x10, talk->event, -1,
-					(float *)((TalkCharacter *)mission->bin->talkCharacters.offset.p)[talk->index].matrix, NULL);
+				new CTalkEvent(this, eACTID_TALKEVENT, eACTFLAG_SORTED1, talk->event, -1,
+					&mission->bin->talkCharacters[talk->index].matrix, NULL);
 				TalkCharLive * live = (TalkCharLive *)g_lpActMan->GetAction(mission->talkCharactersAllocated[talk->index]);
 				if (live != NULL) {
 					live->SetTalking(&this->position, TRUE);
 				}
 			}
-			g_lpActMan->SetGlobal((eGLOBAL)0x193, (DWORD)-1);
-			g_lpActMan->SetGlobal((eGLOBAL)0x194, (DWORD)-1);
-			g_lpActMan->SetGlobal((eGLOBAL)0x195, (DWORD)-1);
-			g_lpActMan->SetGlobal((eGLOBAL)0x196, (DWORD)-1);
+			g_lpActMan->SetGlobal(eGLOBAL_TALKPARTMODEL0, (DWORD)-1);
+			g_lpActMan->SetGlobal(eGLOBAL_TALKPARTMODEL1, (DWORD)-1);
+			g_lpActMan->SetGlobal(eGLOBAL_TALKPARTMODEL2, (DWORD)-1);
+			g_lpActMan->SetGlobal(eGLOBAL_TALKCUE, (DWORD)-1);
 		}
 	}
 
@@ -845,7 +825,7 @@ void CPlayer::Exec1Default() {
 			this->holdDamageTimer = this->params->holdDamageTime;
 		}
 	} else if (this->CountHolders() != 0 && this->holdDamageTimer > 0 && --this->holdDamageTimer == 0) {
-		this->DealDamage(this->stats->damageHold, 1, 1, 1);
+		this->DealDamage(this->stats->damageHold, eHITVOICE_HURT, eHITEFFECT_RAM, 1);
 	}
 
 	if (this->heldItem == ITEM_BALL) {
@@ -888,7 +868,7 @@ void CPlayer::Exec1Default() {
 	if (this->vsItemPicture != 0) {
 		cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 		if (cam != NULL) {
-			if (this->GetButtons() & 0x20000) {
+			if (this->GetButtons() & ePLAYERBUTTON_BOOSTPRESSED) {
 				SetWindowItemRoulette(cam->windowID, TRUE);
 				this->vsItemPicture = 0;
 			}
@@ -919,7 +899,7 @@ void CPlayer::Exec1Default() {
 				if (this->throwsBall == 0) {
 					ThrowProjectile(&hand, &this->throwDirection, this->projectileTarget, this->projectileType);
 				} else {
-					g_CarriedBall.ThrowBall(this->controllerIndex, this->ballTarget, &this->attachPointsWorld[12], &this->throwDirection, this->bodyPoints, this->ballMode);
+					g_CarriedBall.ThrowBall(this->controllerIndex, this->ballTarget, &this->attachPointsWorld[ePLAYERPOINT_THROW], &this->throwDirection, this->bodyPoints, this->ballMode);
 				}
 				this->PlayThrowVoice();
 			}
@@ -928,7 +908,7 @@ void CPlayer::Exec1Default() {
 			if (this->throwsBall == 0) {
 				ThrowProjectile(&hand, &this->throwDirection, this->projectileTarget, this->projectileType);
 			} else {
-				g_CarriedBall.ThrowBall(this->controllerIndex, this->ballTarget, &this->attachPointsWorld[12], &this->throwDirection, this->bodyPoints, this->ballMode);
+				g_CarriedBall.ThrowBall(this->controllerIndex, this->ballTarget, &this->attachPointsWorld[ePLAYERPOINT_THROW], &this->throwDirection, this->bodyPoints, this->ballMode);
 			}
 			this->PlayThrowVoice();
 		}
@@ -936,7 +916,7 @@ void CPlayer::Exec1Default() {
 
 	if (this->heldItem == ITEM_BALL) {
 		if (this->carryAnimation == 0) {
-			this->carryAnimation = 0x10F;
+			this->carryAnimation = ePLAYERMOTION_CARRYBALL;
 			this->carryFrame = 0.0f;
 		}
 	} else if (this->carryAnimation > 0) {
@@ -982,7 +962,7 @@ opacity:
 			effect->SetEnabled(FALSE);
 		}
 	}
-	if (this->animationFlags & 0x2000) {
+	if (this->animationFlags & eANIMFLAG_RIBBONS) {
 		if (this->ribbonsOn == 0) {
 			effect = (CRibbonTrail *)g_lpActMan->GetAction(this->ribbonA);
 			if (effect != NULL) {
@@ -1014,45 +994,45 @@ opacity:
 // (pts[2]) and b (pts[3]). b is transformed without being set, as in the original.
 void CPlayer::DrawPlayer(unsigned phase) {
 	if (this->invisible && (g_lpActMan->m_CurrentDrawActID != this->cameraActID
-		|| ((CPlayerInput *)this->getParentAction())->state == 4)) {
+		|| ((CPlayerInput *)this->getParentAction())->state == ePLAYERINPUT_ROUTE)) {
 		return;
 	}
 	float fade;
-	float t[16];
+	D3DMATRIX t;
 	D3DVECTOR pts[4];
-	float parent[16];
-	TransformVertex((float *)&pts[0], (float *)&this->position);
+	D3DMATRIX parent;
+	TransformVertex(&pts[0], &this->position);
 	PushMatrix();
-	memcpy(parent, g_lpActMan->m_mParentMatrix, sizeof(parent));
-	LoadMatrix(g_lpActMan->m_mParentMatrix);
+	parent = g_lpActMan->m_mParentMatrix;
+	LoadMatrix(&g_lpActMan->m_mParentMatrix);
 	TransposeMatrix();
-	StoreMatrix(t);
-	t[3] = 0.0f;
-	t[7] = 0.0f;
-	t[11] = 0.0f;
-	t[15] = 1.0f;
-	t[12] = -(parent[12] * t[0] + parent[13] * t[4] + parent[14] * t[8]);
-	t[13] = -(parent[12] * t[1] + parent[13] * t[5] + parent[14] * t[9]);
-	t[14] = -(parent[12] * t[2] + parent[13] * t[6] + parent[14] * t[10]);
-	LoadMatrix(t);
-	TransformVertex((float *)&pts[1], (float *)&pts[0]);
+	StoreMatrix(&t);
+	t._14 = 0.0f;
+	t._24 = 0.0f;
+	t._34 = 0.0f;
+	t._44 = 1.0f;
+	t._41 = -(parent._41 * t._11 + parent._42 * t._21 + parent._43 * t._31);
+	t._42 = -(parent._41 * t._12 + parent._42 * t._22 + parent._43 * t._32);
+	t._43 = -(parent._41 * t._13 + parent._42 * t._23 + parent._43 * t._33);
+	LoadMatrix(&t);
+	TransformVertex(&pts[1], &pts[0]);
 	PopMatrix();
 	if (!g_stageRegions.IsVisible(g_stageRegions.FindRegion(&pts[1], this->region))) {
 		return;
 	}
-	if (this->movementState == MOVESTATE_TALK && g_lpActMan->GetGlobal((eGLOBAL)0x197)) {
+	if (this->movementState == MOVESTATE_TALK && g_lpActMan->GetGlobal(eGLOBAL_HIDETALKINGPLAYER)) {
 		return;
 	}
 	PushMatrix();
-	TranslateCoord((float *)&this->position);
-	TranslateCoord((float *)&this->drawOffset);
+	TranslateCoord(&this->position);
+	TranslateCoord(&this->drawOffset);
 	RotateX(this->drawAngles[0]);
 	RotateZ(this->drawAngles[2]);
 	RotateY(this->drawAngles[1] + 0x8000);
 	this->model(this->modelIndex)->Animate(this->pose, 0.0f);
 	{
 		D3DVECTOR p;
-		TransformVertex((float *)&p, NULL);
+		TransformVertex(&p, NULL);
 		this->m_fZ = p.z;
 	}
 	this->modelVisible = this->model(this->modelIndex)->IsVisible();
@@ -1073,11 +1053,11 @@ void CPlayer::DrawPlayer(unsigned phase) {
 	}
 	if (fade > 0.0f) {
 		switch (phase) {
-		case 5: {
+		case eDRAWPHASE_OPAQUE2: {
 			D3DVECTOR d[2];
 			PushMatrix();
-			TranslateCoord((float *)&this->position);
-			TranslateCoord((float *)&this->drawOffset);
+			TranslateCoord(&this->position);
+			TranslateCoord(&this->drawOffset);
 			RotateX(this->drawAngles[0]);
 			RotateZ(this->drawAngles[2]);
 			RotateY(this->drawAngles[1] + 0x8000);
@@ -1155,10 +1135,7 @@ void CPlayer::DrawPlayer(unsigned phase) {
 			}
 			if (this->modelVisible) {
 				BOOL blend = g_alphaBlendEnabled;
-				if (g_alphaBlendEnabled != TRUE) {
-					g_alphaBlendEnabled = TRUE;
-					g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-				}
+				SET_ALPHA_BLEND(TRUE);
 				for (UINT i = 0; i < 10; i++) {
 					if (this->partObjects[i] != NULL && this->parts[i].shown) {
 						CLayeredModel * m = (CLayeredModel *)this->partObjects[i]->model;
@@ -1181,57 +1158,51 @@ void CPlayer::DrawPlayer(unsigned phase) {
 						this->SetModelColour(this->partObjects[i]->model->wholeMesh, (DWORD)-1);
 					}
 				}
-				if (g_alphaBlendEnabled != blend) {
-					g_alphaBlendEnabled = blend;
-					g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-				}
+				SET_ALPHA_BLEND(blend);
 			}
 			if (this->throwPending == 0 && this->heldItem == ITEM_BALL) {
 				PushMatrix();
-				this->model(0)->LoadMeshMatrix(this->attachPoints[19].mesh);
-				TranslateCoord((float *)&this->attachPoints[19].position);
-				((CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0xF))->Draw(NULL, 0.0f);
+				this->model(0)->LoadMeshMatrix(this->attachPoints[ePLAYERPOINT_BALL].mesh);
+				TranslateCoord(&this->attachPoints[ePLAYERPOINT_BALL].position);
+				((CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xF))->Draw(NULL, 0.0f);
 				PopMatrix();
 			}
 			BOOL blend = g_alphaBlendEnabled;
-			if (g_alphaBlendEnabled != TRUE) {
-				g_alphaBlendEnabled = TRUE;
-				g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-			}
-			TransformVertex((float *)&pts[2], g_lpActMan->m_pCurrentDraw->lastCameraTarget);
-			TransformVertex((float *)&pts[3], (float *)&pts[3]);
-			float dist = vDist(&pts[2], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraTarget);
-			if (dist < GS(GST_GIZA_CAMTRT_ND)) {
-				dist = GS(GST_GIZA_CAMTRT_NR);
-			} else if (dist > GS(GST_GIZA_CAMTRT_XD)) {
-				dist = GS(GST_GIZA_CAMTRT_XR);
+			SET_ALPHA_BLEND(TRUE);
+			TransformVertex(&pts[2], &g_lpActMan->m_pCurrentDraw->lastCameraTarget);
+			TransformVertex(&pts[3], &pts[3]);   // never set, and not read again
+			float dist = vDist(&pts[2], &g_lpActMan->m_pCurrentDraw->cameraTarget);
+			if (dist < GS(GIZA_CAMTRT_ND)) {
+				dist = GS(GIZA_CAMTRT_NR);
+			} else if (dist > GS(GIZA_CAMTRT_XD)) {
+				dist = GS(GIZA_CAMTRT_XR);
 			} else {
-				GS_LERP(dist, GST_GIZA_CAMTRT_ND, GST_GIZA_CAMTRT_XD, GST_GIZA_CAMTRT_NR, GST_GIZA_CAMTRT_XR);
+				GS_LERP(dist, GIZA_CAMTRT_ND, GIZA_CAMTRT_XD, GIZA_CAMTRT_NR, GIZA_CAMTRT_XR);
 			}
 			D3DVECTOR4 v;
-			TransformVertex((float *)&v, (float *)&this->position);
-			if (v.z < GS(GST_GIZA_CAMZ_ND)) {
-				v.z = GS(GST_GIZA_CAMZ_NR);
-			} else if (v.z > GS(GST_GIZA_CAMZ_XD)) {
-				v.z = GS(GST_GIZA_CAMZ_XR);
+			TransformVertex((D3DVECTOR *)&v, &this->position);
+			if (v.z < GS(GIZA_CAMZ_ND)) {
+				v.z = GS(GIZA_CAMZ_NR);
+			} else if (v.z > GS(GIZA_CAMZ_XD)) {
+				v.z = GS(GIZA_CAMZ_XR);
 			} else {
-				GS_LERP(v.z, GST_GIZA_CAMZ_ND, GST_GIZA_CAMZ_XD, GST_GIZA_CAMZ_NR, GST_GIZA_CAMZ_XR);
+				GS_LERP(v.z, GIZA_CAMZ_ND, GIZA_CAMZ_XD, GIZA_CAMZ_NR, GIZA_CAMZ_XR);
 			}
-			vDiff(&d[0], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->lastCameraTarget, (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->lastCameraPosition);
-			vDiff(&d[1], (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraTarget, (D3DVECTOR *)g_lpActMan->m_pCurrentDraw->cameraPosition);
+			vDiff(&d[0], &g_lpActMan->m_pCurrentDraw->lastCameraTarget, &g_lpActMan->m_pCurrentDraw->lastCameraPosition);
+			vDiff(&d[1], &g_lpActMan->m_pCurrentDraw->cameraTarget, &g_lpActMan->m_pCurrentDraw->cameraPosition);
 			vNormalized(&d[0], &d[0]);
 			vNormalized(&d[1], &d[1]);
 			float scale = vDot(&d[0], &d[1]);
-			if (scale < GS(GST_GIZA_CAMANG_XA)) {
-				scale = GS(GST_GIZA_CAMANG_XR);
-			} else if (scale > GS(GST_GIZA_CAMANG_NR)) {
-				scale = GS(GST_GIZA_MESH);
+			if (scale < GS(GIZA_CAMANG_NA)) {
+				scale = GS(GIZA_CAMANG_NR);
+			} else if (scale > GS(GIZA_CAMANG_XA)) {
+				scale = GS(GIZA_CAMANG_XR);
 			} else {
-				GS_LERP(scale, GST_GIZA_CAMANG_XA, GST_GIZA_CAMANG_NR, GST_GIZA_CAMANG_XR, GST_GIZA_MESH);
+				GS_LERP(scale, GIZA_CAMANG_NA, GIZA_CAMANG_XA, GIZA_CAMANG_NR, GIZA_CAMANG_XR);
 			}
 			scale = scale * this->streakIntensity * v.z * dist;
-			if (this->modelVisible && scale > 0.0f && (getMissionFlags5Inverted() & 0x200)) {
-				TransformNormal((float *)&this->gizaModel->direction, (float *)&this->moveVector);
+			if (this->modelVisible && scale > 0.0f && (GetMissionEffects() & eMISSIONEFFECT_STREAK)) {
+				TransformNormal(&this->gizaModel->direction, &this->moveVector);
 				this->gizaModel->scale = scale;
 				this->gizaModel->alphaOverride = fade;
 				this->gizaModel->stage1VOffset = this->lightValue;
@@ -1240,18 +1211,15 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				this->gizaModel->alphaOverride = 1.0f;
 				this->SetModelColour(this->gizaModel->wholeMesh, (DWORD)-1);
 			}
-			if (g_alphaBlendEnabled != blend) {
-				g_alphaBlendEnabled = blend;
-				g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-			}
+			SET_ALPHA_BLEND(blend);
 			break;
 		}
-		case 13:
+		case eDRAWPHASE_SORTED3:
 			if (this->modelVisible) {
 				CRibbonTrail * effect;
 				if (this->ballRibbonOn) {
 					PushMatrix();
-					this->model(0)->LoadMeshMatrix(this->attachPoints[19].mesh);
+					this->model(0)->LoadMeshMatrix(this->attachPoints[ePLAYERPOINT_BALL].mesh);
 					effect = (CRibbonTrail *)g_lpActMan->GetAction(this->ballRibbon);
 					if (effect != NULL) {
 						effect->AddPoint();
@@ -1260,14 +1228,14 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				}
 				if (this->ribbonsOn) {
 					PushMatrix();
-					this->model(0)->LoadMeshMatrix(this->attachPoints[15].mesh);
+					this->model(0)->LoadMeshMatrix(this->attachPoints[ePLAYERPOINT_RIBBONA].mesh);
 					effect = (CRibbonTrail *)g_lpActMan->GetAction(this->ribbonA);
 					if (effect != NULL) {
 						effect->AddPoint();
 					}
 					PopMatrix();
 					PushMatrix();
-					this->model(0)->LoadMeshMatrix(this->attachPoints[17].mesh);
+					this->model(0)->LoadMeshMatrix(this->attachPoints[ePLAYERPOINT_RIBBONB].mesh);
 					effect = (CRibbonTrail *)g_lpActMan->GetAction(this->ribbonB);
 					if (effect != NULL) {
 						effect->AddPoint();
@@ -1296,8 +1264,8 @@ void CPlayer::DrawPlayer(unsigned phase) {
 				}
 			}
 			break;
-		case 15:
-		case 16:
+		case eDRAWPHASE_SHADOWINCR1:
+		case eDRAWPHASE_SHADOWDECR1:
 			if (this->modelVisible && this->shadowModel != NULL) {
 				this->shadowModel->DrawAt(this->model(0));
 			}
@@ -1342,7 +1310,7 @@ void CPlayer::PlaceOnPath(D3DVECTOR * base, D3DVECTOR * dir, GrindPathNode * poi
 	PushIdentityMatrix();
 	BOOL flipped = this->FaceAlong(dir, &this->railNormal, FALSE, TRUE);
 	TransposeMatrix();
-	TransformNormal((float *)&v, (float *)&this->railNormal);
+	TransformNormal(&v, &this->railNormal);
 	int roll = ATan(-v.x, v.y);
 	PopMatrix();
 	this->MoveOnPath(&a, points, count, &index, &t, backwards, this->pathStep);
@@ -1354,7 +1322,7 @@ void CPlayer::PlaceOnPath(D3DVECTOR * base, D3DVECTOR * dir, GrindPathNode * poi
 	PushIdentityMatrix();
 	this->FaceAlong(&d, &this->railNormal, flipped, FALSE);
 	RotateZ(roll);
-	TransformNormal((float *)&w, (float *)&up);
+	TransformNormal(&w, &up);
 	this->angles[0] = this->Pitch(&w);
 	this->angles[2] = this->Roll(&w);
 	PopMatrix();
@@ -1362,7 +1330,7 @@ void CPlayer::PlaceOnPath(D3DVECTOR * base, D3DVECTOR * dir, GrindPathNode * poi
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	TransposeMatrix();
-	TransformNormal((float *)&q, (float *)&d);
+	TransformNormal(&q, &d);
 	this->angles[1] = ATan(q.x, q.z);
 	PopMatrix();
 	float f = this->pathStep / this->pathLookahead;
@@ -1585,9 +1553,10 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 		this->PushOut2(out, contacts);
 		return;
 	}
-	PlaneLine line01;
-	PlaneLine line;
-	if (IntersectPlanes((float *)&line01, (float *)&contacts[0].plane, (float *)&contacts[1].plane) > 0.0f) {
+	CollisionLine line01;
+	CollisionLine line;
+	// a defect in this and the next: the third contact is lost, and contacts[0] counts twice
+	if (IntersectPlanes(&line01, &contacts[0].plane, &contacts[1].plane) > 0.0f) {
 		if (contacts[0].depth > contacts[1].depth) {
 			d = contacts[0].depth - contacts[1].depth;
 			plane.normal.x = d * contacts[0].plane.normal.x;
@@ -1616,7 +1585,7 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 		this->PushOut2(out, contacts);
 		return;
 	}
-	if (IntersectPlanes((float *)&line, (float *)&contacts[0].plane, (float *)&contacts[2].plane) > 0.0f) {
+	if (IntersectPlanes(&line, &contacts[0].plane, &contacts[2].plane) > 0.0f) {
 		if (contacts[0].depth > contacts[2].depth) {
 			d = contacts[0].depth - contacts[2].depth;
 			plane.normal.x = d * contacts[0].plane.normal.x;
@@ -1645,7 +1614,7 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 		this->PushOut2(out, contacts);
 		return;
 	}
-	if (IntersectPlanes((float *)&line, (float *)&contacts[1].plane, (float *)&contacts[2].plane) > 0.0f) {
+	if (IntersectPlanes(&line, &contacts[1].plane, &contacts[2].plane) > 0.0f) {
 		if (contacts[1].depth > contacts[2].depth) {
 			d = contacts[1].depth - contacts[2].depth;
 			plane.normal.x = d * contacts[1].plane.normal.x;
@@ -1678,7 +1647,7 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 	CollisionPlane moved0;
 	CollisionPlane moved1;
 	CollisionPlane moved2;
-	PlaneLine movedLine;
+	CollisionLine movedLine;
 	D3DVECTOR p1;
 	D3DVECTOR p2;
 	vVecProd(&cross, &contacts[0].plane.normal, &contacts[1].plane.normal);
@@ -1697,6 +1666,7 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 		return;
 	}
 	moved0 = contacts[0].plane;
+	// without the brackets here and in PushOut2 it compiles differently
 	moved0.point.x -= (moved0.normal.x * contacts[0].depth);
 	moved0.point.y -= (moved0.normal.y * contacts[0].depth);
 	moved0.point.z -= (moved0.normal.z * contacts[0].depth);
@@ -1706,16 +1676,15 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 	moved1.point.y -= (moved1.normal.y * contacts[1].depth);
 	moved1.point.z -= (moved1.normal.z * contacts[1].depth);
 	moved1.distance = vDot(&moved1.point, &moved1.normal);
-	IntersectPlanes((float *)&movedLine, (float *)&moved0, (float *)&moved1);
+	IntersectPlanes(&movedLine, &moved0, &moved1);
 	moved2 = contacts[2].plane;
 	moved2.point.x -= (moved2.normal.x * contacts[2].depth);
 	moved2.point.y -= (moved2.normal.y * contacts[2].depth);
 	moved2.point.z -= (moved2.normal.z * contacts[2].depth);
 	moved2.distance = vDot(&moved2.point, &moved2.normal);
-	// these types share the start and direction of a line and the first 0x20 bytes of a plane
-	if (!IntersectLinePlane((float *)&p1, (float *)&line01, (float *)&contacts[2].plane)
-		|| !IntersectLinePlane((float *)&p2, (float *)&movedLine, (float *)&moved2)) {
-		DistanceBetweenLines((float *)&p1, (float *)&p2, (float *)&line01, (float *)&movedLine);
+	if (!IntersectLinePlane(&p1, &line01, &contacts[2].plane)
+		|| !IntersectLinePlane(&p2, &movedLine, &moved2)) {
+		DistanceBetweenLines(&p1, &p2, &line01, &movedLine);
 	}
 	out->x = p1.x - p2.x;
 	out->y = p1.y - p2.y;
@@ -1724,7 +1693,7 @@ void CPlayer::PushOut3(D3DVECTOR * out, CollisionContact * contacts) {
 
 // Address: 0x000836A0
 BOOL CPlayer::IsOnHalfpipe() {
-	if (this->surfaceFlags & 0x80) {
+	if (this->surfaceFlags & eSURFACE_HALFPIPE) {
 		if (this->angleFromUp < 0x1555 && this->IsTurnOverLimit()) {
 			return FALSE;
 		}
@@ -1738,15 +1707,15 @@ BOOL CPlayer::IsOnHalfpipe() {
 // Address: 0x000836F0
 void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	int i;
-	this->ClearOverlayState();
+	this->HideTagSizeAndTarget();
 	this->willPlayVictoryDance = victoryDance;
 	for (i = 0; i < 18; i++) {
 		this->stickMagnitudeHistory[i] = 0;
 		this->stickAngleHistory[i] = 0;
 	}
 	this->animationLocked = 0;
-	this->requestedAnimation = 0;
-	this->currentAnimation = 0;
+	this->requestedAnimation = ePLAYERANIMATION_STAND;
+	this->currentAnimation = ePLAYERANIMATION_STAND;
 	this->eventAnimation = 0;
 	this->invulnerableTimer = 0;
 	this->flashTimer = 0;
@@ -1789,15 +1758,15 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->verticalGrind = 0;
 	this->grindYaw = 0;
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	RotateY(this->angles[1]);
-	TransformVertex(&this->bodyPoints[0].x, &this->probePoints[3].x);
-	TransformVertex(&this->bodyPoints[1].x, &this->probePoints[4].x);
-	TransformVertex(&this->bodyPoints[2].x, &this->probePoints[5].x);
-	TransformVertex(&this->bodyPoints[3].x, &this->probePoints[6].x);
-	TransformVertex(&this->bodyPoints[4].x, &this->probePoints[7].x);
+	TransformVertex(&this->bodyPoints[0], &this->probePoints[3]);
+	TransformVertex(&this->bodyPoints[1], &this->probePoints[4]);
+	TransformVertex(&this->bodyPoints[2], &this->probePoints[5]);
+	TransformVertex(&this->bodyPoints[3], &this->probePoints[6]);
+	TransformVertex(&this->bodyPoints[4], &this->probePoints[7]);
 	PopMatrix();
 	this->hasSprayCan = 0;
 	this->sprayCanFrames = 0;
@@ -1816,7 +1785,7 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->bumpAnimation = 0;
 	this->holdDamageTimer = 0;
 	this->blendWeight = 1.0f;
-	this->blendPhase = 0;
+	this->blendPhase = BLENDPHASE_FIRST;
 	this->blendFromFrame = 0;
 	this->blendProgress = 0;
 	this->fastSkateBlend = 0.0f;
@@ -1847,7 +1816,7 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->actionAnimation = 0;
 	this->actionFramesLeft = 0;
 	this->sprayTagId = -1;
-	this->markOverlayId = -1;
+	this->markTargetId = -1;
 	this->outlineTagId = -1;
 	this->actionFrame = 0.0f;
 	this->actionWeight = 0.0f;
@@ -1877,9 +1846,9 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	memset(&this->surfacePlane, 0, sizeof(this->surfacePlane));
 	this->airTrickPlaying = 0;
 	this->modelIndex = 0;
-	this->partModels[0] = 1;
-	this->partModels[1] = 5;
-	this->partModels[2] = 9;
+	this->partModels[0] = ePLAYERMODEL_FACE;
+	this->partModels[1] = ePLAYERMODEL_LEFTHAND;
+	this->partModels[2] = ePLAYERMODEL_RIGHTHAND;
 	this->stickLean = 0.0f;
 	this->slopeAngle = NULL;
 	this->dashTimer = 0;
@@ -1894,18 +1863,18 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->hitRecoverFrames = 0;
 	this->downHeading = 0;
 	this->stageAttribute = 0;
-	this->onGround = 0;
-	this->groundAttribute = 0;
-	this->groundPoint.x = 0.0f;
-	this->groundPoint.y = 0.0f;
-	this->groundPoint.z = 0.0f;
+	this->inWater = 0;
+	this->waterAttribute = 0;
+	this->waterPoint.x = 0.0f;
+	this->waterPoint.y = 0.0f;
+	this->waterPoint.z = 0.0f;
 	this->airTop = 0.0f;
 	this->jumpHeld = 0;
-	this->airPhase = 0;
-	this->airState = 0;
+	this->airPhase = AIRPHASE_RISES;
+	this->airState = AIRSTATE_JUMP;
 	this->airStartY = 0.0f;
 	this->airFrames = 0;
-	this->airAnim = 0;
+	this->airAnim = ePLAYERANIMATION_STAND;
 	this->takeoffY = 0.0f;
 	this->riseStep = 0.0f;
 	this->fallStep = 0.0f;
@@ -1953,11 +1922,11 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->savedPitch = 0;
 	this->lastWallPlane = 0;
 	memset(&this->wallPlane, 0, sizeof(this->wallPlane));
-	this->surfaceAttribute = 0;
+	this->wallAttribute = 0;
 	this->slopeRatio = 0;
 	this->handplantHeld = 0;
 	this->leavingHandplant = 0;
-	this->handplantPhase = 0;
+	this->handplantPhase = HANDPLANT_STARTS;
 	this->handplantFrames = 0;
 	this->handplantAngleY = 0;
 	this->halfpipeSpeed = 0;
@@ -1984,8 +1953,8 @@ void CPlayer::ResetAtStart(PlayerStart * member, BOOL victoryDance) {
 	this->powerupTimer = 0;
 	this->throwCooldown = 0;
 	this->throwPending = 0;
-	this->projectileType = 0;
-	this->ballMode = 0;
+	this->projectileType = ePROJECTILE_MINE;
+	this->ballMode = CCarriedBall::THROW_PASS;
 	this->projectileTarget = -1;
 	this->throwsBall = 0;
 	this->throwDirection.x = 0.0f;
@@ -2059,11 +2028,11 @@ void CPlayer::PlaceAt(D3DVECTOR * position, int * angles, float speed, float sti
 	this->verticalSpeed = 0.0f;
 	this->stickLean = stickLean;
 	PushIdentityMatrix();
-	TranslateCoord(&position->x);
+	TranslateCoord(position);
 	RotateX(angles[0]);
 	RotateY(angles[1]);
 	RotateZ(angles[2]);
-	TransformVertex(&this->position.x, NULL);
+	TransformVertex(&this->position, NULL);
 	MatrixAngles(&this->angles[0]);
 	PopMatrix();
 	for (int i = 0; i < 3; i++) {
@@ -2118,9 +2087,9 @@ void CPlayer::SetModelColour(ModelMesh * mesh, DWORD colour) {
 		ModelMeshPart * part = mesh->parts;
 		for (UINT i = 0; i < mesh->partCount; i++, part++) {
 			DWORD current;
-			g_pMGameGLInterface->GetMaterialPart(part->texture, 1, &current);
+			g_pMGameGLInterface->GetMaterialPart(part->texture, eMATERIALPART_DIFFUSE, &current);
 			colour = ((current ^ colour) & 0xFFFFFF) ^ current;
-			g_pMGameGLInterface->SetMaterialPart(part->texture, 1, colour);
+			g_pMGameGLInterface->SetMaterialPart(part->texture, eMATERIALPART_DIFFUSE, colour);
 		}
 		this->SetModelColour(mesh->child, colour);
 	}
@@ -2129,19 +2098,19 @@ void CPlayer::SetModelColour(ModelMesh * mesh, DWORD colour) {
 // Address: 0x0007EB10
 // Passes the player's up direction and position to the mission manager child 0xE8
 void CPlayer::CreateLandingEffect() {
-	float up[3];
+	D3DVECTOR up;
 	D3DVECTOR dir;
-	up[0] = 0.0f;
-	up[1] = 1.0f;
-	up[2] = 0.0f;
+	up.x = 0.0f;
+	up.y = 1.0f;
+	up.z = 0.0f;
 	PushIdentityMatrix();
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
-	TransformNormal((float *)&dir, up);
+	TransformNormal(&dir, &up);
 	PopMatrix();
 	CEffectManager * child = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (child != NULL) {
-		child->CreateEffect(1, &this->position, &dir);
+		child->CreateEffect(eEFFECT_LANDING, &this->position, &dir);
 	}
 }
 
@@ -2174,10 +2143,10 @@ inline int CPlayer::Roll(D3DVECTOR * v) {
 int CPlayer::SlopeAngle(int angle, D3DVECTOR * normal) {
 	D3DVECTOR hit;
 	CollisionPlane plane;
-	SlopeLine line;
-	line.start.x = Sin(angle);
-	line.start.y = 0.0f;
-	line.start.z = Cos(angle);
+	CollisionLine line;
+	line.point.x = Sin(angle);
+	line.point.y = 0.0f;
+	line.point.z = Cos(angle);
 	line.direction.x = 0.0f;
 	line.direction.y = 1.0f;
 	line.direction.z = 0.0f;
@@ -2186,7 +2155,7 @@ int CPlayer::SlopeAngle(int angle, D3DVECTOR * normal) {
 	plane.point.z = 0.0f;
 	plane.normal = *normal;
 	plane.distance = 0.0f;
-	if (IntersectLinePlane((float *)&hit, (float *)&line, (float *)&plane)) {
+	if (IntersectLinePlane(&hit, &line, &plane)) {
 		float horizontal = FSqrt(hit.x * hit.x + hit.z * hit.z);
 		return ATan(hit.y, horizontal);
 	}
@@ -2201,21 +2170,21 @@ int CPlayer::AngleFromUp(D3DVECTOR * v) {
 // Address: 0x0007ED30
 // Heading of the down direction of a rotation (X then Z), or the Y angle if that direction is vertical
 int CPlayer::DownHeading(int * angles) {
-	float down[3];
-	float dir[3];
-	down[0] = 0.0f;
-	down[1] = -1.0f;
-	down[2] = 0.0f;
+	D3DVECTOR down;
+	D3DVECTOR dir;
+	down.x = 0.0f;
+	down.y = -1.0f;
+	down.z = 0.0f;
 	PushIdentityMatrix();
 	RotateX(angles[0]);
 	RotateZ(angles[2]);
 	TransposeMatrix();
-	TransformNormal(dir, down);
+	TransformNormal(&dir, &down);
 	PopMatrix();
-	if (dir[0] == 0.0f && dir[2] == 0.0f) {
+	if (dir.x == 0.0f && dir.z == 0.0f) {
 		return angles[1];
 	}
-	return ATan(dir[0], dir[2]);
+	return ATan(dir.x, dir.z);
 }
 
 // Address: 0x0007EDC0
@@ -2279,7 +2248,7 @@ int CPlayer::HeadingOnPlane(CollisionPlane * plane) {
 	p.x = plane->point.x - Sin(this->angles[1]);
 	p.y = plane->point.y;
 	p.z = plane->point.z - Cos(this->angles[1]);
-	DistanceToPlane((float *)&out, (float *)&p, (float *)plane);
+	DistanceToPlane(&out, &p, plane);
 	return ATan(plane->point.x - out.x, plane->point.z - out.z);
 }
 
@@ -2290,7 +2259,7 @@ BOOL CPlayer::IsSamePlane(CollisionPlane * a, CollisionPlane * b, D3DVECTOR * po
 		return FALSE;
 	}
 	for (UINT i = 0; i < 3; i++) {
-		if (DistanceToPlane(NULL, (float *)&points[i], (float *)a) < 0.1f) {
+		if (DistanceToPlane(NULL, &points[i], a) < 0.1f) {
 			return TRUE;
 		}
 	}
@@ -2330,8 +2299,8 @@ void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 	}
 	CollisionPlane moved1;
 	CollisionPlane moved2;
-	PlaneLine line1;
-	PlaneLine line2;
+	CollisionLine line1;
+	CollisionLine line2;
 	D3DVECTOR p1;
 	D3DVECTOR p2;
 	moved1 = contacts[0].plane;
@@ -2344,9 +2313,9 @@ void CPlayer::PushOut2(D3DVECTOR * out, CollisionContact * contacts) {
 	moved2.point.y -= (moved2.normal.y * contacts[1].depth);
 	moved2.point.z -= (moved2.normal.z * contacts[1].depth);
 	moved2.distance = vDot(&moved2.point, &moved2.normal);
-	IntersectPlanes((float *)&line1, (float *)&contacts[0].plane, (float *)&contacts[1].plane);
-	IntersectPlanes((float *)&line2, (float *)&moved1, (float *)&moved2);
-	DistanceBetweenLines((float *)&p1, (float *)&p2, (float *)&line1, (float *)&line2);
+	IntersectPlanes(&line1, &contacts[0].plane, &contacts[1].plane);
+	IntersectPlanes(&line2, &moved1, &moved2);
+	DistanceBetweenLines(&p1, &p2, &line1, &line2);
 	out->x = p1.x - p2.x;
 	out->y = p1.y - p2.y;
 	out->z = p1.z - p2.z;
@@ -2360,7 +2329,7 @@ void CPlayer::SumPushes(D3DVECTOR * out, CollisionContact * contacts, UINT count
 		vZero(&sum);
 		for (UINT i = 0; i < count; i++) {
 			sum.x += contacts[i].plane.normal.x * contacts[i].depth;
-			sum.y += (contacts[i].plane.normal.y * contacts[i].depth);
+			sum.y += (contacts[i].plane.normal.y * contacts[i].depth);   // the brackets decide the order of the loads
 			sum.z += contacts[i].plane.normal.z * contacts[i].depth;
 		}
 		out->x = sum.x;
@@ -2392,7 +2361,7 @@ inline BOOL CPlayer::IsInPlay() {
 // Address: 0x0007F520
 BOOL CPlayer::IsAutoskating() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
-	if (state->state >= 3 && state->state <= 5) {
+	if (state->state >= ePLAYERINPUT_AUTOSKATE && state->state <= ePLAYERINPUT_TELEPORTED) {
 		return TRUE;
 	}
 	return FALSE;
@@ -2401,7 +2370,7 @@ BOOL CPlayer::IsAutoskating() {
 // Address: 0x0007F540
 BOOL CPlayer::IsPadPlayerAutoskating() {
 	CPlayerInput * state = (CPlayerInput *)this->getParentAction();
-	if (state->state >= 3 && state->state <= 5 && state->controller != -1) {
+	if (state->state >= ePLAYERINPUT_AUTOSKATE && state->state <= ePLAYERINPUT_TELEPORTED && state->controller != -1) {
 		return TRUE;
 	}
 	return FALSE;
@@ -2409,86 +2378,86 @@ BOOL CPlayer::IsPadPlayerAutoskating() {
 
 // Address: 0x0007F570
 BOOL CPlayer::IsComputerPlayer() {
-	return ((CPlayerInput *)this->getParentAction())->state == 4;
+	return ((CPlayerInput *)this->getParentAction())->state == ePLAYERINPUT_ROUTE;
 }
 
 // Address: 0x0007F590
 BOOL CPlayer::IsSkatingToTarget() {
-	return ((CPlayerInput *)this->getParentAction())->state == 3;
+	return ((CPlayerInput *)this->getParentAction())->state == ePLAYERINPUT_AUTOSKATE;
 }
 
 // Address: 0x0007F5B0
 // Direction class of target seen from the player at from. Above speed 1.3888888: 3 behind, 7 ahead. Else by the
 // larger component in the player's frame: 4 or 5 to the side, 6 in front, 2 behind.
-int CPlayer::DirectionClass(D3DVECTOR * from, D3DVECTOR * target) {
+int CPlayer::PushDirection(D3DVECTOR * from, D3DVECTOR * to) {
 	D3DVECTOR local;
-	float forward[3];
+	D3DVECTOR forward;
 	D3DVECTOR d;
 	D3DVECTOR dir;
-	vDiff(&d, target, from);
-	forward[0] = 0.0f;
-	forward[1] = 0.0f;
-	forward[2] = 1.0f;
+	vDiff(&d, to, from);
+	forward.x = 0.0f;
+	forward.y = 0.0f;
+	forward.z = 1.0f;
 	PushIdentityMatrix();
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	RotateY(this->angles[1]);
-	TransformNormal((float *)&dir, forward);
+	TransformNormal(&dir, &forward);
 	InverseMatrix();
-	TransformVertex((float *)&local, (float *)&d);
+	TransformVertex(&local, &d);
 	PopMatrix();
 	if (FAbs(this->speedForwards) > 1.3888888f) {
 		if (vDot(&dir, &d) < 0.0f) {
-			return 3;
+			return ePLAYERPUSH_BACK_FAST;
 		}
-		return 7;
+		return ePLAYERPUSH_FORWARD_FAST;
 	}
 	if (FAbs(local.x) > FAbs(local.z)) {
 		if (local.x > 0.0f) {
-			return 4;
+			return ePLAYERPUSH_RIGHT;
 		}
-		return 5;
+		return ePLAYERPUSH_LEFT;
 	}
 	if (local.z > 0.0f) {
-		return 6;
+		return ePLAYERPUSH_FORWARD;
 	}
-	return 2;
+	return ePLAYERPUSH_BACK;
 }
 
 // Address: 0x0007F6F0
-// DirectionClass with the player's heading and the pitch angleX.
-int CPlayer::TargetDirectionClass(D3DVECTOR * from, D3DVECTOR * target, int angleX) {
+// PushDirection with the player's heading and the pitch angleX.
+int CPlayer::PushDirectionAtPitch(D3DVECTOR * from, D3DVECTOR * to, int angleX) {
 	D3DVECTOR local;
-	float forward[3];
+	D3DVECTOR forward;
 	D3DVECTOR d;
 	D3DVECTOR dir;
-	vDiff(&d, target, from);
-	forward[0] = 0.0f;
-	forward[1] = 0.0f;
-	forward[2] = 1.0f;
+	vDiff(&d, to, from);
+	forward.x = 0.0f;
+	forward.y = 0.0f;
+	forward.z = 1.0f;
 	PushIdentityMatrix();
 	RotateY(this->angles[1]);
 	RotateX(angleX);
-	TransformNormal((float *)&dir, forward);
+	TransformNormal(&dir, &forward);
 	InverseMatrix();
-	TransformVertex((float *)&local, (float *)&d);
+	TransformVertex(&local, &d);
 	PopMatrix();
 	if (FAbs(this->speedForwards) > 1.3888888f) {
 		if (vDot(&dir, &d) < 0.0f) {
-			return 3;
+			return ePLAYERPUSH_BACK_FAST;
 		}
-		return 7;
+		return ePLAYERPUSH_FORWARD_FAST;
 	}
 	if (FAbs(local.x) > FAbs(local.z)) {
 		if (local.x > 0.0f) {
-			return 4;
+			return ePLAYERPUSH_RIGHT;
 		}
-		return 5;
+		return ePLAYERPUSH_LEFT;
 	}
 	if (local.z > 0.0f) {
-		return 6;
+		return ePLAYERPUSH_FORWARD;
 	}
-	return 2;
+	return ePLAYERPUSH_BACK;
 }
 
 // Address: 0x0007F820
@@ -2586,9 +2555,9 @@ BOOL CPlayer::IsSlideButtonPressed() {
 	} else {
 		mask = 0;
 	}
-	if (mask & 0x200000) {
+	if (mask & ePLAYERBUTTON_SLIDEPRESSED) {
 		state = (CPlayerInput *)this->getParentAction();
-		if (state->state < 3 || state->state > 5) {
+		if (state->state < ePLAYERINPUT_AUTOSKATE || state->state > ePLAYERINPUT_TELEPORTED) {
 			return TRUE;
 		}
 	}
@@ -2641,7 +2610,7 @@ void CPlayer::subtractCans(UINT count) {
 
 // Address: 0x0007FC90
 BOOL CPlayer::cansGreaterOrEqual(int n) {
-	if (((CPlayerInput *)this->getParentAction())->state == 4) {
+	if (((CPlayerInput *)this->getParentAction())->state == ePLAYERINPUT_ROUTE) {
 		return TRUE;
 	}
 	return this->cans >= n;
@@ -2673,18 +2642,18 @@ void CPlayer::UseDefaultStats(BOOL defaultStats) {
 }
 
 // Address: 0x0007FD20
-void CPlayer::ClearOverlayState() {
+void CPlayer::HideTagSizeAndTarget() {
 	PlayerCamera * cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
-	if (this->tagOverlayShown != 0) {
+	if (this->tagSizeShown != 0) {
 		if (cam != NULL) {
-			SetWindowParts(cam->windowID, 0x1000000, FALSE);
+			SetWindowParts(cam->windowID, eWINDOWPART_TAGSIZE, FALSE);
 		}
-		this->tagOverlayShown = 0;
+		this->tagSizeShown = 0;
 	}
-	if (this->markOverlayShown != 0) {
-		this->markOverlayShown = 0;
+	if (this->markTargetShown != 0) {
+		this->markTargetShown = 0;
 		if (cam != NULL) {
-			UpdateWindowSprite(cam->windowID, this->markOverlayId, NULL, 3);
+			UpdateWindowSprite(cam->windowID, this->markTargetId, NULL, eWINDOWSPRITE_REMOVE);
 		}
 	}
 }
@@ -2737,7 +2706,7 @@ void CPlayer::SetCansStaminaItem(int cans, int staminaPercent, int item) {
 		}
 		PlayerCamera * cam = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 		if (cam != NULL) {
-			PlayerCamera::SetOverlaySprayCans(cam->windowID, this->cans);
+			PlayerCamera::SetWindowSprayCans(cam->windowID, this->cans);
 		}
 	}
 	if (staminaPercent >= 0) {
@@ -2769,13 +2738,13 @@ void CPlayer::SaveStart() {
 // Address: 0x0007FF90
 void CPlayer::EnterEvent() {
 	this->movementState = MOVESTATE_EVENT;
-	this->currentAnimation = 0;
+	this->currentAnimation = ePLAYERANIMATION_STAND;
 }
 
 // Address: 0x0007FFB0
 void CPlayer::SetEventPose(Motion * pose, float blendSeconds, float frame) {
 	this->eventFrame = frame;
-	this->eventAnimation = 0xC3;
+	this->eventAnimation = ePLAYERANIMATION_EVENT;
 	this->transitionSeconds = blendSeconds;
 	if (blendSeconds > 0.0f) {
 		this->transitionWeight = 0.0f;
@@ -2819,19 +2788,19 @@ void CSprayTagTimer::Exec0Default() {
 // Address: 0x00084010
 CPlayerStandIn::CPlayerStandIn(UINT charId, D3DVECTOR * position, int * angles, int unused) {
 	this->stateID = eACTID_NOTINDEXED;
-	this->record = (TalkCharRecord *)operator new(sizeof(TalkCharRecord));
-	this->record->state = 0xD;
+	this->record = new TalkCharRecord;
+	this->record->state = ePLAYERINPUT_EVENT;
 	this->record->startFlags = 0;
 	this->record->speedAtStart = 0;
 	PushIdentityMatrix();
-	TranslateCoord((float *)position);
+	TranslateCoord(position);
 	RotateX(angles[0]);
 	RotateY(angles[1]);
 	RotateZ(angles[2]);
-	TransformVertex((float *)&this->record->position, NULL);
+	TransformVertex(&this->record->position, NULL);
 	MatrixAngles(this->record->startAngles);
 	PopMatrix();
-	this->record->movementState = 0x1B;
+	this->record->movementState = MOVESTATE_EVENT;
 	this->record->recordOffset = 0;
 	this->record->inputRecord = 0;
 	this->record->path = 0;
@@ -2843,7 +2812,7 @@ CPlayerStandIn::CPlayerStandIn(UINT charId, D3DVECTOR * position, int * angles, 
 			g_lpActMan->SetGlobalPointer((eGLOBAL)(i + eGLOBAL_PLAYERSTART_BASE), this->record);
 			g_lpActMan->SetGlobal((eGLOBAL)(i + eGLOBAL_CONTROLLER_BASE), (DWORD)-1);
 			g_lpActMan->SetGlobal((eGLOBAL)(i + eGLOBAL_ENDPOS), 0);
-			g_lpActMan->SetGlobal((eGLOBAL)(i + 0xCD), 1);
+			g_lpActMan->SetGlobal((eGLOBAL)(i + eGLOBAL_VICTORYDANCE_BASE), 1);
 			return;
 		}
 	}
@@ -2855,7 +2824,7 @@ CPlayerStandIn::~CPlayerStandIn() {
 		state->SetDelete(state);
 		state->SetDeleteChild(state->m_lpChild);
 	}
-	operator delete(this->record);
+	delete this->record;
 }
 
 // Address: 0x000841C0
@@ -2933,26 +2902,26 @@ int CPlayerStandIn::IsAnimationDone() {
 // Address: 0x00080230
 // Rotation angles (X, Y, Z) of the current matrix.
 void MatrixAngles(int * angles) {
-	float up[3];
-	float ahead[3];
+	D3DVECTOR up;
+	D3DVECTOR ahead;
 	D3DVECTOR y;
 	D3DVECTOR z;
 	D3DVECTOR t;
-	up[0] = 0.0f;
-	up[1] = 1.0f;
-	up[2] = 0.0f;
-	TransformNormal((float *)&y, up);
-	ahead[0] = 0.0f;
-	ahead[1] = 0.0f;
-	ahead[2] = 1.0f;
-	TransformNormal((float *)&z, ahead);
+	up.x = 0.0f;
+	up.y = 1.0f;
+	up.z = 0.0f;
+	TransformNormal(&y, &up);
+	ahead.x = 0.0f;
+	ahead.y = 0.0f;
+	ahead.z = 1.0f;
+	TransformNormal(&z, &ahead);
 	angles[0] = -ATan(-y.z, y.y);
 	angles[2] = ATan(-y.x, FSqrt(y.y * y.y + y.z * y.z));
 	PushIdentityMatrix();
 	RotateX(angles[0]);
 	RotateZ(angles[2]);
 	InverseMatrix();
-	TransformNormal((float *)&t, (float *)&z);
+	TransformNormal(&t, &z);
 	PopMatrix();
 	angles[1] = ATan(t.x, t.z);
 }
@@ -2999,7 +2968,7 @@ MovementStateFunc g_movementStateMethods[28] = {
 	&CPlayer::UpdateHalfpipeSkateState,
 	&CPlayer::UpdateHalfpipeAirState,
 	&CPlayer::UpdateHandplant,
-	&CPlayer::UpdateClearOverlay,
+	&CPlayer::UpdateHideTagSizeAndTarget,
 	&CPlayer::UpdateLightHit,
 	&CPlayer::UpdateHeavyHit,
 	&CPlayer::UpdateDrown,
@@ -3014,10 +2983,10 @@ MovementStateFunc g_movementStateMethods[28] = {
 	&CPlayer::Nop0Arg,
 	&CPlayer::SkateIfVictoryDance,
 	&CPlayer::Nop0Arg,
-	&CPlayer::UpdateClearOverlay,
+	&CPlayer::UpdateHideTagSizeAndTarget,
 	&CPlayer::UpdateTalkWaitState,
 	&CPlayer::UpdateTalkTurnState,
-	&CPlayer::UpdateClearOverlay,
+	&CPlayer::UpdateHideTagSizeAndTarget,
 	0
 };
 

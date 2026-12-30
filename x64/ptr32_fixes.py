@@ -17,28 +17,12 @@ FIXES = {
          '\tCHomingTrailStrip * __ptr32 * slot = this->strips;'),
     ],
     'JSRF/Effect/CParticleSystem.cpp': [
-        ('\tthis->particles = (Particle * *)operator new(this->params.count * sizeof(Particle *));',
-         '\tthis->particles = (Particle * __ptr32 *)operator new(this->params.count * sizeof(Particle *));'),
+        ('\tthis->particles = new Particle *[this->params.count];',
+         '\tthis->particles = new Particle __ptr32 *[this->params.count];'),
     ],
     'JSRF/Core/ClothGrid.cpp': [
         ('\tModelMesh * * chain = &this->model->meshes->child->child;',
          '\tModelMesh * __ptr32 * chain = &this->model->meshes->child->child;'),
-    ],
-    'JSRF/Files/EffectAndStageObjFiles.cpp': [
-        ('\t\tthis->stageObjPending->motions = (Motion **)operator new(section->count << 2);',
-         '\t\tthis->stageObjPending->motions = (Motion * __ptr32 *)operator new(section->count << 2);'),
-        ('\t\tthis->stageObjPending->collisionTrees = (void **)operator new(section->count << 2);',
-         '\t\tthis->stageObjPending->collisionTrees = (void * __ptr32 *)operator new(section->count << 2);'),
-        ('\t\tthis->stageObjPending->recordTables = (void **)operator new(section->count << 2);',
-         '\t\tthis->stageObjPending->recordTables = (void * __ptr32 *)operator new(section->count << 2);'),
-        ('this->stageObjPending->pathsAndChildren = (void **)operator new(section->count << 2);',
-         'this->stageObjPending->pathsAndChildren = (void * __ptr32 *)operator new(section->count << 2);'),
-        ('\t\tthis->stageObjPending->boxParts = (void **)operator new(section->count << 2);',
-         '\t\tthis->stageObjPending->boxParts = (void * __ptr32 *)operator new(section->count << 2);'),
-        ('\t\tthis->stageObjPending->models = (CModel **)operator new(section->count << 2);',
-         '\t\tthis->stageObjPending->models = (CModel * __ptr32 *)operator new(section->count << 2);'),
-        ('\t\tthis->stageObjPending->partTextures = (UINT **)operator new(section->count << 2);',
-         '\t\tthis->stageObjPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);'),
     ],
     'JSRF/Effect/RibbonTrail.cpp': [
         ('\tTrailEntry * * slot = &this->live[index];',
@@ -49,88 +33,22 @@ FIXES = {
     'JSRF/Effect/ModelShaders.cpp': [
         ('\t\tCShadowVolumeList * * device = &this->meshList;',
          '\t\tCShadowVolumeList * __ptr32 * device = &this->meshList;'),
-        ('\tthis->srcItemsMarked0 = (SGraphicsSetting **)operator new(count * sizeof(SGraphicsSetting *));',
-         '\tthis->srcItemsMarked0 = (SGraphicsSetting * __ptr32 *)operator new(count * sizeof(SGraphicsSetting *));'),
     ],
     'JSRF/Event/CEventPlayer.cpp': [
         ('\tMotion ** table = this->data->motions;',
          '\tMotion * __ptr32 * table = this->data->motions;'),
-        ('\tthis->entities = (EventEntity **)operator new(data->entityCount * sizeof(EventEntity *));',
-         '\tthis->entities = (EventEntity * __ptr32 *)operator new(data->entityCount * sizeof(EventEntity *));'),
     ],
     'JSRF/Files/CacheCarEndingFiles.cpp': [
-        ('\t\treader.cur->models1 = (CModel **)operator new(section->count * 4);',
-         '\t\treader.cur->models1 = (CModel * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->models2 = (CModel **)operator new(section->count * 4);',
-         '\t\treader.cur->models2 = (CModel * __ptr32 *)operator new(section->count * 4);'),
         ('\t\tSCacheTable * fbuf = this->dmCacheTableBuffer;\n\t\tfbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);',
          '\t\tSCacheTable * fbuf = this->dmCacheTableBuffer;\n\t\tfbuf->paths = (char * __ptr32 *)((int)fbuf->paths + (int)fbuf);'),
-        ('\t\treader.cur->tracks = (void **)operator new(section->count * 4);',
-         '\t\treader.cur->tracks = (void * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->partTextures1 = (UINT **)operator new(section->count * 4);',
-         '\t\treader.cur->partTextures1 = (UINT * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->partTextures2 = (UINT **)operator new(section->count * 4);',
-         '\t\treader.cur->partTextures2 = (UINT * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->colliders = (CollisionTreeNode **)operator new(section->count * 4);',
-         '\t\treader.cur->colliders = (CollisionTreeNode * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->tags = (TagData **)operator new(section->count * 4);',
-         '\t\treader.cur->tags = (TagData * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->recordTables = (void **)operator new(section->count * 4);',
-         '\t\treader.cur->recordTables = (void * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->boxParts = (void **)operator new(section->count * 4);',
-         '\t\treader.cur->boxParts = (void * __ptr32 *)operator new(section->count * 4);'),
         ('\t\tSCacheTable * fbuf = this->cacheTableFileBuf;\n\t\tfbuf->paths = (char **)((int)fbuf->paths + (int)fbuf);',
          '\t\tSCacheTable * fbuf = this->cacheTableFileBuf;\n\t\tfbuf->paths = (char * __ptr32 *)((int)fbuf->paths + (int)fbuf);'),
     ],
     'JSRF/Files/EventFiles.cpp': [
         ('\t\tentry++;\n\t\tCModel ** models;',
          '\t\tentry++;\n\t\tCModel * __ptr32 * models;'),
-        ('\t\tif (info->kindCount != 0) info->partTextures = (UINT **)operator new(info->kindCount * 4);',
-         '\t\tif (info->kindCount != 0) info->partTextures = (UINT * __ptr32 *)operator new(info->kindCount * 4);'),
-        ('\t\tif (info->motionFileCount != 0) info->motions = (Motion **)operator new((info->motionFileCount + info->extraMotionCount) * 4);',
-         '\t\tif (info->motionFileCount != 0) info->motions = (Motion * __ptr32 *)operator new((info->motionFileCount + info->extraMotionCount) * 4);'),
-        ('\t\tif (info->sceneAnimationCount != 0) info->sceneAnimations = (CameraAnim **)operator new(info->sceneAnimationCount * 4);',
-         '\t\tif (info->sceneAnimationCount != 0) info->sceneAnimations = (CameraAnim * __ptr32 *)operator new(info->sceneAnimationCount * 4);'),
-        ('\t\tcase 2: models = info->lookModels[2] = (CModel **)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;',
-         '\t\tcase 2: models = info->lookModels[2] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;'),
-        ('\t\tcase 1: models = info->lookModels[1] = (CModel **)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;',
-         '\t\tcase 1: models = info->lookModels[1] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;'),
-        ('\t\tcase 0: models = info->lookModels[0] = (CModel **)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;',
-         '\t\tcase 0: models = info->lookModels[0] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;'),
-        ('\t\tinfo->clothModels = (CModel **)operator new(info->clothCount * 4);',
-         '\t\tinfo->clothModels = (CModel * __ptr32 *)operator new(info->clothCount * 4);'),
-        ('\t\tinfo->clothGrids = (CClothGrid **)operator new(info->clothCount * 4);',
-         '\t\tinfo->clothGrids = (CClothGrid * __ptr32 *)operator new(info->clothCount * 4);'),
-        ('\t\t\tinfo->pageFrames[i] = (int **)operator new(info->lineCounts[i] * 4);',
-         '\t\t\tinfo->pageFrames[i] = (int * __ptr32 *)operator new(info->lineCounts[i] * 4);'),
-        ('\tinfo->texts = (char **)operator new(info->lineCounts[lang] * 4);',
-         '\tinfo->texts = (char * __ptr32 *)operator new(info->lineCounts[lang] * 4);'),
-        ('\t\tinfo->parts = (CModel ***)operator new(info->kindCount * 4);',
-         '\t\tinfo->parts = (CModel * __ptr32 * __ptr32 *)operator new(info->kindCount * 4);'),
-        ('\t\t\tinfo->parts[i] = (CModel **)operator new(30 * sizeof(CModel *));',
-         '\t\t\tinfo->parts[i] = (CModel * __ptr32 *)operator new(30 * sizeof(CModel *));'),
-        ('\t\tinfo->shadowModels = (CShadowModel **)operator new(info->kindCount * 4);',
-         '\t\tinfo->shadowModels = (CShadowModel * __ptr32 *)operator new(info->kindCount * 4);'),
-        ('\t\teventInfo->pathPoints = (D3DVECTOR **)operator new(eventInfo->pathCount * 4);',
-         '\t\teventInfo->pathPoints = (D3DVECTOR * __ptr32 *)operator new(eventInfo->pathCount * 4);'),
-        ('\t\teventInfo->pathValues = (DWORD **)operator new(eventInfo->pathCount * 4);',
-         '\t\teventInfo->pathValues = (DWORD * __ptr32 *)operator new(eventInfo->pathCount * 4);'),
-        ('\t\teventInfo->curves = (EaseKey **)operator new(eventInfo->pathCount * 4);',
-         '\t\teventInfo->curves = (EaseKey * __ptr32 *)operator new(eventInfo->pathCount * 4);'),
-        ('\t\teventInfo->motionNames = (char **)operator new(eventInfo->motionFileCount * 4);',
-         '\t\teventInfo->motionNames = (char * __ptr32 *)operator new(eventInfo->motionFileCount * 4);'),
-        ('\t\teventInfo->motionHeaders = (void **)operator new(eventInfo->motionFileCount * 4);',
-         '\t\teventInfo->motionHeaders = (void * __ptr32 *)operator new(eventInfo->motionFileCount * 4);'),
-        ('\t\teventInfo->kindNames = (char **)operator new(eventInfo->kindCount * 4);',
-         '\t\teventInfo->kindNames = (char * __ptr32 *)operator new(eventInfo->kindCount * 4);'),
-        ('\t\teventInfo->sceneAnimationNames = (char **)operator new(eventInfo->sceneAnimationCount * 4);',
-         '\t\teventInfo->sceneAnimationNames = (char * __ptr32 *)operator new(eventInfo->sceneAnimationCount * 4);'),
     ],
     'JSRF/Files/FileManager.cpp': [
-        ('\t\tthis->missionDatReading->recordHeads = (MissionDatRecordHead **)operator new(this->missionDatReading->count * 4);',
-         '\t\tthis->missionDatReading->recordHeads = (MissionDatRecordHead * __ptr32 *)operator new(this->missionDatReading->count * 4);'),
-        ('\t\tthis->missionDatReading->drawRecords = (BatchDrawRecord **)operator new(this->missionDatReading->count * 4);',
-         '\t\tthis->missionDatReading->drawRecords = (BatchDrawRecord * __ptr32 *)operator new(this->missionDatReading->count * 4);'),
         ('\t\tUINT ** out = menu->modelKeys;',
          '\t\tUINT * __ptr32 * out = menu->modelKeys;'),
         ('\t\tUINT ** out = menu->wallKeys;',
@@ -143,32 +61,12 @@ FIXES = {
          '\t\tUINT * __ptr32 * out = menu->font1Keys;'),
         ('\t\tMotion ** out = menu->motionDat;',
          '\t\tMotion * __ptr32 * out = menu->motionDat;'),
-        ('\t\t\t\t\t\tMotion ** out = misc->motions;',
-         '\t\t\t\t\t\tMotion * __ptr32 * out = misc->motions;'),
-        ('\t\t\t\t\t\tCameraAnim ** out = misc->cameraMotions;',
-         '\t\t\t\t\t\tCameraAnim * __ptr32 * out = misc->cameraMotions;'),
+        ('\t\t\t\t\tMotion ** out = misc->motions;',
+         '\t\t\t\t\tMotion * __ptr32 * out = misc->motions;'),
+        ('\t\t\t\t\tCameraAnim ** out = misc->cameraMotions;',
+         '\t\t\t\t\tCameraAnim * __ptr32 * out = misc->cameraMotions;'),
         ('\t\tUINT ** out = menu->listKeys;',
          '\t\tUINT * __ptr32 * out = menu->listKeys;'),
-    ],
-    'JSRF/Files/FileManagerEnemies.cpp': [
-        ('\t\t\t\t\trecord->collisions = (CollisionTreeNode **)operator new(count * 4);',
-         '\t\t\t\t\trecord->collisions = (CollisionTreeNode * __ptr32 *)operator new(count * 4);'),
-        ('\t\t\t\t\trecord->partTextures = (UINT **)operator new(count << 2);',
-         '\t\t\t\t\trecord->partTextures = (UINT * __ptr32 *)operator new(count << 2);'),
-        ('\t\t\t\t\trecord->animations = (Motion **)operator new(count << 2);',
-         '\t\t\t\t\trecord->animations = (Motion * __ptr32 *)operator new(count << 2);'),
-        ('\t\trecord->models = (CModel **)operator new(count << 2);',
-         '\t\trecord->models = (CModel * __ptr32 *)operator new(count << 2);'),
-    ],
-    'JSRF/Files/FontGarageFiles.cpp': [
-        ('\t\treader.cur->partTextures = (UINT **)operator new(section->count * 4);',
-         '\t\treader.cur->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->animations = (Motion **)operator new(section->count * 4);',
-         '\t\treader.cur->animations = (Motion * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->tables = (void **)operator new(section->count * 4);',
-         '\t\treader.cur->tables = (void * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\treader.cur->models = (CModel **)operator new(section->count * 4);',
-         '\t\treader.cur->models = (CModel * __ptr32 *)operator new(section->count * 4);'),
     ],
     'JSRF/Files/IconAndSprNormLoaders.cpp': [
         ('\t\tthis->sprNormPending->partTextures = (UINT **)operator new(section->count << 2);',
@@ -178,53 +76,67 @@ FIXES = {
         ('\t\tthis->sprNormPending->models = (CModel **)operator new(section->count << 2);',
          '\t\tthis->sprNormPending->models = (CModel * __ptr32 *)operator new(section->count << 2);'),
     ],
-    'JSRF/Files/MapStageLoaders.cpp': [
-        ('\t\tthis->mapPending->partTextures = (UINT **)operator new(section->count * 4);',
-         '\t\tthis->mapPending->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\tthis->mapPending->motions = (Motion **)operator new(section->count * 4);',
-         '\t\tthis->mapPending->motions = (Motion * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\tthis->mapPending->tables = (void **)operator new(section->count * 4);',
-         '\t\tthis->mapPending->tables = (void * __ptr32 *)operator new(section->count * 4);'),
-        ('\t\tthis->mapPending->models = (CModel **)operator new(section->count * 4);',
-         '\t\tthis->mapPending->models = (CModel * __ptr32 *)operator new(section->count * 4);'),
-    ],
-    'JSRF/Files/PeopleFiles.cpp': [
-        ('\t\t\t\t\trec->partTextures = (UINT **)operator new(rec->partTexturesCount * 4);',
-         '\t\t\t\t\trec->partTextures = (UINT * __ptr32 *)operator new(rec->partTexturesCount * 4);'),
-        ('\t\t\trec->models = (CModel **)operator new(rec->modelCount * 4);',
-         '\t\t\trec->models = (CModel * __ptr32 *)operator new(rec->modelCount * 4);'),
-        ('\t\t\t\t\trec->sharedAnimations = (Motion **)operator new(rec->sharedAnimationCount * 4);',
-         '\t\t\t\t\trec->sharedAnimations = (Motion * __ptr32 *)operator new(rec->sharedAnimationCount * 4);'),
-        ('\t\t\t\t\trec->variantAnimations = (Motion **)operator new(rec->variantAnimationCount * 4);',
-         '\t\t\t\t\trec->variantAnimations = (Motion * __ptr32 *)operator new(rec->variantAnimationCount * 4);'),
-    ],
     'JSRF/Files/PlayerFileLoaders.cpp': [
-        ('\t\t\tcase 0:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT ** out;',
-         '\t\t\tcase 0:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT * __ptr32 * out;'),
-        ('\t\t\tcase 2:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT ** out;',
-         '\t\t\tcase 2:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT * __ptr32 * out;'),
-        ('\t\t\tcase 4:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT ** out;',
-         '\t\t\tcase 4:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT * __ptr32 * out;'),
-        ('\t\t\tcase 6:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT ** out;',
-         '\t\t\tcase 6:\n\t\t\t\tif (entry->size != 0) {\n\t\t\t\t\tFileSection * section = (FileSection *)((BYTE *)file + entry->offset);\n\t\t\t\t\tFileSectionEntry * e = &section->first;\n\t\t\t\t\tj = 0;\n\t\t\t\t\tUINT * __ptr32 * out;'),
+        ('''		case 0:
+			if (entry->size != 0) {
+				FileSection * section = (FileSection *)((BYTE *)file + entry->offset);
+				FileSectionEntry * e = &section->first;
+				j = 0;
+				UINT ** out;''',
+         '''		case 0:
+			if (entry->size != 0) {
+				FileSection * section = (FileSection *)((BYTE *)file + entry->offset);
+				FileSectionEntry * e = &section->first;
+				j = 0;
+				UINT * __ptr32 * out;'''),
+        ('''		case 2:
+			if (entry->size != 0) {
+				FileSection * section = (FileSection *)((BYTE *)file + entry->offset);
+				FileSectionEntry * e = &section->first;
+				j = 0;
+				UINT ** out;''',
+         '''		case 2:
+			if (entry->size != 0) {
+				FileSection * section = (FileSection *)((BYTE *)file + entry->offset);
+				FileSectionEntry * e = &section->first;
+				j = 0;
+				UINT * __ptr32 * out;'''),
+        ('''		case 4:
+			if (entry->size != 0) {
+				FileSection * section = (FileSection *)((BYTE *)file + entry->offset);
+				FileSectionEntry * e = &section->first;
+				j = 0;
+				UINT ** out;''',
+         '''		case 4:
+			if (entry->size != 0) {
+				FileSection * section = (FileSection *)((BYTE *)file + entry->offset);
+				FileSectionEntry * e = &section->first;
+				j = 0;
+				UINT * __ptr32 * out;'''),
+        ('''		case 6:
+			if (entry->size != 0) {
+				FileSection * section = (FileSection *)((BYTE *)file + entry->offset);
+				FileSectionEntry * e = &section->first;
+				j = 0;
+				UINT ** out;''',
+         '''		case 6:
+			if (entry->size != 0) {
+				FileSection * section = (FileSection *)((BYTE *)file + entry->offset);
+				FileSectionEntry * e = &section->first;
+				j = 0;
+				UINT * __ptr32 * out;'''),
     ],
     'JSRF/Files/TalkEventFiles.cpp': [
         ('BOOL FileManager::checkTalkEvent(UINT id) {\n\tTalkEventNode ** link = &this->talkEvents;',
          'BOOL FileManager::checkTalkEvent(UINT id) {\n\tTalkEventNode * __ptr32 * link = &this->talkEvents;'),
-        ('void * FileManager::getTalkEvent(UINT id, BOOL y, DWORD z) {\n\tTalkEventNode ** link = &this->talkEvents;',
-         'void * FileManager::getTalkEvent(UINT id, BOOL y, DWORD z) {\n\tTalkEventNode * __ptr32 * link = &this->talkEvents;'),
+        ('''TalkEventNode * FileManager::getTalkEvent(UINT id, BOOL y, DWORD z) {
+	TalkEventNode ** link = &this->talkEvents;''',
+         '''TalkEventNode * FileManager::getTalkEvent(UINT id, BOOL y, DWORD z) {
+	TalkEventNode * __ptr32 * link = &this->talkEvents;'''),
         ('void FileManager::freeTalkEvent(UINT id) {\n\tTalkEventNode ** link = &this->talkEvents;',
          'void FileManager::freeTalkEvent(UINT id) {\n\tTalkEventNode * __ptr32 * link = &this->talkEvents;'),
         ('\tTalkEventNode * previous = NULL;\n\tTalkEventNode ** link = &this->talkEvents;',
          '\tTalkEventNode * previous = NULL;\n\tTalkEventNode * __ptr32 * link = &this->talkEvents;'),
-        ('\t\t\ttalkEvent->pageFrames[i] = (UINT **)operator new(talkEvent->lineCounts[i] * 4);',
-         '\t\t\ttalkEvent->pageFrames[i] = (UINT * __ptr32 *)operator new(talkEvent->lineCounts[i] * 4);'),
-        ('\ttalkEvent->texts = (char **)operator new(talkEvent->lineCounts[lang] * 4);',
-         '\ttalkEvent->texts = (char * __ptr32 *)operator new(talkEvent->lineCounts[lang] * 4);'),
-        ('\tTalkEventNode ** head = &this->talkEvents;',
-         '\tTalkEventNode * __ptr32 * head = &this->talkEvents;'),
-        ('\tTalkEventNode ** link = head;',
-         '\tTalkEventNode * __ptr32 * link = head;'),
     ],
     'JSRF/Menu/CharacterPortraits.cpp': [
         ('\t\t\tCModel ** portrait = &this->portraits[i];',
@@ -241,12 +153,16 @@ FIXES = {
          '\tCVertexShader * __ptr32 * contexts;'),
     ],
     'JSRF/Mission/CTalkEvent.cpp': [
-        ('\t\tthis->lineStrings = (char * *)operator new(this->count * sizeof(char *));',
-         '\t\tthis->lineStrings = (char * __ptr32 *)operator new(this->count * sizeof(char *));'),
+        ('\t\tthis->lineStrings = new char *[this->count];',
+         '\t\tthis->lineStrings = new char __ptr32 *[this->count];'),
     ],
     'JSRF/Mission/CPaintModel.cpp': [
-        ('\t}\n\tCVertexShader ** row = g_lpMusashi->paintShaders[this->shaderIndex];',
-         '\t}\n\tCVertexShader * __ptr32 * row = g_lpMusashi->paintShaders[this->shaderIndex];'),
+        ('''	SET_LIGHTING(FALSE);
+	SET_TEXTURE(2, g_textureSlots.getTexIndex(this->stage2Key));
+	CVertexShader ** row = g_lpMusashi->paintShaders[this->shaderIndex];''',
+         '''	SET_LIGHTING(FALSE);
+	SET_TEXTURE(2, g_textureSlots.getTexIndex(this->stage2Key));
+	CVertexShader * __ptr32 * row = g_lpMusashi->paintShaders[this->shaderIndex];'''),
         ('\tModelMeshPart * part = this->wholeMesh->parts;\n\tCVertexShader ** row = g_lpMusashi->paintShaders[this->shaderIndex];',
          '\tModelMeshPart * part = this->wholeMesh->parts;\n\tCVertexShader * __ptr32 * row = g_lpMusashi->paintShaders[this->shaderIndex];'),
         ('\t}\n\tCVertexShader ** row = g_lpMusashi->layeredShaders[this->shaderIndex];',
@@ -255,12 +171,22 @@ FIXES = {
          '\tModelMeshPart * part = this->wholeMesh->parts;\n\tCVertexShader * __ptr32 * row = g_lpMusashi->layeredShaders[this->shaderIndex];'),
     ],
     'JSRF/Mission/CModel.cpp': [
-        ('\tLoadMatrix(this->matrices[0].m);\n\tif (IsMeshVisible(this->flags, this->wholeMesh)) {\n\t\tCVertexShader ** contexts = g_lpMusashi->modelShaders[this->shaderIndex];',
-         '\tLoadMatrix(this->matrices[0].m);\n\tif (IsMeshVisible(this->flags, this->wholeMesh)) {\n\t\tCVertexShader * __ptr32 * contexts = g_lpMusashi->modelShaders[this->shaderIndex];'),
+        ('''	LoadMatrix(&this->matrices[0]);
+	if (IsMeshVisible(this->flags, this->wholeMesh)) {
+		CVertexShader ** contexts = g_lpMusashi->modelShaders[this->shaderIndex];''',
+         '''	LoadMatrix(&this->matrices[0]);
+	if (IsMeshVisible(this->flags, this->wholeMesh)) {
+		CVertexShader * __ptr32 * contexts = g_lpMusashi->modelShaders[this->shaderIndex];'''),
         ('\t\tBOOL constantsSet = FALSE;\n\t\tModelMeshPart * part = this->wholeMesh->parts;\n\t\tCVertexShader ** contexts = g_lpMusashi->modelShaders[this->shaderIndex];',
          '\t\tBOOL constantsSet = FALSE;\n\t\tModelMeshPart * part = this->wholeMesh->parts;\n\t\tCVertexShader * __ptr32 * contexts = g_lpMusashi->modelShaders[this->shaderIndex];'),
-        ('\tLoadMatrix(other->matrices[0].m);\n\tif (IsMeshVisible(this->flags, this->wholeMesh)) {\n\t\tCVertexShader ** contexts = g_lpMusashi->modelShaders[this->shaderIndex];',
-         '\tLoadMatrix(other->matrices[0].m);\n\tif (IsMeshVisible(this->flags, this->wholeMesh)) {\n\t\tCVertexShader * __ptr32 * contexts = g_lpMusashi->modelShaders[this->shaderIndex];'),
+        ('''	SET_LIGHTING(FALSE);
+	LoadMatrix(&other->matrices[0]);
+	if (IsMeshVisible(this->flags, this->wholeMesh)) {
+		CVertexShader ** contexts = g_lpMusashi->modelShaders[this->shaderIndex];''',
+         '''	SET_LIGHTING(FALSE);
+	LoadMatrix(&other->matrices[0]);
+	if (IsMeshVisible(this->flags, this->wholeMesh)) {
+		CVertexShader * __ptr32 * contexts = g_lpMusashi->modelShaders[this->shaderIndex];'''),
         ('\tif (IsMeshVisible(this->flags, this->wholeMesh)) {\n\t\tModelMeshPart * part = this->wholeMesh->parts;\n\t\tCVertexShader ** contexts = g_lpMusashi->modelShaders[this->shaderIndex];',
          '\tif (IsMeshVisible(this->flags, this->wholeMesh)) {\n\t\tModelMeshPart * part = this->wholeMesh->parts;\n\t\tCVertexShader * __ptr32 * contexts = g_lpMusashi->modelShaders[this->shaderIndex];'),
     ],
@@ -273,10 +199,6 @@ FIXES = {
          '\tthis->formats = (BYTE * __ptr32 *)operator new(this->count * sizeof(BYTE *));'),
         ('\t\tWavInfo ** slot = &this->wavInfoArrs[i];',
          '\t\tWavInfo * __ptr32 * slot = &this->wavInfoArrs[i];'),
-    ],
-    'JSRF/Stage/CStage.cpp': [
-        ('\tthis->grindPaths.header = (GrindPathGroup * *)this->stageFile->GetRails();',
-         '\tthis->grindPaths.header = (GrindPathGroup * __ptr32 *)this->stageFile->GetRails();'),
     ],
     'JSRF/Stage/CSysColiManager.cpp': [
         ('\tthis->grindPathQueryResults = new GrindPath *[600];',

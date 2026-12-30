@@ -12,6 +12,7 @@ typedef struct D3DVertexBuffer D3DVertexBuffer;
 typedef struct D3DIndexBuffer D3DIndexBuffer;
 typedef struct D3DSurface D3DSurface;
 typedef Direct3D IDirect3D8;
+typedef D3DDevice IDirect3DDevice8;
 typedef DWORD D3DCOLOR, D3DPOOL, D3DMULTISAMPLE_TYPE, D3DBACKBUFFER_TYPE, D3DSHADERCONSTANTMODE;
 
 // constants
@@ -31,6 +32,60 @@ typedef DWORD D3DCOLOR, D3DPOOL, D3DMULTISAMPLE_TYPE, D3DBACKBUFFER_TYPE, D3DSHA
 #define D3DTA_CURRENT 0x1
 #define D3DTA_DIFFUSE 0x0
 #define D3DTA_TEXTURE 0x2
+#define D3D_SDK_VERSION 0
+#define D3DADAPTER_DEFAULT 0
+#define D3DFVF_XYZ 0x2
+#define D3DFVF_XYZB1 0x6
+#define D3DFVF_XYZB2 0x8
+#define D3DFVF_XYZB3 0xA
+#define D3DFVF_XYZB4 0xC
+#define D3DFVF_NORMAL 0x10
+#define D3DFVF_SPECULAR 0x80
+#define D3DFVF_TEXCOUNT_MASK 0xF00
+#define D3DFVF_TEX0 0x0
+#define D3DFVF_TEX1 0x100
+#define D3DFVF_TEX2 0x200
+#define D3DFVF_TEX3 0x300
+#define D3DFVF_TEX4 0x400
+#define D3DFVF_TEXTUREFORMAT1 3
+#define D3DFVF_TEXTUREFORMAT2 0
+#define D3DFVF_TEXTUREFORMAT3 1
+#define D3DFVF_TEXTUREFORMAT4 2
+#define D3DFVF_TEXCOORDSIZE1(n) (D3DFVF_TEXTUREFORMAT1 << ((n) * 2 + 16))
+#define D3DFVF_TEXCOORDSIZE2(n) D3DFVF_TEXTUREFORMAT2
+#define D3DFVF_TEXCOORDSIZE3(n) (D3DFVF_TEXTUREFORMAT3 << ((n) * 2 + 16))
+#define D3DFVF_TEXCOORDSIZE4(n) (D3DFVF_TEXTUREFORMAT4 << ((n) * 2 + 16))
+#define D3DVSD_STREAM(n) (0x20000000 | (n))
+#define D3DVSD_REG(n, type) (0x40000000 | (type) << 16 | (n))
+#define D3DVSD_END() 0xFFFFFFFF
+#define D3DVSDT_FLOAT1 0x12
+#define D3DVSDT_FLOAT2 0x22
+#define D3DVSDT_FLOAT3 0x32
+#define D3DVSDT_FLOAT4 0x42
+#define D3DVSDT_D3DCOLOR 0x40
+#define D3DVSDT_PBYTE4 0x44
+#define D3DVSDE_VERTEX (-1)
+#define D3DVSDE_DIFFUSE 3
+#define D3DVSDE_SPECULAR 4
+#define D3DVSDE_TEXCOORD0 9
+#define D3DVS_VERSION(major, minor) (0xFFFE0000 | (major) << 8 | (minor))
+#define D3DPS_VERSION(major, minor) (0xFFFF0000 | (major) << 8 | (minor))
+#define D3DLOCK_NOOVERWRITE 0x20
+#define D3DCLEAR_ZBUFFER 0x1
+#define D3DCLEAR_STENCIL 0x2
+#define D3DCLEAR_TARGET 0xF0
+#define D3DSWAP_DEFAULT 0
+#define D3DSWAP_BYPASSCOPY 2
+#define D3DSWAP_FINISH 4
+#define D3DPRESENT_INTERVAL_ONE 1
+#define D3DPRESENT_INTERVAL_IMMEDIATE 0x80000000
+#define D3DPRESENTFLAG_WIDESCREEN 0x10
+#define D3DPRESENTFLAG_INTERLACED 0x20
+#define D3DPRESENTFLAG_PROGRESSIVE 0x40
+#define D3DPRESENTFLAG_10X11PIXELASPECTRATIO 0x100
+#define D3DTSS_TCI_CAMERASPACENORMAL 0x10000
+#define D3DTSS_TCI_CAMERASPACEPOSITION 0x20000
+#define D3DTILE_ALIGNMENT 0x4000
 #define D3DTILE_FLAGS_Z16BITS 0x0
 #define D3DTILE_FLAGS_Z32BITS 0x4000000
 #define D3DTILE_FLAGS_ZBUFFER 0x1
@@ -55,24 +110,30 @@ typedef enum _D3DSWAPEFFECT {
 	D3DSWAPEFFECT_DISCARD = 1, D3DSWAPEFFECT_COPY = 3
 } D3DSWAPEFFECT;
 typedef enum _D3DFORMAT {
-	D3DFMT_UNKNOWN = 0xFFFFFFFF, D3DFMT_LIN_X8R8G8B8 = 0x1E, D3DFMT_LIN_D16 = 0x30, D3DFMT_INDEX16 = 0x65
+	D3DFMT_UNKNOWN = 0xFFFFFFFF, D3DFMT_L8 = 0, D3DFMT_A1R5G5B5 = 2, D3DFMT_X1R5G5B5, D3DFMT_A4R4G4B4, D3DFMT_R5G6B5,
+	D3DFMT_A8R8G8B8, D3DFMT_X8R8G8B8, D3DFMT_DXT1 = 0xC, D3DFMT_DXT2 = 0xE, D3DFMT_DXT3 = 0xE, D3DFMT_DXT4 = 0xF,
+	D3DFMT_DXT5 = 0xF, D3DFMT_LIN_A1R5G5B5, D3DFMT_LIN_R5G6B5, D3DFMT_LIN_A8R8G8B8, D3DFMT_LIN_L8,
+	D3DFMT_LIN_X1R5G5B5 = 0x1C, D3DFMT_LIN_A4R4G4B4, D3DFMT_LIN_X8R8G8B8, D3DFMT_L6V5U5 = 0x27, D3DFMT_V8U8,
+	D3DFMT_LIN_D24S8 = 0x2E, D3DFMT_LIN_D16 = 0x30, D3DFMT_VERTEXDATA = 0x64, D3DFMT_INDEX16
 } D3DFORMAT;
 typedef enum _D3DPRIMITIVETYPE {
 	D3DPT_POINTLIST = 1, D3DPT_LINELIST, D3DPT_LINESTRIP = 4, D3DPT_TRIANGLELIST, D3DPT_TRIANGLESTRIP,
 	D3DPT_QUADLIST = 8
 } D3DPRIMITIVETYPE;
 typedef enum _D3DTRANSFORMSTATETYPE {
-	D3DTS_PROJECTION = 1
+	D3DTS_VIEW, D3DTS_PROJECTION, D3DTS_TEXTURE0, D3DTS_WORLD = 6, D3DTS_WORLD1, D3DTS_WORLD2, D3DTS_WORLD3
 } D3DTRANSFORMSTATETYPE;
 typedef enum _D3DLIGHTTYPE {
 	D3DLIGHT_POINT = 1, D3DLIGHT_DIRECTIONAL = 3
 } D3DLIGHTTYPE;
 typedef enum _D3DRENDERSTATETYPE {
-	D3DRS_ZFUNC = 57, D3DRS_ALPHABLENDENABLE = 59, D3DRS_ALPHATESTENABLE, D3DRS_SRCBLEND = 62, D3DRS_DESTBLEND,
-	D3DRS_ZWRITEENABLE, D3DRS_DITHERENABLE, D3DRS_SHADEMODE, D3DRS_STENCILPASS = 69, D3DRS_STENCILFUNC,
-	D3DRS_STENCILREF, D3DRS_SIMPLE_MAX = 82, D3DRS_FOGENABLE = 82, D3DRS_FOGTABLEMODE, D3DRS_FOGSTART, D3DRS_FOGEND,
-	D3DRS_FOGDENSITY, D3DRS_LIGHTING = 92, D3DRS_SPECULARENABLE, D3DRS_COLORVERTEX = 95, D3DRS_AMBIENT = 105,
-	D3DRS_POINTSIZE, D3DRS_POINTSPRITEENABLE = 108, D3DRS_POINTSCALEENABLE, D3DRS_POINTSCALE_C = 112,
+	D3DRS_ZFUNC = 57, D3DRS_ALPHAFUNC, D3DRS_ALPHABLENDENABLE, D3DRS_ALPHATESTENABLE, D3DRS_ALPHAREF, D3DRS_SRCBLEND, D3DRS_DESTBLEND,
+	D3DRS_ZWRITEENABLE, D3DRS_DITHERENABLE, D3DRS_SHADEMODE, D3DRS_STENCILZFAIL = 68, D3DRS_STENCILPASS, D3DRS_STENCILFUNC,
+	D3DRS_STENCILREF, D3DRS_STENCILMASK, D3DRS_STENCILWRITEMASK, D3DRS_BLENDOP, D3DRS_SIMPLE_MAX = 82, D3DRS_FOGENABLE = 82, D3DRS_FOGTABLEMODE, D3DRS_FOGSTART, D3DRS_FOGEND,
+	D3DRS_FOGDENSITY, D3DRS_RANGEFOGENABLE, D3DRS_LIGHTING = 92, D3DRS_SPECULARENABLE, D3DRS_LOCALVIEWER,
+	D3DRS_COLORVERTEX, D3DRS_SPECULARMATERIALSOURCE = 100, D3DRS_DIFFUSEMATERIALSOURCE, D3DRS_AMBIENTMATERIALSOURCE,
+	D3DRS_EMISSIVEMATERIALSOURCE, D3DRS_AMBIENT = 105, D3DRS_POINTSIZE, D3DRS_POINTSIZE_MIN, D3DRS_POINTSPRITEENABLE,
+	D3DRS_POINTSCALEENABLE, D3DRS_POINTSCALE_A, D3DRS_POINTSCALE_B, D3DRS_POINTSCALE_C, D3DRS_POINTSIZE_MAX,
 	D3DRS_DEFERRED_MAX = 117, D3DRS_PSTEXTUREMODES = 117, D3DRS_VERTEXBLEND, D3DRS_FOGCOLOR, D3DRS_FILLMODE,
 	D3DRS_BACKFILLMODE, D3DRS_TWOSIDEDLIGHTING, D3DRS_NORMALIZENORMALS, D3DRS_ZENABLE, D3DRS_STENCILENABLE,
 	D3DRS_STENCILFAIL, D3DRS_FRONTFACE, D3DRS_CULLMODE, D3DRS_TEXTUREFACTOR, D3DRS_ZBIAS, D3DRS_LOGICOP,
@@ -82,7 +143,7 @@ typedef enum _D3DRENDERSTATETYPE {
 	D3DRS_DONOTCULLUNCOMPRESSED
 } D3DRENDERSTATETYPE;
 typedef enum _D3DTEXTURESTAGESTATETYPE {
-	D3DTSS_MAGFILTER = 3, D3DTSS_MINFILTER, D3DTSS_MIPFILTER, D3DTSS_MIPMAPLODBIAS,
+	D3DTSS_ADDRESSU, D3DTSS_ADDRESSV, D3DTSS_ADDRESSW, D3DTSS_MAGFILTER, D3DTSS_MINFILTER, D3DTSS_MIPFILTER, D3DTSS_MIPMAPLODBIAS, D3DTSS_COLORKEYOP = 9,
 	D3DTSS_DEFERRED_TEXTURE_STATE_MAX = 12, D3DTSS_COLOROP = 12, D3DTSS_COLORARG1 = 14, D3DTSS_COLORARG2,
 	D3DTSS_ALPHAOP, D3DTSS_ALPHAARG1 = 18, D3DTSS_ALPHAARG2, D3DTSS_TEXTURETRANSFORMFLAGS = 21, D3DTSS_DEFERRED_MAX,
 	D3DTSS_BUMPENVMAT00 = 22, D3DTSS_BUMPENVMAT01, D3DTSS_BUMPENVMAT11, D3DTSS_BUMPENVMAT10, D3DTSS_BUMPENVLSCALE,
@@ -101,6 +162,21 @@ enum {
 enum {
 	D3DSTENCILOP_KEEP = 0x1e00, D3DSTENCILOP_ZERO = 0, D3DSTENCILOP_REPLACE = 0x1e01, D3DSTENCILOP_INCRSAT,
 	D3DSTENCILOP_DECRSAT, D3DSTENCILOP_INVERT = 0x150a, D3DSTENCILOP_INCR = 0x8507, D3DSTENCILOP_DECR
+};
+enum {
+	D3DCULL_NONE = 0, D3DCULL_CW = 0x900, D3DCULL_CCW
+};
+enum {
+	D3DFILL_POINT = 0x1b00, D3DFILL_WIREFRAME, D3DFILL_SOLID
+};
+enum {
+	D3DBLENDOP_ADD = 0x8006, D3DVBF_DISABLE = 0, D3DMCS_MATERIAL = 0, D3DMCS_COLOR1, D3DMCS_COLOR2
+};
+enum {
+	D3DTADDRESS_WRAP = 1, D3DTADDRESS_MIRROR, D3DTADDRESS_CLAMP
+};
+enum {
+	D3DTTFF_DISABLE = 0, D3DTTFF_COUNT2 = 2, D3DTTFF_COUNT3, D3DTTFF_PROJECTED = 0x100, D3DTCOLORKEYOP_DISABLE = 0
 };
 enum {
 	D3DSHADE_FLAT = 0x1d00, D3DSHADE_GOURAUD
@@ -403,6 +479,73 @@ void D3DVertexBuffer_Lock(D3DVertexBuffer *, UINT, UINT, BYTE **, DWORD);
 void D3DSurface_GetDesc(D3DSurface *, D3DSURFACE_DESC *);
 void D3DSurface_LockRect(D3DSurface *, D3DLOCKED_RECT *, const RECT *, DWORD);
 
+// The SDK's inline setters. Simple states go to the device at once, deferred ones with the next draw.
+#ifdef __cplusplus
+static inline void D3DDevice_SetRenderState(D3DRENDERSTATETYPE state, DWORD value) {
+	if (state < D3DRS_SIMPLE_MAX) {
+		D3DDevice_SetRenderState_Simple(D3DSIMPLERENDERSTATEENCODE[state], value);
+		D3D__RenderState[state] = value;
+		return;
+	}
+	if (state < D3DRS_DEFERRED_MAX) {
+		D3D__DirtyFlags |= D3DDIRTYFROMRENDERSTATE[state - D3DRS_SIMPLE_MAX];
+		D3D__RenderState[state] = value;
+		return;
+	}
+	switch (state) {
+	case D3DRS_PSTEXTUREMODES: D3DDevice_SetRenderState_PSTextureModes(value); return;
+	case D3DRS_VERTEXBLEND: D3DDevice_SetRenderState_VertexBlend(value); return;
+	case D3DRS_FOGCOLOR: D3DDevice_SetRenderState_FogColor(value); return;
+	case D3DRS_FILLMODE: D3DDevice_SetRenderState_FillMode(value); return;
+	case D3DRS_BACKFILLMODE: D3DDevice_SetRenderState_BackFillMode(value); return;
+	case D3DRS_TWOSIDEDLIGHTING: D3DDevice_SetRenderState_TwoSidedLighting(value); return;
+	case D3DRS_NORMALIZENORMALS: D3DDevice_SetRenderState_NormalizeNormals(value); return;
+	case D3DRS_ZENABLE: D3DDevice_SetRenderState_ZEnable(value); return;
+	case D3DRS_STENCILENABLE: D3DDevice_SetRenderState_StencilEnable(value); return;
+	case D3DRS_STENCILFAIL: D3DDevice_SetRenderState_StencilFail(value); return;
+	case D3DRS_FRONTFACE: D3DDevice_SetRenderState_FrontFace(value); return;
+	case D3DRS_CULLMODE: D3DDevice_SetRenderState_CullMode(value); return;
+	case D3DRS_TEXTUREFACTOR: D3DDevice_SetRenderState_TextureFactor(value); return;
+	case D3DRS_ZBIAS: D3DDevice_SetRenderState_ZBias(value); return;
+	case D3DRS_LOGICOP: D3DDevice_SetRenderState_LogicOp(value); return;
+	case D3DRS_EDGEANTIALIAS: D3DDevice_SetRenderState_EdgeAntiAlias(value); return;
+	case D3DRS_MULTISAMPLEANTIALIAS: D3DDevice_SetRenderState_MultiSampleAntiAlias(value); return;
+	case D3DRS_MULTISAMPLEMASK: D3DDevice_SetRenderState_MultiSampleMask(value); return;
+	case D3DRS_MULTISAMPLEMODE: D3DDevice_SetRenderState_MultiSampleMode(value); return;
+	case D3DRS_MULTISAMPLERENDERTARGETMODE: D3DDevice_SetRenderState_MultiSampleRenderTargetMode(value); return;
+	case D3DRS_SHADOWFUNC: D3DDevice_SetRenderState_ShadowFunc(value); return;
+	case D3DRS_LINEWIDTH: D3DDevice_SetRenderState_LineWidth(value); return;
+	case D3DRS_DXT1NOISEENABLE: D3DDevice_SetRenderState_Dxt1NoiseEnable(value); return;
+	case D3DRS_YUVENABLE: D3DDevice_SetRenderState_YuvEnable(value); return;
+	case D3DRS_OCCLUSIONCULLENABLE: D3DDevice_SetRenderState_OcclusionCullEnable(value); return;
+	case D3DRS_STENCILCULLENABLE: D3DDevice_SetRenderState_StencilCullEnable(value); return;
+	case D3DRS_ROPZCMPALWAYSREAD: D3DDevice_SetRenderState_RopZCmpAlwaysRead(value); return;
+	case D3DRS_ROPZREAD: D3DDevice_SetRenderState_RopZRead(value); return;
+	case D3DRS_DONOTCULLUNCOMPRESSED: D3DDevice_SetRenderState_DoNotCullUncompressed(value); return;
+	default: return;
+	}
+}
+static inline void D3DDevice_GetRenderState(D3DRENDERSTATETYPE state, DWORD * out) { *out = D3D__RenderState[state]; }
+static inline void D3DDevice_SetTextureStageState(DWORD stage, D3DTEXTURESTAGESTATETYPE type, DWORD value) {
+	if (type < D3DTSS_DEFERRED_TEXTURE_STATE_MAX) {
+		D3D__DirtyFlags |= D3DDIRTYFLAG_TEXTURE_STATE_0 << stage;
+		D3D__TextureState[stage][type] = value;
+	} else if (type < D3DTSS_DEFERRED_MAX) {
+		D3D__DirtyFlags |= type != D3DTSS_COLOROP || value >= D3DTOP_BUMPENVMAP ? D3DDIRTYFROMTEXTURESTATE[type] : D3DDIRTYFLAG_COMBINERS;
+		D3D__TextureState[stage][type] = value;
+	} else if (type == D3DTSS_TEXCOORDINDEX) {
+		D3DDevice_SetTextureState_TexCoordIndex(stage, value);
+	} else if (type == D3DTSS_BORDERCOLOR) {
+		D3DDevice_SetTextureState_BorderColor(stage, value);
+	} else if (type == D3DTSS_COLORKEYCOLOR) {
+		D3DDevice_SetTextureState_ColorKeyColor(stage, value);
+	} else {
+		D3DDevice_SetTextureState_BumpEnv(stage, type, value);
+	}
+}
+static inline void D3DDevice_GetTextureStageState(DWORD stage, D3DTEXTURESTAGESTATETYPE type, DWORD * out) { *out = D3D__TextureState[stage][type]; }
+#endif
+
 void * D3D_AllocContiguousMemory(DWORD, DWORD);
 void D3D_FreeContiguousMemory(void *);
 
@@ -421,16 +564,43 @@ struct D3DResource {
 
 	ULONG AddRef() { return D3DResource_AddRef(this); }
 	ULONG Release() { return D3DResource_Release(this); }
+	D3DRESOURCETYPE GetType() { return D3DResource_GetType(this); }
+	void Register(void * base) { D3DResource_Register(this, base); }
 };
 struct D3DPixelContainer : D3DResource { DWORD Format, Size; };
 struct D3DBaseTexture : D3DPixelContainer {};
-struct D3DTexture : D3DBaseTexture {};
-struct D3DVolumeTexture : D3DBaseTexture {};
-struct D3DSurface : D3DPixelContainer { D3DBaseTexture * Parent; };
-struct D3DVertexBuffer : D3DResource {};
+struct D3DTexture : D3DBaseTexture {
+	HRESULT LockRect(UINT level, D3DLOCKED_RECT * locked, const RECT * rect, DWORD flags) { D3DTexture_LockRect(this, level, locked, rect, flags); return S_OK; }
+	HRESULT GetLevelDesc(UINT level, D3DSURFACE_DESC * description) { D3DTexture_GetLevelDesc(this, level, description); return S_OK; }
+	HRESULT GetSurfaceLevel(UINT level, D3DSurface ** surface) { return D3DTexture_GetSurfaceLevel(this, level, surface); }
+};
+struct D3DVolumeTexture : D3DBaseTexture {
+	HRESULT LockBox(UINT level, D3DLOCKED_BOX * locked, const D3DBOX * box, DWORD flags) { D3DVolumeTexture_LockBox(this, level, locked, box, flags); return S_OK; }
+};
+struct D3DSurface : D3DPixelContainer {
+	D3DBaseTexture * Parent;
+
+	HRESULT GetDesc(D3DSURFACE_DESC * description) { D3DSurface_GetDesc(this, description); return S_OK; }
+	HRESULT LockRect(D3DLOCKED_RECT * locked, const RECT * rect, DWORD flags) { D3DSurface_LockRect(this, locked, rect, flags); return S_OK; }
+};
+struct D3DVertexBuffer : D3DResource {
+	HRESULT Lock(UINT offset, UINT bytes, BYTE ** data, DWORD flags) { D3DVertexBuffer_Lock(this, offset, bytes, data, flags); return S_OK; }
+};
 struct D3DIndexBuffer : D3DResource {};
 
+struct D3DDevice {
+	static HRESULT CreateVertexBuffer(UINT bytes, DWORD usage, DWORD format, D3DPOOL pool, D3DVertexBuffer ** out) { return D3DDevice_CreateVertexBuffer(bytes, usage, format, pool, out); }
+	static HRESULT CreateIndexBuffer(UINT bytes, DWORD usage, D3DFORMAT format, D3DPOOL pool, D3DIndexBuffer ** out) { return D3DDevice_CreateIndexBuffer(bytes, usage, format, pool, out); }
+};
+
 struct Direct3D {
+	static UINT GetAdapterModeCount(UINT adapter) { return Direct3D_GetAdapterModeCount(adapter); }
+	static HRESULT EnumAdapterModes(UINT adapter, UINT mode, D3DDISPLAYMODE * out) { return Direct3D_EnumAdapterModes(adapter, mode, out); }
+	static HRESULT GetDeviceCaps(UINT adapter, D3DDEVTYPE type, D3DCAPS8 * caps) { return Direct3D_GetDeviceCaps(adapter, type, caps); }
+	static HRESULT SetPushBufferSize(DWORD bytes, DWORD kickOff) { Direct3D_SetPushBufferSize(bytes, kickOff); return S_OK; }
+	static HRESULT CreateDevice(UINT adapter, D3DDEVTYPE type, void * window, DWORD flags, D3DPRESENT_PARAMETERS * parameters, D3DDevice ** out) {
+		return Direct3D_CreateDevice(adapter, type, window, flags, parameters, out);
+	}
 	static HRESULT CheckDeviceFormat(UINT adapter, D3DDEVTYPE type, D3DFORMAT adapterFormat, DWORD usage, D3DRESOURCETYPE resource, D3DFORMAT format) {
 		return Direct3D_CheckDeviceFormat(adapter, type, adapterFormat, usage, resource, format);
 	}

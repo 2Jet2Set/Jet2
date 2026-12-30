@@ -2,31 +2,32 @@
 
 #include <string.h>
 #include "CFlameJet.hpp"
+#include "../Mission/MissionObjectManager.hpp"
 #include "../Core/TickRate.hpp"
 
 // Address: 0x002174CC
 // Collider of the effects, one sphere of radius 3
 static ColliderSpherePart g_effectSphereParts[1] = {
-	{ { 0.0f, 0.0f, 0.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 7, 10 }
+	{ { { 0.0f, 0.0f, 0.0f }, 3.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_FIRE, eENEMY_FIREKAIJIN }
 };
 // Address: 0x002174F0
-static ColliderSphere g_effectSphere = { g_effectSphereParts, 1, { 0.0f, 0.0f, 0.0f, 3.0f } };
+static ColliderSphere g_effectSphere = { g_effectSphereParts, 1, { { 0.0f, 0.0f, 0.0f }, 3.0f } };
 
 // Address: 0x000DAC90
 CFlameJet::CFlameJet(CActBase * lpParent, eACTID ActID, eACTFLAG Flags)
 	: CActBase(lpParent, ActID, Flags) {
-	this->state = 0;
+	this->state = STATE_EMIT;
 	this->flags = 0;
 	this->emitFrames = 0;
 	this->head = 0;
 	this->tail = 0;
 	this->toggle = 1;
 	memset(&this->query, 0, sizeof(this->query));
-	this->query.mask = 0x3F;
+	this->query.mask = eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_WALL | eSURFACE_STEP | eSURFACE_SLIDE | eSURFACE_WALLRIDE;
 	for (int i = 0; i < 0x10; i++) {
 		this->spheres[i].collider = g_collisionManager.createColliderSphere(&g_effectSphere);
 		this->spheres[i].mask1 = 7;
-		this->spheres[i].mask2 = 0x400;
+		this->spheres[i].mask2 = 1 << eCOLLIDERTYPE_MANIKIN;
 		this->spheres[i].results = NULL;
 	}
 }
@@ -42,8 +43,8 @@ CFlameJet::~CFlameJet() {
 
 // Address: 0x000DADD0
 void CFlameJet::Stop() {
-	if (this->state == 0) {
-		this->state = 3;
+	if (this->state == STATE_EMIT) {
+		this->state = STATE_STOPPED;
 	}
 }
 
@@ -60,7 +61,7 @@ void CFlameJet::EmitEffect() {
 	if (this->toggle != 0) {
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (manager != NULL) {
-			this->effects[this->head].handle = manager->CreateEffect(0x46, &this->effects[this->head].position, &this->effects[this->head].velocity);
+			this->effects[this->head].handle = manager->CreateEffect(eEFFECT_FLAMEJET, &this->effects[this->head].position, &this->effects[this->head].velocity);
 		}
 		UINT next = this->head + 1;
 		if (next >= 0x3C) {
@@ -76,27 +77,25 @@ void CFlameJet::EmitEffect() {
 // Moves the running effects and drops the oldest finished ones. Sets flag 1 once the newest is over too.
 void CFlameJet::UpdateEffects() {
 	UINT index = this->tail;
-	if (index != this->head) {
-		do {
-			CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
-			if (manager != NULL && manager->IsOver(this->effects[index].handle) == 0) {
-				vAddProd(&this->effects[index].position, &this->effects[index].velocity, 2.0f * g_step);
-				index++;
-				if (index >= 0x3C) {
-					index = 0;
-				}
-			} else {
-				index++;
-				if (index >= 0x3C) {
-					index = 0;
-				}
-				this->tail = index;
+	while (index != this->head) {
+		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
+		if (manager != NULL && manager->IsOver(this->effects[index].handle) == 0) {
+			vAddProd(&this->effects[index].position, &this->effects[index].velocity, 2.0f * g_step);
+			index++;
+			if (index >= 0x3C) {
+				index = 0;
 			}
-		} while (index != this->head);
+		} else {
+			index++;
+			if (index >= 0x3C) {
+				index = 0;
+			}
+			this->tail = index;
+		}
 	}
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager == NULL || manager->IsOver(this->effects[this->head].handle) != 0) {
-		this->flags |= 1;
+		this->flags |= FLAG_EFFECTS_OVER;
 	}
 }
 
@@ -109,8 +108,8 @@ void CFlameJet::QueueEffectQueries() {
 		do {
 			D3DVECTOR * point = &this->effects[index].position;
 			if (vDistSquared(&g_missionPlayer->playerPosition, point) < 225.0f) {
-				*(D3DVECTOR *)&this->spheres[used].collider->bounds = *point;
-				*(D3DVECTOR *)&this->spheres[used].collider->parts->sphere = *point;
+				this->spheres[used].collider->bounds.centre = *point;
+				this->spheres[used].collider->parts->sphere.centre = *point;
 				g_collisionManager.addColliderSphereQuery(&this->spheres[used]);
 				used++;
 				if (used >= 0x10) {
@@ -144,8 +143,8 @@ void CFlameJet::TestJetHit() {
 		SegmentHits probe;
 		segment[0] = this->effects[this->head].position;
 		segment[1] = this->effects[this->tail].position;
-		if (g_collisionManager.TraceSegment(&this->query.results, &segment[0], &segment[1], &probe, 0xFFFF, -1)) {
-			if (!(this->flags & 2)) {
+		if (g_collisionManager.TraceSegment(&this->query.results, &segment[0], &segment[1], &probe, eSURFACEMASK_ALL, -1)) {
+			if (!(this->flags & FLAG_FIRE_STARTED)) {
 				void * hit;
 				if (g_collisionManager.NearestContact(&probe, &hit) == 0) {
 					this->hit = ((SegmentStageHit *)hit)->point;
@@ -153,7 +152,7 @@ void CFlameJet::TestJetHit() {
 					this->hit = ((SegmentObjectHit *)hit)->point;
 				}
 				MakeSpreadingFire(&this->hit, &this->effects[this->tail].velocity);
-				this->flags |= 2;
+				this->flags |= FLAG_FIRE_STARTED;
 			}
 			if (this->tail != this->head) {
 				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -175,7 +174,7 @@ int __cdecl MakeFlameJet(D3DVECTOR * position, D3DVECTOR * velocity) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	int id = g_lpActMan->GetFreeActionID(eACTID_EFFECT_MIN, eACTID_EFFECT_MAX);
 	if (id >= 0) {
-		CFlameJet * action = new CFlameJet(mission, (eACTID)id, (eACTFLAG)0);
+		CFlameJet * action = new CFlameJet(mission, (eACTID)id, eACTFLAG_NONE);
 		if (action != NULL) {
 			action->SetNextEffect(position, velocity);
 		}

@@ -5,6 +5,7 @@
 #include "../Event/CFadeManager.hpp"
 #include "../Files/Files.hpp"
 #include "../Sound/TrtSoundXbox.hpp"
+#include "../Sound/CTrtADXStreamManagerXbox.hpp" // eSONG
 
 // Custom music (host/music.cpp), listed after the game's songs or alone
 extern "C" int HostCustomMusicMode(void);
@@ -21,21 +22,21 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	int i;
 
 	this->inputEnabled = TRUE;
-	this->state = 0;
-	g_lpActMan->SetGlobal((eGLOBAL)0x1A2, 0);
-	this->inGarage = g_lpActMan->GetGlobal((eGLOBAL)0x1A9);
-	if (g_lpActMan->GetGlobal((eGLOBAL)0x1A9) == 0) {
-		this->file = (RoboyMenuRecord *)FileGet(eFILETYPE_MAP, 0, 3, 6);
+	this->state = STATE_NEW;
+	g_lpActMan->SetGlobal(eGLOBAL_ROBOYMENUCLOSED, 0);
+	this->inGarage = g_lpActMan->GetGlobal(eGLOBAL_ROBOYINGARAGE);
+	if (g_lpActMan->GetGlobal(eGLOBAL_ROBOYINGARAGE) == 0) {
+		this->file = (RoboyMenuRecord *)FileGet(eFILETYPE_MAP, 0, eMAPDATA_TABLE, 6);
 	} else {
-		this->file = (RoboyMenuRecord *)FileGet(eFILETYPE_GARAGE, 0, 4, 0);
+		this->file = (RoboyMenuRecord *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_TABLE, 0);
 	}
 	this->pages = g_roboyMenuPages;
 	memset(this->items, 0, sizeof(this->items));
-	this->items[0] = (RoboyMenuItem *)operator new(sizeof(g_roboyMenuRootItems));
-	memcpy(this->items[0], g_roboyMenuRootItems, sizeof(g_roboyMenuRootItems));
+	this->items[eROBOYPAGE_MAIN] = (RoboyMenuItem *)operator new(sizeof(g_roboyMenuRootItems));
+	memcpy(this->items[eROBOYPAGE_MAIN], g_roboyMenuRootItems, sizeof(g_roboyMenuRootItems));
 	// nothing is saved online, so disable Save. The settings open from the pause screen there.
 	if (HostNetState() == 3) this->items[0][0].enabled = FALSE;
-	this->items[3] = (RoboyMenuItem *)operator new(13 * sizeof(RoboyMenuItem));
+	this->items[eROBOYPAGE_TUTORIAL] = new RoboyMenuItem[13];
 	this->FillTutorialItems();
 	this->items[13] = (RoboyMenuItem *)operator new(6 * sizeof(RoboyMenuItem));
 	this->FillOptionItems();
@@ -45,17 +46,17 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 	s_gameSongs = customMode == 2 && HostCustomMusicCount() > 0 ? 0 : 30;
 	this->songCount = 1 + s_gameSongs + (customMode != 0 ? HostCustomMusicCount() : 0);
 	if (this->songCount > 400) this->songCount = 400;
-	this->pages[5].count = this->songCount;
-	this->items[5] = (RoboyMenuItem *)operator new(this->songCount * sizeof(RoboyMenuItem));
+	this->pages[eROBOYPAGE_MUSIC].count = this->songCount;
+	this->items[eROBOYPAGE_MUSIC] = new RoboyMenuItem[this->songCount];
 	this->FillMusicItems();
-	this->items[6] = (RoboyMenuItem *)operator new(4 * sizeof(RoboyMenuItem));
-	this->items[8] = (RoboyMenuItem *)operator new(13 * sizeof(RoboyMenuItem));
-	this->items[9] = (RoboyMenuItem *)operator new(13 * sizeof(RoboyMenuItem));
-	this->items[10] = (RoboyMenuItem *)operator new(6 * sizeof(RoboyMenuItem));
-	this->items[11] = (RoboyMenuItem *)operator new(7 * sizeof(RoboyMenuItem));
+	this->items[eROBOYPAGE_TESTRUNS] = new RoboyMenuItem[4];
+	this->items[eROBOYPAGE_JETGRAFFITI] = new RoboyMenuItem[13];
+	this->items[eROBOYPAGE_JETTECH] = new RoboyMenuItem[13];
+	this->items[eROBOYPAGE_JETDASH] = new RoboyMenuItem[6];
+	this->items[eROBOYPAGE_JETFLAG] = new RoboyMenuItem[7];
 	this->FillStageItems();
-	this->page = g_lpActMan->GetGlobal((eGLOBAL)0x1A3);
-	this->pages[this->page].selection = g_lpActMan->GetGlobal((eGLOBAL)0x1A4);
+	this->page = g_lpActMan->GetGlobal(eGLOBAL_ROBOYPAGE);
+	this->pages[this->page].selection = g_lpActMan->GetGlobal(eGLOBAL_ROBOYSELECTION);
 	// don't start on Save when it is disabled
 	if (this->page == 0) {
 		for (i = 0; i < 6 && !this->items[0][this->pages[0].selection].enabled; i++) {
@@ -66,8 +67,8 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 		this->timers[i].count = 0;
 		this->timers[i].delay = 15;
 	}
-	this->timers[4].count = -1;
-	this->timers[5].count = -1;
+	this->timers[eREPEAT_STICKUP].count = -1;
+	this->timers[eREPEAT_STICKDOWN].count = -1;
 	for (i = 0; i < 11; i++) {
 		this->children[i] = (eACTID)0;
 	}
@@ -89,10 +90,10 @@ CRoboyMenuFull::CRoboyMenuFull(CActBase * lpParent, eACTID ActID, eACTFLAG ActFl
 CRoboyMenuFull::~CRoboyMenuFull() {
 	for (int i = 0; i < 17; i++) {
 		if (this->items[i] != NULL) {
-			operator delete(this->items[i]);
+			delete[] this->items[i];
 		}
 	}
-	g_lpActMan->SetGlobal((eGLOBAL)0x1A2, 1);
+	g_lpActMan->SetGlobal(eGLOBAL_ROBOYMENUCLOSED, 1);
 }
 
 // Address: 0x00074DE0
@@ -102,15 +103,15 @@ void CRoboyMenuFull::Exec0Default() {
 		return;
 	}
 	switch (this->state) {
-	case 0:
+	case STATE_NEW:
 		if (IsFadeOver()) {
 			g_lpActMan->setCoveredPauseNextFrame(TRUE);
 			SetFadeEndColour(0, 1/12.f);
 			StopAllSounds();
-			this->state = 3;
+			this->state = STATE_RUNS;
 		}
 		break;
-	case 5:
+	case STATE_MESSAGE:
 		if (IsFadeOver()) {
 			g_lpActMan->setCoveredPauseNextFrame(TRUE);
 			SetFadeEndColour(0, 1/12.f);
@@ -180,103 +181,103 @@ void CRoboyMenuFull::SetState(DWORD state) {
 void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 	CActBase * child;
 	switch (page) {
-	case 0:
+	case eROBOYPAGE_MAIN:
 		if (create) {
-			if (this->children[0] == 0) {
-				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new CMainPage(this, this->children[0], (eACTFLAG)0x100);
+			if (this->children[CHILD_MAIN] == 0) {
+				this->children[CHILD_MAIN] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CMainPage(this, this->children[CHILD_MAIN], eACTFLAG_SORTED2);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[0]);
+			child = g_lpActMan->GetAction(this->children[CHILD_MAIN]);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
-			this->children[0] = (eACTID)0;
+			this->children[CHILD_MAIN] = (eACTID)0;
 		}
 		break;
-	case 6:
+	case eROBOYPAGE_TESTRUNS:
 		if (create) {
-			if (this->children[1] == 0) {
-				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new CTestRunPage(this, this->children[1], (eACTFLAG)0x100);
+			if (this->children[CHILD_TESTRUNS] == 0) {
+				this->children[CHILD_TESTRUNS] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CTestRunPage(this, this->children[CHILD_TESTRUNS], eACTFLAG_SORTED2);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[1]);
+			child = g_lpActMan->GetAction(this->children[CHILD_TESTRUNS]);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
-			this->children[1] = (eACTID)0;
+			this->children[CHILD_TESTRUNS] = (eACTID)0;
 		}
 		break;
-	case 1:
+	case eROBOYPAGE_SYSTEM:
 		if (create) {
-			if (this->children[3] == 0) {
-				this->children[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new CSystemPage(this, this->children[3], (eACTFLAG)0x100);
+			if (this->children[CHILD_SYSTEM] == 0) {
+				this->children[CHILD_SYSTEM] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CSystemPage(this, this->children[CHILD_SYSTEM], eACTFLAG_SORTED2);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[3]);
+			child = g_lpActMan->GetAction(this->children[CHILD_SYSTEM]);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
-			this->children[3] = (eACTID)0;
+			this->children[CHILD_SYSTEM] = (eACTID)0;
 		}
 		break;
-	case 3:
+	case eROBOYPAGE_TUTORIAL:
 		if (create) {
-			if (this->children[4] == 0) {
-				this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new CTutorialPage(this, this->children[4], (eACTFLAG)0x100);
+			if (this->children[CHILD_TUTORIAL] == 0) {
+				this->children[CHILD_TUTORIAL] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CTutorialPage(this, this->children[CHILD_TUTORIAL], eACTFLAG_SORTED2);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[4]);
+			child = g_lpActMan->GetAction(this->children[CHILD_TUTORIAL]);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
-			this->children[4] = (eACTID)0;
+			this->children[CHILD_TUTORIAL] = (eACTID)0;
 		}
 		break;
-	case 8:
-	case 9:
-	case 10:
-	case 11:
+	case eROBOYPAGE_JETGRAFFITI:
+	case eROBOYPAGE_JETTECH:
+	case eROBOYPAGE_JETDASH:
+	case eROBOYPAGE_JETFLAG:
 		if (create) {
-			if (this->children[2] == 0) {
-				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new CStageScores(this, this->children[2], (eACTFLAG)0x100);
+			if (this->children[CHILD_SCORES] == 0) {
+				this->children[CHILD_SCORES] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CStageScores(this, this->children[CHILD_SCORES], eACTFLAG_SORTED2);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[2]);
+			child = g_lpActMan->GetAction(this->children[CHILD_SCORES]);
 			child->SetDeleteChild(child);
-			this->children[2] = (eACTID)0;
+			this->children[CHILD_SCORES] = (eACTID)0;
 		}
 		break;
-	case 13:
+	case eROBOYPAGE_OPTIONS:
 		if (create) {
-			if (this->children[8] == 0) {
-				this->children[8] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new COptionsPage(this, this->children[8], (eACTFLAG)0x100);
+			if (this->children[CHILD_OPTIONS] == 0) {
+				this->children[CHILD_OPTIONS] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new COptionsPage(this, this->children[CHILD_OPTIONS], eACTFLAG_SORTED2);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[8]);
+			child = g_lpActMan->GetAction(this->children[CHILD_OPTIONS]);
 			child->SetDeleteChild(child);
-			this->children[8] = (eACTID)0;
+			this->children[CHILD_OPTIONS] = (eACTID)0;
 		}
 		break;
-	case 5:
+	case eROBOYPAGE_MUSIC:
 		if (create) {
-			if (this->children[9] == 0) {
-				this->children[9] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
-				new CGarageMusicPage(this, this->children[9], (eACTFLAG)0x100);
+			if (this->children[CHILD_MUSIC] == 0) {
+				this->children[CHILD_MUSIC] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MENUCHILD_MIN, eACTID_MENUCHILD_MAX);
+				new CGarageMusicPage(this, this->children[CHILD_MUSIC], eACTFLAG_SORTED2);
 			}
 		} else {
-			child = g_lpActMan->GetAction(this->children[9]);
+			child = g_lpActMan->GetAction(this->children[CHILD_MUSIC]);
 			child->SetDeleteChild(child);
-			this->children[9] = (eACTID)0;
+			this->children[CHILD_MUSIC] = (eACTID)0;
 		}
 		break;
 	}
@@ -287,21 +288,21 @@ void CRoboyMenuFull::SetPageChild(int page, BOOL create) {
 // page 0's item 2.
 void CRoboyMenuFull::FillTutorialItems() {
 	int i;
-	if (this->items[3] != NULL) {
+	if (this->items[eROBOYPAGE_TUTORIAL] != NULL) {
 		for (i = 0; i < 13; i++) {
-			this->items[3][i].id = i;
-			this->items[3][i].page = 0;
-			this->items[3][i].enabled = FALSE;
-			this->items[3][i].value = -1;
+			this->items[eROBOYPAGE_TUTORIAL][i].id = i;
+			this->items[eROBOYPAGE_TUTORIAL][i].page = 0;
+			this->items[eROBOYPAGE_TUTORIAL][i].enabled = FALSE;
+			this->items[eROBOYPAGE_TUTORIAL][i].value = -1;
 		}
 		for (i = 0; i < 13; i++) {
 			if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, 0x1A0 + i - 0x20)) {
-				this->items[0][2].enabled = TRUE;
-				this->items[3][i].enabled = TRUE;
+				this->items[eROBOYPAGE_MAIN][eROBOYITEM_TUTORIAL].enabled = TRUE;
+				this->items[eROBOYPAGE_TUTORIAL][i].enabled = TRUE;
 				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, 0x1A0 + i)) {
-					this->items[3][i].value = 1;
+					this->items[eROBOYPAGE_TUTORIAL][i].value = 1;
 				} else {
-					this->items[3][i].value = 0;
+					this->items[eROBOYPAGE_TUTORIAL][i].value = 0;
 				}
 			}
 		}
@@ -315,19 +316,19 @@ void CRoboyMenuFull::FillOptionItems() {
 	float volMusic;
 	float volSfx;
 	this->pages[13].count = 6;
-	if (this->items[13] != NULL) {
-		this->items[13][0].id = 0;
-		this->items[13][0].page = 0;
-		this->items[13][0].enabled = TRUE;
-		this->items[13][0].value = 0;
-		this->items[13][1].id = 1;
-		this->items[13][1].page = 0;
-		this->items[13][1].enabled = TRUE;
-		this->items[13][1].value = 0;
-		this->items[13][2].id = 2;
-		this->items[13][2].page = 0;
-		this->items[13][2].enabled = TRUE;
-		this->items[13][2].value = 0;
+	if (this->items[eROBOYPAGE_OPTIONS] != NULL) {
+		this->items[eROBOYPAGE_OPTIONS][OPTION_RUMBLE].id = 0;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_RUMBLE].page = 0;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_RUMBLE].enabled = TRUE;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_RUMBLE].value = 0;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_MUSIC].id = 1;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_MUSIC].page = 0;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_MUSIC].enabled = TRUE;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_MUSIC].value = 0;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_EFFECTS].id = 2;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_EFFECTS].page = 0;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_EFFECTS].enabled = TRUE;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_EFFECTS].value = 0;
 		this->items[13][3].id = 3;
 		this->items[13][3].page = 0;
 		this->items[13][3].enabled = TRUE;
@@ -338,10 +339,10 @@ void CRoboyMenuFull::FillOptionItems() {
 			this->items[13][i].enabled = TRUE;
 			this->items[13][i].value = 0;
 		}
-		this->items[13][0].value = g_SaveData.GetRumbleEnabled();
+		this->items[eROBOYPAGE_OPTIONS][OPTION_RUMBLE].value = g_SaveData.GetRumbleEnabled();
 		g_SaveData.GetVolumeSettings(&volMusic, &volSfx);
-		this->items[13][1].fValue = volMusic;
-		this->items[13][2].fValue = volSfx;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_MUSIC].fValue = volMusic;
+		this->items[eROBOYPAGE_OPTIONS][OPTION_EFFECTS].fValue = volSfx;
 		this->musicVolume = volMusic;
 		this->effectVolume = volSfx;
 	}
@@ -351,18 +352,38 @@ void CRoboyMenuFull::FillOptionItems() {
 // Fills page 5 (garage music) with count songs, values from 0x1E on, and enables page 0's item 4
 void CRoboyMenuFull::FillMusicItems() {
 	UINT i;
-	if (this->items[5] != NULL) {
+	if (this->items[eROBOYPAGE_MUSIC] != NULL) {
 		for (i = 0; i < this->songCount; i++) {
 			this->items[5][i].id = i - 1;
-			this->items[5][i].page = 0;
+			this->items[eROBOYPAGE_MUSIC][i].page = 0;
 			this->items[5][i].value = i == 0 ? GARAGE_RADIO : i <= (UINT)s_gameSongs ? i - 1 + 0x1E : 0x100 + (i - 1 - s_gameSongs);
-			this->items[5][i].enabled = TRUE;
-			if (this->items[5][i].enabled) {
-				this->items[0][4].enabled = TRUE;
+			this->items[eROBOYPAGE_MUSIC][i].enabled = TRUE;
+			if (this->items[eROBOYPAGE_MUSIC][i].enabled) {
+				this->items[eROBOYPAGE_MAIN][eROBOYITEM_MUSIC].enabled = TRUE;
 			}
 		}
 	}
 }
+
+// Fills a page with the records of its test run, count of them from first on. A stage with all souls held enables its
+// item, the one of the page on page 6 and the test runs on the main page.
+// A macro is one form of several: the four loops written out, with the page, its item and the count in locals that go
+// on from loop to loop, give the same code. With numbers in their place the last loop reads in another order.
+#define FILL_STAGE_PAGE(PAGE, first, count) \
+	do { \
+		int page = PAGE; \
+		for (i = 0; i < count; i++) { \
+			this->items[page][i].id = this->file[first + i].stageIndex; \
+			this->items[page][i].page = this->file[first + i].page; \
+			this->items[page][i].enabled = FALSE; \
+			this->items[page][i].value = this->file[first + i].value; \
+			if (complete[this->file[first + i].stageIndex] == TRUE) { \
+				this->items[page][i].enabled = TRUE; \
+				this->items[eROBOYPAGE_MAIN][eROBOYITEM_TESTRUNS].enabled = TRUE; \
+				this->items[eROBOYPAGE_TESTRUNS][page - eROBOYPAGE_JETGRAFFITI].enabled = TRUE; \
+			} \
+		} \
+	} while (0)
 
 // Address: 0x000756E0
 // Fills pages 6 and 8 to 11, only in chapter 9: a flag per stage for "all souls held", then a page for each of the
@@ -370,72 +391,31 @@ void CRoboyMenuFull::FillMusicItems() {
 void CRoboyMenuFull::FillStageItems() {
 	BOOL complete[14];
 	int i;
-	CRoboyMenuFull * self = this;
-	if (self->items[6] != NULL && g_SaveData.GetReturnChapterNo() == 9) {
+	if (this->items[eROBOYPAGE_TESTRUNS] != NULL && g_SaveData.GetReturnChapterNo() == eCHAPTER_AFTERENDING) {
 		for (i = 0; i < 14; i++) {
 			DWORD total = g_SaveData.GetTotalSoulsInStage(g_iStageIndexToId[i]);
 			complete[i] = total == g_SaveData.GetHeldSoulsInStage(g_iStageIndexToId[i]);
 		}
-		self->items[6][0].id = 0;
-		self->items[6][0].page = 8;
-		self->items[6][0].enabled = FALSE;
-		self->items[6][0].value = -1;
-		self->items[6][1].id = 1;
-		self->items[6][1].page = 9;
-		self->items[6][1].enabled = FALSE;
-		self->items[6][1].value = -1;
-		self->items[6][2].id = 2;
-		self->items[6][2].page = 10;
-		self->items[6][2].enabled = FALSE;
-		self->items[6][2].value = -1;
-		self->items[6][3].id = 3;
-		self->items[6][3].page = 11;
-		self->items[6][3].enabled = FALSE;
-		self->items[6][3].value = -1;
-		for (i = 0; i < 13; i++) {
-			self->items[8][i].id = this->file[i].stageIndex;
-			self->items[8][i].page = this->file[i].page;
-			self->items[8][i].enabled = FALSE;
-			self->items[8][i].value = this->file[i].value;
-			if (complete[this->file[i].stageIndex] == TRUE) {
-				self->items[8][i].enabled = TRUE;
-				self->items[0][5].enabled = TRUE;
-				self->items[6][0].enabled = TRUE;
-			}
-		}
-		for (i = 0; i < 13; i++) {
-			self->items[9][i].id = this->file[i + 13].stageIndex;
-			self->items[9][i].page = this->file[i + 13].page;
-			self->items[9][i].enabled = FALSE;
-			self->items[9][i].value = this->file[i + 13].value;
-			if (complete[this->file[i + 13].stageIndex] == TRUE) {
-				self->items[9][i].enabled = TRUE;
-				self->items[0][5].enabled = TRUE;
-				self->items[6][1].enabled = TRUE;
-			}
-		}
-		for (i = 0; i < 6; i++) {
-			self->items[10][i].id = this->file[26 + i].stageIndex;
-			self->items[10][i].page = this->file[26 + i].page;
-			self->items[10][i].enabled = FALSE;
-			self->items[10][i].value = this->file[26 + i].value;
-			if (complete[this->file[26 + i].stageIndex] == TRUE) {
-				self->items[10][i].enabled = TRUE;
-				self->items[0][5].enabled = TRUE;
-				self->items[6][2].enabled = TRUE;
-			}
-		}
-		for (i = 0; i < 7; i++) {
-			self->items[11][i].id = this->file[i + 32].stageIndex;
-			self->items[11][i].page = this->file[i + 32].page;
-			self->items[11][i].enabled = FALSE;
-			self->items[11][i].value = this->file[i + 32].value;
-			if (complete[this->file[i + 32].stageIndex] == TRUE) {
-				self->items[11][i].enabled = TRUE;
-				self->items[0][5].enabled = TRUE;
-				self->items[6][3].enabled = TRUE;
-			}
-		}
+		this->items[eROBOYPAGE_TESTRUNS][0].id = 0;
+		this->items[eROBOYPAGE_TESTRUNS][0].page = eROBOYPAGE_JETGRAFFITI;
+		this->items[eROBOYPAGE_TESTRUNS][0].enabled = FALSE;
+		this->items[eROBOYPAGE_TESTRUNS][0].value = -1;
+		this->items[eROBOYPAGE_TESTRUNS][1].id = 1;
+		this->items[eROBOYPAGE_TESTRUNS][1].page = eROBOYPAGE_JETTECH;
+		this->items[eROBOYPAGE_TESTRUNS][1].enabled = FALSE;
+		this->items[eROBOYPAGE_TESTRUNS][1].value = -1;
+		this->items[eROBOYPAGE_TESTRUNS][2].id = 2;
+		this->items[eROBOYPAGE_TESTRUNS][2].page = eROBOYPAGE_JETDASH;
+		this->items[eROBOYPAGE_TESTRUNS][2].enabled = FALSE;
+		this->items[eROBOYPAGE_TESTRUNS][2].value = -1;
+		this->items[eROBOYPAGE_TESTRUNS][3].id = 3;
+		this->items[eROBOYPAGE_TESTRUNS][3].page = eROBOYPAGE_JETFLAG;
+		this->items[eROBOYPAGE_TESTRUNS][3].enabled = FALSE;
+		this->items[eROBOYPAGE_TESTRUNS][3].value = -1;
+		FILL_STAGE_PAGE(eROBOYPAGE_JETGRAFFITI, 0, 13);
+		FILL_STAGE_PAGE(eROBOYPAGE_JETTECH, 13, 13);
+		FILL_STAGE_PAGE(eROBOYPAGE_JETDASH, 26, 6);
+		FILL_STAGE_PAGE(eROBOYPAGE_JETFLAG, 32, 7);
 	}
 }
 

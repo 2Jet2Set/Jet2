@@ -14,7 +14,7 @@ extern CarWalkParams g_benzParams;
 // Address: 0x000D62C0
 // Plays the sound for ids 0x1B-0x22, returns -1 for any other
 int __cdecl PlayBenzSound(int id, D3DVECTOR * position) {
-	int group = g_missionGeometry->GetSoundGroup(9);
+	int group = g_missionGeometry->GetSoundGroup(eENEMY_BENZ);
 	UINT kind;
 	switch (id) {
 	case 0x1B:
@@ -26,19 +26,19 @@ int __cdecl PlayBenzSound(int id, D3DVECTOR * position) {
 	case 0x1D:
 		kind = 2;
 		break;
-	case 0x1E:
+	case eENEMYSOUND_CARENGINE:
 		kind = 8;
 		break;
-	case 0x1F:
+	case eENEMYSOUND_CARSCRAPES:
 		kind = 4;
 		break;
-	case 0x20:
+	case eENEMYSOUND_CARSTOPS:
 		kind = 5;
 		break;
-	case 0x21:
+	case eENEMYSOUND_CARWRECK:
 		kind = 6;
 		break;
-	case 0x22:
+	case eENEMYSOUND_CARBLOWUP:
 		kind = 7;
 		break;
 	default:
@@ -54,7 +54,7 @@ CBenz::CBenz(CMissionObject * owner) {
 	this->animations = file->animations;
 	this->models[0]->stage1Key = 0x299D7657;
 	this->models[2]->stage1Key = 0x299D7657;
-	this->state = 0;
+	this->state = STATE_PLACE_AT_START;
 	this->walkFrame = 0.0f;
 	this->viewSphere = this->models[0]->wholeMesh->sphere;
 	this->states = g_benzStates;
@@ -63,16 +63,16 @@ CBenz::CBenz(CMissionObject * owner) {
 	this->shape = &g_benzCollider;
 	for (int i = 0; i < 4; i++) {
 		memset(&this->queries[i], 0, sizeof(this->queries[i]));
-		this->queries[i].mask = 0x43F;
+		this->queries[i].mask = eSURFACEMASK_ENEMYFLOORS | eSURFACE_WALL | eSURFACE_WALLRIDE;
 	}
-	this->body.mask1 = 0x10;
-	this->body.mask2 = 1;
+	this->body.mask1 = 1 << eCOLLIDERTYPE_SLAM;
+	this->body.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->collision = g_collisionManager.MakeObject(file->collisions[0], owner->m_ActID);
 	this->entry.collision = this->collision;
-	if (owner->flags & 0x4000) {
-		this->tag = g_lpTagManager.AddTag(&g_benzTag, -1, -1, TRUE, 0.2f, 1, owner->m_ActID, -1);
+	if (owner->flags & eOBJECTFLAG_TAGGABLE) {
+		this->tag = g_lpTagManager.AddTag(&g_benzTag, -1, -1, TRUE, 0.2f, eTAGTARGET_ENEMY, owner->m_ActID, -1);
 		g_lpTagManager.SetTagActive(this->tag, FALSE);
-		this->point = g_pointRegistry.AddPoint(1, FALSE, -1, -1);
+		this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, FALSE, -1, -1);
 		if (this->point != -1) {
 			g_pointRegistry.SetPointEnabled(this->point, FALSE);
 		}
@@ -115,14 +115,14 @@ CBenz::~CBenz() {
 // Slot 2: draws the model and its tag (pass 3) and the extra model (15 and 16), or takes the model's view-space
 // position (pass 2)
 void CBenz::Draw(unsigned phase) {
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	switch (phase) {
-	case 3: {
+	case eDRAWPHASE_SORTED1: {
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		CLayeredModel * model;
-		if (!(this->owner->flags & 0x1000000)) {
+		if (!(this->owner->flags & FLAG_WRECK)) {
 			model = (CLayeredModel *)this->models[0];
 		} else {
 			model = (CLayeredModel *)this->models[2];
@@ -134,9 +134,9 @@ void CBenz::Draw(unsigned phase) {
 		g_missionGeometry->UpdatePointSprite(this->point);
 		PointWalkParams * params = this->params;
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
-		this->owner->flags &= ~0x400000;
-		if (this->visibility == 0) {
-			this->owner->flags |= 0x400000;
+		this->owner->flags &= ~FLAG_OUT_OF_VIEW;
+		if (this->visibility == eVISIBILITY_HIDDEN) {
+			this->owner->flags |= FLAG_OUT_OF_VIEW;
 			return;
 		}
 		g_missionGeometry->DrawTagMarker(this->tag);
@@ -146,13 +146,13 @@ void CBenz::Draw(unsigned phase) {
 		model->Draw(this->pose, 0.0f);
 		return;
 	}
-	case 2:
-		TransformVertex(&this->viewSphere.x, &this->models[0]->wholeMesh->sphere.x);
-		this->owner->m_fZ = this->viewSphere.z;
+	case eDRAWPHASE_DEPTH1:
+		TransformVertex(&this->viewSphere.centre, &this->models[0]->wholeMesh->sphere.centre);
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		return;
-	case 0xF:
-	case 0x10:
-		if (this->visibility != 1 && this->visibility != 2) {
+	case eDRAWPHASE_SHADOWINCR1:
+	case eDRAWPHASE_SHADOWDECR1:
+		if (this->visibility != eVISIBILITY_NEAR && this->visibility != eVISIBILITY_MIDDLE) {
 			return;
 		}
 		RotateY(this->owner->angles.y + 0x8000);
@@ -167,16 +167,16 @@ void CBenz::Draw(unsigned phase) {
 // Address: 0x000D6830
 // Slot 3: like slot 2 without the tag
 void CBenz::DrawFreezeCam(unsigned phase) {
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	switch (phase) {
-	case 3: {
+	case eDRAWPHASE_SORTED1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
-		if (this->visibility != 0) {
+		if (this->visibility != eVISIBILITY_HIDDEN) {
 			model->layerAlpha[0] = this->tagFraction;
 			model->layerV[0] = this->tagOffset;
 			model->stage1VOffset = this->light;
@@ -185,13 +185,13 @@ void CBenz::DrawFreezeCam(unsigned phase) {
 		}
 		break;
 	}
-	case 2:
-		TransformVertex(&this->viewSphere.x, &this->models[0]->wholeMesh->sphere.x);
-		this->owner->m_fZ = this->viewSphere.z;
+	case eDRAWPHASE_DEPTH1:
+		TransformVertex(&this->viewSphere.centre, &this->models[0]->wholeMesh->sphere.centre);
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 0xF:
-	case 0x10:
-		if (this->visibility == 1 || this->visibility == 2) {
+	case eDRAWPHASE_SHADOWINCR1:
+	case eDRAWPHASE_SHADOWDECR1:
+		if (this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE) {
 			RotateY(this->owner->angles.y + 0x8000);
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
@@ -221,11 +221,11 @@ void CBenz::PlaceAtStart() {
 void CBenz::WaitForPlayer() {
 	if (!g_frame) return;
 	if (!g_missionGeometry->IsSphereInView(&this->viewSphere, this->params->goneDistance)) {
-		this->owner->flags &= ~0x101;
+		this->owner->flags &= ~(eOBJECTFLAG_HIDDEN | eOBJECTFLAG_WAITS);
 		if (this->count <= 2) {
 			this->state = 5;
 		} else {
-			this->state = 2;
+			this->state = STATE_PATROL;
 			this->counter = 0;
 			this->ChooseWalkDirection();
 		}
@@ -249,7 +249,7 @@ void CBenz::SlideAway() {
 			}
 		}
 	} else {
-		this->state = 2;
+		this->state = STATE_PATROL;
 	}
 }
 
@@ -257,13 +257,13 @@ void CBenz::SlideAway() {
 void CBenz::StopTagged() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
-		effects->CreateEffect(0x36, &this->owner->position, NULL);
+		effects->CreateEffect(eEFFECT_BENZSTOP, &this->owner->position, NULL);
 	}
-	this->state = 7;
+	this->state = STATE_BECOME_WRECK;
 	this->counter = 0;
 	this->owner->speed = 0;
 	this->owner->StopSoundHandle(&this->handle);
-	this->owner->RunCallback(0x20, &this->owner->position);
+	this->owner->PlayEventSound(eENEMYSOUND_CARSTOPS, &this->owner->position);
 	g_missionGeometry->ShowDefeatedCount();
 }
 
@@ -272,31 +272,31 @@ void CBenz::BecomeWreck() {
 	if (!g_frame) return;
 	this->counter++;
 	if (this->counter > 10) {
-		this->state = 8;
-		this->owner->flags |= 0x1000000;
-		this->owner->flags |= 0x20;
-		this->owner->RunCallback(0x21, &this->owner->position);
+		this->state = STATE_BLOW_UP;
+		this->owner->flags |= FLAG_WRECK;
+		this->owner->flags |= eOBJECTFLAG_OVER;
+		this->owner->PlayEventSound(eENEMYSOUND_CARWRECK, &this->owner->position);
 	}
 }
 
 // Address: 0x000D6B90
 void CBenz::BlowUp() {
 	if (this->owner->playerDistance < 30.0f) {
-		MakeExplosion(NULL, &this->owner->position, 1);
+		MakeExplosion(NULL, &this->owner->position, eEXPLOSION_SMALL);
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			effects->CreateEffect(0x38, &this->owner->position, NULL);
+			effects->CreateEffect(eEFFECT_BENZEXPLOSION, &this->owner->position, NULL);
 		}
 		this->counter = 0;
-		this->state = 9;
+		this->state = STATE_REMOVE;
 		PushMatrix();
-		TranslateCoord(&this->owner->position.x);
+		TranslateCoord(&this->owner->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
-		SpawnFadingModel(1);
+		SpawnFadingModel(eFADINGMODEL_BENZ);
 		PopMatrix();
-		this->owner->RunCallback(0x22, &this->owner->position);
+		this->owner->PlayEventSound(eENEMYSOUND_CARBLOWUP, &this->owner->position);
 	}
 }
 
@@ -321,13 +321,13 @@ void CBenz::QueueFootQueries() {
 		}
 	} else {
 		for (UINT i = 0; i < 4; i++) {
-			TransformVertex(&this->bounds[i].x, &g_benzBoxTops[i].x);
-			TransformVertex(&this->bounds[4 + i].x, &g_benzFeet[i].x);
+			TransformVertex(&this->bounds[i], &g_benzBoxTops[i]);
+			TransformVertex(&this->bounds[4 + i], &g_benzFeet[i]);
 			g_collisionManager.makeAABB(&this->queries[i].bounds, &this->bounds[i], 1, 5.0f);
 			g_collisionManager.addQuery(&this->queries[i], this->owner->m_ActID);
 		}
 	}
-	if (!(this->owner->flags & 0x1000000)) {
+	if (!(this->owner->flags & FLAG_WRECK)) {
 		g_collisionManager.TransformSphereCollider(this->collider, this->shape);
 		this->body.collider = this->collider;
 		g_collisionManager.addColliderSphereQuery(&this->body);
@@ -341,7 +341,7 @@ void CBenz::QueueFootQueries() {
 // 0xA8) and plays the effect and sound of a corner that touches. Then levels the corner pairs, pushes the object out
 // along the longest contact normal and turns it to the slope.
 void CBenz::SettleOnFloor() {
-	if (this->owner->speed == 0.0f && this->owner->verticalSpeed == 0.0f && !(this->owner->flags & 0x1000000)) {
+	if (this->owner->speed == 0.0f && this->owner->verticalSpeed == 0.0f && !(this->owner->flags & FLAG_WRECK)) {
 		return;
 	}
 	UINT n = 0;
@@ -352,9 +352,9 @@ void CBenz::SettleOnFloor() {
 		grounded[i] = FALSE;
 		if (this->queries[i].results.stageResultCnt > 0 || this->queries[i].results.objectResultCnt > 0) {
 			SegmentHits hits;
-			if (g_collisionManager.TraceSphere(&this->queries[i].results, &this->bounds[i], 5.0f, &hits, 0xFFFF, -1)) {
+			if (g_collisionManager.TraceSphere(&this->queries[i].results, &this->bounds[i], 5.0f, &hits, eSURFACEMASK_ALL, -1)) {
 				void * found;
-				BOOL second = this->FindHitWithFlags(&hits, &found, 0x413);
+				BOOL second = this->FindHitWithFlags(&hits, &found, eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_SLIDE | eSURFACE_ENEMYFLOOR);
 				if (found != NULL) {
 					float height;
 					if (!second) {
@@ -363,8 +363,8 @@ void CBenz::SettleOnFloor() {
 						height = stage->offset.y;
 					} else {
 						SegmentObjectHit * object = (SegmentObjectHit *)found;
-						vSum(&feet[i], &this->bounds[4 + i], &object->tri.offset);
-						height = object->tri.offset.y;
+						vSum(&feet[i], &this->bounds[4 + i], &object->offset);
+						height = object->offset.y;
 					}
 					grounded[i] = TRUE;
 					if (height >= 0.0f) {
@@ -376,13 +376,13 @@ void CBenz::SettleOnFloor() {
 						this->footFallSpeed[i] = this->params->fallStep;
 					}
 				}
-				second = g_missionGeometry->NearestContactOffset(&normals[n], &hits, &found, 0x2C);
+				second = g_missionGeometry->NearestContactOffset(&normals[n], &hits, &found, eSURFACE_WALL | eSURFACE_STEP | eSURFACE_WALLRIDE);
 				if (found != NULL) {
 					D3DVECTOR * at;
 					if (!second) {
 						at = &((SegmentStageHit *)found)->point;
 					} else {
-						at = &((SegmentObjectHit *)found)->tri.point;
+						at = &((SegmentObjectHit *)found)->point;
 					}
 					if (this->cornerEffects[i] >= 0) {
 						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -392,7 +392,7 @@ void CBenz::SettleOnFloor() {
 					} else {
 						CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 						if (effects != NULL) {
-							this->cornerEffects[i] = effects->CreateEffect(0x35, at, NULL);
+							this->cornerEffects[i] = effects->CreateEffect(eEFFECT_CARSCRAPE, at, NULL);
 						}
 					}
 					if (!g_frame) {
@@ -400,7 +400,7 @@ void CBenz::SettleOnFloor() {
 					} else if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 						this->owner->MoveSoundHandle(this->sounds[i], at);
 					} else {
-						this->sounds[i] = this->owner->RunCallback(0x1F, at);
+						this->sounds[i] = this->owner->PlayEventSound(eENEMYSOUND_CARSCRAPES, at);
 					}
 					n++;
 				} else {
@@ -409,6 +409,7 @@ void CBenz::SettleOnFloor() {
 						if (effects != NULL) {
 							effects->DeleteEffect(this->cornerEffects[i]);
 						}
+						// a defect: 0 passes the tests above but is no effect, so a corner never gets a second one
 						this->cornerEffects[i] = 0;
 					}
 					this->owner->StopSoundHandle(&this->sounds[i]);
@@ -448,7 +449,7 @@ void CBenz::SettleOnFloor() {
 			feet[0].y = tilt + middle;
 			feet[1].y = middle - tilt;
 		}
-		this->owner->flags &= ~0x80;
+		this->owner->flags &= ~eOBJECTFLAG_INAIR;
 	} else if (grounded[0] && grounded[1]) {
 		float tilt = feet[0].y - feet[1].y;
 		if (grounded[2]) {
@@ -461,18 +462,19 @@ void CBenz::SettleOnFloor() {
 			feet[2].y = tilt + middle;
 			feet[3].y = middle - tilt;
 		}
-		this->owner->flags &= ~0x80;
+		this->owner->flags &= ~eOBJECTFLAG_INAIR;
 	} else if (!grounded[2] && !grounded[3]) {
 		if (!grounded[0] && !grounded[1]) {
+			// half before middle here and below: it decides the order of the loads
 			float half = feet[2].y - feet[3].y;
 			float middle = (feet[0].y + feet[1].y) * 0.5f;
 			half *= 0.5f;
 			feet[0].y = half + middle;
 			feet[1].y = middle - half;
 			CMissionObject * owner = this->owner;
-			if (owner->flags & 0x80) {
+			if (owner->flags & eOBJECTFLAG_INAIR) {
 				if (this->fallStartY - feet[0].y > 50.0f) {
-					owner->flags |= 0x2000;
+					owner->flags |= eOBJECTFLAG_BEATEN;
 					this->owner->CountDefeated(1);
 					g_missionGeometry->ShowDefeatedCount();
 					owner = this->owner;
@@ -482,7 +484,7 @@ void CBenz::SettleOnFloor() {
 					}
 				}
 			} else {
-				owner->flags |= 0x80;
+				owner->flags |= eOBJECTFLAG_INAIR;
 				this->fallStartY = feet[0].y;
 			}
 		} else {
@@ -491,7 +493,7 @@ void CBenz::SettleOnFloor() {
 			half *= 0.5f;
 			feet[2].y = half + middle;
 			feet[3].y = middle - half;
-			this->owner->flags &= ~0x80;
+			this->owner->flags &= ~eOBJECTFLAG_INAIR;
 		}
 	} else {
 		float tilt = feet[2].y - feet[3].y;
@@ -505,7 +507,7 @@ void CBenz::SettleOnFloor() {
 			feet[0].y = tilt + middle;
 			feet[1].y = middle - tilt;
 		}
-		this->owner->flags &= ~0x80;
+		this->owner->flags &= ~eOBJECTFLAG_INAIR;
 	}
 	D3DVECTOR back;
 	D3DVECTOR front;
@@ -542,8 +544,8 @@ void CBenz::SettleOnFloor() {
 		}
 		vAdd(&this->position, push);
 	}
-	if (this->body.results != NULL && this->state != 4) {
-		this->state = 4;
+	if (this->body.results != NULL && this->state != STATE_SLIDE_AWAY) {
+		this->state = STATE_SLIDE_AWAY;
 		this->counter = 0;
 	}
 	D3DVECTOR * direction = &this->direction;
@@ -566,7 +568,7 @@ void CBenz::SettleOnFloor() {
 	PushIdentityMatrix();
 	RotateX(-this->owner->angles.x);
 	RotateY(-this->owner->angles.y);
-	TransformNormal(&axis.x, &axis.x);
+	TransformNormal(&axis, &axis);
 	PopMatrix();
 	this->owner->angles.z = -ATan(axis.y, axis.x);
 }
@@ -579,11 +581,11 @@ void CBenz::WalkToPlayer() {
 	toPlayer.y = 0.0f;
 	toPlayer.z = g_missionPlayer->playerPosition.z - this->position.z;
 	distance = FSqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
-	if (!(this->owner->flags & 0x80)) {
+	if (!(this->owner->flags & eOBJECTFLAG_INAIR)) {
 		this->AdjustSpeed(1.7592592f);
 	}
-	this->TurnTowardPoint(&this->owner->angles.x, distance, &toPlayer.x);
-	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction.x);
+	this->TurnTowardPoint(&this->owner->angles.x, distance, &toPlayer);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction);
 	this->position.x = this->direction.x * this->owner->speed * g_step + this->position.x;
 	this->position.z = this->direction.z * this->owner->speed * g_step + this->position.z;
 }
@@ -613,14 +615,14 @@ BOOL CBenz::IsPlayerNearRoute(BOOL updateIndex) {
 	D3DVECTOR hit;
 	D3DVECTOR direction;
 	if (nearest > 0) {
-		before = i - 1;
+		before = i - 1;   // a defect: nearest - 1 was meant; i is count here, so this is always the last point
 	} else {
 		before = this->count - 1;
 	}
-	SegmentRecord segment;
-	MakeSegment((float *)&segment, (float *)&this->points[nearest].position, (float *)&this->points[before].position);
-	if (this->params->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
-		IsPointBetween((float *)&segment, (float *)&hit)) {
+	CollisionSegment segment;
+	MakeSegment(&segment, &this->points[nearest].position, &this->points[before].position);
+	if (this->params->routeDistance > DistanceToLine(&hit, player, &segment) &&
+		IsPointBetween(&segment, &hit)) {
 		return TRUE;
 	}
 	float dot;
@@ -629,9 +631,9 @@ BOOL CBenz::IsPlayerNearRoute(BOOL updateIndex) {
 		dot = vDot(&direction, &segment.direction);
 	}
 	UINT after = nearest < this->count - 1 ? nearest + 1 : 0;
-	MakeSegment((float *)&segment, (float *)&this->points[nearest].position, (float *)&this->points[after].position);
-	if (this->params->routeDistance > DistanceToLine((float *)&hit, (float *)player, (float *)&segment) &&
-		IsPointBetween((float *)&segment, (float *)&hit)) {
+	MakeSegment(&segment, &this->points[nearest].position, &this->points[after].position);
+	if (this->params->routeDistance > DistanceToLine(&hit, player, &segment) &&
+		IsPointBetween(&segment, &hit)) {
 		return TRUE;
 	}
 	if (updateIndex) {
@@ -655,7 +657,7 @@ void __cdecl MakeBenz(CMissionObject * object, MissionRecord * record) {
 	machine->points = (WalkPoint *)record->data;
 	object->walker = machine;
 	object->firstMember = NULL;
-	object->m_ActFlag = (eACTFLAG)0x4010;
-	object->callback = PlayBenzSound;
+	object->m_ActFlag = (eACTFLAG)(eACTFLAG_SORTED1 | eACTFLAG_SHADOW1);
+	object->playEventSound = PlayBenzSound;
 }
 

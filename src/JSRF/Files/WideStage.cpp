@@ -90,19 +90,19 @@ TagData * LoadTagRecord(void * block, UINT size) {
 	BYTE * base = (BYTE *)block;
 	if (base == NULL || size < sizeof(TagRecordDisc)) return NULL;
 	const TagRecordDisc * d = (const TagRecordDisc *)base;
-	static_assert(sizeof(d->volume) == sizeof(TagVolume), "TagRecordDisc::volume");
+	static_assert(sizeof(d->volume) == sizeof(Volume), "TagRecordDisc::volume");
 	static_assert(sizeof(TagPointBlock) == 0x50, "TagPointBlock");
 	TagData * t = (TagData *)operator new(sizeof(TagData));
 	memset(t, 0, sizeof(TagData));
-	memcpy(&t->volume, d->volume, sizeof(TagVolume));
+	memcpy(&t->volume, d->volume, sizeof(Volume));
 	t->position.x = d->position[0];
 	t->position.y = d->position[1];
 	t->position.z = d->position[2];
 	t->type = (eTAGTYPE)d->type;
 	t->idInMssnDat = d->idInMssnDat;
 	if (d->marks != 0 && Fits(d->marks, (UINT64)d->markCount * sizeof(TagMarkSource), size)) {
-		t->marks.offset.p = base + d->marks;
-		t->marks.count = d->markCount;
+		t->marks = (TagMarkSource *)(base + d->marks);
+		t->markCount = d->markCount;
 	}
 	return t;
 }

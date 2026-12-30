@@ -25,7 +25,7 @@ struct MissionBinDisc {
 	UINT            global19FValue;         // 0x18
 	UINT            multipleControllers;    // 0x1C
 	UINT            professorKMode;         // 0x20
-	BYTE            pad_0x24[0x34 - 0x24];
+	BYTE            unused_0x24[0x34 - 0x24];
 	MissionListDisc resources;              // 0x34, ResourceDisc
 	MissionListDisc coordinates;            // 0x3C, plain Coordinates (0x2C bytes)
 	MissionListDisc tagLists;               // 0x44, TagListDisc
@@ -177,7 +177,7 @@ static_assert(offsetof(EffectDisc, path) == 4, "EffectDisc::path");
 
 // A talk character (0x170 bytes): placement and bounds, then its entries
 struct TalkDisc {
-	BYTE pad_0x00[0x168];
+	BYTE unused_0x00[0x168];
 	UINT entries;       // 0x168, offset of entryCount TalkEntries (0x48 bytes each), 0: none
 	UINT entryCount;    // 0x16C
 };
@@ -185,7 +185,7 @@ static_assert(sizeof(TalkDisc) == 0x170, "TalkDisc");
 
 // A step of a challenge region (0x20 bytes): volumes to be in and volumes that fail it
 struct ChallengeDisc {
-	BYTE            pad_0x00[0x10];
+	BYTE            unused_0x00[0x10];
 	MissionListDisc volumes;       // 0x10, count of 0x90-byte volumes; offset 0 when the count is 0
 	MissionListDisc failVolumes;   // 0x18
 };
@@ -210,7 +210,7 @@ static_assert(sizeof(PathTargetDisc) == 0xC, "PathTargetDisc");
 struct PathGraphDisc {      // 0x20 bytes
 	UINT            condition;       // 0x00
 	int             conditionValue;  // 0x04
-	BYTE            pad_0x08[8];
+	BYTE            unused_0x08[8];
 	MissionListDisc nodes;           // 0x10, PathNodeDisc; offset 0 when the count is 0
 	MissionListDisc sections;        // 0x18, int[]; offset 0 when the count is 0
 };
@@ -219,12 +219,12 @@ struct PathNodeDisc {       // 0xD0 bytes
 	BYTE            volume[0x90];    // 0x00
 	float           position[3];     // 0x90
 	UINT            kind;            // 0x9C
-	BYTE            pad_0xA0[0x0C];  // 0xA0
+	BYTE            unused_0xA0[0x0C];  // 0xA0
 	float           stickMagnitude;  // 0xAC
 	UINT            flags;           // 0xB0
 	MissionListDisc sectionIndices;  // 0xB4, int[]; offset 0 when the count is 0
 	MissionListDisc neighbours;      // 0xBC, UINT[]; offset 0 when the count is 0
-	BYTE            pad_0xC4[0x0C];  // 0xC4
+	BYTE            unused_0xC4[0x0C];  // 0xC4
 };
 static_assert(sizeof(PathNodeDisc) == 0xD0, "PathNodeDisc");
 static_assert(offsetof(PathNodeDisc, sectionIndices) == 0xB4, "PathNodeDisc::sectionIndices");

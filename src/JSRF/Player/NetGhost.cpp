@@ -209,7 +209,7 @@ void NetGhostMeet(CPlayer * player) {
 			player->colliderSphere1->parts[part].subtype = g_sphereColliderPartIds[part % 12] | id;
 		}
 		PushMatrix();
-		TranslateCoord(&player->position.x);
+		TranslateCoord(&player->position);
 		RotateX(player->drawAngles[0]);
 		RotateZ(player->drawAngles[2]);
 		RotateY(player->drawAngles[1]);
@@ -311,7 +311,7 @@ static void Nameplate(int i, const D3DVECTOR & position) {
 	if (!HostNetGhostName(i, name, sizeof name)) return;
 	D3DVECTOR head = position, view;
 	head.y += NAME_HEIGHT;
-	TransformVertex(&view.x, &head.x);
+	TransformVertex(&view, &head);
 	if (view.z < 1.0f || view.z > NAME_FAR) return;
 	float alpha = view.z <= NAME_NEAR ? 1.0f : (NAME_FAR - view.z) / (NAME_FAR - NAME_NEAR);
 	float screen[2];
@@ -336,9 +336,9 @@ static void Nameplate(int i, const D3DVECTOR & position) {
 void NetGhostMapName(int i) {
 	char name[32];
 	if (!HostNetGhostName(i, name, sizeof name)) return;
-	float zero[3] = { 0.0f, 0.0f, 0.0f }, screen[2];
+	float screen[2];
 	D3DVECTOR view;
-	TransformVertex(&view.x, zero);
+	TransformVertex(&view, NULL);
 	g_pMGameGLInterface->ProjectToScreen(screen, &view);
 	float x = screen[0] - TextStringWidth(NAME_SCALE, name) * 0.5f, y = screen[1] - 22.0f;
 	drawText(x + 1.0f, y + 1.0f, 1.1f, 0xA0000000, NAME_SCALE, NAME_SCALE, name);
@@ -406,7 +406,7 @@ void NetGhostPlainModels(CPlayer * player) {
 			FillPose(g.plainPose, g.state);
 		HostSkinOwner(i);
 		PushMatrix();
-		TranslateCoord(g.state.position);
+		TranslateCoord((D3DVECTOR *)g.state.position);
 		RotateX(g.state.angles[0]);
 		RotateZ(g.state.angles[2]);
 		RotateY(g.state.angles[1] + 0x8000);
@@ -598,7 +598,7 @@ static void NetSettleTick() {
 		const char * on = "nothing under it";
 		if (g_collisionManager.TraceSegment(&one.query.results, &from, &down, &hits, 0x73F7, -1)) {
 			void * hit;
-			if (g_collisionManager.NearestContact(&hits, &hit)) to = ((SegmentObjectHit *)hit)->tri.point;
+			if (g_collisionManager.NearestContact(&hits, &hit)) to = ((SegmentObjectHit *)hit)->point;
 			else to = ((SegmentStageHit *)hit)->point;
 			on = "the floor";
 		} else {
@@ -637,8 +637,8 @@ extern "C" void HostPlayerSettle(void * player, const float * at) {
 // Distance to the race's next gate, 0 outside a race. Uses the middle of its corners, since the section's own
 // position may be far under the floor.
 static float GateDistance(CPlayer * me, CMission * running) {
-	if (me->racePathMember == NULL || running->bin == NULL || running->bin->racePathLists.count == 0) return 0.0f;
-	RacePathSource * source = (RacePathSource *)running->bin->racePathLists.offset.p;
+	if (me->racePathMember == NULL || running->bin == NULL || running->bin->racePathListCount == 0) return 0.0f;
+	RacePathSource * source = running->bin->racePathLists;
 	if (source->count == 0) return 0.0f;
 	const RaceSectionSource & gate = source->sections[(UINT)me->racePathMember->section % source->count];
 	float dx = (gate.p0.x + gate.p1.x + gate.p2.x + gate.p3.x) * 0.25f - me->position.x;

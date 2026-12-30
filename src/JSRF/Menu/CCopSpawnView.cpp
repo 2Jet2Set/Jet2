@@ -19,7 +19,7 @@ CCopSpawnView::CCopSpawnView(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 
 	this->progress = 0.0f;
 	this->progressStep = 1.0f / 90.0f;
-	this->stage = 0;
+	this->stage = STAGE_FLIES;
 	this->framesLeft = 90;
 
 	g_lpActMan->setFreezeCamNextFrame(TRUE);
@@ -40,18 +40,18 @@ inline void CCopSpawnView::Exec0FreezeCam() {
 // and its children are deleted.
 void CCopSpawnView::Exec1FreezeCam() {
 	switch (this->stage) {
-		case 0:
+		case STAGE_FLIES:
 			// the move advances every tick, framesLeft counts 60 Hz frames
 			this->progress += this->progressStep * g_step;
 			if (this->progress > 1.0f) {
 				this->progress = 1.0f;
 			}
 			if (g_frame && this->framesLeft > 0 && --this->framesLeft == 0) {
-				this->stage = 1;
+				this->stage = STAGE_STAYS;
 				this->framesLeft = 30;
 			}
 			break;
-		case 1:
+		case STAGE_STAYS:
 			if (g_frame && this->framesLeft > 0 && --this->framesLeft == 0) {
 				this->SetDelete(this);
 				this->SetDeleteChild(this->m_lpChild);
@@ -74,12 +74,12 @@ inline void CCopSpawnView::PlaceCamera() {
 
 	int roll = (int)(AngleDiff(this->rollStart, this->rollEnd) * s) + this->rollStart;
 
-	this->cameraPosition[0] = pos.x;
-	this->cameraPosition[1] = pos.y;
-	this->cameraPosition[2] = pos.z;
-	this->cameraTarget[0] = this->position.x;
-	this->cameraTarget[1] = this->position.y;
-	this->cameraTarget[2] = this->position.z;
+	this->cameraPosition.x = pos.x;
+	this->cameraPosition.y = pos.y;
+	this->cameraPosition.z = pos.z;
+	this->cameraTarget.x = this->position.x;
+	this->cameraTarget.y = this->position.y;
+	this->cameraTarget.z = this->position.z;
 	this->cameraFov    = this->fieldOfView;
 	this->cameraRoll    = roll;
 }
@@ -89,21 +89,18 @@ inline void CCopSpawnView::PlaceCamera() {
 // viewport and projection.
 void CCopSpawnView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
-	case 0x14:
+	case eDRAWPHASE_AFTERCAMERA:
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
 		g_lpActMan->DrawChildren();
 		break;
-	case 0x13:
-		if (g_texIndex != -1) {
-			g_texIndex = -1;
-			g_pMGameGLInterface->setRenderTargetFromArray(-1);
-		}
+	case eDRAWPHASE_CAMERA:
+		SET_RENDER_TARGET(-1);
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
-		LookAt(this->cameraPosition, this->cameraTarget, this->cameraRoll);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
+		LookAt(&this->cameraPosition, &this->cameraTarget, this->cameraRoll);
+		g_stageRegions.UpdateVisibleRegions(&this->cameraPosition);
+		g_lightStack.LoadLightSettings(&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 		break;
@@ -118,6 +115,5 @@ int createCopSpawnView(CActBase * mssn, CopSpawnData * mssnData) {
 	return eACTID_COPSPAWNVIEW;
 }
 
-extern D3DRECT g_fullScreenViewport;
 // Address: 0x001EBAD0
 D3DRECT g_fullScreenViewport = { 0, 0, 0x280, 0x1E0 };

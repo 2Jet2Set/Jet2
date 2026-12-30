@@ -2,6 +2,33 @@
 #include "MissionObjectManager.hpp"
 #include "../Files/Files.hpp" // eENEMY
 #include "../Actor/CPeopleList.hpp"
+#include "../Actor/CAkumu.hpp"
+#include "../Actor/CArmKaijin.hpp"
+#include "../Actor/CArmed.hpp"
+#include "../Actor/CBenz.hpp"
+#include "../Actor/CFireKaijin.hpp"
+#include "../Actor/CHarrier.hpp"
+#include "../Actor/CHayashi.hpp"
+#include "../Actor/CHeli.hpp"
+#include "../Actor/CKeikan.hpp"
+#include "../Actor/CKeikan2.hpp"
+#include "../Actor/CKigurumi.hpp"
+#include "../Actor/CPatcar.hpp"
+#include "../Actor/CPlacedEnemy.hpp"
+#include "../Actor/CPlacedKigurumi.hpp"
+#include "../Actor/CSearchLight.hpp"
+#include "../Actor/CTank.hpp"
+#include "../Actor/CTrain.hpp"
+#include "../Actor/CZako.hpp"
+#include "../Core/CLastStage.hpp"
+#include "../Graffiti/CPlacedRobo.hpp"
+#include "../Graffiti/CSwitch.hpp"
+#include "../Menu/CBlastPointList.hpp"
+#include "CNoiseTank.hpp"
+#include "../Player/CManikin.hpp"
+#include "../Stage/CBarricade.hpp"
+#include "../Stage/CPlacedBarricade.hpp"
+#include "../Stage/CTower.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
@@ -77,14 +104,14 @@ void CMissionObjectManager::SetGraph(BoxGraph * graph) {
 void CMissionObjectManager::ForcePlayerInRegion(eACTID ActID) {
 	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
-		object->flags |= 0x800;
+		object->flags |= eOBJECTFLAG_WAKES;
 	}
 }
 
 // Address: 0x000C05F0
 BOOL CMissionObjectManager::IsBeaten(eACTID ActID) {
 	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
-	if (object != NULL && (object->flags & 0x2000) == 0) {
+	if (object != NULL && (object->flags & eOBJECTFLAG_BEATEN) == 0) {
 		return 0;
 	}
 	return 1;
@@ -93,7 +120,7 @@ BOOL CMissionObjectManager::IsBeaten(eACTID ActID) {
 // Address: 0x000C0620
 BOOL CMissionObjectManager::IsDefeated(eACTID ActID) {
 	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
-	if (object != NULL && (object->flags & 0x20) == 0) {
+	if (object != NULL && (object->flags & eOBJECTFLAG_OVER) == 0) {
 		return 0;
 	}
 	return 1;
@@ -103,7 +130,7 @@ BOOL CMissionObjectManager::IsDefeated(eACTID ActID) {
 void CMissionObjectManager::SendAway(eACTID ActID) {
 	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
-		object->flags |= 0x10;
+		object->flags |= eOBJECTFLAG_LEAVES;
 	}
 }
 
@@ -121,7 +148,7 @@ void CMissionObjectManager::AddDefeated(int amount) {
 // Address: 0x000C06A0
 BOOL CMissionObjectManager::IsPainted(eACTID ActID) {
 	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
-	if (object != NULL && (object->flags & 0x10000) != 0) {
+	if (object != NULL && (object->flags & eOBJECTFLAG_PAINTED) != 0) {
 		return 1;
 	}
 	return 0;
@@ -132,7 +159,7 @@ BOOL CMissionObjectManager::IsPainted(eACTID ActID) {
 BOOL CMissionObjectManager::IsPaintedOrGone(eACTID ActID) {
 	CMissionObject * object = (CMissionObject *)g_lpActMan->GetAction(ActID);
 	if (object != NULL) {
-		if ((object->flags & 0x10000) != 0) {
+		if ((object->flags & eOBJECTFLAG_PAINTED) != 0) {
 			return TRUE;
 		}
 		return FALSE;
@@ -143,7 +170,7 @@ BOOL CMissionObjectManager::IsPaintedOrGone(eACTID ActID) {
 // Address: 0x000C0700
 // Makes the people file's singleton (g_peopleShared) if needed, and an action with a free ID in 0x12B2-0x13B2 for
 // the kinds of objects in table. Returns its ID.
-int CMissionObjectManager::CreatePeopleList(CActBase * lpParent, BYTE * table) {
+int CMissionObjectManager::CreatePeopleList(CActBase * lpParent, PeoplePathRecord * table) {
 	if (g_peopleShared == NULL) {
 		g_peopleShared = new CPeopleShared;
 	}
@@ -173,7 +200,7 @@ void CMissionObjectManager::SetupRoute(CMissionObject * object, MissionRecord * 
 		object->memberCount = 5;
 	} else if ((int)count <= 0) {
 		object->memberCount = 0;
-		object->flags |= 0x20;
+		object->flags |= eOBJECTFLAG_OVER;
 	}
 	RouteStep * value = object->MakeStepRing(100);
 	object->route = value;
@@ -228,28 +255,16 @@ void CMissionObjectManager::SetCountFromRecord(CMissionObject * object, MissionR
 	object->memberCount = record->count;
 	if (object->memberCount <= 0) {
 		object->memberCount = 0;
-		object->flags |= 0x2020;
+		object->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 	}
 }
 
 // Address: 0x000C0AC0
 void CMissionObjectManager::FreeSingletons() {
-	if (g_peopleShared != NULL) {
-		delete g_peopleShared;
-		g_peopleShared = NULL;
-	}
-	if (g_missionPlayer != NULL) {
-		delete g_missionPlayer;
-		g_missionPlayer = NULL;
-	}
-	if (g_graphSearch != NULL) {
-		delete g_graphSearch;
-		g_graphSearch = NULL;
-	}
-	if (g_missionGeometry != NULL) {
-		delete g_missionGeometry;
-		g_missionGeometry = NULL;
-	}
+	SAFE_DELETE(g_peopleShared);
+	SAFE_DELETE(g_missionPlayer);
+	SAFE_DELETE(g_graphSearch);
+	SAFE_DELETE(g_missionGeometry);
 }
 
 // Address: 0x000C0B30
@@ -269,13 +284,13 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 	}
 	object->chainPrev = 0;
 	object->chainNext = 0;
-	object->flags = 0x101;
+	object->flags = eOBJECTFLAG_HIDDEN | eOBJECTFLAG_WAITS;
 	object->kind = record->kind;
 	object->regionKind = record->regionKind;
 	object->region = record->region;
 	object->targetNode = -1;
 	if (taggable != 0) {
-		object->flags = 0x4101;
+		object->flags = eOBJECTFLAG_TAGGABLE | eOBJECTFLAG_HIDDEN | eOBJECTFLAG_WAITS;
 	}
 	switch (record->kind) {
 	case eENEMY_PATCAR:
@@ -299,16 +314,16 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 	case eENEMY_EFFECT:
 	case eENEMY_AKUMU:
 	case eENEMY_SWITCH:
-	case eMISSIONKIND_PLACEDZAKO:
-	case eMISSIONKIND_PLACEDKIGURUMI:
-	case eMISSIONKIND_PLACEDROBO:
+	case eMISSIONOBJECTKIND_PLACEDZAKO:
+	case eMISSIONOBJECTKIND_PLACEDKIGURUMI:
+	case eMISSIONOBJECTKIND_PLACEDROBO:
 		this->SetCountFromRecord(object, record);
 		break;
 	case eENEMY_BARRICADE:
 	case eENEMY_LASTSTAGE:
 	case eENEMY_TOWER:
 	case eENEMY_MANIKIN:
-	case eMISSIONKIND_PLACEDBARRICADE:
+	case eMISSIONOBJECTKIND_PLACEDBARRICADE:
 		this->SetEmpty(object, record);
 		break;
 	default:
@@ -316,7 +331,7 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 		break;
 	}
 	this->totalCount += object->memberCount;
-	if (object->kind < eMISSIONKIND_PLACEDZAKO) {
+	if (object->kind < eMISSIONOBJECTKIND_PLACEDZAKO) {
 		MissionObjectNode * head = g_missionPlayer->lists[object->kind];
 		if (head == NULL) {
 			MissionObjectNode * node = new MissionObjectNode;
@@ -344,13 +359,13 @@ int CMissionObjectManager::SpawnMissionObject(CActBase * lpParent, MissionRecord
 // Address: 0x000C0A60
 void CMissionObjectManager::SetEmpty(CMissionObject * object, MissionRecord * record) {
 	object->memberCount = 0;
-	object->flags |= 0x2020;
+	object->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 }
 
 // Address: 0x000C0A90
 CMissionObjectManager::CMissionObjectManager(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag)
 	: CActBase(lpParent, ActID, ActFlag) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 4);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_OPAQUE1);
 	this->unused_0x4C = 0;
 }
 
@@ -378,3 +393,42 @@ CMissionGeometry * g_missionGeometry = 0;
 
 // Address: 0x00257CEC
 CPeopleShared * g_peopleShared = 0;
+
+// The makers of the mission objects by kind; those that take other records are cast to the common type
+// Address: 0x00215D68
+MissionSpawnFunc g_missionSpawnFuncs[eMISSIONOBJECTKIND_NUM] = {
+	(MissionSpawnFunc)MakeKeikan,
+	MakeHayashi,
+	MakePatcar,
+	(MissionSpawnFunc)MakeZako,
+	(MissionSpawnFunc)MakeArmed,
+	(MissionSpawnFunc)MakeKigurumi,
+	MakeHeli,
+	MakeHarrier,
+	MakeTank,
+	MakeBenz,
+	MakeFireKaijin,
+	MakeArmKaijin,
+	MakeRobo,
+	(MissionSpawnFunc)MakeTrain,
+	0,
+	(MissionSpawnFunc)MakeNoiseTank,
+	(MissionSpawnFunc)MakeSearchLight,
+	(MissionSpawnFunc)MakeBarricade,
+	(MissionSpawnFunc)MakeBlastPointList,
+	MakeAkumu,
+	(MissionSpawnFunc)MakeLastStage,
+	(MissionSpawnFunc)MakeTower,
+	(MissionSpawnFunc)MakeSwitch,
+	MakeManikin,
+	(MissionSpawnFunc)MakePlacedEnemy,
+	(MissionSpawnFunc)MakePlacedKigurumi,
+	(MissionSpawnFunc)MakePlacedBarricade,
+	(MissionSpawnFunc)MakePlacedRobo,
+	(MissionSpawnFunc)MakeKeikan2
+};
+
+// Read by CMissionGeometry. It can't open that object's data, which its table aligns to 8; the table above, this and
+// CMissionGeometry's data as one run of that object fit the addresses as well.
+// Address: 0x00215DDC
+D3DVECTOR4 g_unitZ = { 0.0f, 0.0f, 1.0f, 0.0f };

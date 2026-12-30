@@ -30,13 +30,13 @@ CTower::CTower(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PlacementRecor
 	if (effects != NULL) {
 		D3DVECTOR vertex;
 		PushIdentityMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		PushMatrix();
-		TransformVertex(&vertex.x, &g_towerFarPoint.x);
-		this->effects[0] = effects->CreateEffect(0x80, &vertex, NULL);
+		TransformVertex(&vertex, &g_towerFarPoint);
+		this->effects[0] = effects->CreateEffect(eEFFECT_TOWERFAR, &vertex, NULL);
 		PopMatrix();
-		TransformVertex(&vertex.x, &g_towerNearPoint.x);
-		this->effects[1] = effects->CreateEffect(0x81, &vertex, NULL);
+		TransformVertex(&vertex, &g_towerNearPoint);
+		this->effects[1] = effects->CreateEffect(eEFFECT_TOWERNEAR, &vertex, NULL);
 		PopMatrix();
 	}
 	this->light = g_lightStack.LightValue(&this->position, -1);
@@ -61,13 +61,13 @@ void CTower::Exec0Default() {
 // Address: 0x000F0B00
 // Pass 3 poses the model's five parts, pass 2 only takes its depth, passes 17 and 18 pose the fourth part
 void CTower::DrawListDefault(unsigned phase) {
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	switch (phase) {
-	case 3:
+	case eDRAWPHASE_SORTED1:
 		RotateCoord(&this->angles.x, 0);
 		this->models[0]->stage1VOffset = this->light;
 		this->models[0]->Draw(this->animations[0], this->frames[0]);
-		TranslateCoord(&g_towerModelOffset.x);
+		TranslateCoord(&g_towerModelOffset);
 		this->models[1]->stage1VOffset = this->light;
 		this->models[1]->Draw(this->animations[1], this->frames[1]);
 		this->models[2]->stage1VOffset = this->light;
@@ -77,14 +77,14 @@ void CTower::DrawListDefault(unsigned phase) {
 		this->models[5]->stage1VOffset = this->light;
 		this->models[5]->DrawAt(this->models[1]);
 		break;
-	case 2: {
+	case eDRAWPHASE_DEPTH1: {
 		D3DVECTOR4 vertex;
-		TransformVertex(&vertex.x, NULL);
+		TransformVertex((D3DVECTOR *)&vertex, NULL);
 		this->m_fZ = vertex.z;
 		break;
 	}
-	case 17:
-	case 18:
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2:
 		this->models[3]->DrawAt(this->models[1]);
 		break;
 	}
@@ -102,6 +102,6 @@ inline void CTower::DrawListUncoveredPause(unsigned phase) {
 void __cdecl MakeTower(CActBase * lpParent, PlacementList * record) {
 	PlacementRecord * entry = record->placements;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		new CTower(lpParent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x8010, entry);
+		new CTower(lpParent, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)(eACTFLAG_SORTED1 | eACTFLAG_SHADOW2), entry);
 	}
 }

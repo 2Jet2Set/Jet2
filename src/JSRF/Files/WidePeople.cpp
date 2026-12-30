@@ -15,10 +15,10 @@ ColliderSphere * WideBuildPlayerSphere(const void * block) {
 	memset(out, 0, sizeof(ColliderSphere));
 	out->parts = d.parts != 0 ? (ColliderSpherePart *)(base + d.parts) : NULL;
 	out->partCnt = d.partCnt;
-	out->bounds.x = d.bounds[0];
-	out->bounds.y = d.bounds[1];
-	out->bounds.z = d.bounds[2];
-	out->bounds.w = d.bounds[3];
+	out->bounds.centre.x = d.bounds[0];
+	out->bounds.centre.y = d.bounds[1];
+	out->bounds.centre.z = d.bounds[2];
+	out->bounds.radius = d.bounds[3];
 	WideOwn(base + PLAYER_SPHERE_AT, out);
 	return out;
 }

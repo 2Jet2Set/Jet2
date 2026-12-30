@@ -49,7 +49,7 @@ CMotionStageObject::CMotionStageObject(CActBase * lpParent, eACTID ActID, eACTFL
 			this->fileIndex = 0;
 		}
 		UINT entry = placement->id - (file << 10);
-		MotionStageRecord * table = (MotionStageRecord *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 5, 0xD);
+		MotionStageRecord * table = (MotionStageRecord *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_RECORDS, eSTAGEOBJRECORDS_MOTION);
 		this->data = table[entry];
 		this->regionVisible = 0;
 		this->visible = 1;
@@ -74,35 +74,35 @@ CMotionStageObject::CMotionStageObject(CActBase * lpParent, eACTID ActID, eACTFL
 		this->velocity.x = 0.0f;
 		this->velocity.y = 0.0f;
 		this->velocity.z = 0.0f;
-		this->state = 0;
+		this->state = STATE_SET_UP;
 		this->stateFrames = 0;
 		this->flags = 0;
 		this->alpha = 0xFF;
 		this->radius = 0.0f;
 		this->soundHandle = -1;
-		this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 2, this->data.modelKey);
+		this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_MODEL, this->data.modelKey);
 		if (this->model != NULL) {
-			this->radius = this->model->meshes->sphere.w;
+			this->radius = this->model->meshes->sphere.radius;
 			if (this->data.motionKey != -1) {
-				this->motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 3, this->data.motionKey);
-				if (this->data.flags & 0x80000000) {
+				this->motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_MOTION, this->data.motionKey);
+				if (this->data.flags & RECORD_RANDOM_START) {
 					float random = g_stageObjectRng.get();
 					this->frame = (float)this->motions[0]->frames * random;
 				}
 				if (this->data.motionKey2 != -1) {
-					this->motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, 3, this->data.motionKey2);
+					this->motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, this->fileIndex, eSTAGEOBJDATA_MOTION, this->data.motionKey2);
 				}
 				this->blend = NewAnimation(this->motions[0], 1);
 				this->motion = this->motions[0];
 			} else {
-				this->flags |= 0x40000000;
+				this->flags |= FLAG_NO_MOTION;
 			}
-			this->collider.parts = (ColliderSpherePart *)operator new(sizeof(ColliderSpherePart));
-			this->collider.parts->type = 3;
+			this->collider.parts = new ColliderSpherePart;
+			this->collider.parts->type = eCOLLIDERTYPE_OBJECT;
 			this->collider.parts->subtype = 0;
-			this->collider.parts->sphere.w = this->data.colliderRadius;
+			this->collider.parts->sphere.radius = this->data.colliderRadius;
 			this->collider.partCnt = 1;
-			this->flags |= 0x10000000;
+			this->flags |= FLAG_DROPS;
 		} else {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
@@ -127,8 +127,8 @@ void CMotionStageObject::Exec0Default() {
 	TICK_EVERY(this);
 	float friction, glide;
 	switch (this->state) {
-	case 0:
-		this->state = 1;
+	case STATE_SET_UP:
+		this->state = STATE_REST;
 		for (int j = 0; j < 3; j++) {
 			this->angles[j] = this->placement.angles[j];
 			this->scale[j] = this->placement.scale[j];
@@ -147,37 +147,37 @@ void CMotionStageObject::Exec0Default() {
 		this->velocity.z = 0.0f;
 		this->alpha = 0xFF;
 		this->stateFrames = 0;
-		this->visibility = 0;
-		this->query.mask = 0xF;
+		this->visibility = eMODELVISIBILITY_FULL;
+		this->query.mask = eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_WALL | eSURFACE_STEP;
 		if (this->collider.parts != NULL) {
 			g_collisionManager.SphereColliderBounds(&this->collider);
-			this->collider.parts->sphere.x = this->previous.x;
-			this->collider.parts->sphere.y = this->previous.y;
-			this->collider.parts->sphere.z = this->previous.z;
+			this->collider.parts->sphere.centre.x = this->previous.x;
+			this->collider.parts->sphere.centre.y = this->previous.y;
+			this->collider.parts->sphere.centre.z = this->previous.z;
 			this->collider.parts->velocity = this->velocity;
-			this->sphereQuery.mask2 = 3;
-			this->sphereQuery.mask1 = 8;
+			this->sphereQuery.mask2 = (1 << eCOLLIDERTYPE_PLAYER) | (1 << eCOLLIDERTYPE_ENEMY);
+			this->sphereQuery.mask1 = 1 << eCOLLIDERTYPE_OBJECT;
 			this->sphereQuery.collider = &this->collider;
 			g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 		}
 		this->regionHandle = g_stageRegions.FindRegion(&this->position, this->regionHandle);
 		this->lightValue = g_stageRegions.GetLightValue(&this->position, this->regionHandle);
-	case 1:
+	case STATE_REST:
 		if (Seen(this->regionVisible) && Seen(this->visible)) {
-			if (!(this->flags & 0x40000000) && !(this->data.flags & 0x80000000)) {
-				if (!(this->flags & 0x20000000) && this->frame != 0.0f) {
-					this->flags |= 0x20000000;
+			if (!(this->flags & FLAG_NO_MOTION) && !(this->data.flags & RECORD_RANDOM_START)) {
+				if (!(this->flags & FLAG_BLENDS) && this->frame != 0.0f) {
+					this->flags |= FLAG_BLENDS;
 					this->blendFrame = this->frame;
 					this->frame = 0.0f;
 					this->motion = this->blend;
 					this->blendAmount = 0.0f;
 				}
-				if (this->flags & 0x20000000) {
+				if (this->flags & FLAG_BLENDS) {
 					PoseTreeBlend(this->model->meshes, this->blend, 0, this->motions[1], this->blendFrame, this->motions[0], 0, this->blendAmount);
 					this->blendAmount = this->blendAmount + 0.02f * g_step;
 					if (this->blendAmount >= 1.0f) {
 						this->motion = this->motions[0];
-						this->flags &= ~0x20000000;
+						this->flags &= ~FLAG_BLENDS;
 					}
 				}
 			}
@@ -187,7 +187,7 @@ void CMotionStageObject::Exec0Default() {
 		break;
 	case 2:
 		break;
-	case 3:
+	case STATE_RISE:
 		// a frame's ticks lose the same speed and cover the same distance as one 60 Hz frame
 		friction = TickApproach(this->data.friction);
 		glide = TickGlide(this->data.friction);
@@ -201,20 +201,20 @@ void CMotionStageObject::Exec0Default() {
 			this->velocity.x = 0.0f;
 			this->velocity.y = 0.0f;
 			this->velocity.z = 0.0f;
-			this->state = 4;
-			if (!(this->flags & 0x40000000)) {
-				this->flags |= 0x80000000;
+			this->state = STATE_BLEND;
+			if (!(this->flags & FLAG_NO_MOTION)) {
+				this->flags |= FLAG_FALLEN;
 			}
 		}
 		this->previous.x = this->position.x;
 		this->previous.y = this->position.y;
 		this->previous.z = this->position.z;
 		g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->radius);
-		this->query.mask = 0xFFFF;
+		this->query.mask = eSURFACEMASK_ALL;
 		g_collisionManager.addQuery(&this->query, -1);
-		this->collider.parts->sphere.x = this->previous.x;
-		this->collider.parts->sphere.y = this->previous.y;
-		this->collider.parts->sphere.z = this->previous.z;
+		this->collider.parts->sphere.centre.x = this->previous.x;
+		this->collider.parts->sphere.centre.y = this->previous.y;
+		this->collider.parts->sphere.centre.z = this->previous.z;
 		this->collider.parts->velocity = this->velocity;
 		g_collisionManager.SphereColliderBounds(&this->collider);
 		g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
@@ -226,37 +226,37 @@ void CMotionStageObject::Exec0Default() {
 			this->frame = this->frame - (float)this->motion->frames;
 		}
 		break;
-	case 4:
-		if (!(this->flags & 0x40000000)) {
-			if (!(this->flags & 0x20000000) && this->frame != 0.0f) {
-				this->flags |= 0x20000000;
+	case STATE_BLEND:
+		if (!(this->flags & FLAG_NO_MOTION)) {
+			if (!(this->flags & FLAG_BLENDS) && this->frame != 0.0f) {
+				this->flags |= FLAG_BLENDS;
 				this->blendFrame = this->frame;
 				this->frame = 0.0f;
 				this->motion = this->blend;
 				this->blendAmount = 0.0f;
 			}
-			if (this->flags & 0x20000000) {
+			if (this->flags & FLAG_BLENDS) {
 				PoseTreeBlend(this->model->meshes, this->blend, 0, this->motions[0], this->blendFrame, this->motions[1], 0, this->blendAmount);
 				this->blendAmount = this->blendAmount + 0.02f * g_step;
 				if (this->blendAmount >= 1.0f) {
 					this->motion = this->motions[1];
-					this->state = 5;
-					this->flags &= ~0x20000000;
+					this->state = STATE_FALL;
+					this->flags &= ~FLAG_BLENDS;
 				}
 			} else {
 				this->motion = this->motions[1];
-				this->state = 5;
-				this->flags &= ~0x20000000;
+				this->state = STATE_FALL;
+				this->flags &= ~FLAG_BLENDS;
 			}
 		}
-		this->collider.parts->sphere.x = this->previous.x;
-		this->collider.parts->sphere.y = this->previous.y;
-		this->collider.parts->sphere.z = this->previous.z;
+		this->collider.parts->sphere.centre.x = this->previous.x;
+		this->collider.parts->sphere.centre.y = this->previous.y;
+		this->collider.parts->sphere.centre.z = this->previous.z;
 		this->collider.parts->velocity = this->velocity;
 		g_collisionManager.SphereColliderBounds(&this->collider);
 		g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 		break;
-	case 5:
+	case STATE_FALL:
 		friction = TickApproach(this->data.friction);
 		glide = TickGlide(this->data.friction);
 		this->velocity.x = this->velocity.x - this->velocity.x * friction;
@@ -273,21 +273,21 @@ void CMotionStageObject::Exec0Default() {
 		this->previous.z = this->position.z;
 		g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->radius);
 		g_collisionManager.addQuery(&this->query, -1);
-		this->collider.parts->sphere.x = this->previous.x;
-		this->collider.parts->sphere.y = this->previous.y;
-		this->collider.parts->sphere.z = this->previous.z;
+		this->collider.parts->sphere.centre.x = this->previous.x;
+		this->collider.parts->sphere.centre.y = this->previous.y;
+		this->collider.parts->sphere.centre.z = this->previous.z;
 		this->collider.parts->velocity = this->velocity;
 		g_collisionManager.SphereColliderBounds(&this->collider);
 		g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
-		if (!(this->flags & 0x40000000)) {
+		if (!(this->flags & FLAG_NO_MOTION)) {
 			this->frame = this->frame + 0.75f * g_step;
 			if (this->frame > (float)this->motion->frames) {
 				this->frame = this->frame - (float)this->motion->frames;
 			}
 		}
 		break;
-	case 6:
-		this->state = 0;
+	case STATE_START_OVER:
+		this->state = STATE_SET_UP;
 		break;
 	}
 }
@@ -297,34 +297,35 @@ void CMotionStageObject::Exec0Default() {
 // it came from. In states 3 and 5 stage contacts push it out and solid contacts stop it.
 void CMotionStageObject::Exec1Default() {
 	switch (this->state) {
-	case 3:
-	case 5:
+	case STATE_RISE:
+	case STATE_FALL:
 		if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
 			void * found;
-			if (g_collisionManager.TraceSphere(&this->query.results, &this->previous, this->radius, &this->traceHits, 0xFFFF, -1)) {
+			if (g_collisionManager.TraceSphere(&this->query.results, &this->previous, this->radius, &this->traceHits, eSURFACEMASK_ALL, -1)) {
 				if (g_collisionManager.NearestContact(&this->traceHits, (void * *)&found)) {
 					SegmentObjectHit * contact = (SegmentObjectHit *)found;
-					this->position.x = contact->tri.offset.x + this->position.x;
-					this->position.y = FAbs(contact->tri.offset.y) + this->position.y;
-					this->position.z = contact->tri.offset.z + this->position.z;
+					this->position.x = contact->offset.x + this->position.x;
+					this->position.y = FAbs(contact->offset.y) + this->position.y;
+					this->position.z = contact->offset.z + this->position.z;
 				} else {
 					SegmentStageHit * contact = (SegmentStageHit *)found;
 					this->position.x = contact->offset.x + this->position.x;
-					if (contact->flags & 3) {
+					if (contact->flags & (eSURFACE_FLOOR | eSURFACE_FLOOR2)) {
 						this->position.y = FAbs(contact->offset.y) + this->position.y;
 					}
 					this->position.z = contact->offset.z + this->position.z;
 				}
 				for (UINT i = 0; i < this->query.results.stageResultCnt; i++) {
-					if (this->query.results.stageResults[i].flags & 3) {
+					if (this->query.results.stageResults[i].flags & (eSURFACE_FLOOR | eSURFACE_FLOOR2)) {
 						this->velocity.x = 0.0f;
 						this->velocity.y = 0.0f;
 						this->velocity.z = 0.0f;
-						if (this->state == 3) {
-							this->state = 5;
+						// from STATE_RISE through STATE_FALL to STATE_REST at once
+						if (this->state == STATE_RISE) {
+							this->state = STATE_FALL;
 						}
-						if (this->state == 5) {
-							this->state = 1;
+						if (this->state == STATE_FALL) {
+							this->state = STATE_REST;
 						}
 					}
 				}
@@ -332,15 +333,15 @@ void CMotionStageObject::Exec1Default() {
 		}
 		this->lastPosition = this->previous;
 		break;
-	case 1:
+	case STATE_REST:
 		if (Seen(this->regionVisible) && Seen(this->visible)) {
 			CharacterHitInfo hit;
 			D3DVECTOR rotated;
 			if (CharacterHitFromContacts(&this->sphereQuery.results, &hit) == 1 && hit.strength > 0.4f) {
 				if (hit.offCentre < 0.0f) {
-					RotateVectorY(&rotated.x, &hit.direction.x, 0x4000);
+					RotateVectorY(&rotated, &hit.direction, 0x4000);
 				} else {
-					RotateVectorY(&rotated.x, &hit.direction.x, -0x4000);
+					RotateVectorY(&rotated, &hit.direction, -0x4000);
 				}
 				float side = 1.0f - hit.offCentre;
 				this->velocity.x = rotated.x * side * hit.strength * this->data.hitSpeed;
@@ -349,10 +350,10 @@ void CMotionStageObject::Exec1Default() {
 				} else {
 					this->velocity.y = FAbs(side * hit.strength);
 				}
-				this->state = 3;
+				this->state = STATE_RISE;
 				this->velocity.z = rotated.z * side * hit.strength * this->data.hitSpeed;
-				if (this->flags & 0x20000000) {
-					this->flags &= ~0x20000000;
+				if (this->flags & FLAG_BLENDS) {
+					this->flags &= ~FLAG_BLENDS;
 					this->motion = this->motions[0];
 				}
 				if (this->data.soundCue != -1) {
@@ -372,37 +373,34 @@ void CMotionStageObject::DrawListDefault(unsigned phase) {
 	if (this->regionHandle != -1 && g_stageRegions.IsVisible(this->regionHandle) != 0) {
 		this->regionVisible |= 1;
 		switch (phase) {
-		case 3:
-			if (this->visibility != 2 && this->visibility != 3 && this->model != NULL) {
-				if (this->visibility == 1) {
-					if (g_alphaBlendEnabled != TRUE) {
-						g_alphaBlendEnabled = TRUE;
-						g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-					}
+		case eDRAWPHASE_SORTED1:
+			if (this->visibility != eMODELVISIBILITY_FAR && this->visibility != eMODELVISIBILITY_HIDDEN && this->model != NULL) {
+				if (this->visibility == eMODELVISIBILITY_FADES) {
+					SET_ALPHA_BLEND(TRUE);
 					this->model->alphaOverride = DepthFade(this->depth);
 				}
 				if (this->model->alphaOverride != 0.0f) {
 					D3DVECTOR origin = { 0.0f, 0.0f, 0.0f };
 					PushMatrix();
-					LoadMatrix(this->matrix);
-					TransformVertex(&origin.x, NULL);
+					LoadMatrix(&this->matrix);
+					TransformVertex(&origin, NULL);
 					this->model->stage1VOffset = this->lightValue;
 					this->model->Draw(this->motion, this->frame);
 					PopMatrix();
 				}
-				if (this->visibility == 1) {
+				if (this->visibility == eMODELVISIBILITY_FADES) {
 					this->model->alphaOverride = -1.0f;
 				}
 			}
 			break;
-		case 2:
+		case eDRAWPHASE_DEPTH1:
 			PushMatrix();
-			TranslateCoord(&this->position.x);
+			TranslateCoord(&this->position);
 			RotateCoord(this->angles, 0);
 			ScaleCoord(this->scale);
-			StoreMatrix(this->matrix);
+			StoreMatrix(&this->matrix);
 			this->visibility = GetModelVisibility(this->model, &this->depth);
-			if (this->visibility != 2 && this->visibility != 3) {
+			if (this->visibility != eMODELVISIBILITY_FAR && this->visibility != eMODELVISIBILITY_HIDDEN) {
 				this->visible |= 1;
 			}
 			PopMatrix();

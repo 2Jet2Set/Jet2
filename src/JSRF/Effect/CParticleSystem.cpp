@@ -11,7 +11,7 @@ and the free functions reach both from outside */
 #include "../Core/TickRate.hpp"
 #include <math.h>
 
-// Per-tick state (Core/TickRate.hpp), stored in the unused pad_0x1534. Ages, lives and counts are in whole frames and
+// Per-tick state (Core/TickRate.hpp), stored in the unused unused_0x1534. Ages, lives and counts are in whole frames and
 // change on the first tick of a frame. The ticks between only move things.
 struct ParticleTick {
 	float phase;     // part of a frame since the ages were last counted (0 on a frame's first tick)
@@ -20,7 +20,7 @@ struct ParticleTick {
 	int   made;      // of those, made so far
 };
 static inline ParticleTick * tickOf(CParticleSystem * system) {
-	return (ParticleTick *)system->pad_0x1534;
+	return (ParticleTick *)system->unused_0x1534;
 }
 
 // Address: 0x00251DC0
@@ -35,10 +35,6 @@ static float blend(float t, float start, float end);
 static int blendInt(float t, int start, int end);
 static int angleOf(float t, float range);
 static inline void freeParticle(Particle * particle);
-
-extern CMGameGL * g_pMGameGLInterface;
-extern CDrawFactory * g_drawFactory;
-extern CQuadBatch * g_quadBatch;
 
 inline void CParticleSystem::DrawListFreezeCam(unsigned phase) {
 	this->DrawListDefault(phase);
@@ -82,9 +78,9 @@ CParticleSystem::CParticleSystem(CActBase * lpParent, eACTID ActID, eACTFLAG Act
 	}
 	params.kind = settings->kind;
 	memorySize = size;
-	if (params.kind == 1) {
-		settings->kind = 2;
-		params.kind = 2;
+	if (params.kind == ePARTICLEDRAW_TRIANGLES) {
+		settings->kind = ePARTICLEDRAW_QUADS;   // in the file's settings too
+		params.kind = ePARTICLEDRAW_QUADS;
 	}
 	Allocate();
 	SetParams(*settings);
@@ -109,9 +105,9 @@ void CParticleSystem::BlendSettings() {
 		this->params.colours[i * 4 + 3] = blendInt(this->settingsBlend, this->paramsStart.colours[i * 4 + 3], this->paramsEnd.colours[i * 4 + 3]);
 		i++;
 	} while (i < 3);
-	this->params.wind[0] = blend(this->settingsBlend, this->paramsStart.wind[0], this->paramsEnd.wind[0]);
-	this->params.wind[1] = blend(this->settingsBlend, this->paramsStart.wind[1], this->paramsEnd.wind[1]);
-	this->params.wind[2] = blend(this->settingsBlend, this->paramsStart.wind[2], this->paramsEnd.wind[2]);
+	this->params.wind.x = blend(this->settingsBlend, this->paramsStart.wind.x, this->paramsEnd.wind.x);
+	this->params.wind.y = blend(this->settingsBlend, this->paramsStart.wind.y, this->paramsEnd.wind.y);
+	this->params.wind.z = blend(this->settingsBlend, this->paramsStart.wind.z, this->paramsEnd.wind.z);
 	this->params.spawnRadius = blend(this->settingsBlend, this->paramsStart.spawnRadius, this->paramsEnd.spawnRadius);
 	this->params.emitRate = blendInt(this->settingsBlend, this->paramsStart.emitRate, this->paramsEnd.emitRate);
 	this->params.spread = blend(this->settingsBlend, this->paramsStart.spread, this->paramsEnd.spread);
@@ -146,7 +142,7 @@ void CParticleSystem::AgeParticles() {
 					freeParticle(particle);
 					this->particles[i] = NULL;
 					this->aliveCount--;
-					if ((g_effectKinds[this->effectKind].flags & 4) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
+					if ((g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_ENDS) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
 						this->SetDelete(this);
 						this->SetDeleteChild(this->m_lpChild);
 						return;
@@ -161,7 +157,7 @@ void CParticleSystem::AgeParticles() {
 	} else if (this->emitElapsed < made) {
 		this->emitElapsed = this->emitElapsed + 1;
 	}
-	if ((g_effectKinds[this->effectKind].flags & 4) && this->emissionStopped == 0 && this->aliveCount <= 0 && made >= 0 && this->emitElapsed >= made) {
+	if ((g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_ENDS) && this->emissionStopped == 0 && this->aliveCount <= 0 && made >= 0 && this->emitElapsed >= made) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		return;
@@ -192,19 +188,19 @@ DWORD CParticleSystem::ParticleColour(int index) {
 	} else if (age <= this->params.colourTimes[1]) {
 		float t = ((float)(age - this->params.colourTimes[0]) + part) / (this->params.colourTimes[1] - this->params.colourTimes[0]);
 		switch (this->params.colourModes[0]) {
-		case 0:
+		case ePARTICLECURVE_LINEAR:
 			a = (int)(this->params.colours[0] * (1.0f - t) + this->params.colours[4] * t);
 			b = (int)(this->params.colours[1] * (1.0f - t) + this->params.colours[5] * t);
 			c_ = (int)(this->params.colours[2] * (1.0f - t) + this->params.colours[6] * t);
 			d = (int)(this->params.colours[3] * (1.0f - t) + this->params.colours[7] * t);
 			break;
-		case 1:
+		case ePARTICLECURVE_SINE:
 			a = (int)(Sin(angleOf(t, 90.0f)) * (this->params.colours[4] - this->params.colours[0]) + this->params.colours[0]);
 			b = (int)(Sin(angleOf(t, 90.0f)) * (this->params.colours[5] - this->params.colours[1]) + this->params.colours[1]);
 			c_ = (int)(Sin(angleOf(t, 90.0f)) * (this->params.colours[6] - this->params.colours[2]) + this->params.colours[2]);
 			d = (int)(Sin(angleOf(t, 90.0f)) * (this->params.colours[7] - this->params.colours[3]) + this->params.colours[3]);
 			break;
-		case 2:
+		case ePARTICLECURVE_COSINE:
 			a = (int)((1.0f - Cos(angleOf(t, 90.0f))) * (this->params.colours[4] - this->params.colours[0]) + this->params.colours[0]);
 			b = (int)((1.0f - Cos(angleOf(t, 90.0f))) * (this->params.colours[5] - this->params.colours[1]) + this->params.colours[1]);
 			c_ = (int)((1.0f - Cos(angleOf(t, 90.0f))) * (this->params.colours[6] - this->params.colours[2]) + this->params.colours[2]);
@@ -217,19 +213,19 @@ DWORD CParticleSystem::ParticleColour(int index) {
 	} else if (age <= this->params.colourTimes[3]) {
 		float t = ((float)(age - this->params.colourTimes[2]) + part) / (this->params.colourTimes[3] - this->params.colourTimes[2]);
 		switch (this->params.colourModes[1]) {
-		case 0:
+		case ePARTICLECURVE_LINEAR:
 			a = (int)(this->params.colours[4] * (1.0f - t) + this->params.colours[8] * t);
 			b = (int)(this->params.colours[5] * (1.0f - t) + this->params.colours[9] * t);
 			c_ = (int)(this->params.colours[6] * (1.0f - t) + this->params.colours[10] * t);
 			d = (int)(this->params.colours[7] * (1.0f - t) + this->params.colours[11] * t);
 			break;
-		case 1:
+		case ePARTICLECURVE_SINE:
 			a = (int)(Sin(angleOf(t, 90.0f)) * (this->params.colours[8] - this->params.colours[4]) + this->params.colours[4]);
 			b = (int)(Sin(angleOf(t, 90.0f)) * (this->params.colours[9] - this->params.colours[5]) + this->params.colours[5]);
 			c_ = (int)(Sin(angleOf(t, 90.0f)) * (this->params.colours[10] - this->params.colours[6]) + this->params.colours[6]);
 			d = (int)(Sin(angleOf(t, 90.0f)) * (this->params.colours[11] - this->params.colours[7]) + this->params.colours[7]);
 			break;
-		case 2:
+		case ePARTICLECURVE_COSINE:
 			a = (int)((1.0f - Cos(angleOf(t, 90.0f))) * (this->params.colours[8] - this->params.colours[4]) + this->params.colours[4]);
 			b = (int)((1.0f - Cos(angleOf(t, 90.0f))) * (this->params.colours[9] - this->params.colours[5]) + this->params.colours[5]);
 			c_ = (int)((1.0f - Cos(angleOf(t, 90.0f))) * (this->params.colours[10] - this->params.colours[6]) + this->params.colours[6]);
@@ -264,13 +260,13 @@ float CParticleSystem::ParticleSize(int index, int axis) {
 	} else if (age <= this->params.sizeTimes[1][axis]) {
 		float t = ((float)(age - this->params.sizeTimes[0][axis]) + part) / (this->params.sizeTimes[1][axis] - this->params.sizeTimes[0][axis]);
 		switch (this->params.sizeModes[0][axis]) {
-		case 0:
+		case ePARTICLECURVE_LINEAR:
 			result = (1.0f - t) * this->params.sizes[axis] + t * this->params.sizes[3 + axis];
 			break;
-		case 1:
+		case ePARTICLECURVE_SINE:
 			result = (this->params.sizes[3 + axis] - this->params.sizes[axis]) * Sin(angleOf(t, 90.0f)) + this->params.sizes[axis];
 			break;
-		case 2:
+		case ePARTICLECURVE_COSINE:
 			result = (this->params.sizes[3 + axis] - this->params.sizes[axis]) * (1.0f - Cos(angleOf(t, 90.0f))) + this->params.sizes[axis];
 			break;
 		}
@@ -279,18 +275,18 @@ float CParticleSystem::ParticleSize(int index, int axis) {
 	} else if (age <= this->params.sizeTimes[3][axis]) {
 		float t = ((float)(age - this->params.sizeTimes[2][axis]) + part) / (this->params.sizeTimes[3][axis] - this->params.sizeTimes[2][axis]);
 		switch (this->params.sizeModes[1][axis]) {
-		case 0:
+		case ePARTICLECURVE_LINEAR:
 			result = (1.0f - t) * this->params.sizes[3 + axis] + t * this->params.sizes[6 + axis];
 			break;
-		case 1:
+		case ePARTICLECURVE_SINE:
 			result = (this->params.sizes[6 + axis] - this->params.sizes[3 + axis]) * Sin(angleOf(t, 90.0f)) + this->params.sizes[3 + axis];
 			break;
-		case 2:
+		case ePARTICLECURVE_COSINE:
 			result = (this->params.sizes[6 + axis] - this->params.sizes[3 + axis]) * (1.0f - Cos(angleOf(t, 90.0f))) + this->params.sizes[3 + axis];
 			break;
 		}
 	} else {
-		result = this->params.sizes[axis];
+		result = this->params.sizes[axis];   // a defect: the first size, not the third
 	}
 	result += this->sizeOffsets[axis + index * 3];
 	return result;
@@ -330,7 +326,7 @@ D3DVECTOR CParticleSystem::RandomSpawnPosition(D3DVECTOR direction) {
 	this->spawnAngle = angle;
 	PushIdentityMatrix();
 	RotateQuaternion((MGLQUATERNION *)&q);
-	TransformNormal(&result.x, &result.x);
+	TransformNormal(&result, &result);
 	PopMatrix();
 	if (this->params.radialSpawn) {
 		D3DVECTOR other;
@@ -339,7 +335,7 @@ D3DVECTOR CParticleSystem::RandomSpawnPosition(D3DVECTOR direction) {
 		q = AxisAngle(other, angle);
 		PushIdentityMatrix();
 		RotateQuaternion((MGLQUATERNION *)&q);
-		TransformNormal(&result.x, &result.x);
+		TransformNormal(&result, &result);
 		PopMatrix();
 	}
 	if (this->params.localSpace == 0) {
@@ -363,7 +359,7 @@ void CParticleSystem::CollectVisible() {
 				p.y = p.y + this->params.position.y;
 				p.z = p.z + this->params.position.z;
 			}
-			float depth = p.z * this->cameraMatrix[10] + p.y * this->cameraMatrix[6] + p.x * this->cameraMatrix[2] + this->cameraMatrix[14];
+			float depth = p.z * this->cameraMatrix._33 + p.y * this->cameraMatrix._23 + p.x * this->cameraMatrix._13 + this->cameraMatrix._43;
 			if (!(depth < 0.0f)) {
 				this->sortKeys[this->sortCount] = depth;
 				this->sortOrder[this->sortCount] = i;
@@ -386,37 +382,37 @@ void CParticleSystem::Allocate() {
 	if (id < 0) {
 		g_systemCounter = 0;
 	}
-	this->particles = (Particle * *)operator new(this->params.count * sizeof(Particle *));
+	this->particles = new Particle *[this->params.count];
 	memset(this->particles, 0, this->params.count * sizeof(Particle *));
-	this->previousPositions = (D3DVECTOR *)operator new(this->params.count * sizeof(D3DVECTOR));
+	this->previousPositions = new D3DVECTOR[this->params.count];
 	memset(this->previousPositions, 0, this->params.count * sizeof(D3DVECTOR));
-	this->previousRadii = (float *)operator new(this->params.count * sizeof(float));
+	this->previousRadii = new float[this->params.count];
 	memset(this->previousRadii, 0, this->params.count * sizeof(float));
 	switch (this->params.kind) {
-	case 0:
-		g_pMGameGLInterface->CreateBuffers(0x42, this->params.count, 0, 0, &this->vertexBuffer);
-		this->points = (PointVertex *)operator new(this->params.count * sizeof(PointVertex));
+	case ePARTICLEDRAW_POINTS:
+		g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE, this->params.count, 0, 0, &this->vertexBuffer);
+		this->points = new PointVertex[this->params.count];
 		memset(this->points, 0, this->params.count * sizeof(PointVertex));
 		break;
-	case 1:
-		g_pMGameGLInterface->CreateBuffers(0x142, this->params.count * 6, 0, 0, &this->vertexBuffer);
-		this->triangleVertices = (TriangleVertex *)operator new(this->params.count * 6 * sizeof(TriangleVertex));
+	case ePARTICLEDRAW_TRIANGLES:
+		g_pMGameGLInterface->CreateBuffers(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, this->params.count * 6, 0, 0, &this->vertexBuffer);
+		this->triangleVertices = new TriangleVertex[this->params.count * 6];
 		memset(this->triangleVertices, 0, this->params.count * 6 * sizeof(TriangleVertex));
 		break;
-	case 2:
-		this->quadVertices = (QuadVertex *)operator new(this->params.count * sizeof(QuadVertex));
+	case ePARTICLEDRAW_QUADS:
+		this->quadVertices = new QuadVertex[this->params.count];
 		memset(this->quadVertices, 0, this->params.count * sizeof(QuadVertex));
-		this->quadCorners = (QuadCorner *)operator new(this->params.count * 4 * sizeof(QuadCorner));
+		this->quadCorners = new QuadCorner[this->params.count * 4];
 		break;
 	}
-	this->sortKeys = (float *)operator new(this->params.count * sizeof(float));
+	this->sortKeys = new float[this->params.count];
 	memset(this->sortKeys, 0, this->params.count * sizeof(float));
-	this->sortOrder = (int *)operator new(this->params.count * sizeof(int));
+	this->sortOrder = new int[this->params.count];
 	memset(this->sortOrder, 0, this->params.count * sizeof(int));
-	this->windFactors = (float *)operator new(this->params.count * sizeof(float));
+	this->windFactors = new float[this->params.count];
 	memset(this->windFactors, 0, this->params.count * sizeof(float));
 	this->sizeOffsets = (float *)operator new(this->params.count * sizeof(D3DVECTOR));
-	this->baseFrames = (BYTE *)operator new(this->params.count);
+	this->baseFrames = new BYTE[this->params.count];
 	memset(this->baseFrames, 0, this->params.count);
 	this->fadeNear = 800.0f * DrawScale();
 	this->fadeFar = 1200.0f * DrawScale();
@@ -468,9 +464,9 @@ void CParticleSystem::SetQuad(int quad, int index) {
 	if (columns == 0) {
 		columns = 1;
 	}
-	int rows = this->params.frameRows;
-	if (rows == 0) {
-		rows = 1;
+	int frames = this->params.frameCount;
+	if (frames == 0) {
+		frames = 1;
 	}
 	float step = 1.0f / columns;
 	BYTE frame;
@@ -479,9 +475,9 @@ void CParticleSystem::SetQuad(int quad, int index) {
 	} else {
 		frame = particle->age / (int)frameLength + this->baseFrames[index];
 		if (this->params.loopFrames != 0) {
-			frame = frame % rows;
-		} else if (frame >= rows) {
-			frame = rows - 1;
+			frame = frame % frames;
+		} else if (frame >= frames) {
+			frame = frames - 1;
 		}
 	}
 	float u = (frame % columns) * step;
@@ -516,9 +512,9 @@ void CParticleSystem::SetTriangleUVs(int quad, int index) {
 	if (columns == 0) {
 		columns = 1;
 	}
-	int rows = this->params.frameRows;
-	if (rows == 0) {
-		rows = 1;
+	int frames = this->params.frameCount;
+	if (frames == 0) {
+		frames = 1;
 	}
 	float step = 1.0f / columns;
 	BYTE frame;
@@ -527,9 +523,9 @@ void CParticleSystem::SetTriangleUVs(int quad, int index) {
 	} else {
 		frame = particle->age / (int)frameLength + this->baseFrames[index];
 		if (this->params.loopFrames != 0) {
-			frame = frame % rows;
-		} else if (frame >= rows) {
-			frame = rows - 1;
+			frame = frame % frames;
+		} else if (frame >= frames) {
+			frame = frames - 1;
 		}
 	}
 	float u = (frame % columns) * step;
@@ -556,8 +552,8 @@ void CParticleSystem::SetTriangleUVs(int quad, int index) {
 
 // Address: 0x0005FD70
 void CParticleSystem::Exec0Event() {
-	if (this->state == 0) {
-		this->state = 2;
+	if (this->state == STATE_NEW) {
+		this->state = STATE_IN_EVENT;
 	}
 	this->Exec0Default();
 }
@@ -565,7 +561,7 @@ void CParticleSystem::Exec0Event() {
 // Address: 0x0005FD90
 // Only runs for kinds with flag 8
 void CParticleSystem::Exec0FreezeCam() {
-	if (g_effectKinds[this->effectKind].flags & 8) {
+	if (g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_FREEZECAM) {
 		this->Exec0Default();
 	}
 }
@@ -597,12 +593,12 @@ D3DVECTOR CParticleSystem::Perpendicular(D3DVECTOR v) {
 // Address: 0x0005FE80
 // Sets distanceFade from the camera's xz distance: 1 inside fadeNear, 0 outside fadeFar. Returns 0 when outside.
 int CParticleSystem::UpdateDistanceFade() {
-	float position[3];
+	D3DVECTOR position;
 	PushMatrix();
-	LoadMatrix(this->cameraMatrix);
-	TransformVertex(position, &this->params.position.x);
+	LoadMatrix(&this->cameraMatrix);
+	TransformVertex(&position, &this->params.position);
 	PopMatrix();
-	float distance = FSqrt(position[0] * position[0] + position[2] * position[2]);
+	float distance = FSqrt(position.x * position.x + position.z * position.z);
 	if (distance > this->fadeFar) {
 		this->distanceFade = 0.0f;
 		return 0;
@@ -621,10 +617,10 @@ void CParticleSystem::SetMeshLight() {
 	if (this->mesh) {
 		D3DVECTOR cameraPosition;
 		PushMatrix();
-		LoadMatrix(this->cameraMatrix);
-		GetTranslate(&cameraPosition.x);
-		LoadMatrix(this->inverseRotation);
-		TransformNormal(&cameraPosition.x, &cameraPosition.x);
+		LoadMatrix(&this->cameraMatrix);
+		GetTranslate(&cameraPosition);
+		LoadMatrix(&this->inverseRotation);
+		TransformNormal(&cameraPosition, &cameraPosition);
 		vProd(&cameraPosition, &cameraPosition, -1.0f);
 		PopMatrix();
 		this->mesh->stage1Key = TextureKeyForKind(g_effectKinds[this->effectKind].kind);
@@ -709,7 +705,7 @@ void CParticleSystem::MakeQuadFromAxes(TriangleVertex * out, D3DVECTOR * center,
 
 // Address: 0x00060200
 void CParticleSystem::DrawListEvent(unsigned phase) {
-	if (this->state != 1) {
+	if (this->state != STATE_BEFORE_EVENT) {
 		this->DrawListDefault(phase);
 	}
 }
@@ -1003,15 +999,16 @@ int CEffectManager::SystemSize(ParticleParams * settings) {
 	if ((int)settings->count < n) {
 		n = settings->count;
 	}
+	// a defect: the trail is counted once, not for each particle
 	int size = n * (sizeof(Particle *) + sizeof(Particle) + 2 * sizeof(D3DVECTOR) + 3 * sizeof(float) + sizeof(int) + sizeof(BYTE)) + sizeof(CParticleSystem) + settings->trailLength * sizeof(D3DVECTOR);
 	switch (settings->kind) {
-	case 0:
+	case ePARTICLEDRAW_POINTS:
 		size += n * sizeof(PointVertex);
 		break;
-	case 1:
+	case ePARTICLEDRAW_TRIANGLES:
 		size += n * sizeof(TriangleVertex);
 		break;
-	case 2:
+	case ePARTICLEDRAW_QUADS:
 		size += n * (sizeof(QuadVertex) + 4 * sizeof(QuadCorner));
 		break;
 	}
@@ -1111,12 +1108,12 @@ void __cdecl EndAllEffects() {
 // systems it links to. Kind 7 is made as 9. Returns its handle, or -1 if kind 6 is unavailable or all systems would
 // exceed 0x200000 bytes. Kind flags: 1 ages particles out of view, 2 culls by sphere.
 int CEffectManager::MakeSystem(int kind, CActBase * parent, ParticleParams * settings, ParticleParams * endSettings, D3DVECTOR * position, D3DVECTOR * direction) {
-	if (kind == 6) {
-		if ((getMissionFlags5Inverted() & 0x80) == 0) {
+	if (kind == eEFFECT_BOOST) {
+		if ((GetMissionEffects() & eMISSIONEFFECT_BOOST) == 0) {
 			return -1;
 		}
-	} else if (kind == 7) {
-		kind = 9;
+	} else if (kind == eEFFECT_SKATERIBBON) {
+		kind = eEFFECT_WALLRIDERIBBON;
 	}
 	int size = SystemSize(settings);
 	if ((UINT)(s_systemsSize + size) > 0x200000) {
@@ -1124,9 +1121,9 @@ int CEffectManager::MakeSystem(int kind, CActBase * parent, ParticleParams * set
 	}
 	CParticleSystem * system;
 	if (parent) {
-		system = new CParticleSystem(parent, (eACTID)-1, (eACTFLAG)0x1000, settings, endSettings, size);
+		system = new CParticleSystem(parent, eACTID_NOTINDEXED, eACTFLAG_SORTED3, settings, endSettings, size);
 	} else {
-		system = new CParticleSystem(this, (eACTID)-1, (eACTFLAG)0x1000, settings, endSettings, size);
+		system = new CParticleSystem(this, eACTID_NOTINDEXED, eACTFLAG_SORTED3, settings, endSettings, size);
 	}
 	system->effectKind = kind;
 	if (position) {
@@ -1141,10 +1138,10 @@ int CEffectManager::MakeSystem(int kind, CActBase * parent, ParticleParams * set
 		vNormalized(&system->params.direction, &system->params.direction);
 	}
 	system->radius = g_effectKinds[kind].radius;
-	if (g_effectKinds[kind].flags & 1) {
+	if (g_effectKinds[kind].flags & eEFFECTKINDFLAG_AGESUNSEEN) {
 		system->agesOutOfView = 1;
 	}
-	if (g_effectKinds[kind].flags & 2) {
+	if (g_effectKinds[kind].flags & eEFFECTKINDFLAG_CULLED) {
 		system->culledBySphere = 1;
 	}
 	if (settings->next) {
@@ -1169,7 +1166,7 @@ int CEffectManager::MakeSystem(int kind, CActBase * parent, ParticleParams * set
 // As MakeSystem for kind 0x84, without a parent, end settings or size check
 int CEffectManager::MakeEventSystem(ParticleParams * settings, D3DVECTOR * position, D3DVECTOR * direction) {
 	int size = SystemSize(settings);
-	CParticleSystem * system = new CParticleSystem(this, (eACTID)-1, (eACTFLAG)0x1000, settings, NULL, size);
+	CParticleSystem * system = new CParticleSystem(this, eACTID_NOTINDEXED, eACTFLAG_SORTED3, settings, NULL, size);
 	system->effectKind = 0x84;
 	if (position) {
 		system->params.position.x = position->x;
@@ -1184,10 +1181,10 @@ int CEffectManager::MakeEventSystem(ParticleParams * settings, D3DVECTOR * posit
 		vNormalized(out, out);
 	}
 	system->radius = g_effectKinds[0x84].radius;
-	if (g_effectKinds[0x84].flags & 1) {
+	if (g_effectKinds[0x84].flags & eEFFECTKINDFLAG_AGESUNSEEN) {
 		system->agesOutOfView = 1;
 	}
-	if (g_effectKinds[0x84].flags & 2) {
+	if (g_effectKinds[0x84].flags & eEFFECTKINDFLAG_CULLED) {
 		system->culledBySphere = 1;
 	}
 	if (settings->next) {
@@ -1215,40 +1212,40 @@ CParticleSystem::~CParticleSystem() {
 		}
 	}
 	if (this->particles) {
-		delete this->particles;
+		delete[] this->particles;
 	}
 	if (this->previousPositions) {
-		delete this->previousPositions;
+		delete[] this->previousPositions;
 	}
 	if (this->previousRadii) {
-		delete this->previousRadii;
+		delete[] this->previousRadii;
 	}
 	if (this->points) {
-		delete this->points;
+		delete[] this->points;
 	}
 	if (this->quadVertices) {
-		delete this->quadVertices;
+		delete[] this->quadVertices;
 	}
 	if (this->quadCorners) {
-		delete this->quadCorners;
+		delete[] this->quadCorners;
 	}
 	if (this->triangleVertices) {
-		delete this->triangleVertices;
+		delete[] this->triangleVertices;
 	}
 	if (this->sortKeys) {
-		delete this->sortKeys;
+		delete[] this->sortKeys;
 	}
 	if (this->sortOrder) {
-		delete this->sortOrder;
+		delete[] this->sortOrder;
 	}
 	if (this->windFactors) {
-		delete this->windFactors;
+		delete[] this->windFactors;
 	}
 	if (this->sizeOffsets) {
 		delete this->sizeOffsets;
 	}
 	if (this->baseFrames) {
-		delete this->baseFrames;
+		delete[] this->baseFrames;
 	}
 	if (this->vertexBuffer) {
 		while (this->vertexBuffer->Release()) {}
@@ -1286,7 +1283,7 @@ int CParticleSystem::EmitParticle() {
 		i++;
 	} while (i <= 2);
 	RotateCoord(angles, 0);
-	TransformNormal(&direction.x, &direction.x);
+	TransformNormal(&direction, &direction);
 	PopMatrix();
 	position = RandomSpawnPosition(direction);
 	this->previousPositions[index] = position;
@@ -1311,7 +1308,7 @@ int CParticleSystem::EmitParticle() {
 		PushIdentityMatrix();
 		RotateQuaternion((MGLQUATERNION *)&q);
 		D3DVECTOR turned;
-		TransformNormal(&turned.x, &direction.x);
+		TransformNormal(&turned, &direction);
 		PopMatrix();
 		if (this->params.spreadByDistance == 0) {
 			q = AxisAngle(direction, g_fRng.get() * 360.0f);
@@ -1320,7 +1317,7 @@ int CParticleSystem::EmitParticle() {
 		}
 		PushIdentityMatrix();
 		RotateQuaternion((MGLQUATERNION *)&q);
-		TransformNormal(&velocity.x, &turned.x);
+		TransformNormal(&velocity, &turned);
 		PopMatrix();
 		vNormalized(&velocity, &velocity);
 	} else if (this->params.localSpace == 0) {
@@ -1379,18 +1376,18 @@ int CParticleSystem::EmitParticle() {
 		this->particles[index]->life = this->params.life;
 	}
 	if (this->particles[index]->trailLength > 0) {
-		this->particles[index]->trail = (D3DVECTOR *)operator new(this->particles[index]->trailLength * sizeof(D3DVECTOR));
+		this->particles[index]->trail = new D3DVECTOR[this->particles[index]->trailLength];
 		for (int i = 0; i < this->particles[index]->trailLength; i++) {
 			this->particles[index]->trail[i] = position;
 		}
 	}
 	this->aliveCount++;
-	if (this->params.kind == 2 || this->params.kind == 1) {
+	if (this->params.kind == ePARTICLEDRAW_QUADS || this->params.kind == ePARTICLEDRAW_TRIANGLES) {
 		if (this->params.randomFrame != 0) {
-			USHORT rows = (USHORT)this->params.frameRows;
-			g_particleRandom = (USHORT)(int)(g_fRng.get() * (float)rows);
-			if (g_particleRandom >= rows) {
-				g_particleRandom = rows - 1;
+			USHORT frames = (USHORT)this->params.frameCount;
+			g_particleRandom = (USHORT)(int)(g_fRng.get() * (float)frames);
+			if (g_particleRandom >= frames) {
+				g_particleRandom = frames - 1;
 			}
 			this->baseFrames[index] = (BYTE)g_particleRandom;
 		} else {
@@ -1416,14 +1413,14 @@ int CParticleSystem::EmitParticle() {
 		}
 	}
 	for (int i = 0; i < 3; i++) {
-		if (this->params.spinRange) {
+		if (this->params.spinRange) {   // always true, an array
 			this->particles[index]->spin[i] = g_fRng.get() * this->params.spinRange[i] + this->params.spin[i] - this->params.spinRange[i] * 0.5f;
 		} else {
 			this->particles[index]->spin[i] = this->params.spin[i];
 		}
 	}
 	for (int i = 0; i < 3; i++) {
-		if (this->params.spinAccelRange) {
+		if (this->params.spinAccelRange) {   // always true, an array
 			this->particles[index]->spinAccel[i] = g_fRng.get() * this->params.spinAccelRange[i] + this->params.spinAccel[i] - this->params.spinAccelRange[i] * 0.5f;
 		} else {
 			this->particles[index]->spinAccel[i] = this->params.spinAccel[i];
@@ -1445,11 +1442,11 @@ void CParticleSystem::Exec0Default() {
 	if (!FileCheck(eFILETYPE_EFFECT, ((CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER))->effectFile)) {
 		return;
 	}
-	if (!FileCheck(eFILETYPE_EFFECT, 6)) {
+	if (!FileCheck(eFILETYPE_EFFECT, eEFFECTFILE_PLY)) {
 		return;
 	}
-	if (this->state == 0) {
-		this->state = 1;
+	if (this->state == STATE_NEW) {
+		this->state = STATE_BEFORE_EVENT;
 	}
 	this->mesh = this->params.mesh;
 	this->meshFrames = this->params.meshFrames;
@@ -1565,11 +1562,12 @@ void CParticleSystem::Exec0Default() {
 				p->trailNext = 0;
 			}
 		}
-		float value = ((this->params.kind == 0 ? this->params.sizes[0] : ParticleSize(i, 0)) * 0.5f) * this->params.sizeScale;
+		float value = ((this->params.kind == ePARTICLEDRAW_POINTS ? this->params.sizes[0] : ParticleSize(i, 0)) * 0.5f) * this->params.sizeScale;
 		p->radius = value;
-		p->position.y = (this->windFactors[i] * this->params.wind[1] + p->velocity.y) * step + p->position.y;
-		p->position.x = (this->windFactors[i] * this->params.wind[0] + p->velocity.x) * step + p->position.x;
-		p->position.z = (this->windFactors[i] * this->params.wind[2] + p->velocity.z) * step + p->position.z;
+		// the brackets here and in x, and none in z, keep the order of adding
+		p->position.y = (this->windFactors[i] * this->params.wind.y + p->velocity.y) * step + p->position.y;
+		p->position.x = (this->windFactors[i] * this->params.wind.x + p->velocity.x) * step + p->position.x;
+		p->position.z = (this->windFactors[i] * this->params.wind.z + p->velocity.z) * step + p->position.z;
 		if (this->params.collide) {
 			float margin = value + 0.001f;
 			if (this->collideY) {
@@ -1633,12 +1631,12 @@ void CParticleSystem::Exec0Default() {
 		p->age++;
 		if (p->life >= 0 && p->age >= p->life) {
 			if (p->trail) {
-				delete p->trail;
+				delete[] p->trail;
 			}
 			delete p;
 			this->particles[i] = NULL;
 			this->aliveCount--;
-			if ((g_effectKinds[this->effectKind].flags & 4) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
+			if ((g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_ENDS) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
 				this->SetDelete(this);
 				this->SetDeleteChild(this->m_lpChild);
 				return;
@@ -1671,11 +1669,12 @@ void CParticleSystem::Exec0Default() {
 			for (; count > 0; count--) {
 				EmitParticle();
 			}
+			// a defect: 60 / perSecond is a whole number, so 31 to 59 a second make 60
 		} else if (this->emitElapsed % (60 / perSecond) == 0) {
 			EmitParticle();
 		}
 	}
-	if ((g_effectKinds[this->effectKind].flags & 4) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
+	if ((g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_ENDS) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		return;
@@ -1738,11 +1737,13 @@ void CParticleSystem::DrawPointSprites() {
 							t++;
 						} while (t < p->trailLength);
 					}
+					// a defect: meant for a full buffer, but a trail shorter than the setting
+					// (trailLengthRange) ends the drawing too
 					if (t < this->params.trailLength) {
 						break;
 					}
 				} else {
-					if (0 < p->trailLength) {
+					if (0 < p->trailLength) {   // 0 < length: as length > 0 it compiles differently
 						do {
 							int slot = t + p->trailNext >= p->trailLength ? p->trailNext - p->trailLength + t : t + p->trailNext;
 							this->points[n].position.x = p->trail[slot].x;
@@ -1762,16 +1763,13 @@ void CParticleSystem::DrawPointSprites() {
 				}
 			}
 		}
-		this->vertexBuffer->LockVertices((BYTE * *)&data, 0x20);
+		this->vertexBuffer->LockVertices((BYTE * *)&data, D3DLOCK_NOOVERWRITE);
 		memcpy(data, this->points, n * sizeof(PointVertex));
 		this->vertexBuffer->UnlockVertices();
-		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->params.textureKey)) {
-			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->params.textureKey);
-			g_pMGameGLInterface->setTextureByIndex(0, g_textureSlots.getTexIndex(this->params.textureKey));
-		}
+		SET_TEXTURE(0, g_textureSlots.getTexIndex(this->params.textureKey));
 		g_pMGameGLInterface->setWorldTransform(0, (D3DMATRIX *)-1);
 		if (this->params.alignToCamera) {
-			MultiMatrix(this->inverseRotation);
+			MultiMatrix(&this->inverseRotation);
 		}
 		this->vertexBuffer->SelectVertexShader();
 		this->vertexBuffer->SetStreamSource(0);
@@ -1802,7 +1800,7 @@ void CParticleSystem::DrawQuads() {
 	int n = 0;
 	if (this->sortCount != 0) {
 		if (this->params.alignToCamera) {
-			MultiMatrix(this->inverseRotation);
+			MultiMatrix(&this->inverseRotation);
 		}
 		int angles[4];
 		int i;
@@ -1888,10 +1886,7 @@ void CParticleSystem::DrawQuads() {
 		}
 		g_effectQuads->RefillCopy((const DWORD *)this->quadCorners, n);
 		g_effectQuads->FillQuads((const QuadDesc *)this->quadVertices, n, sizeof(QuadVertex));
-		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->params.textureKey)) {
-			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->params.textureKey);
-			g_pMGameGLInterface->setTextureByIndex(0, g_textureSlots.getTexIndex(this->params.textureKey));
-		}
+		SET_TEXTURE(0, g_textureSlots.getTexIndex(this->params.textureKey));
 		g_effectQuads->DrawQuads(n);
 	}
 }
@@ -1899,9 +1894,9 @@ void CParticleSystem::DrawQuads() {
 // Address: 0x00064170
 // Kind 1: draws two triangles per particle and trail point, facing the camera and turned by the particle's angles[2]
 void CParticleSystem::DrawTriangles() {
-	float inverse[16];
+	D3DMATRIX inverse;
 	Quat q;
-	float m[16];
+	D3DMATRIX m;
 	int angles[4];
 	D3DVECTOR corners[4];
 	D3DVECTOR t[4];
@@ -1910,9 +1905,9 @@ void CParticleSystem::DrawTriangles() {
 	int n = 0;
 	if (this->sortCount != 0) {
 		PushMatrix();
-		LoadMatrix(this->cameraMatrix);
+		LoadMatrix(&this->cameraMatrix);
 		if (this->params.alignToCamera) {
-			MultiMatrix(this->inverseRotation);
+			MultiMatrix(&this->inverseRotation);
 		}
 		int i;
 		for (i = 0; i < 4; i++) {
@@ -1921,36 +1916,36 @@ void CParticleSystem::DrawTriangles() {
 		RotateCoord(angles, 0);
 		q = AxisAngle(this->params.direction, this->rotation[3]);
 		RotateQuaternion((MGLQUATERNION *)&q);
-		StoreMatrix(m);
-		if (m[0] <= 0.001f && m[0] >= 0.0f) {
-			m[0] = 0.001f;
-		} else if (m[0] >= -0.001f && m[0] <= 0.0f) {
-			m[0] = -0.001f;
+		StoreMatrix(&m);
+		if (m._11 <= 0.001f && m._11 >= 0.0f) {
+			m._11 = 0.001f;
+		} else if (m._11 >= -0.001f && m._11 <= 0.0f) {
+			m._11 = -0.001f;
 		}
-		if (m[5] <= 0.001f && m[5] >= 0.0f) {
-			m[5] = 0.001f;
-		} else if (m[5] >= -0.001f && m[5] <= 0.0f) {
-			m[5] = -0.001f;
+		if (m._22 <= 0.001f && m._22 >= 0.0f) {
+			m._22 = 0.001f;
+		} else if (m._22 >= -0.001f && m._22 <= 0.0f) {
+			m._22 = -0.001f;
 		}
-		if (m[10] <= 0.001f && m[10] >= 0.0f) {
-			m[10] = 0.001f;
-		} else if (m[10] >= -0.001f && m[10] <= 0.0f) {
-			m[10] = -0.001f;
+		if (m._33 <= 0.001f && m._33 >= 0.0f) {
+			m._33 = 0.001f;
+		} else if (m._33 >= -0.001f && m._33 <= 0.0f) {
+			m._33 = -0.001f;
 		}
-		LoadMatrix(m);
+		LoadMatrix(&m);
 		InverseMatrix();
-		StoreMatrix(inverse);
-		TransformNormal(&t[0].x, &g_unitQuadOffsets[0].x);
-		TransformNormal(&t[1].x, &g_unitQuadOffsets[1].x);
-		TransformNormal(&t[2].x, &g_unitQuadOffsets[2].x);
-		TransformNormal(&t[3].x, &g_unitQuadOffsets[3].x);
+		StoreMatrix(&inverse);
+		TransformNormal(&t[0], &g_unitQuadOffsets[0]);
+		TransformNormal(&t[1], &g_unitQuadOffsets[1]);
+		TransformNormal(&t[2], &g_unitQuadOffsets[2]);
+		TransformNormal(&t[3], &g_unitQuadOffsets[3]);
 		PopMatrix();
 		corners[0] = t[0];
 		corners[1] = t[1];
 		corners[2] = t[2];
 		corners[3] = t[3];
 		if (this->params.alignToCamera) {
-			MultiMatrix(this->inverseRotation);
+			MultiMatrix(&this->inverseRotation);
 		}
 		PushMatrix();
 		int s;
@@ -1966,12 +1961,12 @@ void CParticleSystem::DrawTriangles() {
 				i++;
 			} while (i <= 1);
 			if (p->angles[2] != 0.0f) {
-				LoadMatrix(inverse);
+				LoadMatrix(&inverse);
 				RotateZ((int)(p->angles[2] * 182.04445f));
 				ScaleX(size[0]);
 				ScaleY(size[1]);
-				TransformNormal(&corners[2].x, &g_unitQuadOffsets[2].x);
-				TransformNormal(&corners[3].x, &g_unitQuadOffsets[3].x);
+				TransformNormal(&corners[2], &g_unitQuadOffsets[2]);
+				TransformNormal(&corners[3], &g_unitQuadOffsets[3]);
 				MakeQuadFromAxes(this->triangleVertices + n * 6, &p->position, corners, colour);
 			} else {
 				MakeQuad(this->triangleVertices + n * 6, &p->position, t, size[0], size[1], colour);
@@ -1986,55 +1981,47 @@ void CParticleSystem::DrawTriangles() {
 			if (p->trailLength != 0) {
 				int j;
 				if (this->params.trailMode == 0) {
-					j = 0;
 					float stepX = ((p->position.x - this->previousPositions[index].x) * p->trailScale) / (float)this->params.trailLength;
 					float stepY = ((p->position.y - this->previousPositions[index].y) * p->trailScale) / (float)this->params.trailLength;
 					float stepZ = ((p->position.z - this->previousPositions[index].z) * p->trailScale) / (float)this->params.trailLength;
-					if (p->trailLength > 0) {
-						do {
-							point.x = p->position.x - stepX * (float)(j + 1);
-							point.y = p->position.y - stepY * (float)(j + 1);
-							point.z = p->position.z - stepZ * (float)(j + 1);
-							DWORD faded = ((int)((1.0f - (1.0f - (float)this->params.trailFade * 0.01f) * (float)(j + 1) / p->trailLength) * (float)alpha) << 24) | (colour & 0xFFFFFF);
-							if (p->angles[2] != 0.0f) {
-								MakeQuadFromAxes(this->triangleVertices + n * 6, &point, corners, faded);
-							} else {
-								MakeQuad(this->triangleVertices + n * 6, &point, t, size[0], size[1], faded);
-							}
-							if (this->params.frameColumns) {
-								SetTriangleUVs(n, index);
-							}
-							n++;
-							if (n >= this->params.count) {
-								break;
-							}
-							j++;
-						} while (j < p->trailLength);
+					for (j = 0; j < p->trailLength; j++) {
+						point.x = p->position.x - stepX * (float)(j + 1);
+						point.y = p->position.y - stepY * (float)(j + 1);
+						point.z = p->position.z - stepZ * (float)(j + 1);
+						DWORD faded = ((int)((1.0f - (1.0f - (float)this->params.trailFade * 0.01f) * (float)(j + 1) / p->trailLength) * (float)alpha) << 24) | (colour & 0xFFFFFF);
+						if (p->angles[2] != 0.0f) {
+							MakeQuadFromAxes(this->triangleVertices + n * 6, &point, corners, faded);
+						} else {
+							MakeQuad(this->triangleVertices + n * 6, &point, t, size[0], size[1], faded);
+						}
+						if (this->params.frameColumns) {
+							SetTriangleUVs(n, index);
+						}
+						n++;
+						if (n >= this->params.count) {
+							break;
+						}
 					}
 					if (j < p->trailLength) {
 						break;
 					}
 				} else {
-					j = 0;
-					if (p->trailLength > 0) {
-						do {
-							int slot = j + p->trailNext >= p->trailLength ? p->trailNext - p->trailLength + j : j + p->trailNext;
-							point = p->trail[slot];
-							DWORD faded = ((int)((1.0f - (1.0f - (float)this->params.trailFade * 0.01f) * (j + 1) / p->trailLength) * (float)alpha) << 24) | (colour & 0xFFFFFF);
-							if (p->angles[2] != 0.0f) {
-								MakeQuadFromAxes(this->triangleVertices + n * 6, &point, corners, faded);
-							} else {
-								MakeQuad(this->triangleVertices + n * 6, &point, t, size[0], size[1], faded);
-							}
-							if (this->params.frameColumns) {
-								SetTriangleUVs(n, index);
-							}
-							n++;
-							if (n >= this->params.count) {
-								break;
-							}
-							j++;
-						} while (j < p->trailLength);
+					for (j = 0; j < p->trailLength; j++) {
+						int slot = j + p->trailNext >= p->trailLength ? p->trailNext - p->trailLength + j : j + p->trailNext;
+						point = p->trail[slot];
+						DWORD faded = ((int)((1.0f - (1.0f - (float)this->params.trailFade * 0.01f) * (j + 1) / p->trailLength) * (float)alpha) << 24) | (colour & 0xFFFFFF);
+						if (p->angles[2] != 0.0f) {
+							MakeQuadFromAxes(this->triangleVertices + n * 6, &point, corners, faded);
+						} else {
+							MakeQuad(this->triangleVertices + n * 6, &point, t, size[0], size[1], faded);
+						}
+						if (this->params.frameColumns) {
+							SetTriangleUVs(n, index);
+						}
+						n++;
+						if (n >= this->params.count) {
+							break;
+						}
 					}
 					if (j < p->trailLength) {
 						break;
@@ -2044,13 +2031,10 @@ void CParticleSystem::DrawTriangles() {
 		}
 		PopMatrix();
 		float * data;
-		this->vertexBuffer->LockVertices((BYTE * *)&data, 0x20);
+		this->vertexBuffer->LockVertices((BYTE * *)&data, D3DLOCK_NOOVERWRITE);
 		memcpy(data, this->triangleVertices, n * 6 * sizeof(TriangleVertex));
 		this->vertexBuffer->UnlockVertices();
-		if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->params.textureKey)) {
-			g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->params.textureKey);
-			g_pMGameGLInterface->setTextureByIndex(0, g_textureSlots.getTexIndex(this->params.textureKey));
-		}
+		SET_TEXTURE(0, g_textureSlots.getTexIndex(this->params.textureKey));
 		g_pMGameGLInterface->setWorldTransform(0, (D3DMATRIX *)-1);
 		this->vertexBuffer->SelectVertexShader();
 		this->vertexBuffer->SetStreamSource(0);
@@ -2074,15 +2058,11 @@ void CParticleSystem::DrawMeshes() {
 	g_lpActMan->GetAction(eACTID_FILEMANAGER);
 	CollectVisible();
 	if (this->sortCount != 0) {
-		this->mesh->flags &= ~8;
+		SET_MODEL_FLAG(this->mesh, eMODELFLAG_CULLED, FALSE);
 		if (this->params.meshFlags) {
-			if (g_lighting != 1) {
-				g_lighting = 1;
-				g_pMGameGLInterface->setLighting(TRUE);
-			}
-		} else if (g_lighting != 0) {
-			g_lighting = 0;
-			g_pMGameGLInterface->setLighting(FALSE);
+			SET_LIGHTING(TRUE);
+		} else {
+			SET_LIGHTING(FALSE);
 		}
 		int n = 0;
 		int s;
@@ -2093,13 +2073,13 @@ void CParticleSystem::DrawMeshes() {
 			this->mesh->alphaOverride = (float)(int)(colour >> 24) * 0.003921569f;
 			PushMatrix();
 			if (this->params.alignToCamera) {
-				MultiMatrix(this->inverseRotation);
+				MultiMatrix(&this->inverseRotation);
 			}
-			TranslateCoord(&p->position.x);
-			if (this->params.facing == 1 && this->params.alignToCamera == 0) {
-				MultiMatrix(this->inverseRotation);
+			TranslateCoord(&p->position);
+			if (this->params.facing == ePARTICLEFACING_CAMERA && this->params.alignToCamera == 0) {
+				MultiMatrix(&this->inverseRotation);
 			}
-			if (this->params.facing == 2) {
+			if (this->params.facing == ePARTICLEFACING_DIRECTION) {
 				D3DVECTOR * direction = &p->direction;
 				p->yaw = DirectionYaw(direction);
 				flat.x = direction->x;
@@ -2140,56 +2120,55 @@ void CParticleSystem::DrawMeshes() {
 				float stepX = ((p->position.x - this->previousPositions[index].x) * p->trailScale) / (float)this->params.trailLength;
 				float stepY = ((p->position.y - this->previousPositions[index].y) * p->trailScale) / (float)this->params.trailLength;
 				float stepZ = ((p->position.z - this->previousPositions[index].z) * p->trailScale) / (float)this->params.trailLength;
-				i = 0;
-				if (p->trailLength > 0) {
+				for (i = 0; i < p->trailLength; i++) {
+					i++;
+					D3DVECTOR point;
+					point.x = p->position.x - stepX * (float)i;
+					point.y = p->position.y - stepY * (float)i;
+					point.z = p->position.z - stepZ * (float)i;
+					PushMatrix();
+					TranslateCoord(&point);
+					if (this->params.facing == ePARTICLEFACING_CAMERA && this->params.alignToCamera == 0) {
+						MultiMatrix(&this->inverseRotation);
+					}
+					if (this->params.facing == ePARTICLEFACING_DIRECTION) {
+						D3DVECTOR * direction = &p->direction;
+						p->yaw = DirectionYaw(direction);
+						flat.x = direction->x;
+						flat.y = direction->y;
+						flat.z = direction->z;
+						vNormalized(&flat, &flat);
+						p->pitch = ASin(flat.y);
+						RotateY(p->yaw);
+						RotateX(p->pitch);
+					}
+					angles[0] = (int)(p->baseAngles[0] * 182.04445f);
+					angles[1] = (int)(p->baseAngles[1] * 182.04445f);
+					angles[2] = (int)(p->baseAngles[2] * 182.04445f);
+					RotateCoord(angles, 0);
+					angles[0] = (int)(p->angles[0] * 182.04445f);
+					angles[1] = (int)(p->angles[1] * 182.04445f);
+					angles[2] = (int)(p->angles[2] * 182.04445f);
+					RotateCoord(angles, 0);
+					// a defect: this is the counter of the trail too, 4 afterwards. A trail of more
+					// than 4 draws its fifth copy over and over until params.count is reached, and the
+					// other particles are not drawn.
+					i = 0;
 					do {
+						size[i] = ParticleSize(index, i);
 						i++;
-						D3DVECTOR point;
-						point.x = p->position.x - stepX * (float)i;
-						point.y = p->position.y - stepY * (float)i;
-						point.z = p->position.z - stepZ * (float)i;
-						PushMatrix();
-						TranslateCoord(&point.x);
-						if (this->params.facing == 1 && this->params.alignToCamera == 0) {
-							MultiMatrix(this->inverseRotation);
-						}
-						if (this->params.facing == 2) {
-							D3DVECTOR * direction = &p->direction;
-							p->yaw = DirectionYaw(direction);
-							flat.x = direction->x;
-							flat.y = direction->y;
-							flat.z = direction->z;
-							vNormalized(&flat, &flat);
-							p->pitch = ASin(flat.y);
-							RotateY(p->yaw);
-							RotateX(p->pitch);
-						}
-						angles[0] = (int)(p->baseAngles[0] * 182.04445f);
-						angles[1] = (int)(p->baseAngles[1] * 182.04445f);
-						angles[2] = (int)(p->baseAngles[2] * 182.04445f);
-						RotateCoord(angles, 0);
-						angles[0] = (int)(p->angles[0] * 182.04445f);
-						angles[1] = (int)(p->angles[1] * 182.04445f);
-						angles[2] = (int)(p->angles[2] * 182.04445f);
-						RotateCoord(angles, 0);
-						i = 0;
-						do {
-							size[i] = ParticleSize(index, i);
-							i++;
-						} while (i <= 2);
-						ScaleCoord(size);
-						if (this->meshFrames == NULL) {
-							this->mesh->Draw(NULL, 0.0f);
-						} else {
-							this->mesh->Draw(this->meshFrames, p->frame);
-						}
-						PopMatrix();
-						n++;
-						if (n >= this->params.count) {
-							break;
-						}
-						i++;
-					} while (i < p->trailLength);
+					} while (i <= 2);
+					ScaleCoord(size);
+					if (this->meshFrames == NULL) {
+						this->mesh->Draw(NULL, 0.0f);
+					} else {
+						this->mesh->Draw(this->meshFrames, p->frame);
+					}
+					PopMatrix();
+					n++;
+					if (n >= this->params.count) {
+						break;
+					}
 				}
 				if (i < p->trailLength) {
 					return;
@@ -2203,29 +2182,29 @@ void CParticleSystem::DrawMeshes() {
 // Draws the system by its kind, or counts down startDelay first. Passes 2, 7 and 12 don't draw. culledBySphere
 // systems are skipped when their sphere is out of view.
 void CParticleSystem::DrawListDefault(unsigned phase) {
-	D3DVECTOR4 sphere;
+	Sphere sphere;
 	Quat q;
 	int angles[4];
 	if (this->startDelay > 0) {
 		{ extern BOOL g_draw60; if (g_draw60) this->startDelay--; }
 		return;
 	}
-	StoreMatrix(this->cameraMatrix);
+	StoreMatrix(&this->cameraMatrix);
 	PushMatrix();
 	InverseMatrix();
-	StoreMatrix(this->inverseRotation);
-	this->inverseRotation[14] = 0.0f;
-	this->inverseRotation[13] = 0.0f;
-	this->inverseRotation[12] = 0.0f;
+	StoreMatrix(&this->inverseRotation);
+	this->inverseRotation._43 = 0.0f;
+	this->inverseRotation._42 = 0.0f;
+	this->inverseRotation._41 = 0.0f;
 	PopMatrix();
-	if (phase == 2 || phase == 7 || phase == 0xC) {
+	if (phase == eDRAWPHASE_DEPTH1 || phase == eDRAWPHASE_DEPTH2 || phase == eDRAWPHASE_DEPTH3) {
 		this->m_fZ = 0.0f;
 		SetMeshLight();
 		return;
 	}
 	if (this->culledBySphere != 0) {
-		TransformVertex(&sphere.x, &this->params.position.x);
-		sphere.w = this->radius;
+		TransformVertex(&sphere.centre, &this->params.position);
+		sphere.radius = this->radius;
 		if (g_pMGameGLInterface->SphereVisibility(&sphere) == 0) {
 			return;
 		}
@@ -2240,20 +2219,14 @@ void CParticleSystem::DrawListDefault(unsigned phase) {
 	if (this->enabled == 0) {
 		return;
 	}
-	if (g_alphaBlendEnabled != 1) {
-		g_alphaBlendEnabled = 1;
-		g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-	}
+	SET_ALPHA_BLEND(TRUE);
 	this->savedFogEnable = g_fogEnable;
-	if (g_fogEnable != FALSE) {
-		g_fogEnable = FALSE;
-		g_pMGameGLInterface->setFogEnable(FALSE);
-	}
+	SET_FOG(FALSE);
 	g_pMGameGLInterface->SetBlendFunc(g_blendFactors[this->params.blendMode][0], g_blendFactors[this->params.blendMode][1]);
 	g_pMGameGLInterface->SetDepthWriteEnable(FALSE);
 	PushMatrix();
 	if (this->params.localSpace == 1) {
-		TranslateCoord(&this->params.position.x);
+		TranslateCoord(&this->params.position);
 	}
 	angles[0] = (int)(this->rotation[0] * 182.04445f);
 	angles[1] = (int)(this->rotation[1] * 182.04445f);
@@ -2263,50 +2236,38 @@ void CParticleSystem::DrawListDefault(unsigned phase) {
 	q = AxisAngle(this->params.direction, this->rotation[3]);
 	RotateQuaternion((MGLQUATERNION *)&q);
 	switch (this->params.kind) {
-	case 0:
-		g_pMGameGLInterface->SetCullMode(0);
-		if (g_lighting != 0) {
-			g_lighting = 0;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
+	case ePARTICLEDRAW_POINTS:
+		g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
+		SET_LIGHTING(FALSE);
 		DrawPointSprites();
-		g_pMGameGLInterface->SetCullMode(1);
+		g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 		break;
-	case 1:
-		if (g_lighting != 0) {
-			g_lighting = 0;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
+	case ePARTICLEDRAW_TRIANGLES:
+		SET_LIGHTING(FALSE);
 		DrawTriangles();
 		break;
-	case 3:
-		if (this->params.meshFlags & 2) {
-			g_pMGameGLInterface->SetCullMode(0);
+	case ePARTICLEDRAW_MESHES:
+		if (this->params.meshFlags & ParticleParams::MESH_BOTH_SIDES) {
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
 		} else {
-			g_pMGameGLInterface->SetCullMode(1);
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 		}
 		DrawMeshes();
-		if (this->params.meshFlags & 2) {
-			g_pMGameGLInterface->SetCullMode(1);
+		if (this->params.meshFlags & ParticleParams::MESH_BOTH_SIDES) {
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 		}
 		break;
-	case 2:
-		g_pMGameGLInterface->SetCullMode(0);
-		if (g_lighting != 0) {
-			g_lighting = 0;
-			g_pMGameGLInterface->setLighting(FALSE);
-		}
+	case ePARTICLEDRAW_QUADS:
+		g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
+		SET_LIGHTING(FALSE);
 		DrawQuads();
-		g_pMGameGLInterface->SetCullMode(1);
+		g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
 		break;
 	}
 	PopMatrix();
 	g_pMGameGLInterface->SetDepthWriteEnable(TRUE);
-	g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
-	if (g_fogEnable != this->savedFogEnable) {
-		g_fogEnable = this->savedFogEnable;
-		g_pMGameGLInterface->setFogEnable(this->savedFogEnable);
-	}
+	g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
+	SET_FOG(this->savedFogEnable);
 }
 
 // Address: 0x000651E0
@@ -2321,8 +2282,8 @@ int CEffectManager::CreateEffect(int kind, D3DVECTOR * position, D3DVECTOR * dir
 	if (settings == NULL) {
 		return -1;
 	}
-	if (kind == 6) {
-		if ((getMissionFlags5Inverted() & 0x80) == 0) {
+	if (kind == eEFFECT_BOOST) {
+		if ((GetMissionEffects() & eMISSIONEFFECT_BOOST) == 0) {
 			return -1;
 		}
 	}
@@ -2330,10 +2291,10 @@ int CEffectManager::CreateEffect(int kind, D3DVECTOR * position, D3DVECTOR * dir
 	if ((UINT)(s_systemsSize + size) > 0x200000) {
 		return -1;
 	}
-	if (kind == 7) {
-		kind = 9;
+	if (kind == eEFFECT_SKATERIBBON) {
+		kind = eEFFECT_WALLRIDERIBBON;
 	}
-	CParticleSystem * system = new CParticleSystem(this, (eACTID)-1, (eACTFLAG)0x1000, settings, endSettings, size);
+	CParticleSystem * system = new CParticleSystem(this, eACTID_NOTINDEXED, eACTFLAG_SORTED3, settings, endSettings, size);
 	system->effectKind = kind;
 	if (position) {
 		system->params.position = *position;
@@ -2348,10 +2309,10 @@ int CEffectManager::CreateEffect(int kind, D3DVECTOR * position, D3DVECTOR * dir
 		system->params.direction.y = 1.0f;
 	}
 	system->radius = g_effectKinds[kind].radius;
-	if (g_effectKinds[kind].flags & 1) {
+	if (g_effectKinds[kind].flags & eEFFECTKINDFLAG_AGESUNSEEN) {
 		system->agesOutOfView = 1;
 	}
-	if (g_effectKinds[kind].flags & 2) {
+	if (g_effectKinds[kind].flags & eEFFECTKINDFLAG_CULLED) {
 		system->culledBySphere = 1;
 	}
 	if (settings->next) {
@@ -2372,18 +2333,18 @@ int CEffectManager::CreateEffectOn(eACTID id, int kind, D3DVECTOR * position, D3
 	if (kind >= 0x84 || settings == NULL) {
 		return -1;
 	}
-	if (kind == 6) {
-		if ((getMissionFlags5Inverted() & 0x80) == 0) {
+	if (kind == eEFFECT_BOOST) {
+		if ((GetMissionEffects() & eMISSIONEFFECT_BOOST) == 0) {
 			return -1;
 		}
-	} else if (kind == 7) {
-		kind = 9;
+	} else if (kind == eEFFECT_SKATERIBBON) {
+		kind = eEFFECT_WALLRIDERIBBON;
 	}
 	int size = SystemSize(settings);
 	if ((UINT)(s_systemsSize + size) > 0x200000) {
 		return -1;
 	}
-	CParticleSystem * system = new CParticleSystem(this, id, (eACTFLAG)0x1000, settings, endSettings, size);
+	CParticleSystem * system = new CParticleSystem(this, id, eACTFLAG_SORTED3, settings, endSettings, size);
 	CActBase * parent = g_lpActMan->GetAction(id);
 	system->effectKind = kind;
 	system->madeOnAction = 1;
@@ -2400,10 +2361,10 @@ int CEffectManager::CreateEffectOn(eACTID id, int kind, D3DVECTOR * position, D3
 		system->params.direction.y = 1.0f;
 	}
 	system->radius = g_effectKinds[kind].radius;
-	if (g_effectKinds[kind].flags & 1) {
+	if (g_effectKinds[kind].flags & eEFFECTKINDFLAG_AGESUNSEEN) {
 		system->agesOutOfView = 1;
 	}
-	if (g_effectKinds[kind].flags & 2) {
+	if (g_effectKinds[kind].flags & eEFFECTKINDFLAG_CULLED) {
 		system->culledBySphere = 1;
 	}
 	if (settings->next) {
@@ -2425,7 +2386,7 @@ int CEffectManager::CreateEffectTurned(eACTID id, int kind, D3DVECTOR * position
 	PushMatrix();
 	IdentityMatrix();
 	RotateCoord(angles, 0);
-	TransformNormal(&s_effectDirection.x, &g_effectKinds[kind].settings->direction.x);
+	TransformNormal(&s_effectDirection, &g_effectKinds[kind].settings->direction);
 	PopMatrix();
 	return CreateEffectOn(id, kind, position, &s_effectDirection);
 }
@@ -2437,7 +2398,7 @@ int __cdecl MakeEffect(int kind, D3DVECTOR * position, int * angles) {
 	if (!effects) {
 		return 0;
 	}
-	return effects->CreateEffectTurned((eACTID)-1, kind, position, angles);
+	return effects->CreateEffectTurned(eACTID_NOTINDEXED, kind, position, angles);
 }
 
 // Address: 0x00065670
@@ -2466,14 +2427,20 @@ static inline int angleOf(float t, float range) {
 // Frees a particle and its trail
 static inline void freeParticle(Particle * particle) {
 	if (particle->trail) {
-		delete particle->trail;
+		delete[] particle->trail;
 	}
 	delete particle;
 }
 
-extern const UINT g_blendFactors[3][2];
+// Address: 0x000656B0
+// CParticleSystem::`scalar_deleting_destructor', generated with the vtable.
+
 // Address: 0x001CAF90
-const UINT g_blendFactors[3][2] = { { 0x302, 0x303 }, { 0x302, 1 }, { 0x306, 0 } };
+const UINT g_blendFactors[3][2] = {
+	{ D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA },
+	{ D3DBLEND_SRCALPHA, D3DBLEND_ONE },
+	{ D3DBLEND_DESTCOLOR, D3DBLEND_ZERO }
+};
 
 // Address: 0x001CAFA8
 const QuadCorner g_unitQuad[4] = {
@@ -2483,7 +2450,7 @@ const QuadCorner g_unitQuad[4] = {
 	{ 0.5f, -0.5f, 0.0f, 1.0f, 1.0f }
 };
 
-// A place of an effect, in lists that end with -1; no code reads them
+// The place of an effect, in lists that end with -1; no code reads them
 struct UnusedEffectPlacement {
 	int   kind;
 	float unused_0x04[3];
@@ -2498,139 +2465,139 @@ int g_unusedEffectParams[4] = {
 
 // Address: 0x001FA1E8
 EffectKind g_effectKinds[133] = {
-	{ 0, 1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 2, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 3, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, { 0, 0, 0 }, 0.25f },
-	{ 4, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 5, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 6, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 7, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, { 0, 0, 0 }, 0.25f },
-	{ 8, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 1, 0, { 0, 0, 0 }, 0.25f },
-	{ 9, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0xa, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0xb, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, { 0, 0, 0 }, 0.25f },
-	{ 0xc, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, { 0, 0, 0 }, 0.25f },
-	{ 0xd, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0xe, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0xf, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x10, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x11, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x12, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x13, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x14, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x15, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x16, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x17, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 0xf, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x18, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x19, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
-	{ 0x1a, 0x1b, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
-	{ 0x1c, 0x1d, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
-	{ 0x1e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x1f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x20, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x21, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x22, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x23, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x24, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x25, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x26, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x27, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x28, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x29, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x2a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x2b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x2c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x2d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x2e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x2f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x30, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x31, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x32, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x47, 0x46, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x49, 0x47, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x4a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x33, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x34, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x35, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x36, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x37, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x38, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x39, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x3a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x3b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x3c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x3d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x3e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x3f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x40, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x41, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x42, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x43, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x44, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x45, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x4b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x4c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x4d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x4e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x4f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x50, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x51, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x52, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x53, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x54, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x55, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x56, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x57, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x58, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x59, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x5a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x5b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x5c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x5d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x5e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x5f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x60, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x61, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x62, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x63, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x64, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x65, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x66, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x67, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x68, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x69, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x6a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x6b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x6c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x6d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x6e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x6f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x70, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x71, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
-	{ 0x72, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
-	{ 0x73, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, { 0, 0, 0 }, 0.05f },
-	{ 0x74, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x75, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x76, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x77, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x78, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x79, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x7a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x7b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x7c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x7d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x7e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x7f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x80, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x81, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x82, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x83, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x84, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x85, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x86, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x87, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ 0x88, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, { 0, 0, 0 }, 0.25f },
-	{ -1, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 1, 0, { 0, 0, 0 }, 0.25f }
+	{ 0, 1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 2, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 3, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
+	{ 4, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 5, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 6, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 7, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
+	{ 8, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 1, 0, 0.25f },
+	{ 9, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0xa, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0xb, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
+	{ 0xc, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 3, 0, 0.25f },
+	{ 0xd, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0xe, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0xf, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x10, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x11, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x12, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x13, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x14, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x15, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x16, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x17, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 0xf, 0, 0.25f },
+	{ 0x18, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x19, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 0x1a, 0x1b, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 0x1c, 0x1d, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 0x1e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x1f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x20, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x21, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x22, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x23, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x24, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x25, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x26, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x27, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x28, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x29, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x2a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x2b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x2c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x2d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x2e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x2f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x30, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x31, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x32, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x47, 0x46, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x49, 0x47, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x4a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x33, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x34, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x35, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x36, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x37, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x38, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x39, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x3a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x3b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x3c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x3d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x3e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x3f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x40, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x41, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x42, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x43, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x44, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x45, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x4b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x4c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x4d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x4e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x4f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x50, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x51, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x52, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x53, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x54, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x55, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x56, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x57, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x58, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x59, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x5a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x5b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x5c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x5d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x5e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x5f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x60, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x61, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x62, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x63, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x64, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x65, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x66, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x67, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x68, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x69, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x6a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x6b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x6c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x6d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x6e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x6f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x70, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x71, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 0x72, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 0x73, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 1, 0.05f },
+	{ 0x74, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x75, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x76, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x77, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x78, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x79, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x7a, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x7b, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x7c, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x7d, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x7e, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x7f, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 7, 0, 0.25f },
+	{ 0x80, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x81, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x82, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x83, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x84, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x85, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x86, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x87, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ 0x88, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 5, 0, 0.25f },
+	{ -1, -1, 0, 0, 1, g_unusedEffectParams, 10.0f, 1, 0, 0.25f }
 };
 
 // Address: 0x001FB6B0

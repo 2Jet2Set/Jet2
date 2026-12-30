@@ -20,25 +20,25 @@ CFadingModel::CFadingModel(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, UI
 	this->frame = 0.0f;
 	this->fade = 1.0f;
 	this->kind = kind;
-	StoreMatrix(this->matrix);
+	StoreMatrix(&this->matrix);
 	memset(this->handles, 0, sizeof(this->handles));
 	CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (manager != NULL) {
 		D3DVECTOR4 position;
-		TransformVertex(&position.x, NULL);
-		if (kind == 4) {
+		TransformVertex((D3DVECTOR *)&position, NULL);
+		if (kind == eFADINGMODEL_NOISETANK) {
 			position.y += 10.0f;
 		}
 		manager->CreateEffect(g_fadingModelEffects[kind], (D3DVECTOR *)&position, NULL);
 		switch (kind) {
-		case 3:
+		case eFADINGMODEL_HELI:
 			for (int i = 0; i < 2; i++) {
-				this->handles[i] = manager->CreateEffect(0x7D, (D3DVECTOR *)&position, NULL);
+				this->handles[i] = manager->CreateEffect(eEFFECT_WRECKPART, (D3DVECTOR *)&position, NULL);
 			}
 			break;
-		case 2:
+		case eFADINGMODEL_HARRIER:
 			for (int i = 0; i < 4; i++) {
-				this->handles[i] = manager->CreateEffect(0x7D, (D3DVECTOR *)&position, NULL);
+				this->handles[i] = manager->CreateEffect(eEFFECT_WRECKPART, (D3DVECTOR *)&position, NULL);
 			}
 			break;
 		}
@@ -66,19 +66,19 @@ void CFadingModel::Exec0Default() {
 		if (manager != NULL) {
 			this->model->Animate(this->animation, this->frame);
 			switch (this->kind) {
-			case 3: {
+			case eFADINGMODEL_HELI: {
 				int nodes[2];
 				nodes[0] = 3;
 				nodes[1] = 4;
 				for (UINT i = 0; i < 2; i++) {
 					D3DVECTOR4 position;
 					this->model->LoadMeshMatrix(nodes[i]);
-					TransformVertex(&position.x, NULL);
+					TransformVertex((D3DVECTOR *)&position, NULL);
 					manager->SetPosition(this->handles[i], (D3DVECTOR *)&position);
 				}
 				break;
 			}
-			case 2: {
+			case eFADINGMODEL_HARRIER: {
 				int nodes[4];
 				nodes[0] = 1;
 				nodes[1] = 2;
@@ -87,7 +87,7 @@ void CFadingModel::Exec0Default() {
 				for (UINT i = 0; i < 4; i++) {
 					D3DVECTOR4 position;
 					this->model->LoadMeshMatrix(nodes[i]);
-					TransformVertex(&position.x, NULL);
+					TransformVertex((D3DVECTOR *)&position, NULL);
 					manager->SetPosition(this->handles[i], (D3DVECTOR *)&position);
 				}
 				break;
@@ -99,15 +99,15 @@ void CFadingModel::Exec0Default() {
 
 // Address: 0x000C47F0
 void CFadingModel::DrawListDefault(unsigned phase) {
-	MultiMatrix(this->matrix);
+	MultiMatrix(&this->matrix);
 	switch (phase) {
-	case 8:
+	case eDRAWPHASE_SORTED2:
 		this->model->alphaOverride = this->fade;
 		this->model->Draw(this->animation, this->frame);
 		break;
-	case 7: {
+	case eDRAWPHASE_DEPTH2: {
 		D3DVECTOR position;
-		TransformVertex(&position.x, NULL);
+		TransformVertex(&position, NULL);
 		this->m_fZ = position.z;
 		break;
 	}
@@ -137,19 +137,19 @@ CKigurumiPiece::CKigurumiPiece(CActBase * lpParent, eACTID ActID, eACTFLAG Flags
 	this->life = 1.0f;
 	this->bounced = 0;
 	MGLROTATE rotation;
-	rotation.axis[0] = 0.0f;
-	rotation.axis[1] = 1.0f;
-	rotation.axis[2] = 0.0f;
+	rotation.axis.x = 0.0f;
+	rotation.axis.y = 1.0f;
+	rotation.axis.z = 0.0f;
 	rotation.angle = 0x4000;
 	if ((int)this->position.x & 1) {
 		rotation.angle = -0x4000;
 	}
 	PushIdentityMatrix();
 	Rotate(&rotation);
-	TransformNormal(&this->direction.x, &direction->x);
+	TransformNormal(&this->direction, direction);
 	PopMatrix();
 	memset(&this->query, 0, sizeof(this->query));
-	this->query.mask = 0xFFFF;
+	this->query.mask = eSURFACEMASK_ALL;
 }
 
 // Address: 0x000C4960
@@ -175,18 +175,18 @@ void CKigurumiPiece::Exec0Default() {
 // Address: 0x000C4A10
 void CKigurumiPiece::DrawListDefault(unsigned phase) {
 	if (this->life > 0.0f) {
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		RotateY(this->heading);
 		RotateY(this->spin);
 		RotateY(this->tilt);
 		switch (phase) {
-		case 8:
+		case eDRAWPHASE_SORTED2:
 			this->model->alphaOverride = this->life;
 			this->model->Draw(0, 0);
 			break;
-		case 7: {
+		case eDRAWPHASE_DEPTH2: {
 			D3DVECTOR transformed;
-			TransformVertex(&transformed.x, NULL);
+			TransformVertex(&transformed, NULL);
 			this->m_fZ = transformed.z;
 			break;
 		}
@@ -231,14 +231,14 @@ void CKigurumiPiece::BounceOff(void * hit, BOOL stage) {
 // Address: 0x000C4B70
 void SpawnFadingModel(UINT kind) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
-	new CFadingModel(mission, (eACTID)-1, (eACTFLAG)0x100, kind);
+	new CFadingModel(mission, eACTID_NOTINDEXED, eACTFLAG_SORTED2, kind);
 }
 
 // Address: 0x000C4BE0
 void SpawnKigurumiPiece(int kind, D3DVECTOR * position, D3DVECTOR * direction, int heading) {
 	CActBase * mission = g_lpActMan->GetAction(eACTID_MISSION);
 	if (kind == 0) {
-		new CKigurumiPiece(mission, (eACTID)-1, (eACTFLAG)0x100, position, direction, heading);
+		new CKigurumiPiece(mission, eACTID_NOTINDEXED, eACTFLAG_SORTED2, position, direction, heading);
 	}
 }
 
@@ -247,7 +247,7 @@ void CKigurumiPiece::Exec1Default() {
 	if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
 		SegmentHits probe;
 		void * hit;
-		if (g_collisionManager.TraceSphere(&this->query.results, &this->position, 4.0f, &probe, 0xFFFF, -1)) {
+		if (g_collisionManager.TraceSphere(&this->query.results, &this->position, 4.0f, &probe, eSURFACEMASK_ALL, -1)) {
 			int kind = g_collisionManager.NearestContact(&probe, &hit);
 			if (kind == 0) {
 				this->BounceOff(hit, TRUE);
@@ -261,7 +261,7 @@ void CKigurumiPiece::Exec1Default() {
 }
 
 // Address: 0x0021616C
-int g_fadingModelEffects[6] = { 0x7c, 0x7b, 0x7b, 0x7b, 0x7c, 0x7b };
+int g_fadingModelEffects[6] = { eEFFECT_SMALLWRECK, eEFFECT_WRECK, eEFFECT_WRECK, eEFFECT_WRECK, eEFFECT_SMALLWRECK, eEFFECT_WRECK };
 
 // Address: 0x00216184
 int g_fadingModelAnimations[6] = { 0x28, 4, 0, 4, 2, 5 };
@@ -270,4 +270,4 @@ int g_fadingModelAnimations[6] = { 0x28, 4, 0, 4, 2, 5 };
 int g_fadingModelModels[6] = { 2, 3, 3, 4, 1, 4 };
 
 // Address: 0x002161B4
-int g_fadingModelFiles[6] = { 4, 9, 7, 6, 0xf, 2 };
+int g_fadingModelFiles[6] = { eENEMY_ARMED, eENEMY_BENZ, eENEMY_HARRIER, eENEMY_HELI, eENEMY_NOISETANK, eENEMY_PATCAR };

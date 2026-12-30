@@ -63,7 +63,7 @@ CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	if (owner != NULL) {
 		this->player = owner->GetViewportIndex();
 	}
-	this->state = 0;
+	this->state = STATE_START;
 	this->radius = 1.0f;
 	this->unused_0x12C = 0;
 	this->alpha = 1.0f;
@@ -72,28 +72,28 @@ CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	this->speed = 0x1555;
 	switch (modelKind) {
 	case 1:
-		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 1);
+		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 1);
 		break;
 	case 2:
-		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 3);
+		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 3);
 		break;
 	case 3:
-		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0xB);
+		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xB);
 		break;
 	case 4:
-		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0xC);
-		this->model2 = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0xD);
+		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xC);
+		this->model2 = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0xD);
 		break;
 	default:
-		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, 1, 0);
+		this->model = (CModel *)FileGet(eFILETYPE_MISC, 0, eMISCDATA_MODEL, 0);
 		break;
 	}
 	if (this->model != NULL) {
-		this->model->flags &= ~8;
-		this->radius = this->model->meshes->sphere.w;
+		SET_MODEL_FLAG(this->model, eMODELFLAG_CULLED, FALSE);
+		this->radius = this->model->meshes->sphere.radius;
 	}
 	if (this->model2 != NULL) {
-		this->model2->flags &= ~8;
+		SET_MODEL_FLAG(this->model2, eMODELFLAG_CULLED, FALSE);
 	}
 	(this->*g_flyingModelStarts[this->type])();
 	this->scale[0] = 1.0f;
@@ -107,7 +107,7 @@ CFlyingModel::CFlyingModel(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 // Address: 0x00101100
 CFlyingModel::~CFlyingModel() {
 	if (this->buffer != NULL) {
-		delete this->buffer;
+		delete[] this->buffer;
 	}
 	if (this->points != NULL) {
 		FreeAligned16(this->points);
@@ -147,27 +147,27 @@ void CFlyingModel::AllocCurvePoints() {
 // Type 1 start: takes the camera target of the owner's player as position, with a velocity from the player's
 // direction and the throw angle. Ends at once without a target.
 void CFlyingModel::LaunchFromPlayer() {
-	float origin[3];
-	origin[0] = 0.0f;
-	origin[1] = 0.0f;
-	origin[2] = 0.0f;
+	D3DVECTOR origin;
+	origin.x = 0.0f;
+	origin.y = 0.0f;
+	origin.z = 0.0f;
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 	if (parent != NULL) {
 		PushMatrix();
-		TranslateCoord((float *)&((CPlayer *)parent)->attachPointsWorld[3]);
-		TransformVertex(&this->position.x, origin);
+		TranslateCoord(&((CPlayer *)parent)->attachPointsWorld[3]);
+		TransformVertex(&this->position, &origin);
 		this->lastPosition = this->position;
 		this->launchPosition = this->position;
 		PopMatrix();
 		this->velocity = ((CPlayer *)parent)->moveVector;
-		if (*(int *)&this->velocity.x == -0x400000) {
+		if (*(int *)&this->velocity.x == FLOAT_INDEFINITE) {
 			this->velocity.x = 0.0f;
 		}
-		if (*(int *)&this->velocity.y == -0x400000) {
+		if (*(int *)&this->velocity.y == FLOAT_INDEFINITE) {
 			this->velocity.y = 0.0f;
 		}
-		if (*(int *)&this->velocity.z == -0x400000) {
+		if (*(int *)&this->velocity.z == FLOAT_INDEFINITE) {
 			this->velocity.z = 0.0f;
 		}
 		vNegate(&this->velocity, &this->velocity);
@@ -176,7 +176,7 @@ void CFlyingModel::LaunchFromPlayer() {
 		this->velocity.z = this->velocity.z + (Sin((int)(this->throwAngle * 182.04444885f)) + 0.5f);
 		vNormalized(&this->velocity, &this->velocity);
 	} else {
-		this->state = 6;
+		this->state = STATE_FINISH;
 	}
 }
 
@@ -185,22 +185,22 @@ void CFlyingModel::LaunchFromPlayer() {
 // 6 deletes
 void CFlyingModel::MoveAlongCurve() {
 	switch (this->state) {
-	case 6:
+	case STATE_FINISH:
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		break;
-	case 3:
+	case STATE_FLY:
 		this->t += (1.0f / 60.0f) * g_step;
 		if (this->t >= 1.0f) {
 			this->t = 1.0f;
-			this->state = 6;
+			this->state = STATE_FINISH;
 		}
 		this->angle += TickWhole(TickRest(this, 0), (float)this->speed);
 		this->scale[0] = this->t + 1.0f;
 		this->scale[1] = this->t + 1.0f;
 		this->scale[2] = this->t + 1.0f;
 		break;
-	case 0:
+	case STATE_START:
 		this->speed = 0x1555;
 		break;
 	}
@@ -211,24 +211,24 @@ void CFlyingModel::MoveAlongCurve() {
 // turns it, 5 fades it out, 6 deletes
 void CFlyingModel::UpdateLaunch() {
 	switch (this->state) {
-	case 0:
+	case STATE_START:
 		this->inView = 3;
 		this->flags = 0;
 		this->counter = 0;
-		this->state = 1;
-	case 1:
+		this->state = STATE_COUNT_DOWN;
+	case STATE_COUNT_DOWN:
 		this->inView = 3;   // set both bits so any tick's Exec1 sees it (see Seen)
 		if (g_frame) {
 			this->counter++;
 			if (this->counter >= 39.0) {
 				this->counter = 0;
-				this->flags |= 0x80000000;
+				this->flags |= FLAG_PLACED;
 				this->LaunchFromPlayer();
-				this->state = 3;
+				this->state = STATE_FLY;
 			}
 		}
 		break;
-	case 3: {
+	case STATE_FLY: {
 		this->position.x += this->velocity.x * g_step;
 		this->position.y += this->velocity.y * g_step;
 		this->position.z += this->velocity.z * g_step;
@@ -244,14 +244,14 @@ void CFlyingModel::UpdateLaunch() {
 		this->lastPosition = this->position;
 		break;
 	}
-	case 5:
+	case STATE_FADE_OUT:
 		this->alpha -= (1.0f / 30.0f) * g_step;
 		if (this->alpha <= 0.0f) {
 			this->alpha = 0.0f;
-			this->state = 6;
+			this->state = STATE_FINISH;
 		}
 		break;
-	case 6:
+	case STATE_FINISH:
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		break;
@@ -262,7 +262,7 @@ void CFlyingModel::UpdateLaunch() {
 // Type 1: ends if Exec0 hasn't run since the last Exec1
 void CFlyingModel::EndWhenOutOfView() {
 	if (!Seen(this->inView)) {
-		this->state = 6;
+		this->state = STATE_FINISH;
 	}
 	SeenFrameEnd(&this->inView);
 }
@@ -273,82 +273,82 @@ void CFlyingModel::EndWhenOutOfView() {
 // front.
 void CFlyingModel::DrawOnCurve(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	if (owner->partFlags & 0x400000) {
+	if (owner->partFlags & eWINDOWPART_ITEMFLIGHT) {
 		PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(owner->cameraId);
-		float origin[3];
+		D3DVECTOR origin;
 		float screen[2];
-		origin[0] = 0.0f;
-		origin[1] = 0.0f;
-		origin[2] = 0.0f;
+		origin.x = 0.0f;
+		origin.y = 0.0f;
+		origin.z = 0.0f;
 		switch (phase) {
-		case 0:
-		case 3:
-		case 5:
-		case 8:
+		case eDRAWPHASE_OPAQUE1:
+		case eDRAWPHASE_SORTED1:
+		case eDRAWPHASE_OPAQUE2:
+		case eDRAWPHASE_SORTED2:
 			switch (this->state) {
-			case 0: {
+			case STATE_START: {
 				CActBase * parent = g_lpActMan->GetAction(owner->cameraId)->m_lpParent;
 				if (parent == NULL) {
-					this->state = 6;
+					this->state = STATE_FINISH;
 					return;
 				}
 				PushIdentityMatrix();
 				g_pMGameGLInterface->SetProjection(camera->finalFov, 1.0f, 4000.0f);
-				LookAt(camera->cameraPosition, camera->cameraTarget, camera->cameraRoll);
-				TranslateCoord((float *)&((CPlayer *)parent)->attachPointsWorld[3]);
-				TransformVertex(&this->position.x, origin);
+				LookAt(&camera->cameraPosition, &camera->cameraTarget, camera->cameraRoll);
+				TranslateCoord(&((CPlayer *)parent)->attachPointsWorld[3]);
+				TransformVertex(&this->position, &origin);
 				g_pMGameGLInterface->ProjectToScreen(screen, &this->position);
 				PopMatrix();
 				g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
 				float dir[2];
 				dir[0] = Cos((int)(this->throwAngle * 182.04444885f)) * 50.0f;
 				dir[1] = Sin((int)(this->throwAngle * 182.04444885f)) * 50.0f;
-				this->points[0].x = screen[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4][0];
-				this->points[0].y = screen[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4][1];
+				this->points[0].x = screen[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][0];
+				this->points[0].y = screen[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][1];
 				this->points[0].z = 80.0f;
-				this->points[1].x = dir[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4][2];
-				this->points[1].y = dir[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4][3];
+				this->points[1].x = dir[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][2];
+				this->points[1].y = dir[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][3];
 				this->points[1].z = 100.0f;
-				this->points[2].x = dir[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4][4];
-				this->points[2].y = dir[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4][5];
+				this->points[2].x = dir[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][4];
+				this->points[2].y = dir[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][5];
 				this->points[2].z = 80.0f;
-				this->points[3].x = dir[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4][6];
-				this->points[3].y = dir[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal((eGLOBAL)12) * 4][7];
+				this->points[3].x = dir[0] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][6];
+				this->points[3].y = dir[1] + g_curveOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4][7];
 				this->points[3].z = 0.0f;
 				if (MakeCubicCurve(this->points, 0x10, 4, &this->curve) < 0) {
-					this->state = 6;
+					this->state = STATE_FINISH;
 					return;
 				}
-				this->state = 3;
+				this->state = STATE_FLY;
 			}
-			case 3:
+			case STATE_FLY:
 				if (this->model != NULL) {
 					__declspec(align(16)) D3DVECTOR4 point;
-					float matrix[16];
+					D3DMATRIX matrix;
 					this->curve->GetPoint(&point, this->t);
 					g_pMGameGLInterface->SetProjection(0x2AAA, 1.0f, 4000.0f);
 					PushIdentityMatrix();
-					TranslateCoord(&this->offset.x);
-					origin[0] = point.x * 0.1f;
-					origin[2] = point.z;
-					origin[1] = point.y * -0.1f;
-					TranslateCoord(origin);
-					TranslateCoord(&this->model->meshes->sphere.x);
+					TranslateCoord(&this->offset);
+					origin.x = point.x * 0.1f;
+					origin.z = point.z;
+					origin.y = point.y * -0.1f;
+					TranslateCoord(&origin);
+					TranslateCoord(&this->model->meshes->sphere.centre);
 					RotateX(this->angle);
-					TranslateNegativeCoord(&this->model->meshes->sphere.x);
+					TranslateNegativeCoord(&this->model->meshes->sphere.centre);
 					ScaleCoord(this->scale);
-					StoreMatrix(matrix);
-					owner->AddModel(this->model, matrix, 0, -23.0f, -1);
+					StoreMatrix(&matrix);
+					owner->AddModel(this->model, &matrix, 0, -23.0f, -1);
 					if (this->model2 != NULL) {
-						owner->AddModel(this->model2, matrix, 0, -23.0f, -1);
+						owner->AddModel(this->model2, &matrix, 0, -23.0f, -1);
 					}
 					g_pMGameGLInterface->SetProjection(0x222, 1.0f, 4000.0f);
 					PopMatrix();
 				}
 			}
 			break;
-		case 2:
-		case 7:
+		case eDRAWPHASE_DEPTH1:
+		case eDRAWPHASE_DEPTH2:
 			this->m_fZ = 0.9f;
 			break;
 		}
@@ -360,15 +360,15 @@ void CFlyingModel::DrawOnCurve(unsigned phase) {
 // matrix and depth.
 void CFlyingModel::DrawLaunch(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
-	if (owner->partFlags & 0x200000) {
+	if (owner->partFlags & eWINDOWPART_THROWNMODEL) {
 		switch (phase) {
-		case 0:
-		case 3:
-		case 5:
-		case 8:
-			if ((this->flags & 0x80000000) && this->alpha > 0.0f && this->model != NULL) {
+		case eDRAWPHASE_OPAQUE1:
+		case eDRAWPHASE_SORTED1:
+		case eDRAWPHASE_OPAQUE2:
+		case eDRAWPHASE_SORTED2:
+			if ((this->flags & FLAG_PLACED) && this->alpha > 0.0f && this->model != NULL) {
 				PushMatrix();
-				LoadMatrix(this->matrix);
+				LoadMatrix(&this->matrix);
 				if (this->alpha < 1.0f) {
 					this->model->alphaOverride = this->alpha;
 				}
@@ -379,14 +379,14 @@ void CFlyingModel::DrawLaunch(unsigned phase) {
 				PopMatrix();
 			}
 			break;
-		case 2:
-		case 7:
+		case eDRAWPHASE_DEPTH1:
+		case eDRAWPHASE_DEPTH2:
 			PushMatrix();
-			TranslateCoord(&this->position.x);
+			TranslateCoord(&this->position);
 			RotateCoord(this->rotation, 0);
 			ScaleCoord(this->scale);
-			StoreMatrix(this->matrix);
-			if ((UINT)GetModelVisibility(this->model, &this->depth) <= 1) {
+			StoreMatrix(&this->matrix);
+			if ((UINT)GetModelVisibility(this->model, &this->depth) <= eMODELVISIBILITY_FADES) {
 				this->inView |= 1;
 			}
 			PopMatrix();

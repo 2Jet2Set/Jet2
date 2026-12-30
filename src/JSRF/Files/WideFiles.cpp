@@ -271,7 +271,7 @@ ModelNodes::ModelNodes(const void * table, const void * models) {
 		out->unused_0x08 = d.unused08;
 		out->partTextureIndex = d.partTextureIndex;
 		memcpy(&out->sphere, d.sphere, sizeof(d.sphere));
-		memcpy(&out->matrix, d.matrix, sizeof(d.matrix));
+		memcpy(&out->placement, d.matrix, sizeof(d.matrix));
 		// Only accept offsets of nodes in the array
 		out->child = (d.child != 0 && d.child % sizeof(ModelNodeDisc) == 0 && d.child / sizeof(ModelNodeDisc) < count) ? nodes + d.child / sizeof(ModelNodeDisc) : NULL;
 		out->sibling = (d.sibling != 0 && d.sibling % sizeof(ModelNodeDisc) == 0 && d.sibling / sizeof(ModelNodeDisc) < count) ? nodes + d.sibling / sizeof(ModelNodeDisc) : NULL;
@@ -294,11 +294,11 @@ ModelNodes::ModelNodes(const void * table, const void * models) {
 				parts->texture = p.texture;
 				parts->unused_0x14 = p.unused14;
 				parts->unused_0x18 = p.unused18;
-				parts->partSphere = (p.sphere == 0xFFFFFFFF || p.sphere == 0xCDCDCDCD || p.sphere == 0) ? NULL : (D3DVECTOR4 *)(base + p.sphere);
+				parts->partSphere = (p.sphere == 0xFFFFFFFF || p.sphere == 0xCDCDCDCD || p.sphere == 0) ? NULL : (Sphere *)(base + p.sphere);
 			}
 		}
-		out->pad_0x78[0] = d.pad78[0];
-		out->pad_0x78[1] = d.pad78[1];
+		out->unused_0x78[0] = d.pad78[0];
+		out->unused_0x78[1] = d.pad78[1];
 	}
 
 }
@@ -311,7 +311,7 @@ ModelNodes::~ModelNodes() {
 
 // These are used straight from the file, so the sizes must match
 static_assert(sizeof(StageObject) == sizeof(StageObjectDisc), "StageObject");
-static_assert(sizeof(StageSubRegion) == 0x90, "StageSubRegion");
+static_assert(sizeof(Volume) == 0x90, "Volume");
 static_assert(sizeof(ColourZone) == 0x40, "ColourZone");
 static_assert(sizeof(DirectionZone) == 0x30, "DirectionZone");
 static_assert(sizeof(LightZone) == 0x80, "LightZone");
@@ -342,7 +342,7 @@ static BYTE * BuildCollisions(const BYTE * base) {
 	CollisionModelGroup * outSets = (CollisionModelGroup *)(out + 1);
 	CollisionModel * outModels = (CollisionModel *)(outSets + sets);
 	out->groupCnt = c.count;
-	memcpy(out->pad_0x08, c.pad08, sizeof(c.pad08));
+	memcpy(out->unused_0x08, c.pad08, sizeof(c.pad08));
 	out->groups = c.sets != 0 ? outSets : NULL;
 	for (UINT i = 0; i < sets; i++) {
 		CollisionModelGroupDisc s;
@@ -360,8 +360,8 @@ static BYTE * BuildCollisions(const BYTE * base) {
 				CollisionModelDisc m;
 				RdDisc(&m, base, s.models + j * sizeof(m));
 				memcpy(&outModels->bounds, m.bounds, sizeof(m.bounds));
-				memcpy(outModels->transform, m.transform, sizeof(m.transform));
-				outModels->vertices = m.vertices != 0 ? (D3DVECTOR *)(base + m.vertices) : NULL;
+				memcpy(&outModels->transform, m.transform, sizeof(m.transform));
+				outModels->vertices = m.vertices != 0 ? (D3DVECTOR4 *)(base + m.vertices) : NULL;
 				outModels->vertexCnt = m.vertexCount;
 				outModels->triangles = m.triangles != 0 ? (CollisionTriangle *)(base + m.triangles) : NULL;
 				outModels->triangleCnt = m.triangleCount;
@@ -433,20 +433,20 @@ static BYTE * BuildVisuals(const BYTE * base) {
 	StageObjectGroup * groups = (StageObjectGroup *)(out + 1);
 	StageVisual * regions = (StageVisual *)(groups + v.count);
 	out->count = v.count;
-	out->groups.p = v.count != 0 ? (void *)groups : (void *)(base + v.groups);
-	out->regions.p = v.count != 0 ? (void *)regions : (void *)(base + v.regions);
+	out->groups = v.count != 0 ? groups : (StageObjectGroup *)(base + v.groups);
+	out->regions = v.count != 0 ? regions : (StageVisual *)(base + v.regions);
 	for (UINT i = 0; i < v.count; i++) {
 		ObjectGroupDisc g;
 		RdDisc(&g, base, v.groups + i * sizeof(g));
-		groups[i].objects.p = (void *)(base + g.objects);
+		groups[i].objects = (StageObject *)(base + g.objects);
 		groups[i].count = g.count;
 		StageVisualDisc d;
 		RdDisc(&d, base, v.regions + i * sizeof(d));
 		StageVisual * r = &regions[i];
-		memcpy(r->bounds, d.bounds, sizeof(d.bounds));
-		r->subs.p = (void *)(base + d.subs);
+		memcpy(&r->volume, d.bounds, sizeof(d.bounds));
+		r->subs = (Volume *)(base + d.subs);
 		r->subCount = d.subCount;
-		r->visible.p = (void *)(base + d.visible);
+		r->visible = (UINT *)(base + d.visible);
 		r->visibleCount = d.visibleCount;
 		memcpy(&r->direction, d.direction, sizeof(d.direction));
 		r->colour = d.colour;
@@ -460,18 +460,18 @@ static BYTE * BuildVisuals(const BYTE * base) {
 		r->fogEnable = d.fogEnable;
 		memcpy(r->fog, d.fog, sizeof(d.fog));
 		r->fogDensity = d.fogDensity;
-		r->key100Index = d.key100Index;
-		r->key101Index = d.key101Index;
-		r->directionZones.p = (void *)(base + d.directionZones);
+		r->characterLightIndex = d.characterLightIndex;
+		r->stageLightIndex = d.stageLightIndex;
+		r->directionZones = (DirectionZone *)(base + d.directionZones);
 		r->directionZoneCount = d.directionZoneCount;
-		r->colourZones.p = (void *)(base + d.colourZones);
+		r->colourZones = (ColourZone *)(base + d.colourZones);
 		r->colourZoneCount = d.colourZoneCount;
-		r->colourZones2.p = (void *)(base + d.colourZones2);
+		r->colourZones2 = (ColourZone *)(base + d.colourZones2);
 		r->colourZoneCount2 = d.colourZoneCount2;
-		r->lightZones.p = (void *)(base + d.lightZones);
+		r->lightZones = (LightZone *)(base + d.lightZones);
 		r->lightZoneCount = d.lightZoneCount;
 		r->animGroup = d.missionValue;
-		memcpy(r->pad_0x114, d.pad114, sizeof(d.pad114));
+		memcpy(r->unused_0x114, d.pad114, sizeof(d.pad114));
 	}
 	return block;
 }

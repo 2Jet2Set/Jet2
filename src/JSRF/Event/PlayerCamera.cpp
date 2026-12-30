@@ -4,9 +4,6 @@
 #include "../../MUSASHI/MMath.hpp"
 #include "../Player/PlayerTick.hpp"
 
-// Evaluates x twice
-#define ABS(x) ((x) < 0 ? -(x) : (x))
-
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
 }
@@ -27,13 +24,13 @@ void PlayerCamera::Exec0Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	UINT mode = player->cameraMode;
 	if (player->lookingAround != 0) {
-		mode = 14;
+		mode = CAMMODE_FIRSTPERSON;
 	}
 	if (player->cameraRegionActive != 0) {
-		mode = 10;
+		mode = CAMMODE_CAMERAREGION;
 	}
 	if (player->sprayPlaying != 0 && player->sprayingTag != 0) {
-		mode = 13;
+		mode = CAMMODE_GRAFFITI;
 	}
 	if (mode != this->mode) {
 		if (g_modeEnterFunctions[mode] != NULL) {
@@ -106,16 +103,16 @@ void PlayerCamera::LockOnCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	D3DVECTOR e;
 	D3DVECTOR t;
 	PushIdentityMatrix();
-	TranslateCoord(&player->position.x);
+	TranslateCoord(&player->position);
 	RotateY(this->lockOnYaw);
-	TransformVertex(&e.x, &eyeOffset.x);
-	TransformVertex(&t.x, &targetOffset.x);
+	TransformVertex(&e, &eyeOffset);
+	TransformVertex(&t, &targetOffset);
 	PopMatrix();
 	eye->x = e.x;
 	eye->z = e.z;
 	target->x = t.x;
 	target->z = t.z;
-	float dist = DistanceXZ(&player->position.x, &player->lockonCamPos.x);
+	float dist = DistanceXZ(&player->position, &player->lockonCamPos);
 	int pitch = ATan(g_lockOnOffsets[0].y + player->position.y - player->lockonCamPos.y, dist);
 	if (ABS(pitch) < 0x38E) {
 		pitch = 0;
@@ -134,11 +131,11 @@ void PlayerCamera::LockOnCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 		}
 	}
 	PushIdentityMatrix();
-	TranslateCoord(&player->position.x);
+	TranslateCoord(&player->position);
 	TranslateY(g_lockOnOffsets[0].y);
 	RotateX(pitch);
-	TransformVertex(&e.x, &eyeOffset.x);
-	TransformVertex(&t.x, &targetOffset.x);
+	TransformVertex(&e, &eyeOffset);
+	TransformVertex(&t, &targetOffset);
 	PopMatrix();
 	eye->y = e.y;
 	target->y = t.y;
@@ -179,16 +176,16 @@ void PlayerCamera::GraffitiCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 	D3DVECTOR e;
 	D3DVECTOR t;
 	PushIdentityMatrix();
-	TranslateCoord(&player->position.x);
+	TranslateCoord(&player->position);
 	RotateY(this->graffitiYaw);
-	TransformVertex(&e.x, &eyeOffset.x);
-	TransformVertex(&t.x, &targetOffset.x);
+	TransformVertex(&e, &eyeOffset);
+	TransformVertex(&t, &targetOffset);
 	PopMatrix();
 	eye->x = e.x;
 	eye->z = e.z;
 	target->x = t.x;
 	target->z = t.z;
-	float dist = DistanceXZ(&player->position.x, &player->graffitiCamPos.x);
+	float dist = DistanceXZ(&player->position, &player->graffitiCamPos);
 	int pitch = ATan(g_graffitiOffsets[0].y + player->position.y - player->graffitiCamPos.y, dist);
 	if (ABS(pitch) < 0x38E) {
 		pitch = 0;
@@ -207,11 +204,11 @@ void PlayerCamera::GraffitiCamera(D3DVECTOR * eye, D3DVECTOR * target) {
 		}
 	}
 	PushIdentityMatrix();
-	TranslateCoord(&player->position.x);
+	TranslateCoord(&player->position);
 	TranslateY(g_graffitiOffsets[0].y);
 	RotateX(pitch);
-	TransformVertex(&e.x, &eyeOffset.x);
-	TransformVertex(&t.x, &targetOffset.x);
+	TransformVertex(&e, &eyeOffset);
+	TransformVertex(&t, &targetOffset);
 	PopMatrix();
 	eye->y = e.y;
 	target->y = t.y;
@@ -248,18 +245,18 @@ void PlayerCamera::EnterChase() {
 		FreeLookLost(this);
 	}
 	switch (this->mode) {
-	case 0:
-	case 4:
-	case 5:
-	case 6:
-	case 7:
-	case 15:
+	case CAMMODE_CUTSCENE:
+	case CAMMODE_WALLRIDE:
+	case CAMMODE_GRIND:
+	case CAMMODE_HALFPIPEAIR:
+	case CAMMODE_HANDPLANT:
+	case CAMMODE_NONE:
 		break;
-	case 9:
-	case 10:
+	case CAMMODE_LOCKON:
+	case CAMMODE_CAMERAREGION:
 		this->KeepViewYaw();
 		break;
-	case 14:
+	case CAMMODE_FIRSTPERSON:
 		if (player->placeCameraBehind != 0) {
 			this->PlaceBehindPlayer(&this->pos, &this->target);
 		}
@@ -280,7 +277,7 @@ void PlayerCamera::EnterChase() {
 void PlayerCamera::QueryStage() {
 	this->getParentAction();
 	g_collisionManager.makeAABB(&this->stageQuery.bounds, &this->target, 1, 38.0f);
-	this->stageQuery.mask = 0x33B7;
+	this->stageQuery.mask = eSURFACEMASK_FLOORS | eSURFACEMASK_WALLS;
 	g_collisionManager.addQuery(&this->stageQuery, -1);
 }
 
@@ -334,16 +331,16 @@ void PlayerCamera::UpdateMoving() {
 	D3DVECTOR eye;
 	D3DVECTOR target;
 	switch (this->mode) {
-	case 5:
+	case CAMMODE_GRIND:
 		this->GrindCamera(&eye, &target);
 		break;
-	case 4:
+	case CAMMODE_WALLRIDE:
 		this->WallrideCamera(&eye, &target);
 		break;
-	case 9:
+	case CAMMODE_LOCKON:
 		this->LockOnCamera(&eye, &target);
 		break;
-	case 13:
+	case CAMMODE_GRAFFITI:
 		this->GraffitiCamera(&eye, &target);
 		break;
 	default:
@@ -351,7 +348,7 @@ void PlayerCamera::UpdateMoving() {
 		break;
 	}
 	SegmentHits hit;
-	if (player->position.y == player->groundY && this->mode == 3) {
+	if (player->position.y == player->groundY && this->mode == CAMMODE_DEFAULT) {
 		D3DVECTOR dir;
 		dir.x = this->target.x - this->pos.x;
 		dir.y = 0.0f;
@@ -362,10 +359,10 @@ void PlayerCamera::UpdateMoving() {
 		ahead.y = player->position.y - 5.0f;
 		ahead.z = dir.z * 30.0f + player->position.z;
 		if (player->speedForwards >= 0.92592591f) {
-			this->framesWithoutWall = 0;
+			this->framesAtEdge = 0;
 		}
-		if (g_collisionManager.TraceSegment(&this->stageQuery.results, &this->target, &ahead, &hit, 0x33B7, -1)) {
-			if (player->groundY > player->position.y) {
+		if (g_collisionManager.TraceSegment(&this->stageQuery.results, &this->target, &ahead, &hit, eSURFACEMASK_FLOORS | eSURFACEMASK_WALLS, -1)) {
+			if (player->groundY > player->position.y) {   // never here
 				this->cameraHeight += 0.5f * g_tickStep;
 				if (this->cameraHeight > 30.0f) {
 					this->cameraHeight = 30.0f;
@@ -376,12 +373,12 @@ void PlayerCamera::UpdateMoving() {
 					this->cameraHeight = 0.0f;
 				}
 			}
-			this->framesWithoutWall = 0;
+			this->framesAtEdge = 0;
 		} else {
 			if (g_tick60) {
-				this->framesWithoutWall++;
+				this->framesAtEdge++;
 			}
-			if (this->framesWithoutWall > 60) {
+			if (this->framesAtEdge > 60) {
 				this->cameraHeight += 0.5f * g_tickStep;
 				if (this->cameraHeight > 30.0f) {
 					this->cameraHeight = 30.0f;
@@ -399,7 +396,7 @@ void PlayerCamera::UpdateMoving() {
 			this->cameraHeight = 0.0f;
 		}
 	}
-	if (player->placeCameraBehind != 0 && this->mode != 13) {
+	if (player->placeCameraBehind != 0 && this->mode != CAMMODE_GRAFFITI) {
 		this->PlaceBehindPlayer(&this->pos, &this->target);
 		this->finalEye = this->pos;
 		this->finalTarget = this->target;
@@ -420,7 +417,7 @@ void PlayerCamera::UpdateMoving() {
 	this->finalEye.y += this->cameraHeight;
 	void * found;
 	if (this->eyePushedIn != 0) {
-		if (g_collisionManager.TraceSegment(&this->stageQuery.results, &this->finalTarget, &this->finalEye, &hit, 0x33B7, -1)) {
+		if (g_collisionManager.TraceSegment(&this->stageQuery.results, &this->finalTarget, &this->finalEye, &hit, eSURFACEMASK_FLOORS | eSURFACEMASK_WALLS, -1)) {
 			if (g_collisionManager.NearestContact(&hit, &found)) {
 				this->finalEye = ((SegmentObjectHit *)found)->point;
 			} else {
@@ -429,8 +426,8 @@ void PlayerCamera::UpdateMoving() {
 		} else {
 			this->eyePushedIn = 0;
 		}
-	} else if (g_collisionManager.TraceSegment(&this->stageQuery.results, &last, &this->pos, &hit, 0x33B7, -1)
-		&& g_collisionManager.TraceSegment(&this->stageQuery.results, &this->finalTarget, &this->finalEye, &hit, 0x33B7, -1)) {
+	} else if (g_collisionManager.TraceSegment(&this->stageQuery.results, &last, &this->pos, &hit, eSURFACEMASK_FLOORS | eSURFACEMASK_WALLS, -1)
+		&& g_collisionManager.TraceSegment(&this->stageQuery.results, &this->finalTarget, &this->finalEye, &hit, eSURFACEMASK_FLOORS | eSURFACEMASK_WALLS, -1)) {
 		this->eyePushedIn = 1;
 		if (g_collisionManager.NearestContact(&hit, &found)) {
 			if (found != NULL) {
@@ -440,7 +437,7 @@ void PlayerCamera::UpdateMoving() {
 			this->finalEye = ((SegmentStageHit *)found)->point;
 		}
 	}
-	this->eyeDistanceXZ = DistanceXZ(&this->pos.x, &this->target.x);
+	this->eyeDistanceXZ = DistanceXZ(&this->pos, &this->target);
 	this->finalRoll = this->roll;
 	this->finalFov = this->fov;
 }

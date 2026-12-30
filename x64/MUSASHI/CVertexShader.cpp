@@ -1,5 +1,4 @@
-/* x64 versions of the assembly in Jet2's MUSASHI/MGameGL.cpp */
-
+/* x64 versions of the assembly in Jet2's MUSASHI/CVertexShader.cpp */
 // Address: 0x0014DA30
 // Diagonal products of two 4x4 matrices in shader constant layout: row r of b times a's scale, the last row plus a's
 // translation, written as columns. Returns the output.

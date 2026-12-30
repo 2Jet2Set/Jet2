@@ -25,7 +25,7 @@ void CPauseMap::Exec0CoveredPause() {
 		this->fade = 0.0f;
 		this->fadeStep = 1.0f;
 	}
-	if (owner->state == 3) {
+	if (owner->state == CPauseScreen::STATE_RUNS) {
 		float y = g_activeControllerInput.rStickY1;
 		if (FAbs(y) >= 0.5f) {
 			this->tiltX += y * 0.01f;
@@ -50,76 +50,82 @@ void CPauseMap::Exec0CoveredPause() {
 	this->StepPath();
 }
 
-static inline MapObject & MapItem(PauseOptions * settings, UINT i) {
-	MapObject * items = settings->mapObjects;
-	return items[i];
-}
-
 // Address: 0x00114790
 // Draws the mission's pins. Flat (kinds 1, 2) and standing ones (0xC to 0x22) are projected to the screen in front of
 // the map. A line (kind 3) runs to the next pin if that is a line too, which uses up both.
 void CPauseMap::DrawMapItems() {
-	float zero[3] = { 0.0f, 0.0f, 0.0f };
-	float position[3];
+	D3DVECTOR zero = { 0.0f, 0.0f, 0.0f };
+	D3DVECTOR position;
 	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
 	PauseOptions * settings;
+	CModel ** sprites = this->sprites;
+	D3DVECTOR * offset = &this->offset;
 	if (owner != NULL && (settings = owner->pauseOptions) != NULL) {
 		D3DVECTOR projected;
 		float screen[2];
 		for (UINT i = 0; i < settings->mapObjectCnt; i++) {
 			PushMatrix();
-			position[0] = MapItem(settings, i).position.x * 0.01f;
-			position[1] = MapItem(settings, i).position.y * 0.01f;
-			position[2] = MapItem(settings, i).position.z * 0.01f;
-			TranslateCoord(position);
-			switch (MapItem(settings, i).type) {
-			case 0xC: case 0xD: case 0xE: case 0xF: case 0x10: case 0x11: case 0x12: case 0x13:
-			case 0x14: case 0x15: case 0x16: case 0x17: case 0x18: case 0x19: case 0x1A: case 0x1B:
-			case 0x1C: case 0x1D: case 0x1E: case 0x1F: case 0x20: case 0x21: case 0x22:
-				TransformVertex(&projected.x, zero);
+			position.x = settings->mapObjects[i].position.x * 0.01f;
+			position.y = settings->mapObjects[i].position.y * 0.01f;
+			position.z = settings->mapObjects[i].position.z * 0.01f;
+			TranslateCoord(&position);
+			switch (settings->mapObjects[i].type) {
+			case eMAPSPRITE_STAGENAME + eSTAGE_SHIBUYATERMINAL: case eMAPSPRITE_STAGENAME + eSTAGE_CHUOSTREET:
+			case eMAPSPRITE_STAGENAME + eSTAGE_DOGENZAKAHILL: case eMAPSPRITE_STAGENAME + eSTAGE_HIKAGESTREET:
+			case eMAPSPRITE_STAGENAME + eSTAGE_ROKKAKUDAIHEIGHTS: case eMAPSPRITE_STAGENAME + eSTAGE_SEWAGEFACILITY:
+			case eMAPSPRITE_STAGENAME + eSTAGE_KIBOGAOKAHILL: case eMAPSPRITE_STAGENAME + eSTAGE_SEWAGEBOTTOM:
+			case eMAPSPRITE_STAGENAME + eSTAGE_RESIDENTIALZONE: case eMAPSPRITE_STAGENAME + eSTAGE_99THSTREET:
+			case eMAPSPRITE_STAGENAME + eSTAGE_DINOSAURIANSQUARE: case eMAPSPRITE_STAGENAME + eSTAGE_EXPOSTADIUM:
+			case eMAPSPRITE_STAGENAME + eSTAGE_HIGHWAYZERO: case eMAPSPRITE_STAGENAME + eSTAGE_PHARAOHPARK:
+			case eMAPSPRITE_STAGENAME + eSTAGE_LASTSTAGE: case eMAPSPRITE_STAGENAME + eSTAGE_TOKYOLINE:
+			case eMAPSPRITE_STAGENAME + eSTAGE_TOWER: case eMAPSPRITE_STAGENAME + eSTAGE_SHOWAPARK:
+			case eMAPSPRITE_STAGENAME + eSTAGE_RADENPARK: case eMAPSPRITE_STAGENAME + eSTAGE_TSUZURAPARK:
+			case eMAPSPRITE_STAGENAME + eSTAGE_REGULATORYDISTRICT: case eMAPSPRITE_STAGENAME + eSTAGE_SECONDSTADIUM:
+			case eMAPSPRITE_STAGENAME + eSTAGE_GARAGE:
+				TransformVertex(&projected, &zero);
 				g_pMGameGLInterface->ProjectToScreen(screen, &projected);
 				PushIdentityMatrix();
-				TranslateCoord(&this->offset.x);
+				TranslateCoord(offset);
 				TranslateX(screen[0] * 0.1f);
 				TranslateY(screen[1] * -0.1f);
 				TranslateZ(1.0f);
 				g_pMGameGLInterface->SetDepthBias(-25.0f);
 				Scale(1.4f, 1.4f, 0.0f);
-				if (this->sprites[MapItem(settings, i).type] != NULL) {
-					this->sprites[MapItem(settings, i).type]->Draw(NULL, 0.0f);
+				if (sprites[settings->mapObjects[i].type] != NULL) {
+					sprites[settings->mapObjects[i].type]->Draw(NULL, 0.0f);
 				}
 				g_pMGameGLInterface->SetDepthBias(0.0f);
 				PopMatrix();
 				break;
-			case 1: case 2:
-				TransformVertex(&projected.x, zero);
+			case eMAPSPRITE_EXIT: case eMAPSPRITE_STARTGOAL:
+				TransformVertex(&projected, &zero);
 				g_pMGameGLInterface->ProjectToScreen(screen, &projected);
 				PushIdentityMatrix();
-				TranslateCoord(&this->offset.x);
+				TranslateCoord(offset);
 				TranslateX(screen[0] * 0.1f);
 				TranslateY(screen[1] * -0.1f);
 				g_pMGameGLInterface->SetDepthBias(-25.0f);
-				if (this->sprites[MapItem(settings, i).type] != NULL) {
-					this->sprites[MapItem(settings, i).type]->Draw(NULL, 0.0f);
+				if (sprites[settings->mapObjects[i].type] != NULL) {
+					sprites[settings->mapObjects[i].type]->Draw(NULL, 0.0f);
 				}
 				g_pMGameGLInterface->SetDepthBias(0.0f);
 				PopMatrix();
 				break;
-			case 3: {
+			case eMAPSPRITE_LINE: {
 				g_pMGameGLInterface->SetDepthBias(0.0f);
-				MapObject * item = &MapItem(settings, i);
-				if (item[1].type == 3) {
-					int angle = this->HeadingBetween(&item->position.x, &item[1].position.x);
-					if (this->sprites[MapItem(settings, i).type] != NULL) {
+				MapObject * item = &settings->mapObjects[i];
+				if (item[1].type == eMAPSPRITE_LINE) {
+					int angle = this->HeadingBetween(&item->position, &item[1].position);
+					if (sprites[settings->mapObjects[i].type] != NULL) {
 						PushMatrix();
 						RotateY(angle);
-						this->sprites[MapItem(settings, i).type]->Draw(NULL, 0.0f);
+						sprites[settings->mapObjects[i].type]->Draw(NULL, 0.0f);
 						PopMatrix();
 					}
 					i++;
-				} else if (this->sprites[MapItem(settings, i).type] != NULL) {
+				} else if (sprites[settings->mapObjects[i].type] != NULL) {
 					PushMatrix();
-					this->sprites[MapItem(settings, i).type]->Draw(NULL, 0.0f);
+					sprites[settings->mapObjects[i].type]->Draw(NULL, 0.0f);
 					PopMatrix();
 				}
 				break;
@@ -139,8 +145,8 @@ void NetGhostMapName(int index);
 
 void CPauseMap::DrawListCoveredPause(unsigned phase) {
 	if (PauseSettingsOpen()) return;
-	float zero[3] = { 0.0f, 0.0f, 0.0f };
-	float position[3];
+	D3DVECTOR zero = { 0.0f, 0.0f, 0.0f };
+	D3DVECTOR position;
 	float fade = this->fade;
 	if (fade > 1.0f) {
 		fade = 1.0f;
@@ -156,14 +162,14 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		return;
 	}
 	switch (phase) {
-	case 0:
-	case 8:
-	case 0x13: {
+	case eDRAWPHASE_OPAQUE1:
+	case eDRAWPHASE_SORTED2:
+	case eDRAWPHASE_CAMERA: {
 		PushIdentityMatrix();
-		LookAt(&this->target.x, zero, 0);
-		TranslateCoord(&this->position.x);
+		LookAt(&this->target, &zero, 0);
+		TranslateCoord(&this->position);
 		RotateCoord(this->angles, 0);
-		if (StageIndex(owner->stageId) != 2 && StageIndex(owner->stageId) != 7) {
+		if (StageIndex(owner->stageId) != eSTAGE_DOGENZAKAHILL && StageIndex(owner->stageId) != eSTAGE_SEWAGEBOTTOM) {
 			float tiltX = this->tiltX * 90.0f;
 			RotateX((int)(tiltX * (65536.0f / 360.0f)));
 			float tiltY = this->tiltY * 360.0f;
@@ -171,18 +177,9 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		}
 		PushMatrix();
 		if (this->map != NULL) {
-			TranslateCoord(this->map->meshes[1].nodeMatrix.m);
+			TranslateCoord(&this->map->meshes[1].placement.position);
 		}
-		LightSettings light = *g_lightStack.currentPart;
-		light.lightDirection1.x = 0.0f;
-		light.lightDirection1.y = 0.0f;
-		light.lightDirection1.z = 1.0f;
-		light.fogEnable = FALSE;
-		light.lightColour = 0xFFFFFF;
-		light.ambient = 0;
-		g_lightStack.PushPart();
-		g_lightStack.SetPart(&light);
-		g_lightStack.ApplyPartLights(FALSE);
+		PUSH_FRONT_LIGHT(0);
 		this->DrawMapItems();
 		this->DrawTagMarkers();
 		this->DrawTalkMarkers();
@@ -192,18 +189,19 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		this->DrawFlagMarker();
 		for (int i = 0; i < owner->mapObjectCnt; i++) {
 			PushMatrix();
-			position[0] = owner->mapObjects[i].position.x * 0.01f;
-			position[1] = owner->mapObjects[i].position.y * 0.01f;
-			position[2] = owner->mapObjects[i].position.z * 0.01f;
-			TranslateCoord(position);
+			position.x = owner->mapObjects[i].position.x * 0.01f;
+			position.y = owner->mapObjects[i].position.y * 0.01f;
+			position.z = owner->mapObjects[i].position.z * 0.01f;
+			TranslateCoord(&position);
 			Scale(this->scale, this->scale, this->scale);
 			switch (owner->mapObjects[i].type) {
-			case 1: case 4: case 5: case 7: case 10: case 11: case 12: case 13: case 14:
-			case 18: case 19: case 20: case 21: case 22:
-				if (this->sprites[10] != NULL) this->sprites[10]->Draw(NULL, 0.0f);
+			case eENEMY_HAYASHI: case eENEMY_ARMED: case eENEMY_KIGURUMI: case eENEMY_HARRIER: case eENEMY_FIREKAIJIN:
+			case eENEMY_ARMKAIJIN: case eENEMY_ROBO: case eENEMY_TRAIN: case eENEMY_UNUSED14:
+			case eENEMY_EFFECT: case eENEMY_AKUMU: case eENEMY_LASTSTAGE: case eENEMY_TOWER: case eENEMY_SWITCH:
+				if (this->sprites[eMAPSPRITE_STAR] != NULL) this->sprites[eMAPSPRITE_STAR]->Draw(NULL, 0.0f);
 				break;
 			default:
-				if (this->sprites[11] != NULL) this->sprites[11]->Draw(NULL, 0.0f);
+				if (this->sprites[eMAPSPRITE_ENEMY] != NULL) this->sprites[eMAPSPRITE_ENEMY]->Draw(NULL, 0.0f);
 				break;
 			}
 			PopMatrix();
@@ -211,14 +209,14 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		for (int i = 0; i < owner->playerCount; i++) {
 			if (owner->players[i].charId != (int)g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1)) {
 				PushMatrix();
-					position[0] = owner->players[i].position.x * 0.01f;
-				position[1] = owner->players[i].position.y * 0.01f;
-				position[2] = owner->players[i].position.z * 0.01f;
-				TranslateCoord(position);
+					position.x = owner->players[i].position.x * 0.01f;
+				position.y = owner->players[i].position.y * 0.01f;
+				position.z = owner->players[i].position.z * 0.01f;
+				TranslateCoord(&position);
 				Scale(this->scale, this->scale, this->scale);
-				if (this->sprites[7] != NULL) this->sprites[7]->Draw(NULL, 0.0f);
-				if (owner->pauseOptions->missionKind == 7 && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[6] != NULL) {
-					this->sprites[6]->Draw(NULL, 0.0f);
+				if (this->sprites[eMAPSPRITE_PERSON] != NULL) this->sprites[eMAPSPRITE_PERSON]->Draw(NULL, 0.0f);
+				if (owner->pauseOptions->missionKind == eMISSIONTYPE_BALLHOG && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[eMAPSPRITE_BALL] != NULL) {
+					this->sprites[eMAPSPRITE_BALL]->Draw(NULL, 0.0f);
 				}
 				PopMatrix();
 			}
@@ -228,10 +226,10 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 			D3DVECTOR at;
 			if (!NetGhostWhere(i, &at)) continue;
 			PushMatrix();
-			position[0] = at.x * 0.01f;
-			position[1] = at.y * 0.01f;
-			position[2] = at.z * 0.01f;
-			TranslateCoord(position);
+			position.x = at.x * 0.01f;
+			position.y = at.y * 0.01f;
+			position.z = at.z * 0.01f;
+			TranslateCoord(&position);
 			NetGhostMapName(i);
 			Scale(this->scale, this->scale, this->scale);
 			if (this->sprites[7] != NULL) this->sprites[7]->Draw(NULL, 0.0f);
@@ -240,15 +238,15 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		for (int i = 0; i < owner->playerCount; i++) {
 			if (owner->players[i].charId == (int)g_lpActMan->GetGlobal(eGLOBAL_CHARID_P1)) {
 				PushMatrix();
-					position[0] = owner->players[i].position.x * 0.01f;
-				position[1] = owner->players[i].position.y * 0.01f;
-				position[2] = owner->players[i].position.z * 0.01f;
-				TranslateCoord(position);
+					position.x = owner->players[i].position.x * 0.01f;
+				position.y = owner->players[i].position.y * 0.01f;
+				position.z = owner->players[i].position.z * 0.01f;
+				TranslateCoord(&position);
 				RotateY(owner->players[i].angle + 0x8000);
 				Scale(this->scale, this->scale, this->scale);
-				if (this->sprites[9] != NULL) this->sprites[9]->Draw(NULL, 0.0f);
-				if (owner->pauseOptions->missionKind == 7 && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[6] != NULL) {
-					this->sprites[6]->Draw(NULL, 0.0f);
+				if (this->sprites[eMAPSPRITE_PLAYER] != NULL) this->sprites[eMAPSPRITE_PLAYER]->Draw(NULL, 0.0f);
+				if (owner->pauseOptions->missionKind == eMISSIONTYPE_BALLHOG && g_CarriedBall.IsCarriedBy(owner->players[i].charId) && this->sprites[eMAPSPRITE_BALL] != NULL) {
+					this->sprites[eMAPSPRITE_BALL]->Draw(NULL, 0.0f);
 				}
 				PopMatrix();
 			}
@@ -261,7 +259,7 @@ void CPauseMap::DrawListCoveredPause(unsigned phase) {
 		g_pMGameGLInterface->SetDepthBias(0.0f);
 		break;
 	}
-	case 7:
+	case eDRAWPHASE_DEPTH2:
 		this->m_fZ = 5.0f;
 		break;
 	}

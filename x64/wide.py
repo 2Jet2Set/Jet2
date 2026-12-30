@@ -11,11 +11,6 @@ WIDE = {
         ('\tvoid *    texFile;',
          '\tUINT      texFile;'),
     ],
-    'MUSASHI/InputEntryPoints.cpp': [
-        ('DirectInput8Create(DWORD instance, DWORD version,',
-         'DirectInput8Create(void * instance, DWORD version,'),
-        # the struct is 0x20 bytes with a native pointer. With 0x18, SetDataFormat fails and there is no pad input.
-    ],
     'MUSASHI/CDirectInput8.hpp': [
         ('RunControlPanel(DWORD hwndOwner,',
          'RunControlPanel(HWND hwndOwner,'),
@@ -28,29 +23,41 @@ WIDE = {
         ('CDirectInput8::Initialize(DWORD instance, DWORD version) {',
          'CDirectInput8::Initialize(void * instance, DWORD version) {'),
     ],
-    'JSRF/Files/CResourceManager.hpp': [
-        ('union OffPtr {\n\tvoid * p;\n\tUINT   o;\n};',
-         'struct OffPtr {   // built from the file (WideFiles.hpp)\n\tvoid * p;\n};'),
-    ],
     'MUSASHI/CGamepad.cpp': [
         ('this->instance.guidInstance.Data1 = (DWORD)this->manager;',
          '((GamepadId *)&this->instance.guidInstance)->manager = this->manager;'),
         ('CGamepad::Initialize(DWORD hinst, DWORD version,',
          'CGamepad::Initialize(void * hinst, DWORD version,'),
+        ('HRESULT __stdcall CGamepad::SetCooperativeLevel(DWORD',
+         'HRESULT __stdcall CGamepad::SetCooperativeLevel(HWND'),
+        ('HRESULT __stdcall CGamepad::RunControlPanel(DWORD',
+         'HRESULT __stdcall CGamepad::RunControlPanel(HWND'),
     ],
     'MUSASHI/CGamepad.hpp': [
-        ('struct GamepadId {\n\tvoid * manager;\n\tWORD  index;       // the port plus one\n\tWORD  unused;\n\tDWORD pad_0x08[2];\n};',
-         '#include <stddef.h>\nstruct GamepadId {   // overlays a GUID: Data1, Data2 (index), Data3, Data4 (manager)\n\tDWORD pad_0x00;\n\tWORD  index;       // the port plus one\n\tWORD  unused;\n\tvoid * manager;    // 0x08\n};\nstatic_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) == 8, "GamepadId: the layout of the GUID it is laid over");'),
+        ('''struct GamepadId {
+	void * manager;
+	WORD  index;       // of the port, from 1
+	WORD  unused;
+	DWORD unused_0x08[2];
+};''',
+         '''#include <stddef.h>
+struct GamepadId {   // overlays a GUID: Data1, Data2 (index), Data3, Data4 (manager)
+	DWORD unused_0x00;
+	WORD  index;       // of the port, from 1
+	WORD  unused;
+	void * manager;    // 0x08
+};
+static_assert(offsetof(GamepadId, index) == 4 && offsetof(GamepadId, manager) == 8, "GamepadId: the layout of the GUID it is laid over");'''),
         ('Initialize(DWORD hinst, DWORD version,',
          'Initialize(void * hinst, DWORD version,'),
+        ('\tvirtual HRESULT __stdcall SetCooperativeLevel(DWORD',
+         '\tvirtual HRESULT __stdcall SetCooperativeLevel(HWND'),
+        ('\tvirtual HRESULT __stdcall RunControlPanel(DWORD',
+         '\tvirtual HRESULT __stdcall RunControlPanel(HWND'),
     ],
     'MUSASHI/AsyncFile.cpp': [
         ('hr = (HRESULT)((DWORD)g_failedFileName | 0x80000000);',
          'hr = E_FAIL;   // the name is in g_failedFileName'),
-    ],
-    'MUSASHI/InputManager.cpp': [
-        ('CreateInputManager(DWORD instance, DWORD window, DWORD unused, IInputManager * * out, IUnknown * outer) {',
-         'CreateInputManager(void * instance, HWND window, DWORD unused, IInputManager * * out, IUnknown * outer) {'),
     ],
     'CRI/mfci.c': [
         ('Uint32 mfci_get_adr_size(const char *name, Uint32 *size)\n{\n\tchar *endp;\n\tUint32 addr;\n',
@@ -61,76 +68,74 @@ WIDE = {
          '\tsize_t base;\n\tif (h == 0) {'),
     ],
     'JSRF/Mission/MissionClock.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Menu/CEndingPictures.cpp': [
-        ('\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_ENDING, 0, 2, index >> 1));',
-         '\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_ENDING, 0, 2, index >> 1));'),
+        ('''		int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_ENDING, 0, eENDINGDATA_TEXTURE, index >> 1));
+		SET_TEXTURE(0, texIndex);
+		SET_TEXTURE(1, -1);''',
+         '''		int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_ENDING, 0, eENDINGDATA_TEXTURE, index >> 1));
+		SET_TEXTURE(0, texIndex);
+		SET_TEXTURE(1, -1);'''),
     ],
     'JSRF/Hud/SoulNumber.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/SpeedGauge.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/TrickCounter.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/CTotalCounter.cpp': [
         ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_FONT,3,0,0));',
          '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_FONT,3,0,0));'),
     ],
     'JSRF/Hud/CStaminaGauge.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/CLapCounter.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/CRacePlace.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/CScoreCounter.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/CResultCounters.cpp': [
         ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_FONT,3,0,0));',
          '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_FONT,3,0,0));'),
     ],
     'JSRF/Hud/CPlayerBadges.cpp': [
-        ('\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/ComboScore.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/CNumberPair.cpp': [
-        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\t\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Hud/CCanCounter.cpp': [
-        ('\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));',
-         '\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));'),
+        ('\tthis->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));',
+         '\tthis->texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));'),
     ],
     'JSRF/Menu/SaveMenu.cpp': [
         ("SaveGame('U', this->m_lpvSaveData, (DWORD)g_saveFileName)",
          "SaveGame('U', this->m_lpvSaveData, (size_t)g_saveFileName)"),
         ("LoadGame('U', data, (DWORD)g_saveFileName)",
          "LoadGame('U', data, (size_t)g_saveFileName)"),
-    ],
-    'JSRF/Mission/CModel.cpp': [
-        ('BOOL CXboxSaveManager::LoadGame(char cDriveLetter, void * lpvFileBuffer, DWORD unused) {',
-         'BOOL CXboxSaveManager::LoadGame(char cDriveLetter, void * lpvFileBuffer, size_t unused) {'),
-        ('BOOL CXboxSaveManager::SaveGame(char cDriveLetter, void * lpvSaveData, DWORD unused) {',
-         'BOOL CXboxSaveManager::SaveGame(char cDriveLetter, void * lpvSaveData, size_t unused) {'),
     ],
     'JSRF/Files/CXboxSaveManager.hpp': [
         ('BOOL LoadGame(char cDriveLetter, void* lpvFileBuffer, DWORD unused);',
@@ -155,28 +160,42 @@ WIDE = {
          '\t\treturn (void *)(size_t)ch->pvFileId;'),
     ],
     'JSRF/Files/EffectTables.cpp': [
-        ('\tcase 1: return (void *)g_effectFileStates[id].textures[z];',
-         '\tcase 1: return (void *)(size_t)g_effectFileStates[id].textures[z];'),
+        ('\tcase eEFFECTDATA_TEXTURE: return (void *)g_effectFileStates[id].textures[z];',
+         '\tcase eEFFECTDATA_TEXTURE: return (void *)(size_t)g_effectFileStates[id].textures[z];'),
     ],
     'JSRF/Menu/VersusTagDraw.cpp': [
-        ('\tif (g_backgroundQuad->BeginBatch() >= 0) {\n\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 3));',
-         '\tif (g_backgroundQuad->BeginBatch() >= 0) {\n\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 3));'),
-        ('\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 3));',
-         '\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 3));'),
-        ('\t\t\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 4));',
-         '\t\t\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 4));'),
+        ('''	if (g_backgroundQuad->BeginBatch() >= 0) {
+		int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+		SET_TEXTURE(0, texIndex);''',
+         '''	if (g_backgroundQuad->BeginBatch() >= 0) {
+		int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+		SET_TEXTURE(0, texIndex);'''),
+        ('''		int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+		SET_TEXTURE(0, texIndex);''',
+         '''		int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+		SET_TEXTURE(0, texIndex);'''),
+        ('''				int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 4));
+				SET_TEXTURE(0, texIndex);''',
+         '''				int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 4));
+				SET_TEXTURE(0, texIndex);'''),
     ],
     'JSRF/Menu/VersusModeSelect.cpp': [
-        ('\t\t\t\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 2));',
-         '\t\t\t\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 2));'),
-        ('\t\t\ttexIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 3));',
-         '\t\t\ttexIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 3));'),
-        ('\t\t\ttexIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 2));',
-         '\t\t\ttexIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 2));'),
-        ('\t\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 2));',
-         '\t\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 2));'),
-        ('\t\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 3));',
-         '\t\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 3));'),
+        ('''					int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 2));
+					SET_TEXTURE(0, texIndex);''',
+         '''					int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 2));
+					SET_TEXTURE(0, texIndex);'''),
+        ('\t\t\ttexIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));',
+         '\t\t\ttexIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));'),
+        ('\t\t\ttexIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 2));',
+         '\t\t\ttexIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 2));'),
+        ('''			int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 2));
+			SET_TEXTURE(0, texIndex);''',
+         '''			int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 2));
+			SET_TEXTURE(0, texIndex);'''),
+        ('''			int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+			SET_TEXTURE(0, texIndex);''',
+         '''			int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+			SET_TEXTURE(0, texIndex);'''),
     ],
     'JSRF/Menu/CLogoScreen.cpp': [
         ('\tthis->logosTexKey = (int)FileGet(eFILETYPE_LOGO, 0, 0, 0);',
@@ -185,10 +204,16 @@ WIDE = {
          '\tthis->legalTexKey = (int)(size_t)FileGet(eFILETYPE_LOGO, 1, 0, 0);'),
     ],
     'JSRF/Menu/CharacterGridMenu.cpp': [
-        ('\tif (this->quads[0]->BeginBatch() >= 0) {\n\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 3));',
-         '\tif (this->quads[0]->BeginBatch() >= 0) {\n\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 3));'),
-        ('\t\tint texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, 1, 3));',
-         '\t\tint texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, 1, 3));'),
+        ('''	if (this->quads[0]->BeginBatch() >= 0) {
+		int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+		SET_TEXTURE(0, texIndex);''',
+         '''	if (this->quads[0]->BeginBatch() >= 0) {
+		int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+		SET_TEXTURE(0, texIndex);'''),
+        ('''		int texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+		SET_TEXTURE(0, texIndex);''',
+         '''		int texIndex = g_textureSlots.getTexIndex((UINT)(size_t)FileGet(eFILETYPE_GARAGE, 1, eGARAGEDATA_TEXTURE2, 3));
+		SET_TEXTURE(0, texIndex);'''),
     ],
     'JSRF/Stage/CSysColiManager.cpp': [
         ('void CSysColiManager::RelocateTree(CollisionTreeNode * node, int offset) {',
@@ -197,16 +222,16 @@ WIDE = {
          '}\n#endif\n\n// Address: 0x000197E0'),
     ],
     'JSRF/Actor/CPlacedEnemy.hpp': [
-        ('struct PlacedEnemyRecords {\n\tBYTE                 pad_0x00[0x0C];\n',
-         'struct PlacedEnemyRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
+        ('''struct PlacedEnemyRecords {
+	DWORD                unused_0x00[3];
+''',
+         '''struct PlacedEnemyRecords {
+	UINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)
+'''),
     ],
     'JSRF/Event/PlayerCameraModes.hpp': [
-        ('\tint          sections;     // 0x08, arguments of g_routeSectionManager.AddSectionRegion\n',
-         '\tstruct SectionSource * sections; // 0x08, arguments of g_routeSectionManager.AddSectionRegion\n'),
     ],
     'JSRF/Stage/CSysTagManager.hpp': [
-        ('\tUINT tagData;     // a TagData * for kind 0\n',
-         '\tvoid * tagData;   // a TagData * for kind 0\n'),
     ],
     'CRI/lsc_ini.c': [
         ('extern void LSC_CallErrFunc(const char *msg, ...);', 'extern void LSC_CallErrFunc(const char *msg, ...);\nextern void LSC_EntryErrFunc(void (*func)(void *obj, char *msg), void *obj);'),
@@ -239,24 +264,44 @@ WIDE = {
         ('BOOL   FileQueue(enum eFILETYPE fileType, UINT id);', 'BOOL   FileQueue(enum eFILETYPE fileType, size_t id);'),
     ],
     'JSRF/Mission/CNoiseTank.hpp': [
-        ('struct NoiseTankRecords {\n\tBYTE                 pad_0x00[0x0C];\n',
-         'struct NoiseTankRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
+        ('''struct NoiseTankRecords {
+	DWORD                unused_0x00[3];
+''',
+         '''struct NoiseTankRecords {
+	UINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)
+'''),
     ],
     'JSRF/Actor/CSearchLight.hpp': [
-        ('struct PathRecords {\n\tBYTE             pad_0x00[0x0C];\n',
-         'struct PathRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
+        ('''struct PathRecords {
+	DWORD            unused_0x00[3];
+''',
+         '''struct PathRecords {
+	UINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)
+'''),
     ],
     'JSRF/Stage/CBarricade.hpp': [
-        ('struct PlacementList {\n\tBYTE                    pad_0x00[0x0C];\n',
-         'struct PlacementList {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
+        ('''struct PlacementList {
+	DWORD                   unused_0x00[3];
+''',
+         '''struct PlacementList {
+	UINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)
+'''),
     ],
     'JSRF/Graffiti/CPlacedRobo.hpp': [
-        ('struct PlacedRoboRecords {\n\tBYTE     pad_0x00[0x0C];\n',
-         'struct PlacedRoboRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
+        ('''struct PlacedRoboRecords {
+	DWORD    unused_0x00[3];
+''',
+         '''struct PlacedRoboRecords {
+	UINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)
+'''),
     ],
     'JSRF/Graffiti/CSwitch.hpp': [
-        ('struct SwitchRecords {\n\tBYTE                 pad_0x00[0x0C];\n',
-         'struct SwitchRecords {\n\tUINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)\n'),
+        ('''struct SwitchRecords {
+	DWORD                unused_0x00[3];
+''',
+         '''struct SwitchRecords {
+	UINT kind_; int testIndex_; void * region_;   // start of a MissionRecord (MissionObjectManager.hpp)
+'''),
     ],
     'JSRF/Files/FileTypeReaders.cpp': [
         ('BOOL FileQueue(eFILETYPE fileType, UINT id) {', 'BOOL FileQueue(eFILETYPE fileType, size_t id) {'),
@@ -271,225 +316,161 @@ WIDE = {
          '}\n#endif\n\n// Address: 0x00025310'),
     ],
     'JSRF/Files/EffectAndStageObjFiles.cpp': [
-        ('this->stageObjPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);',
-         'this->stageObjPending->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->partTextures));'),
-        ('this->stageObjPending->motions = (Motion * __ptr32 *)operator new(section->count << 2);',
-         'this->stageObjPending->motions = (Motion * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->motions));'),
-        ('this->stageObjPending->collisionTrees = (void * __ptr32 *)operator new(section->count << 2);',
-         'this->stageObjPending->collisionTrees = (void * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->collisionTrees));'),
-        ('this->stageObjPending->recordTables = (void * __ptr32 *)operator new(section->count << 2);',
-         'this->stageObjPending->recordTables = (void * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->recordTables));'),
-        ('this->stageObjPending->pathsAndChildren = (void * __ptr32 *)operator new(section->count << 2);',
-         'this->stageObjPending->pathsAndChildren = (void * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->pathsAndChildren));'),
-        ('this->stageObjPending->boxParts = (void * __ptr32 *)operator new(section->count << 2);',
-         'this->stageObjPending->boxParts = (void * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->boxParts));'),
-        ('this->stageObjPending->models = (CModel * __ptr32 *)operator new(section->count << 2);',
-         'this->stageObjPending->models = (CModel * __ptr32 *)operator new(section->count * sizeof(*this->stageObjPending->models));'),
-        ('\tcase 2:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection((FileSection *)this->stageObjFileBuf);\n'
-         '\t\t\tthis->stageObjEntry = (FileSectionEntry *)((BYTE *)this->stageObjFileBuf + 0x10);\n'
-         '\t\t\tthis->stageObjState = 4;',
-         '\tcase 2:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\tthis->stageObjEntry = (FileSectionEntry *)((BYTE *)this->stageObjFileBuf + 0x10);\n'
-          '\t\t\tthis->stageObjState = 4;'),
-        ('\tcase 5:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tentry = &this->stageObjSection->first;',
-         '\tcase 5:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tentry = &this->stageObjSection->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tthis->stageObjPending->partTextures[i] = (UINT *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tthis->stageObjPending->partTextures[i] = (UINT *)SectionData(this->stageObjSection, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\tthis->stageObjPending->partTexturesCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\tthis->stageObjPending->partTexturesCount++;\n'
-          '\t\t\t\tentry = SectionNext(this->stageObjSection, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 8:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tentry = &this->stageObjSection->first;',
-         '\tcase 8:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tentry = &this->stageObjSection->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tthis->stageObjPending->motions[i] = (Motion *)entry->offset;\n'
-         '\t\t\t\t\tRelocateMotion(this->stageObjPending->motions[i]);',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tthis->stageObjPending->motions[i] = (Motion *)SectionData(this->stageObjSection, entry);\n'
-          '\t\t\t\t\tRelocateMotion(this->stageObjPending->motions[i]);'),
-        ('\t\t\t\tthis->stageObjPending->motionCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\tthis->stageObjPending->motionCount++;\n'
-          '\t\t\t\tentry = SectionNext(this->stageObjSection, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0xB:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tentry = &this->stageObjSection->first;',
-         '\tcase 0xB:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tentry = &this->stageObjSection->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tthis->stageObjPending->collisionTrees[i] = (void *)entry->offset;\n'
-         '\t\t\t\t\tg_collisionManager.RelocateTree((CollisionTreeNode *)this->stageObjPending->collisionTrees[i], (int)this->stageObjPending->collisionTrees[i]);',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tthis->stageObjPending->collisionTrees[i] = (void *)SectionData(this->stageObjSection, entry);\n'
-          '\t\t\t\t\tg_collisionManager.RelocateTree((CollisionTreeNode *)this->stageObjPending->collisionTrees[i], (int)this->stageObjPending->collisionTrees[i]);'),
-        ('\t\t\t\tthis->stageObjPending->collisionTreeCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\tthis->stageObjPending->collisionTreeCount++;\n'
-          '\t\t\t\tentry = SectionNext(this->stageObjSection, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0xE:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tentry = &this->stageObjSection->first;',
-         '\tcase 0xE:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tentry = &this->stageObjSection->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tthis->stageObjPending->recordTables[i] = (void *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tthis->stageObjPending->recordTables[i] = (void *)SectionData(this->stageObjSection, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\tthis->stageObjPending->recordTableCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\tthis->stageObjPending->recordTableCount++;\n'
-          '\t\t\t\tentry = SectionNext(this->stageObjSection, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x11:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tthis->stageObjCurrentSection = this->stageObjSection;',
-         '\tcase 0x11:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjCurrentSection = this->stageObjSection;'),
-        ('\t\t\t\t\tcase 2:\n'
-         '\t\t\t\t\t\tif (i <= 4) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);\n'
-         '\t\t\t\t\t\tbreak;\n'
-         '\t\t\t\t\tcase 3:\n'
-         '\t\t\t\t\t\tif (i >= 7 && i <= 0x12) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);\n'
-         '\t\t\t\t\t}\n'
-         '\t\t\t\t\tthis->stageObjPending->pathsAndChildren[i] = (void *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\t\tcase 2:\n'
-          '\t\t\t\t\t\tif (i <= 4) g_collisionManager.AddIfNonZero((int *)SectionData(this->stageObjSection, entry), (int)(size_t)SectionData(this->stageObjSection, entry));\n'
-          '\t\t\t\t\t\tbreak;\n'
-          '\t\t\t\t\tcase 3:\n'
-          '\t\t\t\t\t\tif (i >= 7 && i <= 0x12) g_collisionManager.AddIfNonZero((int *)SectionData(this->stageObjSection, entry), (int)(size_t)SectionData(this->stageObjSection, entry));\n'
-          '\t\t\t\t\t}\n'
-          '\t\t\t\t\tthis->stageObjPending->pathsAndChildren[i] = (void *)SectionData(this->stageObjSection, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\tthis->stageObjPending->pathsAndChildrenCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\tthis->stageObjPending->pathsAndChildrenCount++;\n'
-          '\t\t\t\tentry = SectionNext(this->stageObjSection, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x14:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tentry = &this->stageObjSection->first;',
-         '\tcase 0x14:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tentry = &this->stageObjSection->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tthis->stageObjPending->boxParts[i] = (void *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tthis->stageObjPending->boxParts[i] = (void *)SectionData(this->stageObjSection, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\tthis->stageObjPending->boxPartCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\tthis->stageObjPending->boxPartCount++;\n'
-          '\t\t\t\tentry = SectionNext(this->stageObjSection, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x17:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection((FileSection *)this->stageObjFileBuf);\n'
-         '\t\t\tthis->stageObjEntry = (FileSectionEntry *)((BYTE *)this->stageObjFileBuf + 0x10);\n'
-         '\t\t\tthis->stageObjState = 0x19;',
-         '\tcase 0x17:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\tthis->stageObjEntry = (FileSectionEntry *)((BYTE *)this->stageObjFileBuf + 0x10);\n'
-          '\t\t\tthis->stageObjState = 0x19;'),
-        ('\tcase 0x1A:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tentry = &this->stageObjSection->first;',
-         '\tcase 0x1A:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tentry = &this->stageObjSection->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tthis->stageObjPending->textures1[i] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tthis->stageObjPending->textures1[i] = g_textureSlots.ParseTexture((void *)SectionData(this->stageObjSection, entry));\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\tthis->stageObjPending->textures1Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\tthis->stageObjPending->textures1Count++;\n'
-          '\t\t\t\tentry = SectionNext(this->stageObjSection, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x1D:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tentry = &this->stageObjSection->first;',
-         '\tcase 0x1D:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tentry = &this->stageObjSection->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tthis->stageObjPending->textures2[i] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tthis->stageObjPending->textures2[i] = g_textureSlots.ParseTexture((void *)SectionData(this->stageObjSection, entry));\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\tthis->stageObjPending->textures2Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\tthis->stageObjPending->textures2Count++;\n'
-          '\t\t\t\tentry = SectionNext(this->stageObjSection, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x20:\n'
-         '\t\tthis->stageObjSection = (FileSection *)this->stageObjEntry->offset;\n'
-         '\t\tthis->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;\n'
-         '\t\tRelocateSection(this->stageObjSection);\n'
-         '\t\tsection = this->stageObjSection;',
-         '\tcase 0x20:\n'
-          '\t\tthis->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tthis->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);\n'
-          '\t\tsection = this->stageObjSection;'),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENPARTTEXTURES:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENPARTTEXTURES:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		entry = &this->stageObjSection->first;'''),
+        ('''			if (entry->size != 0) {
+				this->stageObjPending->partTextures[i] = (UINT *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				this->stageObjPending->partTextures[i] = (UINT *)SectionData(this->stageObjSection, entry);
+			} else {'''),
+        ('''			this->stageObjPending->partTexturesCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			this->stageObjPending->partTexturesCount++;
+			entry = SectionNext(this->stageObjSection, entry);'''),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENMOTIONS:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENMOTIONS:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		entry = &this->stageObjSection->first;'''),
+        ('''			if (entry->size != 0) {
+				this->stageObjPending->motions[i] = (Motion *)entry->offset;
+				RelocateMotion(this->stageObjPending->motions[i]);''',
+         '''			if (entry->size != 0) {
+				this->stageObjPending->motions[i] = (Motion *)SectionData(this->stageObjSection, entry);
+				RelocateMotion(this->stageObjPending->motions[i]);'''),
+        ('''			this->stageObjPending->motionCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			this->stageObjPending->motionCount++;
+			entry = SectionNext(this->stageObjSection, entry);'''),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENCOLLISIONTREES:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENCOLLISIONTREES:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		entry = &this->stageObjSection->first;'''),
+        ('''			if (entry->size != 0) {
+				this->stageObjPending->collisionTrees[i] = (void *)entry->offset;
+				g_collisionManager.RelocateTree((CollisionTreeNode *)this->stageObjPending->collisionTrees[i], (int)this->stageObjPending->collisionTrees[i]);''',
+         '''			if (entry->size != 0) {
+				this->stageObjPending->collisionTrees[i] = (void *)SectionData(this->stageObjSection, entry);
+				g_collisionManager.RelocateTree((CollisionTreeNode *)this->stageObjPending->collisionTrees[i], (int)this->stageObjPending->collisionTrees[i]);'''),
+        ('''			this->stageObjPending->collisionTreeCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			this->stageObjPending->collisionTreeCount++;
+			entry = SectionNext(this->stageObjSection, entry);'''),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENRECORDTABLES:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENRECORDTABLES:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		entry = &this->stageObjSection->first;'''),
+        ('''			if (entry->size != 0) {
+				this->stageObjPending->recordTables[i] = (void *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				this->stageObjPending->recordTables[i] = (void *)SectionData(this->stageObjSection, entry);
+			} else {'''),
+        ('''			this->stageObjPending->recordTableCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			this->stageObjPending->recordTableCount++;
+			entry = SectionNext(this->stageObjSection, entry);'''),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENPATHSANDCHILDREN:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		this->stageObjCurrentSection = this->stageObjSection;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENPATHSANDCHILDREN:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjCurrentSection = this->stageObjSection;'''),
+        ('''			this->stageObjPending->pathsAndChildrenCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			this->stageObjPending->pathsAndChildrenCount++;
+			entry = SectionNext(this->stageObjSection, entry);'''),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENBOXPARTS:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENBOXPARTS:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		entry = &this->stageObjSection->first;'''),
+        ('''			if (entry->size != 0) {
+				this->stageObjPending->boxParts[i] = (void *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				this->stageObjPending->boxParts[i] = (void *)SectionData(this->stageObjSection, entry);
+			} else {'''),
+        ('''			this->stageObjPending->boxPartCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			this->stageObjPending->boxPartCount++;
+			entry = SectionNext(this->stageObjSection, entry);'''),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENTEXTURES1:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENTEXTURES1:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		entry = &this->stageObjSection->first;'''),
+        ('''			if (entry->size != 0) {
+				this->stageObjPending->textures1[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+			} else {''',
+         '''			if (entry->size != 0) {
+				this->stageObjPending->textures1[i] = g_textureSlots.ParseTexture((void *)SectionData(this->stageObjSection, entry));
+			} else {'''),
+        ('''			this->stageObjPending->textures1Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			this->stageObjPending->textures1Count++;
+			entry = SectionNext(this->stageObjSection, entry);'''),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENTEXTURES2:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		entry = &this->stageObjSection->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENTEXTURES2:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		entry = &this->stageObjSection->first;'''),
+        ('''			if (entry->size != 0) {
+				this->stageObjPending->textures2[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+			} else {''',
+         '''			if (entry->size != 0) {
+				this->stageObjPending->textures2[i] = g_textureSlots.ParseTexture((void *)SectionData(this->stageObjSection, entry));
+			} else {'''),
+        ('''			this->stageObjPending->textures2Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			this->stageObjPending->textures2Count++;
+			entry = SectionNext(this->stageObjSection, entry);'''),
+        ('''	case eREADSTAGEOBJPROGRESS_OPENMODELS:
+		this->stageObjSection = (FileSection *)this->stageObjEntry->offset;
+		this->stageObjEntry = (FileSectionEntry *)this->stageObjEntry->next;
+		RelocateSection(this->stageObjSection);
+		section = this->stageObjSection;''',
+         '''	case eREADSTAGEOBJPROGRESS_OPENMODELS:
+		this->stageObjSection = (FileSection *)SectionData((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		this->stageObjEntry = SectionNext((FileSection *)this->stageObjFileBuf, this->stageObjEntry);
+		section = this->stageObjSection;'''),
         ('\t\t\tif (sized->size != 0) {\n'
          '\t\t\t\ttotal += ((FileSection *)sized->offset)->count;\n'
          '\t\t\t}\n'
@@ -517,37 +498,58 @@ WIDE = {
         ('#include "EffectAndStageObjFiles.hpp"', '#include "EffectAndStageObjFiles.hpp"\n#include "WideStage.hpp"'),
         ('g_collisionManager.RelocateTree((CollisionTreeNode *)this->stageObjPending->collisionTrees[i], (int)this->stageObjPending->collisionTrees[i]);',
          'this->stageObjPending->collisionTrees[i] = (void *)LoadCollisionTree(this->stageObjPending->collisionTrees[i], entry->size);'),
-        ('\t\t\t\t\tswitch (this->stageObjPending->fileNumber) {\n'
-         '\t\t\t\t\tcase 2:\n'
-         '\t\t\t\t\t\tif (i <= 4) g_collisionManager.AddIfNonZero((int *)SectionData(this->stageObjSection, entry), (int)(size_t)SectionData(this->stageObjSection, entry));\n'
-         '\t\t\t\t\t\tbreak;\n'
-         '\t\t\t\t\tcase 3:\n'
-         '\t\t\t\t\t\tif (i >= 7 && i <= 0x12) g_collisionManager.AddIfNonZero((int *)SectionData(this->stageObjSection, entry), (int)(size_t)SectionData(this->stageObjSection, entry));\n'
-         '\t\t\t\t\t}\n'
-         '\t\t\t\t\tthis->stageObjPending->pathsAndChildren[i] = (void *)SectionData(this->stageObjSection, entry);',
-         '\t\t\t\t\tthis->stageObjPending->pathsAndChildren[i] = (void *)SectionData(this->stageObjSection, entry);\n'
-         '\t\t\t\t\tif (GrindPathEntryIsBuilt(this->stageObjPending->fileNumber, i)) this->stageObjPending->pathsAndChildren[i] = (void *)LoadGrindPathRecord(this->stageObjPending->pathsAndChildren[i], entry->size);'),
-        ('if (this->stageObjPending->pathsAndChildren != NULL) { operator delete(this->stageObjPending->pathsAndChildren);',
-         'FreeGrindPathRecords(this->stageObjPending->pathsAndChildren, this->stageObjPending->pathsAndChildrenCount, this->stageObjPending->fileNumber); if (this->stageObjPending->pathsAndChildren != NULL) { operator delete(this->stageObjPending->pathsAndChildren);'),
-        ('if (this->stageObjPending->collisionTrees != NULL) { operator delete(this->stageObjPending->collisionTrees);',
-         'FreeLoadedRecords(this->stageObjPending->collisionTrees, this->stageObjPending->collisionTreeCount); if (this->stageObjPending->collisionTrees != NULL) { operator delete(this->stageObjPending->collisionTrees);'),
-        ('if (file->pathsAndChildren != NULL) { operator delete(file->pathsAndChildren);',
-         'FreeGrindPathRecords(file->pathsAndChildren, file->pathsAndChildrenCount, file->fileNumber); if (file->pathsAndChildren != NULL) { operator delete(file->pathsAndChildren);'),
-        ('if (file->collisionTrees != NULL) { operator delete(file->collisionTrees);',
-         'FreeLoadedRecords(file->collisionTrees, file->collisionTreeCount); if (file->collisionTrees != NULL) { operator delete(file->collisionTrees);'),
         ('RelocateMotion((Motion *)entry);\n\t\tfor (ParticleParams * p = records; p != NULL; p = p->next) if (p->meshIndex == i) p->meshFrames = (Motion *)entry;',
          'Motion * meshFrames = (Motion *)WideLoadMotion((const MotionDisc *)entry);\n\t\tfor (ParticleParams * p = records; p != NULL; p = p->next) if (p->meshIndex == i) p->meshFrames = meshFrames;'),
-        ('this->stageObjPending->motions[i] = (Motion *)SectionData(this->stageObjSection, entry);\n\t\t\t\t\tRelocateMotion(this->stageObjPending->motions[i]);',
-         'this->stageObjPending->motions[i] = WideLoadMotion((const MotionDisc *)SectionData(this->stageObjSection, entry));'),
         ('\t\t\t\tRelocateModel((FileSection *)SectionData(this->stageObjSection, entry), nodes);\n'
          '\t\t\t\tthis->stageObjPending->models[i] = new CModel;',
          '\t\t\t\tModelNodes built(SectionData(this->stageObjSection, entry), nodes);\n'
          '\t\t\t\tnodes = built.nodes;\n'
          '\t\t\t\tthis->stageObjPending->models[i] = new CModel;'),
-        ('\t\tcase 0: return (void *)file->textures1[z];',
-         '\t\tcase 0: return (void *)(size_t)file->textures1[z];'),
-        ('\t\tcase 1: return (void *)file->textures2[z];',
-         '\t\tcase 1: return (void *)(size_t)file->textures2[z];'),
+        ('\t\tcase eSTAGEOBJDATA_TEXTURE1: return (void *)file->textures1[z];',
+         '\t\tcase eSTAGEOBJDATA_TEXTURE1: return (void *)(size_t)file->textures1[z];'),
+        ('\t\tcase eSTAGEOBJDATA_TEXTURE2: return (void *)file->textures2[z];',
+         '\t\tcase eSTAGEOBJDATA_TEXTURE2: return (void *)(size_t)file->textures2[z];'),
+        ('''	case eREADSTAGEOBJPROGRESS_WAITBIN:
+		if (this->FinishRead()) {
+			RelocateSection(this->stageObjFileBuf);
+			this->stageObjEntry = &this->stageObjFileBuf->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_WAITBIN:
+		if (this->FinishRead()) {
+			this->stageObjEntry = &this->stageObjFileBuf->first;'''),
+        ('''	case eREADSTAGEOBJPROGRESS_WAITDAT:
+		if (this->FinishRead()) {
+			RelocateSection(this->stageObjFileBuf);
+			this->stageObjEntry = &this->stageObjFileBuf->first;''',
+         '''	case eREADSTAGEOBJPROGRESS_WAITDAT:
+		if (this->FinishRead()) {
+			this->stageObjEntry = &this->stageObjFileBuf->first;'''),
+        ('SAFE_DELETE_ARRAY(this->stageObjPending->pathsAndChildren);',
+         '''FreeGrindPathRecords(this->stageObjPending->pathsAndChildren, this->stageObjPending->pathsAndChildrenCount, this->stageObjPending->fileNumber);
+		SAFE_DELETE_ARRAY(this->stageObjPending->pathsAndChildren);'''),
+        ('SAFE_DELETE_ARRAY(file->pathsAndChildren);',
+         '''FreeGrindPathRecords(file->pathsAndChildren, file->pathsAndChildrenCount, file->fileNumber);
+		SAFE_DELETE_ARRAY(file->pathsAndChildren);'''),
+        ('SAFE_DELETE_ARRAY(this->stageObjPending->collisionTrees);',
+         '''FreeLoadedRecords(this->stageObjPending->collisionTrees, this->stageObjPending->collisionTreeCount);
+		SAFE_DELETE_ARRAY(this->stageObjPending->collisionTrees);'''),
+        ('SAFE_DELETE_ARRAY(file->collisionTrees);',
+         '''FreeLoadedRecords(file->collisionTrees, file->collisionTreeCount);
+		SAFE_DELETE_ARRAY(file->collisionTrees);'''),
+        ('''this->stageObjPending->motions[i] = (Motion *)SectionData(this->stageObjSection, entry);
+				RelocateMotion(this->stageObjPending->motions[i]);''',
+         'this->stageObjPending->motions[i] = WideLoadMotion((const MotionDisc *)SectionData(this->stageObjSection, entry));'),
+        ('''				switch (this->stageObjPending->fileNumber) {
+				case 2:
+					if (i <= 4) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);
+					break;
+				case 3:
+					if (i >= 7 && i <= 0x12) g_collisionManager.AddIfNonZero((int *)entry->offset, entry->offset);
+				}
+				this->stageObjPending->pathsAndChildren[i] = (void *)entry->offset;
+			} else {''',
+         '''				this->stageObjPending->pathsAndChildren[i] = (void *)SectionData(this->stageObjSection, entry);
+				if (GrindPathEntryIsBuilt(this->stageObjPending->fileNumber, i)) this->stageObjPending->pathsAndChildren[i] = (void *)LoadGrindPathRecord(this->stageObjPending->pathsAndChildren[i], entry->size);
+			} else {'''),
     ],
     'JSRF/Files/CacheCarEndingFiles.cpp': [
         ('BOOL FileManager::readCacheTable() {\n\tchar pathBuf[260];\n',
@@ -573,277 +575,267 @@ WIDE = {
         ('void FileManager::freeCacheTable(UINT id) {\n', 'void FileManager::freeCacheTable(UINT id) {\n\tFreeCacheTable(&g_cacheTable);\n'),
         ('BOOL FileManager::initDmCacheTable(int id) {\n', 'BOOL FileManager::initDmCacheTable(int id) {\n\tFreeCacheTable(&g_dmCacheTable);\n'),
         ('void FileManager::freeDmCacheTable(int id) {\n', 'void FileManager::freeDmCacheTable(int id) {\n\tFreeCacheTable(&g_dmCacheTable);\n'),
-        ('reader.cur->tracks = (void * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->tracks = (void * __ptr32 *)operator new(section->count * sizeof(*reader.cur->tracks));'),
-        ('reader.cur->partTextures1 = (UINT * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->partTextures1 = (UINT * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures1));'),
-        ('reader.cur->partTextures2 = (UINT * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->partTextures2 = (UINT * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures2));'),
-        ('reader.cur->colliders = (CollisionTreeNode * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->colliders = (CollisionTreeNode * __ptr32 *)operator new(section->count * sizeof(*reader.cur->colliders));'),
-        ('reader.cur->tags = (TagData * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->tags = (TagData * __ptr32 *)operator new(section->count * sizeof(*reader.cur->tags));'),
-        ('reader.cur->recordTables = (void * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->recordTables = (void * __ptr32 *)operator new(section->count * sizeof(*reader.cur->recordTables));'),
-        ('reader.cur->boxParts = (void * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->boxParts = (void * __ptr32 *)operator new(section->count * sizeof(*reader.cur->boxParts));'),
-        ('reader.cur->models1 = (CModel * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->models1 = (CModel * __ptr32 *)operator new(section->count * sizeof(*reader.cur->models1));'),
-        ('reader.cur->models2 = (CModel * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->models2 = (CModel * __ptr32 *)operator new(section->count * sizeof(*reader.cur->models2));'),
-        ('\tbinHeld:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection((FileSection *)reader.file);\n'
-         '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-         '\t\t\treader.state = 4;',
-         '\tbinHeld:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-          '\t\t\treader.state = 4;'),
-        ('\tcase 5:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 5:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->tracks[i] = (void *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->tracks[i] = (void *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->trackCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->trackCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 8:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 8:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->partTextures1[i] = (UINT *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->partTextures1[i] = (UINT *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->partTextures1Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->partTextures1Count++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0xB:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 0xB:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->partTextures2[i] = (UINT *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->partTextures2[i] = (UINT *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->partTextures2Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->partTextures2Count++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x11:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tsection = reader.section;',
-         '\tcase 0x11:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tsection = reader.section;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->colliders[i] = (CollisionTreeNode *)entry->offset;\n'
-         '\t\t\t\t\tg_collisionManager.RelocateTree(reader.cur->colliders[i], (int)reader.cur->colliders[i]);',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->colliders[i] = (CollisionTreeNode *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t\tg_collisionManager.RelocateTree(reader.cur->colliders[i], (int)reader.cur->colliders[i]);'),
-        ('\t\t\t\treader.cur->colliderCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->colliderCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x14:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 0x14:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->tags[i] = (TagData *)entry->offset;\n'
-         '\t\t\t\t\tRelocateTagRecord(reader.cur->tags[i]);',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->tags[i] = (TagData *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t\tRelocateTagRecord(reader.cur->tags[i]);'),
-        ('\t\t\t\treader.cur->tagCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->tagCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x17:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 0x17:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->recordTables[i] = (void *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->recordTables[i] = (void *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->recordTableCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->recordTableCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x1A:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 0x1A:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->boxParts[i] = (void *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->boxParts[i] = (void *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->boxPartCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->boxPartCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tdatHeld:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection((FileSection *)reader.file);\n'
-         '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-         '\t\t\treader.state = 0x1F;',
-         '\tdatHeld:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-          '\t\t\treader.state = 0x1F;'),
-        ('\tcase 0x20:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tsection = reader.section;',
-         '\tcase 0x20:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tsection = reader.section;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->textures1[i] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->textures1[i] = g_textureSlots.ParseTexture((void *)SectionData(reader.section, entry));\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->textures1Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->textures1Count++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x23:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tsection = reader.section;',
-         '\tcase 0x23:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tsection = reader.section;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->textures2[i] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->textures2[i] = g_textureSlots.ParseTexture((void *)SectionData(reader.section, entry));\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->textures2Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->textures2Count++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x26:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tsection = reader.section;',
-         '\tcase 0x26:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tsection = reader.section;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tdata = (ModelNode *)(entry->offset + 0x10);\n'
-         '\t\t\t\t\tRelocateModel((FileSection *)entry->offset, data);\n'
-         '\t\t\t\t\treader.cur->models1[i] = new CModel;',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tdata = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);\n'
-          '\t\t\t\t\tRelocateModel((FileSection *)SectionData(reader.section, entry), data);\n'
-          '\t\t\t\t\treader.cur->models1[i] = new CModel;'),
-        ('\t\t\t\treader.cur->models1Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->models1Count++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x29:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tsection = reader.section;',
-         '\tcase 0x29:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tsection = reader.section;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tdata = (ModelNode *)(entry->offset + 0x10);\n'
-         '\t\t\t\t\tRelocateModel((FileSection *)entry->offset, data);\n'
-         '\t\t\t\t\treader.cur->models2[i] = new CModel;',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tdata = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);\n'
-          '\t\t\t\t\tRelocateModel((FileSection *)SectionData(reader.section, entry), data);\n'
-          '\t\t\t\t\treader.cur->models2[i] = new CModel;'),
-        ('\t\t\t\treader.cur->models2Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->models2Count++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
+        ('''	case eREADCAROBJPROGRESS_OPENTRACKS:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->tracks = new void *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLTRACKS;
+	case eREADCAROBJPROGRESS_FILLTRACKS:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADCAROBJPROGRESS_OPENTRACKS:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->tracks = new void *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLTRACKS;
+	case eREADCAROBJPROGRESS_FILLTRACKS:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->tracks[i] = (void *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->tracks[i] = (void *)SectionData(reader.section, entry);
+			} else {'''),
+        ('''			reader.cur->trackCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->trackCount++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENPARTTEXTURES1:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->partTextures1 = new UINT *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLPARTTEXTURES1;
+	case eREADCAROBJPROGRESS_FILLPARTTEXTURES1:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADCAROBJPROGRESS_OPENPARTTEXTURES1:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->partTextures1 = new UINT *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLPARTTEXTURES1;
+	case eREADCAROBJPROGRESS_FILLPARTTEXTURES1:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->partTextures1[i] = (UINT *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->partTextures1[i] = (UINT *)SectionData(reader.section, entry);
+			} else {'''),
+        ('''			reader.cur->partTextures1Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->partTextures1Count++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENPARTTEXTURES2:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->partTextures2 = new UINT *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLPARTTEXTURES2;
+	case eREADCAROBJPROGRESS_FILLPARTTEXTURES2:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADCAROBJPROGRESS_OPENPARTTEXTURES2:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->partTextures2 = new UINT *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLPARTTEXTURES2;
+	case eREADCAROBJPROGRESS_FILLPARTTEXTURES2:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->partTextures2[i] = (UINT *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->partTextures2[i] = (UINT *)SectionData(reader.section, entry);
+			} else {'''),
+        ('''			reader.cur->partTextures2Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->partTextures2Count++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENCOLLIDERS:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		section = reader.section;''',
+         '''	case eREADCAROBJPROGRESS_OPENCOLLIDERS:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		section = reader.section;'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->colliders[i] = (CollisionTreeNode *)entry->offset;
+				g_collisionManager.RelocateTree(reader.cur->colliders[i], (int)reader.cur->colliders[i]);''',
+         '''			if (entry->size != 0) {
+				reader.cur->colliders[i] = (CollisionTreeNode *)SectionData(reader.section, entry);
+				g_collisionManager.RelocateTree(reader.cur->colliders[i], (int)reader.cur->colliders[i]);'''),
+        ('''			reader.cur->colliderCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->colliderCount++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENTAGS:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->tags = new TagData *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLTAGS;
+	case eREADCAROBJPROGRESS_FILLTAGS:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADCAROBJPROGRESS_OPENTAGS:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->tags = new TagData *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLTAGS;
+	case eREADCAROBJPROGRESS_FILLTAGS:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->tags[i] = (TagData *)entry->offset;
+				RelocateTagRecord(reader.cur->tags[i]);''',
+         '''			if (entry->size != 0) {
+				reader.cur->tags[i] = (TagData *)SectionData(reader.section, entry);
+				RelocateTagRecord(reader.cur->tags[i]);'''),
+        ('''			reader.cur->tagCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->tagCount++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENRECORDTABLES:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->recordTables = new void *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLRECORDTABLES;
+	case eREADCAROBJPROGRESS_FILLRECORDTABLES:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADCAROBJPROGRESS_OPENRECORDTABLES:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->recordTables = new void *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLRECORDTABLES;
+	case eREADCAROBJPROGRESS_FILLRECORDTABLES:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->recordTables[i] = (void *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->recordTables[i] = (void *)SectionData(reader.section, entry);
+			} else {'''),
+        ('''			reader.cur->recordTableCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->recordTableCount++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENBOXPARTS:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->boxParts = new void *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLBOXPARTS;
+	case eREADCAROBJPROGRESS_FILLBOXPARTS:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADCAROBJPROGRESS_OPENBOXPARTS:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->boxParts = new void *[section->count];
+		reader.state = eREADCAROBJPROGRESS_FILLBOXPARTS;
+	case eREADCAROBJPROGRESS_FILLBOXPARTS:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->boxParts[i] = (void *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->boxParts[i] = (void *)SectionData(reader.section, entry);
+			} else {'''),
+        ('''			reader.cur->boxPartCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->boxPartCount++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENTEXTURES1:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		section = reader.section;''',
+         '''	case eREADCAROBJPROGRESS_OPENTEXTURES1:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		section = reader.section;'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->textures1[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->textures1[i] = g_textureSlots.ParseTexture((void *)SectionData(reader.section, entry));
+			} else {'''),
+        ('''			reader.cur->textures1Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->textures1Count++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENTEXTURES2:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		section = reader.section;''',
+         '''	case eREADCAROBJPROGRESS_OPENTEXTURES2:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		section = reader.section;'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->textures2[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->textures2[i] = g_textureSlots.ParseTexture((void *)SectionData(reader.section, entry));
+			} else {'''),
+        ('''			reader.cur->textures2Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->textures2Count++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENMODELS1:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		section = reader.section;''',
+         '''	case eREADCAROBJPROGRESS_OPENMODELS1:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		section = reader.section;'''),
+        ('''			if (entry->size != 0) {
+				data = (ModelNode *)(entry->offset + 0x10);
+				RelocateModel((FileSection *)entry->offset, data);
+				reader.cur->models1[i] = new CModel;''',
+         '''			if (entry->size != 0) {
+				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
+				reader.cur->models1[i] = new CModel;'''),
+        ('''			reader.cur->models1Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->models1Count++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADCAROBJPROGRESS_OPENMODELS2:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		section = reader.section;''',
+         '''	case eREADCAROBJPROGRESS_OPENMODELS2:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		section = reader.section;'''),
+        ('''			if (entry->size != 0) {
+				data = (ModelNode *)(entry->offset + 0x10);
+				RelocateModel((FileSection *)entry->offset, data);
+				reader.cur->models2[i] = new CModel;''',
+         '''			if (entry->size != 0) {
+				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
+				reader.cur->models2[i] = new CModel;'''),
+        ('''			reader.cur->models2Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->models2Count++;
+			entry = SectionNext(reader.section, entry);'''),
         ('BOOL FileManager::checkCacheTableEntry(char * id) {', 'BOOL FileManager::checkCacheTableEntry(size_t id) {'),
         ('void * FileManager::getCacheTableEntry(char * id, UINT y, UINT z) {', 'void * FileManager::getCacheTableEntry(size_t id, UINT y, UINT z) {'),
         ('BOOL FileManager::initCacheTableEntry(char * path) {', 'BOOL FileManager::initCacheTableEntry(size_t path) {'),
@@ -852,40 +844,54 @@ WIDE = {
          'reader.cur->colliders[i] = (CollisionTreeNode *)LoadCollisionTree(reader.cur->colliders[i], entry->size);'),
         ('RelocateTagRecord(reader.cur->tags[i]);',
          'reader.cur->tags[i] = LoadTagRecord(reader.cur->tags[i], entry->size);'),
-        ('operator delete(reader.cur->tags);',
-         'FreeLoadedRecords(reader.cur->tags, reader.cur->tagCount);\n\t\t\toperator delete(reader.cur->tags);'),
-        ('operator delete(reader.cur->colliders);',
-         'FreeLoadedRecords(reader.cur->colliders, reader.cur->colliderCount);\n\t\t\toperator delete(reader.cur->colliders);'),
-        ('operator delete(obj->tags);',
-         'FreeLoadedRecords(obj->tags, obj->tagCount);\n\t\t\toperator delete(obj->tags);'),
-        ('operator delete(obj->colliders);',
-         'FreeLoadedRecords(obj->colliders, obj->colliderCount);\n\t\t\toperator delete(obj->colliders);'),
-        ('\t\t\t\t\tRelocateModel((FileSection *)SectionData(reader.section, entry), data);\n'
-         '\t\t\t\t\treader.cur->models1[i] = new CModel;',
-         '\t\t\t\t\tModelNodes built(SectionData(reader.section, entry), data);\n'
-         '\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\treader.cur->models1[i] = new CModel;'),
-        ('\t\t\t\t\tRelocateModel((FileSection *)SectionData(reader.section, entry), data);\n'
-         '\t\t\t\t\treader.cur->models2[i] = new CModel;',
-         '\t\t\t\t\tModelNodes built(SectionData(reader.section, entry), data);\n'
-         '\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\treader.cur->models2[i] = new CModel;'),
         ('\tthis->endingDemo.entries = file->entries;\n\tfor (UINT i = 0; i < this->endingDemo.count; i++) {\n\t\tfor (UINT k = 0; k < 4; k++) {\n\t\t\tif (this->endingDemo.entries[i].players[k] != NULL) {\n\t\t\t\tthis->endingDemo.entries[i].players[k] = (PlayerStart *)((BYTE *)this->endingDemo.entries[i].players[k] + (UINT)file);\n\t\t\t\tthis->endingDemo.entries[i].players[k]->inputRecord = (DWORD *)(this->endingDemo.entries[i].players[k] + 1);\n\t\t\t}\n\t\t}\n\t\tif (this->endingDemo.entries[i].cameras != NULL) {\n\t\t\tthis->endingDemo.entries[i].cameras = (DemoCamEntry *)((BYTE *)this->endingDemo.entries[i].cameras + (UINT)file);\n\t\t\tfor (UINT t = 0; t < this->endingDemo.entries[i].cameraCount; t++) {\n\t\t\t\tif (this->endingDemo.entries[i].cameras[t].keys != NULL) {\n\t\t\t\t\tthis->endingDemo.entries[i].cameras[t].keys = (CameraAnim *)((BYTE *)this->endingDemo.entries[i].cameras[t].keys + (UINT)file);\n\t\t\t\t\tRelocateCameraMotion(this->endingDemo.entries[i].cameras[t].keys);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n\n',
          '\tthis->endingDemo.entries = WideLoadDemo((const DemoFileDisc *)file);\n}\n\n'),
         ('\t\treturn (void *)obj->textures1[z];',
          '\t\treturn (void *)(size_t)obj->textures1[z];'),
         ('\t\t\treturn (void *)this->ending.textures[z];',
          '\t\t\treturn (void *)(size_t)this->ending.textures[z];'),
+        ('''	binHeld:
+		if (this->FinishRead()) {
+			RelocateSection(reader.file);
+			reader.entry = &reader.file->first;''',
+         '''	binHeld:
+		if (this->FinishRead()) {
+			reader.entry = &reader.file->first;'''),
+        ('''	datHeld:
+		if (this->FinishRead()) {
+			RelocateSection(reader.file);
+			reader.entry = &reader.file->first;''',
+         '''	datHeld:
+		if (this->FinishRead()) {
+			reader.entry = &reader.file->first;'''),
+        ('SAFE_DELETE_ARRAY(reader.cur->tags);',
+         '''FreeLoadedRecords(reader.cur->tags, reader.cur->tagCount);
+		SAFE_DELETE_ARRAY(reader.cur->tags);'''),
+        ('SAFE_DELETE_ARRAY(obj->tags);',
+         '''FreeLoadedRecords(obj->tags, obj->tagCount);
+		SAFE_DELETE_ARRAY(obj->tags);'''),
+        ('SAFE_DELETE_ARRAY(reader.cur->colliders);',
+         '''FreeLoadedRecords(reader.cur->colliders, reader.cur->colliderCount);
+		SAFE_DELETE_ARRAY(reader.cur->colliders);'''),
+        ('SAFE_DELETE_ARRAY(obj->colliders);',
+         '''FreeLoadedRecords(obj->colliders, obj->colliderCount);
+		SAFE_DELETE_ARRAY(obj->colliders);'''),
+        ('''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
+				reader.cur->models1[i] = new CModel;''',
+         '''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				ModelNodes built(SectionData(reader.section, entry), data);
+				data = built.nodes;
+				reader.cur->models1[i] = new CModel;'''),
+        ('''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
+				reader.cur->models2[i] = new CModel;''',
+         '''				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				ModelNodes built(SectionData(reader.section, entry), data);
+				data = built.nodes;
+				reader.cur->models2[i] = new CModel;'''),
     ],
     'JSRF/Files/FontGarageFiles.cpp': [
-        ('reader.cur->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*reader.cur->partTextures));'),
-        ('reader.cur->animations = (Motion * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->animations = (Motion * __ptr32 *)operator new(section->count * sizeof(*reader.cur->animations));'),
-        ('reader.cur->tables = (void * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->tables = (void * __ptr32 *)operator new(section->count * sizeof(*reader.cur->tables));'),
-        ('reader.cur->models = (CModel * __ptr32 *)operator new(section->count * 4);',
-         'reader.cur->models = (CModel * __ptr32 *)operator new(section->count * sizeof(*reader.cur->models));'),
         ('\t\tif (this->FinishRead()) {\n'
          '\t\t\tRelocateSection((FileSection *)this->fonts.file);\n'
          '\t\t\tFileSectionEntry * entry = &((FileSection *)this->fonts.file)->first;\n'
@@ -901,161 +907,183 @@ WIDE = {
           '\t\t\t\t*out = g_textureSlots.ParseTexture((void *)SectionData((FileSection *)this->fonts.file, entry));\n'
           '\t\t\t\tentry = SectionNext((FileSection *)this->fonts.file, entry);\n'
           '\t\t\t\tout++;'),
-        ('\tcase 2:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection((FileSection *)reader.file);\n'
-         '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-         '\t\t\treader.state = 4;',
-         '\tcase 2:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-          '\t\t\treader.state = 4;'),
-        ('\tcase 5:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 5:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->partTextures[i] = (UINT *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->partTextures[i] = (UINT *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->partTexturesCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->partTexturesCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 8:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 8:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->animations[i] = (Motion *)entry->offset;\n'
-         '\t\t\t\t\tRelocateMotion(reader.cur->animations[i]);',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->animations[i] = (Motion *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t\tRelocateMotion(reader.cur->animations[i]);'),
-        ('\t\t\t\treader.cur->animationCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->animationCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 11:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 11:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->tables[i] = (void *)entry->offset;\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->tables[i] = (void *)SectionData(reader.section, entry);\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->tableCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->tableCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0xE:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection((FileSection *)reader.file);\n'
-         '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-         '\t\t\treader.state = 0x10;',
-         '\tcase 0xE:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\treader.entry = &((FileSection *)reader.file)->first;\n'
-          '\t\t\treader.state = 0x10;'),
-        ('\tcase 17:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tentry = &reader.section->first;',
-         '\tcase 17:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tentry = &reader.section->first;'),
-        ('\t\t\tdo {\n'
-         '\t\t\t\treader.cur->textures1[i] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
-         '\t\t\t\treader.cur->textures1Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\tdo {\n'
-          '\t\t\t\treader.cur->textures1[i] = g_textureSlots.ParseTexture((void *)SectionData(reader.section, entry));\n'
-          '\t\t\t\treader.cur->textures1Count++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 20:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tsection = reader.section;',
-         '\tcase 20:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tsection = reader.section;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\treader.cur->textures2[i] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
-         '\t\t\t\t} else {',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\treader.cur->textures2[i] = g_textureSlots.ParseTexture((void *)SectionData(reader.section, entry));\n'
-          '\t\t\t\t} else {'),
-        ('\t\t\t\treader.cur->textures2Count++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->textures2Count++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
-        ('\tcase 0x17:\n'
-         '\t\treader.section = (FileSection *)reader.entry->offset;\n'
-         '\t\treader.entry = (FileSectionEntry *)reader.entry->next;\n'
-         '\t\tRelocateSection(reader.section);\n'
-         '\t\tsection = reader.section;',
-         '\tcase 0x17:\n'
-          '\t\treader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);\n'
-          '\t\treader.entry = SectionNext((FileSection *)reader.file, reader.entry);\n'
-          '\t\tsection = reader.section;'),
-        ('\t\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\t\tdata = (ModelNode *)(entry->offset + 0x10);\n'
-         '\t\t\t\t\tRelocateModel((FileSection *)entry->offset, data);\n'
-         '\t\t\t\t\treader.cur->models[i] = new CModel;',
-         '\t\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\t\tdata = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);\n'
-          '\t\t\t\t\tRelocateModel((FileSection *)SectionData(reader.section, entry), data);\n'
-          '\t\t\t\t\treader.cur->models[i] = new CModel;'),
-        ('\t\t\t\treader.cur->modelCount++;\n'
-         '\t\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t\t\ti++;',
-         '\t\t\t\treader.cur->modelCount++;\n'
-          '\t\t\t\tentry = SectionNext(reader.section, entry);\n'
-          '\t\t\t\ti++;'),
+        ('''	case eREADGARAGEPROGRESS_OPENPARTTEXTURES:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->partTextures = new UINT *[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLPARTTEXTURES;
+	case eREADGARAGEPROGRESS_FILLPARTTEXTURES:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADGARAGEPROGRESS_OPENPARTTEXTURES:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->partTextures = new UINT *[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLPARTTEXTURES;
+	case eREADGARAGEPROGRESS_FILLPARTTEXTURES:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->partTextures[i] = (UINT *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->partTextures[i] = (UINT *)SectionData(reader.section, entry);
+			} else {'''),
+        ('''			reader.cur->partTexturesCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->partTexturesCount++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADGARAGEPROGRESS_OPENANIMATIONS:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->animations = new Motion *[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLANIMATIONS;
+	case eREADGARAGEPROGRESS_FILLANIMATIONS:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADGARAGEPROGRESS_OPENANIMATIONS:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->animations = new Motion *[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLANIMATIONS;
+	case eREADGARAGEPROGRESS_FILLANIMATIONS:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->animations[i] = (Motion *)entry->offset;
+				RelocateMotion(reader.cur->animations[i]);''',
+         '''			if (entry->size != 0) {
+				reader.cur->animations[i] = (Motion *)SectionData(reader.section, entry);
+				RelocateMotion(reader.cur->animations[i]);'''),
+        ('''			reader.cur->animationCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->animationCount++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADGARAGEPROGRESS_OPENTABLES:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->tables = new void *[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLTABLES;
+	case eREADGARAGEPROGRESS_FILLTABLES:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADGARAGEPROGRESS_OPENTABLES:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->tables = new void *[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLTABLES;
+	case eREADGARAGEPROGRESS_FILLTABLES:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->tables[i] = (void *)entry->offset;
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->tables[i] = (void *)SectionData(reader.section, entry);
+			} else {'''),
+        ('''			reader.cur->tableCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->tableCount++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADGARAGEPROGRESS_OPENTEXTURES1:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		entry = &(section = reader.section)->first;
+		reader.cur->textures1 = new DWORD[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLTEXTURES1;
+	case eREADGARAGEPROGRESS_FILLTEXTURES1:
+		for (i = 0; i < section->count; i++) {''',
+         '''	case eREADGARAGEPROGRESS_OPENTEXTURES1:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		entry = &(section = reader.section)->first;
+		reader.cur->textures1 = new DWORD[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLTEXTURES1;
+	case eREADGARAGEPROGRESS_FILLTEXTURES1:
+		for (i = 0; i < section->count; i++) {'''),
+        ('''		entry = &(section = reader.section)->first;
+		reader.cur->textures1 = new DWORD[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLTEXTURES1;
+	case eREADGARAGEPROGRESS_FILLTEXTURES1:
+		for (i = 0; i < section->count; i++) {
+			reader.cur->textures1[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+			reader.cur->textures1Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''		entry = &(section = reader.section)->first;
+		reader.cur->textures1 = new DWORD[section->count];
+		reader.state = eREADGARAGEPROGRESS_FILLTEXTURES1;
+	case eREADGARAGEPROGRESS_FILLTEXTURES1:
+		for (i = 0; i < section->count; i++) {
+			reader.cur->textures1[i] = g_textureSlots.ParseTexture((void *)SectionData(reader.section, entry));
+			reader.cur->textures1Count++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADGARAGEPROGRESS_OPENTEXTURES2:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		section = reader.section;''',
+         '''	case eREADGARAGEPROGRESS_OPENTEXTURES2:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		section = reader.section;'''),
+        ('''			if (entry->size != 0) {
+				reader.cur->textures2[i] = g_textureSlots.ParseTexture((void *)entry->offset);
+			} else {''',
+         '''			if (entry->size != 0) {
+				reader.cur->textures2[i] = g_textureSlots.ParseTexture((void *)SectionData(reader.section, entry));
+			} else {'''),
+        ('''			reader.cur->textures2Count++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->textures2Count++;
+			entry = SectionNext(reader.section, entry);'''),
+        ('''	case eREADGARAGEPROGRESS_OPENMODELS:
+		reader.section = (FileSection *)reader.entry->offset;
+		reader.entry = (FileSectionEntry *)reader.entry->next;
+		RelocateSection(reader.section);
+		section = reader.section;''',
+         '''	case eREADGARAGEPROGRESS_OPENMODELS:
+		reader.section = (FileSection *)SectionData((FileSection *)reader.file, reader.entry);
+		reader.entry = SectionNext((FileSection *)reader.file, reader.entry);
+		section = reader.section;'''),
+        ('''			if (entry->size != 0) {
+				data = (ModelNode *)(entry->offset + 0x10);
+				RelocateModel((FileSection *)entry->offset, data);
+				reader.cur->models[i] = new CModel;''',
+         '''			if (entry->size != 0) {
+				data = (ModelNode *)((BYTE *)SectionData(reader.section, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(reader.section, entry), data);
+				reader.cur->models[i] = new CModel;'''),
+        ('''			reader.cur->modelCount++;
+			entry = (FileSectionEntry *)entry->next;''',
+         '''			reader.cur->modelCount++;
+			entry = SectionNext(reader.section, entry);'''),
         ('RelocateMotion(reader.cur->animations[i]);',
          'reader.cur->animations[i] = WideLoadMotion((const MotionDisc *)reader.cur->animations[i]);'),
-        ('\t\t\t\t\tRelocateModel((FileSection *)SectionData(reader.section, entry), data);\n'
-         '\t\t\t\t\treader.cur->models[i] = new CModel;',
-         '\t\t\t\t\tModelNodes built(SectionData(reader.section, entry), data);\n'
-         '\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\treader.cur->models[i] = new CModel;'),
-        ('\t\t\tcase 0: return (void *)obj->textures1[z];',
-         '\t\t\tcase 0: return (void *)(size_t)obj->textures1[z];'),
-        ('\t\t\tcase 1: return (void *)obj->textures2[z];',
-         '\t\t\tcase 1: return (void *)(size_t)obj->textures2[z];'),
+        ('\t\t\tcase eGARAGEDATA_TEXTURE1: return (void *)obj->textures1[z];',
+         '\t\t\tcase eGARAGEDATA_TEXTURE1: return (void *)(size_t)obj->textures1[z];'),
+        ('\t\t\tcase eGARAGEDATA_TEXTURE2: return (void *)obj->textures2[z];',
+         '\t\t\tcase eGARAGEDATA_TEXTURE2: return (void *)(size_t)obj->textures2[z];'),
+        ('''	case eREADGARAGEPROGRESS_WAITBIN:
+		if (this->FinishRead()) {
+			RelocateSection(reader.file);
+			reader.entry = &reader.file->first;''',
+         '''	case eREADGARAGEPROGRESS_WAITBIN:
+		if (this->FinishRead()) {
+			reader.entry = &reader.file->first;'''),
+        ('''	case eREADGARAGEPROGRESS_WAITDAT:
+		if (this->FinishRead()) {
+			RelocateSection(reader.file);
+			reader.entry = &reader.file->first;''',
+         '''	case eREADGARAGEPROGRESS_WAITDAT:
+		if (this->FinishRead()) {
+			reader.entry = &reader.file->first;'''),
+        ('\t\t\t\tRelocateModel((FileSection *)SectionData(reader.section, entry), data);',
+         '''				ModelNodes built(SectionData(reader.section, entry), data);
+				data = built.nodes;'''),
     ],
     'JSRF/Files/IconAndSprNormLoaders.cpp': [
         ('this->sprNormPending->partTextures = (UINT * __ptr32 *)operator new(section->count << 2);',
@@ -1064,338 +1092,340 @@ WIDE = {
          'this->sprNormPending->motions = (Motion * __ptr32 *)operator new(section->count * sizeof(*this->sprNormPending->motions));'),
         ('this->sprNormPending->models = (CModel * __ptr32 *)operator new(section->count << 2);',
          'this->sprNormPending->models = (CModel * __ptr32 *)operator new(section->count * sizeof(*this->sprNormPending->models));'),
-        ('BOOL FileManager::readCharIcon() {\n'
-         '\tchar path[256];\n'
-         '\tFileSection * section;\n'
-         '\tFileSectionEntry * entry;\n'
-         '\tswitch (this->iconReadState) {\n'
-         '\tcase 0:\n'
-         '\t\tthis->iconReadState = 1;\n'
-         '\tcase 1:\n'
-         '\t\tentry = this->iconNextSection;\n'
-         '\t\tthis->iconSection = (FileSection *)entry->offset;\n'
-         '\t\tthis->iconNextSection = (FileSectionEntry *)entry->next;\n'
-         '\t\tRelocateSection(this->iconSection);\n'
-         '\t\tsection = this->iconSection;\n'
-         '\t\tentry = &section->first;\n'
-         '\t\tthis->iconReadState = 2;\n'
-         '\tcase 2:\n'
-         '\t\tfor (UINT j = 0; j < 2; j++) {\n'
-         '\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tthis->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->textureKeys[j] = 0;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 3;\n'
-         '\t\tbreak;\n'
-         '\tcase 3:\n'
-         '\t\tthis->iconReadState = 4;\n'
-         '\tcase 4:\n'
-         '\t\tentry = this->iconNextSection;\n'
-         '\t\tthis->iconSection = (FileSection *)entry->offset;\n'
-         '\t\tthis->iconNextSection = (FileSectionEntry *)entry->next;\n'
-         '\t\tRelocateSection(this->iconSection);\n'
-         '\t\tsection = this->iconSection;\n'
-         '\t\tentry = &section->first;\n'
-         '\t\tthis->iconReadState = 5;\n'
-         '\tcase 5:\n'
-         '\t\tfor (UINT j = 0; j < 3; j++) {\n'
-         '\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tthis->pendingIcon->partTextures[j] = (UINT *)operator new(entry->size * 4);\n'
-         '\t\t\t\tmemcpy(this->pendingIcon->partTextures[j], (void *)entry->offset, entry->size);\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->partTextures[j] = NULL;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 6;\n'
-         '\t\tbreak;\n'
-         '\tcase 6:\n'
-         '\t\tthis->iconReadState = 7;\n'
-         '\tcase 7:\n'
-         '\t\tentry = this->iconNextSection;\n'
-         '\t\tthis->iconSection = (FileSection *)entry->offset;\n'
-         '\t\tthis->iconNextSection = (FileSectionEntry *)entry->next;\n'
-         '\t\tRelocateSection(this->iconSection);\n'
-         '\t\tsection = this->iconSection;\n'
-         '\t\tentry = &section->first;\n'
-         '\t\tthis->iconReadState = 8;\n'
-         '\tcase 8:\n'
-         '\t\tfor (UINT j = 0; j < 3; j++) {\n'
-         '\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tModelNode * node = (ModelNode *)(entry->offset + 0x10);\n'
-         '\t\t\t\tRelocateModel((FileSection *)entry->offset, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 9;\n'
-         '\t\tbreak;\n'
-         '\tcase 9:\n'
-         '\t\tthis->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;\n'
-         '\t\t*this->ptrToNextOfLastIcon = this->pendingIcon;\n'
-         '\t\tthis->ptrToNextOfLastIcon = &this->pendingIcon->next;\n'
-         '\t\tthis->pendingIcon = NULL;\n'
-         '\t\tVirtualFree(this->iconFileBuf, 0, MEM_RELEASE);',
-         'BOOL FileManager::readCharIcon() {\n'
-          '\tchar path[256];\n'
-          '\tFileSection * section;\n'
-          '\tFileSectionEntry * entry;\n'
-          '\tswitch (this->iconReadState) {\n'
-          '\tcase 0:\n'
-          '\t\tthis->iconReadState = 1;\n'
-          '\tcase 1:\n'
-          '\t\tentry = this->iconNextSection;\n'
-          '\t\tthis->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);\n'
-          '\t\tthis->iconNextSection = SectionNext(this->iconFileBuf, entry);\n'
-          '\t\tsection = this->iconSection;\n'
-          '\t\tentry = &section->first;\n'
-          '\t\tthis->iconReadState = 2;\n'
-          '\tcase 2:\n'
-          '\t\tfor (UINT j = 0; j < 2; j++) {\n'
-          '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tthis->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)SectionData(this->iconSection, entry));\n'
-          '\t\t\t} else {\n'
-          '\t\t\t\tthis->pendingIcon->textureKeys[j] = 0;\n'
-          '\t\t\t}\n'
-          '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-          '\t\t}\n'
-          '\t\tthis->iconReadState = 3;\n'
-          '\t\tbreak;\n'
-          '\tcase 3:\n'
-          '\t\tthis->iconReadState = 4;\n'
-          '\tcase 4:\n'
-          '\t\tentry = this->iconNextSection;\n'
-          '\t\tthis->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);\n'
-          '\t\tthis->iconNextSection = SectionNext(this->iconFileBuf, entry);\n'
-          '\t\tsection = this->iconSection;\n'
-          '\t\tentry = &section->first;\n'
-          '\t\tthis->iconReadState = 5;\n'
-          '\tcase 5:\n'
-          '\t\tfor (UINT j = 0; j < 3; j++) {\n'
-          '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tthis->pendingIcon->partTextures[j] = (UINT *)operator new(entry->size * 4);\n'
-          '\t\t\t\tmemcpy(this->pendingIcon->partTextures[j], (void *)SectionData(this->iconSection, entry), entry->size);\n'
-          '\t\t\t} else {\n'
-          '\t\t\t\tthis->pendingIcon->partTextures[j] = NULL;\n'
-          '\t\t\t}\n'
-          '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-          '\t\t}\n'
-          '\t\tthis->iconReadState = 6;\n'
-          '\t\tbreak;\n'
-          '\tcase 6:\n'
-          '\t\tthis->iconReadState = 7;\n'
-          '\tcase 7:\n'
-          '\t\tentry = this->iconNextSection;\n'
-          '\t\tthis->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);\n'
-          '\t\tthis->iconNextSection = SectionNext(this->iconFileBuf, entry);\n'
-          '\t\tsection = this->iconSection;\n'
-          '\t\tentry = &section->first;\n'
-          '\t\tthis->iconReadState = 8;\n'
-          '\tcase 8:\n'
-          '\t\tfor (UINT j = 0; j < 3; j++) {\n'
-          '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);\n'
-          '\t\t\t\tRelocateModel((FileSection *)SectionData(this->iconSection, entry), node);\n'
-          '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
-          '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-          '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
-          '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
-          '\t\t\t} else {\n'
-          '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
-          '\t\t\t}\n'
-          '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-          '\t\t}\n'
-          '\t\tthis->iconReadState = 9;\n'
-          '\t\tbreak;\n'
-          '\tcase 9:\n'
-          '\t\tthis->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;\n'
-          '\t\t*this->ptrToNextOfLastIcon = this->pendingIcon;\n'
-          '\t\tthis->ptrToNextOfLastIcon = &this->pendingIcon->next;\n'
-          '\t\tthis->pendingIcon = NULL;\n'
-          '\t\tVirtualFree(this->iconFileBuf, 0, MEM_RELEASE);'),
-        ('\tcase 0xB:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection(this->iconFileBuf);\n'
-         '\t\t\tthis->iconNextSection = &(this->iconFileBuf)->first;\n'
-         '\t\t\tthis->iconReadState = 0;',
-         '\tcase 0xB:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\tthis->iconNextSection = &(this->iconFileBuf)->first;\n'
-          '\t\t\tthis->iconReadState = 0;'),
-        ('BOOL FileManager::readCurrentCharIcon() {\n'
-         '\tchar path[256];\n'
-         '\tFileSection * section;\n'
-         '\tFileSectionEntry * entry;\n'
-         '\tswitch (this->iconReadState) {\n'
-         '\tcase 0:\n'
-         '\t\tthis->iconReadState = 1;\n'
-         '\tcase 1:\n'
-         '\t\tentry = this->iconNextSection;\n'
-         '\t\tthis->iconSection = (FileSection *)entry->offset;\n'
-         '\t\tthis->iconNextSection = (FileSectionEntry *)entry->next;\n'
-         '\t\tRelocateSection(this->iconSection);\n'
-         '\t\tsection = this->iconSection;\n'
-         '\t\tentry = &section->first;\n'
-         '\t\tthis->iconReadState = 2;\n'
-         '\tcase 2:\n'
-         '\t\tfor (UINT j = 0; j < 2; j++) {\n'
-         '\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tthis->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->textureKeys[j] = 0;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 3;\n'
-         '\t\tbreak;\n'
-         '\tcase 3:\n'
-         '\t\tthis->iconReadState = 4;\n'
-         '\tcase 4:\n'
-         '\t\tentry = this->iconNextSection;\n'
-         '\t\tthis->iconSection = (FileSection *)entry->offset;\n'
-         '\t\tthis->iconNextSection = (FileSectionEntry *)entry->next;\n'
-         '\t\tRelocateSection(this->iconSection);\n'
-         '\t\tsection = this->iconSection;\n'
-         '\t\tentry = &section->first;\n'
-         '\t\tthis->iconReadState = 5;\n'
-         '\tcase 5:\n'
-         '\t\tfor (UINT j = 0; j < 3; j++) {\n'
-         '\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tthis->pendingIcon->partTextures[j] = (UINT *)operator new(entry->size * 4);\n'
-         '\t\t\t\tmemcpy(this->pendingIcon->partTextures[j], (void *)entry->offset, entry->size);\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->partTextures[j] = NULL;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 6;\n'
-         '\t\tbreak;\n'
-         '\tcase 6:\n'
-         '\t\tthis->iconReadState = 7;\n'
-         '\tcase 7:\n'
-         '\t\tentry = this->iconNextSection;\n'
-         '\t\tthis->iconSection = (FileSection *)entry->offset;\n'
-         '\t\tthis->iconNextSection = (FileSectionEntry *)entry->next;\n'
-         '\t\tRelocateSection(this->iconSection);\n'
-         '\t\tsection = this->iconSection;\n'
-         '\t\tentry = &section->first;\n'
-         '\t\tthis->iconReadState = 8;\n'
-         '\tcase 8:\n'
-         '\t\tfor (UINT j = 0; j < 3; j++) {\n'
-         '\t\t\tif (entry->size != 0) {\n'
-         '\t\t\t\tModelNode * node = (ModelNode *)(entry->offset + 0x10);\n'
-         '\t\t\t\tRelocateModel((FileSection *)entry->offset, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = (FileSectionEntry *)entry->next;\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 9;\n'
-         '\t\tbreak;\n'
-         '\tcase 9:\n'
-         '\t\tthis->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;\n'
-         '\t\t*this->ptrToNextOfLastIcon = this->pendingIcon;\n'
-         '\t\tthis->ptrToNextOfLastIcon = &this->pendingIcon->next;\n'
-         '\t\tthis->pendingIcon = NULL;\n'
-         '\t\tVirtualFree(this->iconFileBuf, 0, MEM_RELEASE);',
-         'BOOL FileManager::readCurrentCharIcon() {\n'
-          '\tchar path[256];\n'
-          '\tFileSection * section;\n'
-          '\tFileSectionEntry * entry;\n'
-          '\tswitch (this->iconReadState) {\n'
-          '\tcase 0:\n'
-          '\t\tthis->iconReadState = 1;\n'
-          '\tcase 1:\n'
-          '\t\tentry = this->iconNextSection;\n'
-          '\t\tthis->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);\n'
-          '\t\tthis->iconNextSection = SectionNext(this->iconFileBuf, entry);\n'
-          '\t\tsection = this->iconSection;\n'
-          '\t\tentry = &section->first;\n'
-          '\t\tthis->iconReadState = 2;\n'
-          '\tcase 2:\n'
-          '\t\tfor (UINT j = 0; j < 2; j++) {\n'
-          '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tthis->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)SectionData(this->iconSection, entry));\n'
-          '\t\t\t} else {\n'
-          '\t\t\t\tthis->pendingIcon->textureKeys[j] = 0;\n'
-          '\t\t\t}\n'
-          '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-          '\t\t}\n'
-          '\t\tthis->iconReadState = 3;\n'
-          '\t\tbreak;\n'
-          '\tcase 3:\n'
-          '\t\tthis->iconReadState = 4;\n'
-          '\tcase 4:\n'
-          '\t\tentry = this->iconNextSection;\n'
-          '\t\tthis->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);\n'
-          '\t\tthis->iconNextSection = SectionNext(this->iconFileBuf, entry);\n'
-          '\t\tsection = this->iconSection;\n'
-          '\t\tentry = &section->first;\n'
-          '\t\tthis->iconReadState = 5;\n'
-          '\tcase 5:\n'
-          '\t\tfor (UINT j = 0; j < 3; j++) {\n'
-          '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tthis->pendingIcon->partTextures[j] = (UINT *)operator new(entry->size * 4);\n'
-          '\t\t\t\tmemcpy(this->pendingIcon->partTextures[j], (void *)SectionData(this->iconSection, entry), entry->size);\n'
-          '\t\t\t} else {\n'
-          '\t\t\t\tthis->pendingIcon->partTextures[j] = NULL;\n'
-          '\t\t\t}\n'
-          '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-          '\t\t}\n'
-          '\t\tthis->iconReadState = 6;\n'
-          '\t\tbreak;\n'
-          '\tcase 6:\n'
-          '\t\tthis->iconReadState = 7;\n'
-          '\tcase 7:\n'
-          '\t\tentry = this->iconNextSection;\n'
-          '\t\tthis->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);\n'
-          '\t\tthis->iconNextSection = SectionNext(this->iconFileBuf, entry);\n'
-          '\t\tsection = this->iconSection;\n'
-          '\t\tentry = &section->first;\n'
-          '\t\tthis->iconReadState = 8;\n'
-          '\tcase 8:\n'
-          '\t\tfor (UINT j = 0; j < 3; j++) {\n'
-          '\t\t\tif (entry->size != 0) {\n'
-          '\t\t\t\tModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);\n'
-          '\t\t\t\tRelocateModel((FileSection *)SectionData(this->iconSection, entry), node);\n'
-          '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
-          '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-          '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
-          '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
-          '\t\t\t} else {\n'
-          '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
-          '\t\t\t}\n'
-          '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-          '\t\t}\n'
-          '\t\tthis->iconReadState = 9;\n'
-          '\t\tbreak;\n'
-          '\tcase 9:\n'
-          '\t\tthis->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;\n'
-          '\t\t*this->ptrToNextOfLastIcon = this->pendingIcon;\n'
-          '\t\tthis->ptrToNextOfLastIcon = &this->pendingIcon->next;\n'
-          '\t\tthis->pendingIcon = NULL;\n'
-          '\t\tVirtualFree(this->iconFileBuf, 0, MEM_RELEASE);'),
-        ('\tcase 0xC:\n'
-         '\t\tif (this->FinishRead()) {\n'
-         '\t\t\tRelocateSection(this->iconFileBuf);\n'
-         '\t\t\tthis->iconNextSection = &(this->iconFileBuf)->first;\n'
-         '\t\t\tthis->iconReadState = 0;',
-         '\tcase 0xC:\n'
-          '\t\tif (this->FinishRead()) {\n'
-          '\t\t\tthis->iconNextSection = &(this->iconFileBuf)->first;\n'
-          '\t\t\tthis->iconReadState = 0;'),
+        ('''BOOL FileManager::readCharIcon() {
+	char path[256];
+	FileSection * section;
+	FileSectionEntry * entry;
+	switch (this->iconReadState) {
+	case eREADCHARICONPROGRESS_STARTTEXTURES:
+		this->iconReadState = eREADCHARICONPROGRESS_OPENTEXTURES;
+	case eREADCHARICONPROGRESS_OPENTEXTURES:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCHARICONPROGRESS_FILLTEXTURES;
+	case eREADCHARICONPROGRESS_FILLTEXTURES:
+		for (UINT j = 0; j < 2; j++) {
+			if (entry->size != 0) {
+				this->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)entry->offset);
+			} else {
+				this->pendingIcon->textureKeys[j] = 0;
+			}
+			entry = (FileSectionEntry *)entry->next;
+		}
+		this->iconReadState = eREADCHARICONPROGRESS_STARTPARTTEXTURES;
+		break;
+	case eREADCHARICONPROGRESS_STARTPARTTEXTURES:
+		this->iconReadState = eREADCHARICONPROGRESS_OPENPARTTEXTURES;
+	case eREADCHARICONPROGRESS_OPENPARTTEXTURES:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCHARICONPROGRESS_FILLPARTTEXTURES;
+	case eREADCHARICONPROGRESS_FILLPARTTEXTURES:
+		for (UINT j = 0; j < 3; j++) {
+			// a defect: four times the size that is copied
+			if (entry->size != 0) {
+				this->pendingIcon->partTextures[j] = new UINT[entry->size];
+				memcpy(this->pendingIcon->partTextures[j], (void *)entry->offset, entry->size);
+			} else {
+				this->pendingIcon->partTextures[j] = NULL;
+			}
+			entry = (FileSectionEntry *)entry->next;
+		}
+		this->iconReadState = eREADCHARICONPROGRESS_STARTMODELS;
+		break;
+	case eREADCHARICONPROGRESS_STARTMODELS:
+		this->iconReadState = eREADCHARICONPROGRESS_OPENMODELS;
+	case eREADCHARICONPROGRESS_OPENMODELS:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCHARICONPROGRESS_FILLMODELS;
+	case eREADCHARICONPROGRESS_FILLMODELS:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				ModelNode * node = (ModelNode *)(entry->offset + 0x10);
+				RelocateModel((FileSection *)entry->offset, node);
+				this->pendingIcon->models[j] = new CModel;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
+				this->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];
+				SET_MODEL_FLAG(this->pendingIcon->models[j], eMODELFLAG_LIT, FALSE);
+			} else {
+				this->pendingIcon->models[j] = NULL;
+			}
+			entry = (FileSectionEntry *)entry->next;
+		}
+		this->iconReadState = eREADCHARICONPROGRESS_ADDTOLINKEDLIST;
+		break;
+	case eREADCHARICONPROGRESS_ADDTOLINKEDLIST:
+		this->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;
+		*this->ptrToNextOfLastIcon = this->pendingIcon;
+		this->ptrToNextOfLastIcon = &this->pendingIcon->next;
+		this->pendingIcon = NULL;
+		VirtualFree(this->iconFileBuf, 0, MEM_RELEASE);''',
+         '''BOOL FileManager::readCharIcon() {
+	char path[256];
+	FileSection * section;
+	FileSectionEntry * entry;
+	switch (this->iconReadState) {
+	case eREADCHARICONPROGRESS_STARTTEXTURES:
+		this->iconReadState = eREADCHARICONPROGRESS_OPENTEXTURES;
+	case eREADCHARICONPROGRESS_OPENTEXTURES:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);
+		this->iconNextSection = SectionNext(this->iconFileBuf, entry);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCHARICONPROGRESS_FILLTEXTURES;
+	case eREADCHARICONPROGRESS_FILLTEXTURES:
+		for (UINT j = 0; j < 2; j++) {
+			if (entry->size != 0) {
+				this->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)SectionData(this->iconSection, entry));
+			} else {
+				this->pendingIcon->textureKeys[j] = 0;
+			}
+			entry = SectionNext(this->iconSection, entry);
+		}
+		this->iconReadState = eREADCHARICONPROGRESS_STARTPARTTEXTURES;
+		break;
+	case eREADCHARICONPROGRESS_STARTPARTTEXTURES:
+		this->iconReadState = eREADCHARICONPROGRESS_OPENPARTTEXTURES;
+	case eREADCHARICONPROGRESS_OPENPARTTEXTURES:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);
+		this->iconNextSection = SectionNext(this->iconFileBuf, entry);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCHARICONPROGRESS_FILLPARTTEXTURES;
+	case eREADCHARICONPROGRESS_FILLPARTTEXTURES:
+		for (UINT j = 0; j < 3; j++) {
+			// a defect: four times the size that is copied
+			if (entry->size != 0) {
+				this->pendingIcon->partTextures[j] = new UINT[entry->size];
+				memcpy(this->pendingIcon->partTextures[j], (void *)SectionData(this->iconSection, entry), entry->size);
+			} else {
+				this->pendingIcon->partTextures[j] = NULL;
+			}
+			entry = SectionNext(this->iconSection, entry);
+		}
+		this->iconReadState = eREADCHARICONPROGRESS_STARTMODELS;
+		break;
+	case eREADCHARICONPROGRESS_STARTMODELS:
+		this->iconReadState = eREADCHARICONPROGRESS_OPENMODELS;
+	case eREADCHARICONPROGRESS_OPENMODELS:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);
+		this->iconNextSection = SectionNext(this->iconFileBuf, entry);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCHARICONPROGRESS_FILLMODELS;
+	case eREADCHARICONPROGRESS_FILLMODELS:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(this->iconSection, entry), node);
+				this->pendingIcon->models[j] = new CModel;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
+				this->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];
+				SET_MODEL_FLAG(this->pendingIcon->models[j], eMODELFLAG_LIT, FALSE);
+			} else {
+				this->pendingIcon->models[j] = NULL;
+			}
+			entry = SectionNext(this->iconSection, entry);
+		}
+		this->iconReadState = eREADCHARICONPROGRESS_ADDTOLINKEDLIST;
+		break;
+	case eREADCHARICONPROGRESS_ADDTOLINKEDLIST:
+		this->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;
+		*this->ptrToNextOfLastIcon = this->pendingIcon;
+		this->ptrToNextOfLastIcon = &this->pendingIcon->next;
+		this->pendingIcon = NULL;
+		VirtualFree(this->iconFileBuf, 0, MEM_RELEASE);'''),
+        ('''	case eREADCHARICONPROGRESS_WAIT:
+		if (this->FinishRead()) {
+			RelocateSection(this->iconFileBuf);
+			this->iconNextSection = &(this->iconFileBuf)->first;
+			this->iconReadState = eREADCHARICONPROGRESS_STARTTEXTURES;''',
+         '''	case eREADCHARICONPROGRESS_WAIT:
+		if (this->FinishRead()) {
+			this->iconNextSection = &(this->iconFileBuf)->first;
+			this->iconReadState = eREADCHARICONPROGRESS_STARTTEXTURES;'''),
+        ('''BOOL FileManager::readCurrentCharIcon() {
+	char path[256];
+	FileSection * section;
+	FileSectionEntry * entry;
+	switch (this->iconReadState) {
+	case eREADCURRENTCHARICONPROGRESS_STARTTEXTURES:
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_OPENTEXTURES;
+	case eREADCURRENTCHARICONPROGRESS_OPENTEXTURES:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_FILLTEXTURES;
+	case eREADCURRENTCHARICONPROGRESS_FILLTEXTURES:
+		for (UINT j = 0; j < 2; j++) {
+			if (entry->size != 0) {
+				this->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)entry->offset);
+			} else {
+				this->pendingIcon->textureKeys[j] = 0;
+			}
+			entry = (FileSectionEntry *)entry->next;
+		}
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_STARTPARTTEXTURES;
+		break;
+	case eREADCURRENTCHARICONPROGRESS_STARTPARTTEXTURES:
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_OPENPARTTEXTURES;
+	case eREADCURRENTCHARICONPROGRESS_OPENPARTTEXTURES:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_FILLPARTTEXTURES;
+	case eREADCURRENTCHARICONPROGRESS_FILLPARTTEXTURES:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				this->pendingIcon->partTextures[j] = new UINT[entry->size];
+				memcpy(this->pendingIcon->partTextures[j], (void *)entry->offset, entry->size);
+			} else {
+				this->pendingIcon->partTextures[j] = NULL;
+			}
+			entry = (FileSectionEntry *)entry->next;
+		}
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_STARTMODELS;
+		break;
+	case eREADCURRENTCHARICONPROGRESS_STARTMODELS:
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_OPENMODELS;
+	case eREADCURRENTCHARICONPROGRESS_OPENMODELS:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)entry->offset;
+		this->iconNextSection = (FileSectionEntry *)entry->next;
+		RelocateSection(this->iconSection);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_FILLMODELS;
+	case eREADCURRENTCHARICONPROGRESS_FILLMODELS:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				ModelNode * node = (ModelNode *)(entry->offset + 0x10);
+				RelocateModel((FileSection *)entry->offset, node);
+				this->pendingIcon->models[j] = new CModel;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
+				this->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];
+				SET_MODEL_FLAG(this->pendingIcon->models[j], eMODELFLAG_LIT, FALSE);
+			} else {
+				this->pendingIcon->models[j] = NULL;
+			}
+			entry = (FileSectionEntry *)entry->next;
+		}
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_ADDTOLINKEDLIST;
+		break;
+	case eREADCURRENTCHARICONPROGRESS_ADDTOLINKEDLIST:
+		this->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;
+		*this->ptrToNextOfLastIcon = this->pendingIcon;
+		this->ptrToNextOfLastIcon = &this->pendingIcon->next;
+		this->pendingIcon = NULL;
+		VirtualFree(this->iconFileBuf, 0, MEM_RELEASE);''',
+         '''BOOL FileManager::readCurrentCharIcon() {
+	char path[256];
+	FileSection * section;
+	FileSectionEntry * entry;
+	switch (this->iconReadState) {
+	case eREADCURRENTCHARICONPROGRESS_STARTTEXTURES:
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_OPENTEXTURES;
+	case eREADCURRENTCHARICONPROGRESS_OPENTEXTURES:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);
+		this->iconNextSection = SectionNext(this->iconFileBuf, entry);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_FILLTEXTURES;
+	case eREADCURRENTCHARICONPROGRESS_FILLTEXTURES:
+		for (UINT j = 0; j < 2; j++) {
+			if (entry->size != 0) {
+				this->pendingIcon->textureKeys[j] = g_textureSlots.ParseTexture((void *)SectionData(this->iconSection, entry));
+			} else {
+				this->pendingIcon->textureKeys[j] = 0;
+			}
+			entry = SectionNext(this->iconSection, entry);
+		}
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_STARTPARTTEXTURES;
+		break;
+	case eREADCURRENTCHARICONPROGRESS_STARTPARTTEXTURES:
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_OPENPARTTEXTURES;
+	case eREADCURRENTCHARICONPROGRESS_OPENPARTTEXTURES:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);
+		this->iconNextSection = SectionNext(this->iconFileBuf, entry);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_FILLPARTTEXTURES;
+	case eREADCURRENTCHARICONPROGRESS_FILLPARTTEXTURES:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				this->pendingIcon->partTextures[j] = new UINT[entry->size];
+				memcpy(this->pendingIcon->partTextures[j], (void *)SectionData(this->iconSection, entry), entry->size);
+			} else {
+				this->pendingIcon->partTextures[j] = NULL;
+			}
+			entry = SectionNext(this->iconSection, entry);
+		}
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_STARTMODELS;
+		break;
+	case eREADCURRENTCHARICONPROGRESS_STARTMODELS:
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_OPENMODELS;
+	case eREADCURRENTCHARICONPROGRESS_OPENMODELS:
+		entry = this->iconNextSection;
+		this->iconSection = (FileSection *)SectionData(this->iconFileBuf, entry);
+		this->iconNextSection = SectionNext(this->iconFileBuf, entry);
+		section = this->iconSection;
+		entry = &section->first;
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_FILLMODELS;
+	case eREADCURRENTCHARICONPROGRESS_FILLMODELS:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(this->iconSection, entry), node);
+				this->pendingIcon->models[j] = new CModel;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
+				this->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];
+				SET_MODEL_FLAG(this->pendingIcon->models[j], eMODELFLAG_LIT, FALSE);
+			} else {
+				this->pendingIcon->models[j] = NULL;
+			}
+			entry = SectionNext(this->iconSection, entry);
+		}
+		this->iconReadState = eREADCURRENTCHARICONPROGRESS_ADDTOLINKEDLIST;
+		break;
+	case eREADCURRENTCHARICONPROGRESS_ADDTOLINKEDLIST:
+		this->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;
+		*this->ptrToNextOfLastIcon = this->pendingIcon;
+		this->ptrToNextOfLastIcon = &this->pendingIcon->next;
+		this->pendingIcon = NULL;
+		VirtualFree(this->iconFileBuf, 0, MEM_RELEASE);'''),
+        ('''	case eREADCURRENTCHARICONPROGRESS_WAIT:
+		if (this->FinishRead()) {
+			RelocateSection(this->iconFileBuf);
+			this->iconNextSection = &(this->iconFileBuf)->first;
+			this->iconReadState = eREADCURRENTCHARICONPROGRESS_STARTTEXTURES;''',
+         '''	case eREADCURRENTCHARICONPROGRESS_WAIT:
+		if (this->FinishRead()) {
+			this->iconNextSection = &(this->iconFileBuf)->first;
+			this->iconReadState = eREADCURRENTCHARICONPROGRESS_STARTTEXTURES;'''),
         ('\tcase 2:\n'
          '\t\tif (this->FinishRead()) {\n'
          '\t\t\tRelocateSection(this->sprNormFileBuf);\n'
@@ -1514,88 +1544,6 @@ WIDE = {
           '\t\t}'),
         ('RelocateMotion(this->sprNormPending->motions[j]);',
          'this->sprNormPending->motions[j] = WideLoadMotion((const MotionDisc *)this->sprNormPending->motions[j]);'),
-        ('\t\t\t\tRelocateModel((FileSection *)SectionData(this->iconSection, entry), node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 9;\n'
-         '\t\tbreak;\n'
-         '\tcase 9:\n'
-         '\t\tthis->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;\n'
-         '\t\t*this->ptrToNextOfLastIcon = this->pendingIcon;\n'
-         '\t\tthis->ptrToNextOfLastIcon = &this->pendingIcon->next;\n'
-         '\t\tthis->pendingIcon = NULL;\n'
-         '\t\tVirtualFree(this->iconFileBuf, 0, MEM_RELEASE);\n'
-         '\t\tthis->iconFileBuf = NULL;\n'
-         '\t\tthis->iconReadState = 0xC;',
-         '\t\t\t\tModelNodes built(SectionData(this->iconSection, entry), node);\n'
-         '\t\t\t\tnode = built.nodes;\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 9;\n'
-         '\t\tbreak;\n'
-         '\tcase 9:\n'
-         '\t\tthis->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;\n'
-         '\t\t*this->ptrToNextOfLastIcon = this->pendingIcon;\n'
-         '\t\tthis->ptrToNextOfLastIcon = &this->pendingIcon->next;\n'
-         '\t\tthis->pendingIcon = NULL;\n'
-         '\t\tVirtualFree(this->iconFileBuf, 0, MEM_RELEASE);\n'
-         '\t\tthis->iconFileBuf = NULL;\n'
-         '\t\tthis->iconReadState = 0xC;'),
-        ('\t\t\t\tRelocateModel((FileSection *)SectionData(this->iconSection, entry), node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 9;\n'
-         '\t\tbreak;\n'
-         '\tcase 9:\n'
-         '\t\tthis->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;\n'
-         '\t\t*this->ptrToNextOfLastIcon = this->pendingIcon;\n'
-         '\t\tthis->ptrToNextOfLastIcon = &this->pendingIcon->next;\n'
-         '\t\tthis->pendingIcon = NULL;\n'
-         '\t\tVirtualFree(this->iconFileBuf, 0, MEM_RELEASE);\n'
-         '\t\tthis->iconFileBuf = NULL;\n'
-         '\t\tthis->iconReadState = 10;',
-         '\t\t\t\tModelNodes built(SectionData(this->iconSection, entry), node);\n'
-         '\t\t\t\tnode = built.nodes;\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = new CModel;\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];\n'
-         '\t\t\t\tthis->pendingIcon->models[j]->flags &= ~1;\n'
-         '\t\t\t} else {\n'
-         '\t\t\t\tthis->pendingIcon->models[j] = NULL;\n'
-         '\t\t\t}\n'
-         '\t\t\tentry = SectionNext(this->iconSection, entry);\n'
-         '\t\t}\n'
-         '\t\tthis->iconReadState = 9;\n'
-         '\t\tbreak;\n'
-         '\tcase 9:\n'
-         '\t\tthis->pendingIcon->ptrToNextOfPrev = this->ptrToNextOfLastIcon;\n'
-         '\t\t*this->ptrToNextOfLastIcon = this->pendingIcon;\n'
-         '\t\tthis->ptrToNextOfLastIcon = &this->pendingIcon->next;\n'
-         '\t\tthis->pendingIcon = NULL;\n'
-         '\t\tVirtualFree(this->iconFileBuf, 0, MEM_RELEASE);\n'
-         '\t\tthis->iconFileBuf = NULL;\n'
-         '\t\tthis->iconReadState = 10;'),
         ('\t\t\t\tRelocateModel((FileSection *)SectionData(this->sprNormSection, entry), nodes);\n'
          '\t\t\t\tthis->sprNormPending->models[i] = new CModel;',
          '\t\t\t\tModelNodes built(SectionData(this->sprNormSection, entry), nodes);\n'
@@ -1603,34 +1551,51 @@ WIDE = {
          '\t\t\t\tthis->sprNormPending->models[i] = new CModel;'),
         ('\t\t\treturn (void *)files->textures[z];',
          '\t\t\treturn (void *)(size_t)files->textures[z];'),
+        ('''	case eREADCHARICONPROGRESS_FILLMODELS:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(this->iconSection, entry), node);
+				this->pendingIcon->models[j] = new CModel;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
+				this->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];''',
+         '''	case eREADCHARICONPROGRESS_FILLMODELS:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				ModelNodes built(SectionData(this->iconSection, entry), node);
+				node = built.nodes;
+				this->pendingIcon->models[j] = new CModel;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
+				this->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];'''),
+        ('''	case eREADCURRENTCHARICONPROGRESS_FILLMODELS:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				RelocateModel((FileSection *)SectionData(this->iconSection, entry), node);
+				this->pendingIcon->models[j] = new CModel;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
+				this->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];''',
+         '''	case eREADCURRENTCHARICONPROGRESS_FILLMODELS:
+		for (UINT j = 0; j < 3; j++) {
+			if (entry->size != 0) {
+				ModelNode * node = (ModelNode *)((BYTE *)SectionData(this->iconSection, entry) + 0x10);
+				ModelNodes built(SectionData(this->iconSection, entry), node);
+				node = built.nodes;
+				this->pendingIcon->models[j] = new CModel;
+				this->pendingIcon->models[j]->Create(g_pMGameGLInterface, g_drawFactory, node);
+				this->pendingIcon->models[j]->partTextures = this->pendingIcon->partTextures[j];'''),
     ],
     'JSRF/Files/MapStageLoaders.cpp': [
-        ('this->mapPending->partTextures = (UINT * __ptr32 *)operator new(section->count * 4);',
-         'this->mapPending->partTextures = (UINT * __ptr32 *)operator new(section->count * sizeof(*this->mapPending->partTextures));'),
-        ('this->mapPending->motions = (Motion * __ptr32 *)operator new(section->count * 4);',
-         'this->mapPending->motions = (Motion * __ptr32 *)operator new(section->count * sizeof(*this->mapPending->motions));'),
-        ('this->mapPending->tables = (void * __ptr32 *)operator new(section->count * 4);',
-         'this->mapPending->tables = (void * __ptr32 *)operator new(section->count * sizeof(*this->mapPending->tables));'),
-        ('this->mapPending->models = (CModel * __ptr32 *)operator new(section->count * 4);',
-         'this->mapPending->models = (CModel * __ptr32 *)operator new(section->count * sizeof(*this->mapPending->models));'),
-        ('\tcase 2:\n'
-         '\t\tif (FinishRead()) {\n'
-         '\t\t\tRelocateSection((FileSection *)this->mapFile);\n'
-         '\t\t\tthis->mapNextSection = &((FileSection *)this->mapFile)->first;\n'
-         '\t\t\tthis->mapState = 4;',
-         '\tcase 2:\n'
-          '\t\tif (FinishRead()) {\n'
-          '\t\t\tthis->mapNextSection = &((FileSection *)this->mapFile)->first;\n'
-          '\t\t\tthis->mapState = 4;'),
-        ('\tcase 5:\n'
-         '\t\tthis->mapSection = (FileSection *)this->mapNextSection->offset;\n'
-         '\t\tthis->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;\n'
-         '\t\tRelocateSection(this->mapSection);\n'
-         '\t\tentry = &this->mapSection->first;',
-         '\tcase 5:\n'
-          '\t\tthis->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tthis->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tentry = &this->mapSection->first;'),
+        ('''	case eREADMAPPROGRESS_OPENPARTTEXTURES:
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		entry = &this->mapSection->first;''',
+         '''	case eREADMAPPROGRESS_OPENPARTTEXTURES:
+		this->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);
+		this->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);
+		entry = &this->mapSection->first;'''),
         ('\t\t\tif (entry->size != 0) {\n'
          '\t\t\t\tthis->mapPending->partTextures[i] = (UINT *)entry->offset;\n'
          '\t\t\t} else {',
@@ -1643,15 +1608,15 @@ WIDE = {
          '\t\t\tthis->mapPending->partTexturesCount++;\n'
           '\t\t\tentry = SectionNext(this->mapSection, entry);\n'
           '\t\t}'),
-        ('\tcase 8:\n'
-         '\t\tthis->mapSection = (FileSection *)this->mapNextSection->offset;\n'
-         '\t\tthis->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;\n'
-         '\t\tRelocateSection(this->mapSection);\n'
-         '\t\tentry = &this->mapSection->first;',
-         '\tcase 8:\n'
-          '\t\tthis->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tthis->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tentry = &this->mapSection->first;'),
+        ('''	case eREADMAPPROGRESS_OPENMOTIONS:
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		entry = &this->mapSection->first;''',
+         '''	case eREADMAPPROGRESS_OPENMOTIONS:
+		this->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);
+		this->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);
+		entry = &this->mapSection->first;'''),
         ('\t\t\tif (entry->size != 0) {\n'
          '\t\t\t\tthis->mapPending->motions[i] = (Motion *)entry->offset;\n'
          '\t\t\t\tRelocateMotion(this->mapPending->motions[i]);',
@@ -1664,15 +1629,15 @@ WIDE = {
          '\t\t\tthis->mapPending->motionCount++;\n'
           '\t\t\tentry = SectionNext(this->mapSection, entry);\n'
           '\t\t}'),
-        ('\tcase 0xB:\n'
-         '\t\tthis->mapSection = (FileSection *)this->mapNextSection->offset;\n'
-         '\t\tthis->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;\n'
-         '\t\tRelocateSection(this->mapSection);\n'
-         '\t\tentry = &this->mapSection->first;',
-         '\tcase 0xB:\n'
-          '\t\tthis->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tthis->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tentry = &this->mapSection->first;'),
+        ('''	case eREADMAPPROGRESS_OPENTABLES:
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		entry = &this->mapSection->first;''',
+         '''	case eREADMAPPROGRESS_OPENTABLES:
+		this->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);
+		this->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);
+		entry = &this->mapSection->first;'''),
         ('\t\t\tif (entry->size != 0) {\n'
          '\t\t\t\tthis->mapPending->tables[i] = (void *)entry->offset;\n'
          '\t\t\t} else {',
@@ -1685,24 +1650,15 @@ WIDE = {
          '\t\t\tthis->mapPending->tableCount++;\n'
           '\t\t\tentry = SectionNext(this->mapSection, entry);\n'
           '\t\t}'),
-        ('\tcase 0xE:\n'
-         '\t\tif (FinishRead()) {\n'
-         '\t\t\tRelocateSection((FileSection *)this->mapFile);\n'
-         '\t\t\tthis->mapNextSection = &((FileSection *)this->mapFile)->first;\n'
-         '\t\t\tthis->mapState = 0x10;',
-         '\tcase 0xE:\n'
-          '\t\tif (FinishRead()) {\n'
-          '\t\t\tthis->mapNextSection = &((FileSection *)this->mapFile)->first;\n'
-          '\t\t\tthis->mapState = 0x10;'),
-        ('\tcase 0x11:\n'
-         '\t\tthis->mapSection = (FileSection *)this->mapNextSection->offset;\n'
-         '\t\tthis->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;\n'
-         '\t\tRelocateSection(this->mapSection);\n'
-         '\t\tentry = &this->mapSection->first;',
-         '\tcase 0x11:\n'
-          '\t\tthis->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tthis->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tentry = &this->mapSection->first;'),
+        ('''	case eREADMAPPROGRESS_OPENTEXTURES:
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		entry = &this->mapSection->first;''',
+         '''	case eREADMAPPROGRESS_OPENTEXTURES:
+		this->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);
+		this->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);
+		entry = &this->mapSection->first;'''),
         ('\t\t\tif (entry->size != 0) {\n'
          '\t\t\t\tthis->mapPending->textures[i] = g_textureSlots.ParseTexture((void *)entry->offset);\n'
          '\t\t\t} else {',
@@ -1715,15 +1671,15 @@ WIDE = {
          '\t\t\tthis->mapPending->textureCount++;\n'
           '\t\t\tentry = SectionNext(this->mapSection, entry);\n'
           '\t\t}'),
-        ('\tcase 0x14:\n'
-         '\t\tthis->mapSection = (FileSection *)this->mapNextSection->offset;\n'
-         '\t\tthis->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;\n'
-         '\t\tRelocateSection(this->mapSection);\n'
-         '\t\tthis->mapCurrentSection = this->mapSection;',
-         '\tcase 0x14:\n'
-          '\t\tthis->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tthis->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);\n'
-          '\t\tthis->mapCurrentSection = this->mapSection;'),
+        ('''	case eREADMAPPROGRESS_OPENMODELS:
+		this->mapSection = (FileSection *)this->mapNextSection->offset;
+		this->mapNextSection = (FileSectionEntry *)this->mapNextSection->next;
+		RelocateSection(this->mapSection);
+		this->mapCurrentSection = this->mapSection;''',
+         '''	case eREADMAPPROGRESS_OPENMODELS:
+		this->mapSection = (FileSection *)SectionData((FileSection *)this->mapFile, this->mapNextSection);
+		this->mapNextSection = SectionNext((FileSection *)this->mapFile, this->mapNextSection);
+		this->mapCurrentSection = this->mapSection;'''),
         ('\t\t\tif (entry->size != 0) {\n'
          '\t\t\t\tModelNode * nodes = (ModelNode *)(entry->offset + 0x10);\n'
          '\t\t\t\tRelocateModel((FileSection *)entry->offset, nodes);\n'
@@ -1747,89 +1703,51 @@ WIDE = {
          '\t\t\t\tModelNodes built(SectionData(this->mapSection, entry), nodes);\n'
          '\t\t\t\tnodes = built.nodes;\n'
          '\t\t\t\tthis->mapPending->models[i] = new CModel;'),
-        ('\t\tcase 0: return (void *)p->textures[z];',
-         '\t\tcase 0: return (void *)(size_t)p->textures[z];'),
+        ('\t\tcase eMAPDATA_TEXTURE: return (void *)p->textures[z];',
+         '\t\tcase eMAPDATA_TEXTURE: return (void *)(size_t)p->textures[z];'),
+        ('''	case eREADMAPPROGRESS_WAITBIN:
+		if (FinishRead()) {
+			RelocateSection(this->mapFile);
+			this->mapNextSection = &this->mapFile->first;''',
+         '''	case eREADMAPPROGRESS_WAITBIN:
+		if (FinishRead()) {
+			this->mapNextSection = &this->mapFile->first;'''),
+        ('''	case eREADMAPPROGRESS_WAITDAT:
+		if (FinishRead()) {
+			RelocateSection(this->mapFile);
+			this->mapNextSection = &this->mapFile->first;''',
+         '''	case eREADMAPPROGRESS_WAITDAT:
+		if (FinishRead()) {
+			this->mapNextSection = &this->mapFile->first;'''),
     ],
     'JSRF/Files/TitleFiles.cpp': [
-        ('this->title.motions = (Motion **)operator new(this->title.motionCount * 4);',
-         'this->title.motions = (Motion **)operator new(this->title.motionCount * sizeof(*this->title.motions));'),
-        ('this->title.partTextures = (UINT **)operator new(this->title.partTexturesCount * 4);',
-         'this->title.partTextures = (UINT **)operator new(this->title.partTexturesCount * sizeof(*this->title.partTextures));'),
-        ('this->title.models = (CModel **)operator new(this->title.modelCount * 4);',
-         'this->title.models = (CModel **)operator new(this->title.modelCount * sizeof(*this->title.models));'),
         ('RelocateMotion(this->title.motions[i]);',
          'this->title.motions[i] = WideLoadMotion((const MotionDisc *)this->title.motions[i]);'),
-        ('\t\t\t\tRelocateModel((FileSection *)((BYTE *)section + entry->offset), data);\n'
-         '\t\t\t\tthis->title.models[i] = new CModel;',
-         '\t\t\t\tModelNodes built((BYTE *)section + entry->offset, data);\n'
-         '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tthis->title.models[i] = new CModel;'),
         ('\tthis->playdemo.entries = file->entries;\n\tfor (UINT i = 0; i < this->playdemo.count; i++) {\n\t\tfor (UINT k = 0; k < 4; k++) {\n\t\t\tif (this->playdemo.entries[i].players[k] != NULL) {\n\t\t\t\tthis->playdemo.entries[i].players[k] = (PlayerStart *)((BYTE *)this->playdemo.entries[i].players[k] + (UINT)file);\n\t\t\t\tthis->playdemo.entries[i].players[k]->inputRecord = (DWORD *)(this->playdemo.entries[i].players[k] + 1);\n\t\t\t}\n\t\t}\n\t\tif (this->playdemo.entries[i].cameras != NULL) {\n\t\t\tthis->playdemo.entries[i].cameras = (DemoCamEntry *)((BYTE *)this->playdemo.entries[i].cameras + (UINT)file);\n\t\t\tfor (UINT t = 0; t < this->playdemo.entries[i].cameraCount; t++) {\n\t\t\t\tif (this->playdemo.entries[i].cameras[t].keys != NULL) {\n\t\t\t\t\tthis->playdemo.entries[i].cameras[t].keys = (CameraAnim *)((BYTE *)this->playdemo.entries[i].cameras[t].keys + (UINT)file);\n\t\t\t\t\tRelocateCameraMotion(this->playdemo.entries[i].cameras[t].keys);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n\n',
          '\tthis->playdemo.entries = WideLoadDemo((const DemoFileDisc *)file);\n}\n\n'),
+        ('\t\t\t\tRelocateModel(SECTION_DATA(FileSection, section, entry), data);',
+         '''				ModelNodes built(SECTION_DATA(FileSection, section, entry), data);
+				data = built.nodes;'''),
     ],
     'JSRF/Files/FileManagerEnemies.cpp': [
-        ('record->collisions = (CollisionTreeNode * __ptr32 *)operator new(count * 4);',
-         'record->collisions = (CollisionTreeNode * __ptr32 *)operator new(count * sizeof(*record->collisions));'),
-        ('record->partTextures = (UINT * __ptr32 *)operator new(count << 2);',
-         'record->partTextures = (UINT * __ptr32 *)operator new(count * sizeof(*record->partTextures));'),
-        ('record->animations = (Motion * __ptr32 *)operator new(count << 2);',
-         'record->animations = (Motion * __ptr32 *)operator new(count * sizeof(*record->animations));'),
-        ('record->models = (CModel * __ptr32 *)operator new(count << 2);',
-         'record->models = (CModel * __ptr32 *)operator new(count * sizeof(*record->models));'),
-        ('(EnemyRecordFrame *)((BYTE *)&reader + id * 0x30 - 0x6F8)', '(EnemyRecordFrame *)((BYTE *)&this->enemyRecords[id] - offsetof(EnemyRecordFrame, record))'),
         ('#include "FileTypeReaders.hpp"', '#include "FileTypeReaders.hpp"\n#include "WideStage.hpp"'),
         ('g_collisionManager.RelocateTree(record->collisions[i], (int)record->collisions[i]);',
          'record->collisions[i] = (CollisionTreeNode *)LoadCollisionTree(record->collisions[i], item->size);'),
         ('RelocateMotion(record->animations[k]);',
          'record->animations[k] = WideLoadMotion((const MotionDisc *)record->animations[k]);'),
-        ('\t\t\t\t\tRelocateModel((FileSection *)(section + item->offset), data);\n'
-         '\t\t\t\t\tif ((this->enemyReader.modelFlags[i] & 8) != 0) {',
-         '\t\t\t\t\tModelNodes built(section + item->offset, data);\n'
-         '\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\tif ((this->enemyReader.modelFlags[i] & 8) != 0) {'),
+        ('\t\t\t\tRelocateModel(SECTION_DATA(FileSection, section, item), data);',
+         '''				ModelNodes built(SECTION_DATA(FileSection, section, item), data);
+				data = built.nodes;'''),
     ],
     'JSRF/Files/FileManager.cpp': [
-        ('this->missionDatReading->recordHeads = (MissionDatRecordHead * __ptr32 *)operator new(this->missionDatReading->count * 4);',
-         'this->missionDatReading->recordHeads = (MissionDatRecordHead * __ptr32 *)operator new(this->missionDatReading->count * sizeof(*this->missionDatReading->recordHeads));'),
         ('memset(this->missionDatReading->recordHeads, 0, this->missionDatReading->count * 4);',
          'memset(this->missionDatReading->recordHeads, 0, this->missionDatReading->count * sizeof(*this->missionDatReading->recordHeads));'),
-        ('this->missionDatReading->drawRecords = (BatchDrawRecord * __ptr32 *)operator new(this->missionDatReading->count * 4);',
-         'this->missionDatReading->drawRecords = (BatchDrawRecord * __ptr32 *)operator new(this->missionDatReading->count * sizeof(*this->missionDatReading->drawRecords));'),
         ('memset(this->missionDatReading->drawRecords, 0, this->missionDatReading->count * 4);',
          'memset(this->missionDatReading->drawRecords, 0, this->missionDatReading->count * sizeof(*this->missionDatReading->drawRecords));'),
         ('*out = data;\n\t\t\t\tRelocateMotion(data);',
          '*out = WideLoadMotion((const MotionDisc *)data);'),
         ('RelocateCameraMotion(menu->cameraDat1);',
          'menu->cameraDat1 = WideLoadCamera((const CameraDisc *)menu->cameraDat1);'),
-        ('RelocateMotion(data);\n\t\t\t\t\t\t\t\t*out = data;',
-         '*out = WideLoadMotion((const MotionDisc *)data);'),
-        ('RelocateCameraMotion(data);\n\t\t\t\t\t\t\t\t*out = data;',
-         '*out = WideLoadCamera((const CameraDisc *)data);'),
-        ('\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\tmenu->listModels[i] = new CModel;',
-         '\t\t\t\tModelNodes built(sub, data);\n'
-         '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tmenu->listModels[i] = new CModel;'),
-        ('\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\tmenu->models[i] = new CModel;',
-         '\t\t\t\tModelNodes built(sub, data);\n'
-         '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tmenu->models[i] = new CModel;'),
-        ('\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\tmenu->wallModels[i] = new CModel;',
-         '\t\t\t\tModelNodes built(sub, data);\n'
-         '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tmenu->wallModels[i] = new CModel;'),
-        ('\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\tmenu->keyboard[i] = new CModel;',
-         '\t\t\t\tModelNodes built(sub, data);\n'
-         '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tmenu->keyboard[i] = new CModel;'),
-        ('\t\t\t\tRelocateModel(section, data);\n'
-         '\t\t\t\tmenu->font1Models[i] = new CModel;',
-         '\t\t\t\tModelNodes built(section, data);\n'
-         '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tmenu->font1Models[i] = new CModel;'),
         ('\t\t\t\t\t\tRelocateModel(sub, data);\n'
          '\t\t\t\t\t\tthis->miscFilesLoading->models[j] = new CModel;',
          '\t\t\t\t\t\tModelNodes built(sub, data);\n'
@@ -1857,55 +1775,56 @@ WIDE = {
          '\t\tif (mission->id == id && y == 0) {\n\t\t\treturn mission->built;'),
         ('\t\t\treturn (void *)misc->textureKeysFirst[z];',
          '\t\t\treturn (void *)(size_t)misc->textureKeysFirst[z];'),
+        ('''			ModelNode * data = (ModelNode *)&SECTION_DATA(FileSection, file, cur)->first;
+			RelocateModel(sub, data);
+			menu->listModels[i] = new CModel;''',
+         '''			ModelNode * data = (ModelNode *)&SECTION_DATA(FileSection, file, cur)->first;
+			ModelNodes built(sub, data);
+			data = built.nodes;
+			menu->listModels[i] = new CModel;'''),
+        ('''			ModelNode * data = (ModelNode *)&SECTION_DATA(FileSection, file, cur)->first;
+			RelocateModel(sub, data);
+			menu->models[i] = new CModel;''',
+         '''			ModelNode * data = (ModelNode *)&SECTION_DATA(FileSection, file, cur)->first;
+			ModelNodes built(sub, data);
+			data = built.nodes;
+			menu->models[i] = new CModel;'''),
+        ('''			ModelNode * data = (ModelNode *)&SECTION_DATA(FileSection, file, cur)->first;
+			RelocateModel(sub, data);
+			menu->wallModels[i] = new CModel;''',
+         '''			ModelNode * data = (ModelNode *)&SECTION_DATA(FileSection, file, cur)->first;
+			ModelNodes built(sub, data);
+			data = built.nodes;
+			menu->wallModels[i] = new CModel;'''),
+        ('''			ModelNode * data = (ModelNode *)&SECTION_DATA(FileSection, file, cur)->first;
+			RelocateModel(sub, data);
+			menu->keyboard[i] = new CModel;''',
+         '''			ModelNode * data = (ModelNode *)&SECTION_DATA(FileSection, file, cur)->first;
+			ModelNodes built(sub, data);
+			data = built.nodes;
+			menu->keyboard[i] = new CModel;'''),
+        ('\t\t\tRelocateModel(section, data);',
+         '''			ModelNodes built(section, data);
+			data = built.nodes;'''),
+        ('''RelocateMotion(data);
+							*out = data;''',
+         '*out = WideLoadMotion((const MotionDisc *)data);'),
+        ('''RelocateCameraMotion(data);
+							*out = data;''',
+         '*out = WideLoadCamera((const CameraDisc *)data);'),
+        ('#include "FileManager.hpp"\n',
+         '''#include "FileManager.hpp"
+#include "WideMission.hpp"
+'''),
     ],
     'JSRF/Files/EventFiles.cpp': [
         # two pointers per list
-        ('		info->effectFiles = (EffectRecordList *)operator new(info->effectFileCount * 8);\n		memset(info->effectFiles, 0, info->effectFileCount * 8);',
-         '		info->effectFiles = (EffectRecordList *)operator new(info->effectFileCount * sizeof(EffectRecordList));\n		memset(info->effectFiles, 0, info->effectFileCount * sizeof(EffectRecordList));'),
-        ('eventInfo->pathPoints = (D3DVECTOR * __ptr32 *)operator new(eventInfo->pathCount * 4);',
-         'eventInfo->pathPoints = (D3DVECTOR * __ptr32 *)operator new(eventInfo->pathCount * sizeof(*eventInfo->pathPoints));'),
-        ('eventInfo->pathValues = (DWORD * __ptr32 *)operator new(eventInfo->pathCount * 4);',
-         'eventInfo->pathValues = (DWORD * __ptr32 *)operator new(eventInfo->pathCount * sizeof(*eventInfo->pathValues));'),
-        ('eventInfo->curves = (EaseKey * __ptr32 *)operator new(eventInfo->pathCount * 4);',
-         'eventInfo->curves = (EaseKey * __ptr32 *)operator new(eventInfo->pathCount * sizeof(*eventInfo->curves));'),
         ('memset(eventInfo->curves, 0, eventInfo->pathCount * 4);',
          'memset(eventInfo->curves, 0, eventInfo->pathCount * sizeof(*eventInfo->curves));'),
-        ('eventInfo->motionNames = (char * __ptr32 *)operator new(eventInfo->motionFileCount * 4);',
-         'eventInfo->motionNames = (char * __ptr32 *)operator new(eventInfo->motionFileCount * sizeof(*eventInfo->motionNames));'),
-        ('eventInfo->motionHeaders = (void * __ptr32 *)operator new(eventInfo->motionFileCount * 4);',
-         'eventInfo->motionHeaders = (void * __ptr32 *)operator new(eventInfo->motionFileCount * sizeof(*eventInfo->motionHeaders));'),
-        ('eventInfo->kindNames = (char * __ptr32 *)operator new(eventInfo->kindCount * 4);',
-         'eventInfo->kindNames = (char * __ptr32 *)operator new(eventInfo->kindCount * sizeof(*eventInfo->kindNames));'),
-        ('eventInfo->sceneAnimationNames = (char * __ptr32 *)operator new(eventInfo->sceneAnimationCount * 4);',
-         'eventInfo->sceneAnimationNames = (char * __ptr32 *)operator new(eventInfo->sceneAnimationCount * sizeof(*eventInfo->sceneAnimationNames));'),
-        ('info->pageFrames[i] = (int * __ptr32 *)operator new(info->lineCounts[i] * 4);',
-         'info->pageFrames[i] = (int * __ptr32 *)operator new(info->lineCounts[i] * sizeof(*info->pageFrames[i]));'),
-        ('info->texts = (char * __ptr32 *)operator new(info->lineCounts[lang] * 4);',
-         'info->texts = (char * __ptr32 *)operator new(info->lineCounts[lang] * sizeof(*info->texts));'),
-        ('info->parts = (CModel * __ptr32 * __ptr32 *)operator new(info->kindCount * 4);',
-         'info->parts = (CModel * __ptr32 * __ptr32 *)operator new(info->kindCount * sizeof(*info->parts));'),
         ('memset(info->parts, 0, info->kindCount * 4);',
          'memset(info->parts, 0, info->kindCount * sizeof(*info->parts));'),
-        ('info->shadowModels = (CShadowModel * __ptr32 *)operator new(info->kindCount * 4);',
-         'info->shadowModels = (CShadowModel * __ptr32 *)operator new(info->kindCount * sizeof(*info->shadowModels));'),
         ('memset(info->shadowModels, 0, info->kindCount * 4);',
          'memset(info->shadowModels, 0, info->kindCount * sizeof(*info->shadowModels));'),
-        ('case 2: models = info->lookModels[2] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;',
-         'case 2: models = info->lookModels[2] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * sizeof(*info->lookModels[2])); memset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels)); break;'),
-        ('case 1: models = info->lookModels[1] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;',
-         'case 1: models = info->lookModels[1] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * sizeof(*info->lookModels[1])); memset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels)); break;'),
-        ('case 0: models = info->lookModels[0] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * 4); memset(info->clothModels, 0, info->clothCount * 4); break;',
-         'case 0: models = info->lookModels[0] = (CModel * __ptr32 *)operator new(info->lookModelCounts[kind] * sizeof(*info->lookModels[0])); memset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels)); break;'),
-        ('info->clothModels = (CModel * __ptr32 *)operator new(info->clothCount * 4);\n\t\tmemset(info->clothModels, 0, info->clothCount * 4);',
-         'info->clothModels = (CModel * __ptr32 *)operator new(info->clothCount * sizeof(*info->clothModels));\n\t\tmemset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels));'),
-        ('info->clothGrids = (CClothGrid * __ptr32 *)operator new(info->clothCount * 4);\n\t\tmemset(info->clothModels, 0, info->clothCount * 4);',
-         'info->clothGrids = (CClothGrid * __ptr32 *)operator new(info->clothCount * sizeof(*info->clothGrids));\n\t\tmemset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels));'),
-        ('if (info->kindCount != 0) info->partTextures = (UINT * __ptr32 *)operator new(info->kindCount * 4);',
-         'if (info->kindCount != 0) info->partTextures = (UINT * __ptr32 *)operator new(info->kindCount * sizeof(*info->partTextures));'),
-        ('if (info->motionFileCount != 0) info->motions = (Motion * __ptr32 *)operator new((info->motionFileCount + info->extraMotionCount) * 4);',
-         'if (info->motionFileCount != 0) info->motions = (Motion * __ptr32 *)operator new((info->motionFileCount + info->extraMotionCount) * sizeof(*info->motions));'),
-        ('if (info->sceneAnimationCount != 0) info->sceneAnimations = (CameraAnim * __ptr32 *)operator new(info->sceneAnimationCount * 4);',
-         'if (info->sceneAnimationCount != 0) info->sceneAnimations = (CameraAnim * __ptr32 *)operator new(info->sceneAnimationCount * sizeof(*info->sceneAnimations));'),
         ('memset(info->partTextures, 0, info->kindCount * 4);',
          'memset(info->partTextures, 0, info->kindCount * sizeof(*info->partTextures));'),
         ('memset(info->motions, 0, info->motionFileCount * 4);',
@@ -1913,8 +1832,6 @@ WIDE = {
         ('memset(info->sceneAnimations, 0, info->sceneAnimationCount * 4);',
          'memset(info->sceneAnimations, 0, info->sceneAnimationCount * sizeof(*info->sceneAnimations));'),
         ('#include "FileTypeReaders.hpp"', '#include "FileTypeReaders.hpp"\n#include "WideStage.hpp"'),
-        ('operator delete(record->collisions);',
-         'FreeLoadedRecords(record->collisions, record->collisionCount);\n\t\toperator delete(record->collisions);'),
         ('RelocateMotion(info->motions[i]);',
          'info->motions[i] = WideLoadMotion((const MotionDisc *)info->motions[i]);'),
         ('RelocateCameraMotion(info->sceneAnimations[i]);',
@@ -1943,10 +1860,49 @@ WIDE = {
          '\t\tstrcpy(eventInfo->motionNames[i], name);\n\t\tfilePos = (UINT *)((BYTE *)filePos + length);\n\t\tUINT rest = (UINT)((size_t)filePos & 3);'),
         ('\t\tUINT rest = (UINT)filePos & 3;',
          '\t\tUINT rest = (UINT)((size_t)filePos & 3);'),
+        ('SAFE_DELETE_ARRAY(record->collisions);',
+         '''FreeLoadedRecords(record->collisions, record->collisionCount);
+	SAFE_DELETE_ARRAY(record->collisions);'''),
+        ('\t\tcase 2: models = info->lookModels[2] = new CModel *[info->lookModelCounts[kind]]; memset(info->clothModels, 0, info->clothCount * 4)',
+         '\t\tcase 2: models = info->lookModels[2] = new CModel *[info->lookModelCounts[kind]]; memset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels))'),
+        ('\t\tcase 1: models = info->lookModels[1] = new CModel *[info->lookModelCounts[kind]]; memset(info->clothModels, 0, info->clothCount * 4)',
+         '\t\tcase 1: models = info->lookModels[1] = new CModel *[info->lookModelCounts[kind]]; memset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels))'),
+        ('\t\tcase 0: models = info->lookModels[0] = new CModel *[info->lookModelCounts[kind]]; memset(info->clothModels, 0, info->clothCount * 4)',
+         '\t\tcase 0: models = info->lookModels[0] = new CModel *[info->lookModelCounts[kind]]; memset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels))'),
+        ('''		info->clothModels = new CModel *[info->clothCount];
+		memset(info->clothModels, 0, info->clothCount * 4);''',
+         '''		info->clothModels = new CModel *[info->clothCount];
+		memset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels));'''),
+        ('''		// fills every one of those later
+		memset(info->clothModels, 0, info->clothCount * 4);''',
+         '''		// fills every one of those later
+		memset(info->clothModels, 0, info->clothCount * sizeof(*info->clothModels));'''),
+        ('info->effectFileCount * 8)',
+         'info->effectFileCount * sizeof(EffectRecordList))'),
     ],
     'JSRF/Input/PlayerRumble.cpp': [
-        ('// Address: 0x000A1C50\n// Status: matching\nint CPlayer::StartTiredLoop() {\n\treturn playSound((UINT)this->playerSfxFileID, 15, &this->position);\n}', '// Address: 0x000A1C50\n// Status: matching\nint CPlayer::StartTiredLoop() {\n\treturn playSound(this->playerSfxFileID, 15, &this->position);\n}'),
-        ('// Address: 0x000A1C70\n// Status: matching\nvoid CPlayer::StartFallVoice() {\n\tif (this->fallVoice < 0) {\n\t\tthis->fallVoice = playSound((UINT)this->playerSfxFileID, 0x17, &this->position);\n\t}\n}', '// Address: 0x000A1C70\n// Status: matching\nvoid CPlayer::StartFallVoice() {\n\tif (this->fallVoice < 0) {\n\t\tthis->fallVoice = playSound(this->playerSfxFileID, 0x17, &this->position);\n\t}\n}'),
+        ('''// Address: 0x000A1C50
+// Status: matching
+int CPlayer::StartTiredLoop() {
+	return playSound((UINT)this->playerSfxFileID, ePLAYERVOICE_TIREDLOOP, &this->position);
+}''', '''// Address: 0x000A1C50
+// Status: matching
+int CPlayer::StartTiredLoop() {
+	return playSound(this->playerSfxFileID, ePLAYERVOICE_TIREDLOOP, &this->position);
+}'''),
+        ('''// Address: 0x000A1C70
+// Status: matching
+void CPlayer::StartFallVoice() {
+	if (this->fallVoice < 0) {
+		this->fallVoice = playSound((UINT)this->playerSfxFileID, ePLAYERVOICE_FALL, &this->position);
+	}
+}''', '''// Address: 0x000A1C70
+// Status: matching
+void CPlayer::StartFallVoice() {
+	if (this->fallVoice < 0) {
+		this->fallVoice = playSound(this->playerSfxFileID, ePLAYERVOICE_FALL, &this->position);
+	}
+}'''),
     ],
     'JSRF/Effect/CLensFlare.hpp': [
         ('\tvoid *             layer1Texture;', '\tUINT               layer1Texture;'),
@@ -1955,9 +1911,9 @@ WIDE = {
     'JSRF/Player/CPlayer.hpp': [
         ('\tvoid *    commonSfxFileID;', '\tUINT      commonSfxFileID;'),
         ('\tvoid *    playerSfxFileID;', '\tUINT      playerSfxFileID;'),
-        # folded with Language::Get, which reads only 4 bytes of this pointer
-        ("GraffitiSoulNode * GetHead(); // the body is Language::Get's, folded with it",
-         "GraffitiSoulNode * GetHead() { return this->head; }   // not the alias, which reads 4 bytes"),
+        # folded with Language::Get, which reads only 4 bytes of this pointer,
+        ('GraffitiSoulNode * GetHead();',
+         'GraffitiSoulNode * GetHead() { return this->head; }   // not the alias, which reads 4 bytes'),
     ],
     # read through the Disc layouts (ModelNodes in WideFiles.cpp)
     'JSRF/Files/PeopleFiles.cpp': [
@@ -1972,26 +1928,6 @@ WIDE = {
          'rec->variantAnimations[j] = WideLoadMotion((const MotionDisc *)rec->variantAnimations[j]);'),
     ],
     'JSRF/Files/PlayerFileLoaders.cpp': [
-        ('\t\t\t\t\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\t\t\t\t\tcharacter->models[j] = new CLayeredModel;',
-         '\t\t\t\t\t\t\t\tModelNodes built(sub, data);\n'
-         '\t\t\t\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\t\t\t\tcharacter->models[j] = new CLayeredModel;'),
-        ('\t\t\t\t\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\t\t\t\t\tcharacter->gizaModels[j] = new CGizaModel;',
-         '\t\t\t\t\t\t\t\tModelNodes built(sub, data);\n'
-         '\t\t\t\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\t\t\t\tcharacter->gizaModels[j] = new CGizaModel;'),
-        ('\t\t\t\t\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\t\t\t\t\tcharacter->shadowModels[j] = new CShadowModel;',
-         '\t\t\t\t\t\t\t\tModelNodes built(sub, data);\n'
-         '\t\t\t\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\t\t\t\tcharacter->shadowModels[j] = new CShadowModel;'),
-        ('\t\t\t\t\t\t\t\tRelocateModel(sub, data);\n'
-         '\t\t\t\t\t\t\t\tcharacter->clothModels[j] = new CLayeredModel;',
-         '\t\t\t\t\t\t\t\tModelNodes built(sub, data);\n'
-         '\t\t\t\t\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\t\t\t\t\tcharacter->clothModels[j] = new CLayeredModel;'),
         ('RelocateMotion(data);\n\t\t\t\t\t\tanims->motions[j] = data;',
          'anims->motions[j] = WideLoadMotion((const MotionDisc *)data);'),
         ('RelocateCameraMotion(data);\n\t\t\t\t\t\tanims->cameraMotions[j] = data;',
@@ -2009,99 +1945,126 @@ WIDE = {
          '\t\treturn (void *)(size_t)ch->ribbonTextureKeys[z];'),
         ('\t\treturn (void *)ch->pvFileId;',
          '\t\treturn (void *)(size_t)ch->pvFileId;'),
+        ('''						ModelNode * data = (ModelNode *)&sub->first;
+						RelocateModel(sub, data);
+						character->models[j] = new CLayeredModel;''',
+         '''						ModelNode * data = (ModelNode *)&sub->first;
+						ModelNodes built(sub, data);
+						data = built.nodes;
+						character->models[j] = new CLayeredModel;'''),
+        ('''						ModelNode * data = (ModelNode *)&sub->first;
+						RelocateModel(sub, data);
+						character->gizaModels[j] = new CGizaModel;''',
+         '''						ModelNode * data = (ModelNode *)&sub->first;
+						ModelNodes built(sub, data);
+						data = built.nodes;
+						character->gizaModels[j] = new CGizaModel;'''),
+        ('''						ModelNode * data = (ModelNode *)&sub->first;
+						RelocateModel(sub, data);
+						character->shadowModels[j] = new CShadowModel;''',
+         '''						ModelNode * data = (ModelNode *)&sub->first;
+						ModelNodes built(sub, data);
+						data = built.nodes;
+						character->shadowModels[j] = new CShadowModel;'''),
+        ('''						ModelNode * data = (ModelNode *)&sub->first;
+						RelocateModel(sub, data);
+						character->clothModels[j] = new CLayeredModel;''',
+         '''						ModelNode * data = (ModelNode *)&sub->first;
+						ModelNodes built(sub, data);
+						data = built.nodes;
+						character->clothModels[j] = new CLayeredModel;'''),
     ],
     'JSRF/Files/ProgressFileLoaders.cpp': [
-        ('\t\t\t\tRelocateModel((FileSection *)((BYTE *)file + entry->offset), data);\n'
-         '\t\t\t\tthis->progress.models[i] = new CModel;',
-         '\t\t\t\tModelNodes built((BYTE *)file + entry->offset, data);\n'
-         '\t\t\t\tdata = built.nodes;\n'
-         '\t\t\t\tthis->progress.models[i] = new CModel;'),
-        ('this->progress.motion = (Motion *)operator new(size);\n\t\t\t\tmemcpy(this->progress.motion, (BYTE *)file + entry->offset, size);\n\t\t\t\tRelocateMotion(this->progress.motion);',
-         'this->progress.motion = WideLoadMotionCopy((BYTE *)file + entry->offset, size);'),
+        ('\t\t\t\tRelocateModel(SECTION_DATA(FileSection, file, entry), data);',
+         '''				ModelNodes built(SECTION_DATA(FileSection, file, entry), data);
+				data = built.nodes;'''),
+        ('''this->progress.motion = (Motion *)operator new(size);
+				memcpy(this->progress.motion, SECTION_DATA(void, file, entry), size);
+				RelocateMotion(this->progress.motion);''',
+         'this->progress.motion = WideLoadMotionCopy(SECTION_DATA(void, file, entry), size);'),
     ],
     'JSRF/Files/StageBin.cpp': [
-        ('\t\t\t\t\t\t\tRelocateModel(data, (ModelNode *)&data->first);\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k] = new CModel;\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k]->flags &= ~2;\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k]->flags &= ~8;\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k]->flags |= 8;\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k]->Create(g_pMGameGLInterface, g_drawFactory, (ModelNode *)&data->first);',
-         '\t\t\t\t\t\t\tModelNodes built(data, &data->first);\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k] = new CModel;\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k]->flags &= ~2;\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k]->flags &= ~8;\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k]->flags |= 8;\n'
-         '\t\t\t\t\t\t\tthis->backdropModels[n][k]->Create(g_pMGameGLInterface, g_drawFactory, built.nodes);'),
-        ('\t\t\tRelocateModel((FileSection *)header, node);\n'
-         '\t\t\tif (node->textures != NULL) {',
-         '\t\t\tModelNodes built(header, node);\n'
-         '\t\t\tnode = built.nodes;\n'
-         '\t\t\tif (node->textures != NULL) {'),
+        ('''							RelocateModel(data, (ModelNode *)&data->first);
+							this->backdropModels[n][k] = new CModel;
+							SET_MODEL_FLAG(this->backdropModels[n][k], eMODELFLAG_SKINNED, FALSE);
+							SET_MODEL_FLAG(this->backdropModels[n][k], eMODELFLAG_CULLED, TRUE);
+							this->backdropModels[n][k]->Create(g_pMGameGLInterface, g_drawFactory, (ModelNode *)&data->first);''',
+         '''							ModelNodes built(data, &data->first);
+							this->backdropModels[n][k] = new CModel;
+							SET_MODEL_FLAG(this->backdropModels[n][k], eMODELFLAG_SKINNED, FALSE);
+							SET_MODEL_FLAG(this->backdropModels[n][k], eMODELFLAG_CULLED, TRUE);
+							this->backdropModels[n][k]->Create(g_pMGameGLInterface, g_drawFactory, built.nodes);'''),
         ('RelocateMotion(data);\n\t\t\t\t\tthis->backdropMotions[i][k] = data;',
          'this->backdropMotions[i][k] = WideLoadMotion((const MotionDisc *)data);'),
-        (
-         '\tthis->collisions = (StageCollisions *)((BYTE *)stgBinBuf + this->fileBuf->collisions);\n'
-         '\tif (this->collisions->sets.o != 0) {\n'
-         '\t\tthis->collisions->sets.o += (UINT)this->collisions;\n'
-         '\t\tfor (i = 0; i < this->collisions->count; i++) {\n'
-         '\t\t\tUINT groups = ((CollisionSet *)this->collisions->sets.p)[i].groups.o;\n'
-         '\t\t\tif (groups != 0) {\n'
-         '\t\t\t\t((CollisionSet *)this->collisions->sets.p)[i].groups.p = (BYTE *)this->collisions + groups;\n'
-         '\t\t\t\tfor (UINT j = 0; j < ((CollisionSet *)this->collisions->sets.p)[i].groupCount; j++) {\n'
-         '\t\t\t\t\tUINT offset = ((CollisionGroup *)((CollisionSet *)this->collisions->sets.p)[i].groups.p)[j].vertices.o;\n'
-         '\t\t\t\t\tif (offset != 0) {\n'
-         '\t\t\t\t\t\tCollisionGroup * groupList = (CollisionGroup *)((CollisionSet *)this->collisions->sets.p)[i].groups.p;\n'
-         '\t\t\t\t\t\tgroupList[j].vertices.p = (BYTE *)this->collisions + offset;\n'
-         '\t\t\t\t\t}\n'
-         '\t\t\t\t\toffset = ((CollisionGroup *)((CollisionSet *)this->collisions->sets.p)[i].groups.p)[j].edges.o;\n'
-         '\t\t\t\t\tif (offset != 0) {\n'
-         '\t\t\t\t\t\t((CollisionGroup *)((CollisionSet *)this->collisions->sets.p)[i].groups.p)[j].edges.p = (BYTE *)this->collisions + offset;\n'
-         '\t\t\t\t\t}\n'
-         '\t\t\t\t}\n'
-         '\t\t\t}\n'
-         '\t\t}\n'
-         '\t}\n'
-         '\tthis->fileRails = (StageRails *)((BYTE *)stgBinBuf + this->fileBuf->rails);\n'
-         '\tthis->fileRails->lists.o += (UINT)this->fileRails;\n'
-         '\tfor (i = 0; i < 0x400; i++) {\n'
-         '\t\tUINT offset = ((RailList *)this->fileRails->lists.p)[i].items.o;\n'
-         '\t\tif (offset != 0) {\n'
-         '\t\t\t((RailList *)this->fileRails->lists.p)[i].items.p = (BYTE *)this->fileRails + offset;\n'
-         '\t\t\tOffPtr * items = (OffPtr *)((RailList *)this->fileRails->lists.p)[i].items.p;\n'
-         '\t\t\tfor (UINT j = 0; j < ((RailList *)this->fileRails->lists.p)[i].count; j++) {\n'
-         '\t\t\t\titems[j].o += (UINT)this->fileRails;\n'
-         '\t\t\t\tOffPtr * item = (OffPtr *)items[j].p;\n'
-         '\t\t\t\tif (item->o < this->fileBuf->railOffsetLimit) {\n'
-         '\t\t\t\t\tRELOCATE(item, this->fileRails);\n'
-         '\t\t\t\t}\n'
-         '\t\t\t}\n'
-         '\t\t}\n'
-         '\t}\n'
-         '\tthis->fileVisuals = (StageVisuals *)((BYTE *)stgBinBuf + this->fileBuf->visuals);\n'
-         '\tthis->fileVisuals->groups.o += (UINT)this->fileVisuals;\n'
-         '\tthis->fileVisuals->regions.o += (UINT)this->fileVisuals;\n'
-         '\tfor (i = 0; i < this->fileVisuals->count; i++) {\n'
-         '\t\t((StageObjectGroup *)this->fileVisuals->groups.p)[i].objects.o += (UINT)this->fileVisuals;\n'
-         '\t\tREGIONS(this->fileVisuals)[i].subs.o += (UINT)this->fileVisuals;\n'
-         '\t\tREGIONS(this->fileVisuals)[i].visible.o += (UINT)this->fileVisuals;\n'
-         '\t\tREGIONS(this->fileVisuals)[i].directionZones.o += (UINT)this->fileVisuals;\n'
-         '\t\tREGIONS(this->fileVisuals)[i].colourZones.o += (UINT)this->fileVisuals;\n'
-         '\t\tREGIONS(this->fileVisuals)[i].colourZones2.o += (UINT)this->fileVisuals;\n'
-         '\t\tREGIONS(this->fileVisuals)[i].lightZones.o += (UINT)this->fileVisuals;\n'
-         '\t}\n',
-         '\tthis->built = new StageBuilt(stgBinBuf);\n'
-         '\tthis->collisions = this->built->collisions;\n'
-         '\tthis->fileRails = &this->built->railLists;\n'
-         '\tthis->fileVisuals = this->built->visuals;\n'),
-        ('\tif (this->modelSets != NULL) {\n\t\toperator delete(this->modelSets);\n\t}\n}\n',
-         '\tif (this->modelSets != NULL) {\n\t\toperator delete(this->modelSets);\n\t}\n\tdelete this->built;\n}\n'),
-        ('// Turns an offset from base into a pointer\n#define RELOCATE(field, base) ((field)->p = (BYTE *)(base) + (field)->o)\n',
-         ''),
+        ('\t\t\tRelocateModel(section, node);',
+         '''			ModelNodes built(section, node);
+			node = built.nodes;'''),
+        ('''	this->collisions = (Collisions *)((BYTE *)stgBinBuf + this->fileBuf->collisions);
+	if (this->collisions->groups != NULL) {
+		RELOCATE(CollisionModelGroup, this->collisions->groups, this->collisions);
+		for (i = 0; i < this->collisions->groupCnt; i++) {
+			UINT offset = (UINT)this->collisions->groups[i].models;
+			if (offset != 0) {
+				this->collisions->groups[i].models = (CollisionModel *)((BYTE *)this->collisions + offset);
+				for (UINT j = 0; j < this->collisions->groups[i].modelCnt; j++) {
+					UINT offset = (UINT)this->collisions->groups[i].models[j].vertices;
+					if (offset != 0) {
+						CollisionModel * models = this->collisions->groups[i].models;
+						models[j].vertices = (D3DVECTOR4 *)((BYTE *)this->collisions + offset);
+					}
+					offset = (UINT)this->collisions->groups[i].models[j].triangles;
+					if (offset != 0) {
+						this->collisions->groups[i].models[j].triangles = (CollisionTriangle *)((BYTE *)this->collisions + offset);
+					}
+				}
+			}
+		}
+	}
+	this->fileRails = (GrindPathGroup **)((BYTE *)stgBinBuf + this->fileBuf->rails);
+	RELOCATE(GrindPathGroup, *this->fileRails, this->fileRails);
+	for (i = 0; i < 0x400; i++) {
+		if ((*this->fileRails)[i].grindPaths != NULL) {
+			RELOCATE(GrindPath *, (*this->fileRails)[i].grindPaths, this->fileRails);
+			GrindPath ** paths = (*this->fileRails)[i].grindPaths;
+			for (UINT j = 0; j < (*this->fileRails)[i].cnt; j++) {
+				RELOCATE(GrindPath, paths[j], this->fileRails);
+				GrindPath * path = paths[j];
+				if ((UINT)path->nodes < this->fileBuf->railOffsetLimit) {
+					RELOCATE(GrindPathNode, path->nodes, this->fileRails);
+				}
+			}
+		}
+	}
+	this->fileVisuals = (StageVisuals *)((BYTE *)stgBinBuf + this->fileBuf->visuals);
+	RELOCATE(StageObjectGroup, this->fileVisuals->groups, this->fileVisuals);
+	RELOCATE(StageVisual, this->fileVisuals->regions, this->fileVisuals);
+	for (i = 0; i < this->fileVisuals->count; i++) {
+		RELOCATE(StageObject, this->fileVisuals->groups[i].objects, this->fileVisuals);
+		RELOCATE(Volume, this->fileVisuals->regions[i].subs, this->fileVisuals);
+		RELOCATE(UINT, this->fileVisuals->regions[i].visible, this->fileVisuals);
+		RELOCATE(DirectionZone, this->fileVisuals->regions[i].directionZones, this->fileVisuals);
+		RELOCATE(ColourZone, this->fileVisuals->regions[i].colourZones, this->fileVisuals);
+		RELOCATE(ColourZone, this->fileVisuals->regions[i].colourZones2, this->fileVisuals);
+		RELOCATE(LightZone, this->fileVisuals->regions[i].lightZones, this->fileVisuals);
+	}
+''',
+         '''	this->built = new StageBuilt(stgBinBuf);
+	this->collisions = this->built->collisions;
+	this->fileRails = &this->built->railLists;
+	this->fileVisuals = this->built->visuals;
+'''),
+        ('''		delete[] this->modelSets;
+	}
+}
+''',
+         '''		delete[] this->modelSets;
+	}
+	delete this->built;
+}
+'''),
     ],
     # read through the Disc layouts (JSRF/Files/WideFiles.hpp)
     'JSRF/Core/CTextureSlots.cpp': [
-        ('// A texture record of the files: the key, then the description, then the data\nstruct TextureRecord {\n\tUINT        key;\n\tDWORD       unused_0x04[3];\n\tTextureDesc desc;   // 0x10\n};\n',
-         '#include "../Files/WideFiles.hpp"   // TextureRecordDisc\n'),
         ('\tTextureRecord * record = (TextureRecord *)texData;\n',
          '\tconst TextureRecordDisc * record = (const TextureRecordDisc *)texData;\n'),
         ('\tTextureDesc * header = &record->desc;\n', ''),
@@ -2115,6 +2078,10 @@ WIDE = {
         ('\treturn (DWORD)block;\n', '\treturn block;\n'),
         ('void CTextureSlots::ReleaseTextureList(DWORD handle) {\n\tUINT * block = (UINT *)handle;\n',
          'void CTextureSlots::ReleaseTextureList(UINT * handle) {\n\tUINT * block = handle;\n'),
+        ('#include "CTextureSlots.hpp"\n',
+         '''#include "CTextureSlots.hpp"
+#include "../Files/WideFiles.hpp"
+'''),
     ],
     'JSRF/Core/CTextureSlots.hpp': [
         ('UINT LoadFixedKeyTexture(int index, UINT texture);', 'UINT LoadFixedKeyTexture(int index, void * texture);'),
@@ -2127,65 +2094,21 @@ WIDE = {
     ],
     'JSRF/Mission/RacePathManager.hpp': [
         ('\tStageModelList * list;\n\tDWORD                handle;\n', '\tStageModelList * list;\n\tUINT *               handle;   // the keys of ParseTextureList\n'),
-        ('// Collision data (StageBin::collisions)\n'
-         'struct CollisionGroup {\n'
-         '\tBYTE   pad_0x00[0x58];\n'
-         '\tOffPtr vertices; // 0x58\n'
-         '\tDWORD  unused_0x5C;\n'
-         '\tOffPtr edges;    // 0x60\n'
-         '\tBYTE   pad_0x64[0x0C];\n'
-         '};\n'
-         'struct CollisionSet {\n'
-         '\tBYTE   pad_0x00[0x18];\n'
-         '\tOffPtr groups;     // 0x18, CollisionGroup[]\n'
-         '\tUINT   groupCount; // 0x1C\n'
-         '};\n'
-         'struct StageCollisions {\n'
-         '\tOffPtr sets;  // CollisionSet[]\n'
-         '\tUINT   count;\n'
-         '};\n'
-         '\n'
-         '// Rails (StageBin::fileRails): 0x400 lists of offsets to items\n'
-         'struct RailList {\n'
-         '\tOffPtr items; // OffPtr[]\n'
-         '\tUINT   count;\n'
-         '};\n'
-         'struct StageRails {\n'
-         '\tOffPtr lists; // RailList[0x400]\n'
-         '};\n',
-         "// The stage file's layout is in WideFiles.hpp. StageBuilt converts it: collisions to Collisions, rails to a\n"
-         '// GrindPathGroup per cell (CSysColiManager.hpp), visuals to the structures below. A StagePointer points to an\n'
-         '// array of plain numbers in the file.\n'
-         'struct Collisions;\n'
-         'struct GrindPathGroup;\n'
-         'struct StagePointer {\n'
-         '\tvoid * p;\n'
-         '};\n'),
-        ('\tOffPtr objects; // StageObject[]\n', '\tStagePointer objects; // StageObject[]\n'),
-        ('\tOffPtr    subs;           // 0x90, 0x90 bytes each\n', '\tStagePointer subs;        // 0x90, 0x90 bytes each\n'),
-        ('\tOffPtr    visible;        // 0x98, UINT[]: regions visible from here\n', '\tStagePointer visible;     // 0x98, UINT[]: regions visible from here\n'),
-        ('\tOffPtr    directionZones; // 0xF0, DirectionZone[]\n', '\tStagePointer directionZones; // 0xF0, DirectionZone[]\n'),
-        ('\tOffPtr    colourZones;    // 0xF8, ColourZone[]\n', '\tStagePointer colourZones; // 0xF8, ColourZone[]\n'),
-        ('\tOffPtr    colourZones2;   // 0x100, ColourZone[]\n', '\tStagePointer colourZones2; // 0x100, ColourZone[]\n'),
-        ('\tOffPtr    lightZones;     // 0x108, LightZone[]\n', '\tStagePointer lightZones;  // 0x108, LightZone[]\n'),
-        ('\tOffPtr groups;  // StageObjectGroup[count]\n\tOffPtr regions; // StageVisual[count]\n',
-         '\tStagePointer groups;  // StageObjectGroup[count]\n\tStagePointer regions; // StageVisual[count]\n'),
-        ('\tStageCollisions * collisions;   // 0x08\n', '\tCollisions *      collisions;   // 0x08, StageBuilt::collisions\n'),
-        ('\tStageRails *      fileRails;    // 0x0C\n', '\tGrindPathGroup * * fileRails;   // 0x0C, the address of StageBuilt::railLists\n'),
         ('\tStageBinFile *    fileBuf;           // 0xC48\n',
          '\tStageBinFile *    fileBuf;           // 0xC48\n\tstruct StageBuilt * built;           // WideFiles.hpp\n'),
-        ('\tStageCollisions * GetCollisions() { return this->collisions; }', '\tCollisions * GetCollisions() { return this->collisions; }'),
-        ('\tStageRails * GetRails() { return this->fileRails; }', '\tGrindPathGroup * __ptr32 * GetRails() { return this->fileRails; }'),
     ],
     'JSRF/Files/EffectModels.cpp': [
         ('#include "EffectAndStageObjFiles.hpp"\n', '#include "EffectAndStageObjFiles.hpp"\n#include "WideFiles.hpp"   // EFFECT_FILE_STRIDE, EFFECT_FILE_DATA\n'),
-        ('\t\tmemcpy(record, p, sizeof(ParticleParams));\n\t\tp = (DWORD *)((BYTE *)p + sizeof(ParticleParams));\n',
-         '\t\tmemcpy(record, p, EFFECT_FILE_DATA);\n\t\tmemset((BYTE *)record + EFFECT_FILE_DATA, 0, sizeof(ParticleParams) - EFFECT_FILE_DATA);\n\t\tp = (DWORD *)((BYTE *)p + EFFECT_FILE_STRIDE);\n'),
-        ('\t\tRelocateModel((FileSection *)(entry - 1), (ModelNode *)entry);\n'
-         '\t\tfor (ParticleParams * p = records; p != NULL; p = p->next) {',
-         '\t\tModelNodes built(entry - 1, entry);\n'
-         '\t\tentry = (FileSectionEntry *)built.nodes;\n'
-         '\t\tfor (ParticleParams * p = records; p != NULL; p = p->next) {'),
+        ('\t\tRelocateModel((FileSection *)(entry - 1), (ModelNode *)entry);',
+         '''		ModelNodes built(entry - 1, entry);
+		entry = (FileSectionEntry *)built.nodes;'''),
+        ('''		memcpy(record, filePos, sizeof(ParticleParams));
+		filePos += sizeof(ParticleParams) / sizeof(UINT);
+''',
+         '''		memcpy(record, filePos, EFFECT_FILE_DATA);
+		memset((BYTE *)record + EFFECT_FILE_DATA, 0, sizeof(ParticleParams) - EFFECT_FILE_DATA);
+		filePos += EFFECT_FILE_STRIDE / sizeof(UINT);
+'''),
     ],
     'MUSASHI/DeviceSetup.cpp': [
         ('void * window = (void *)this->window;', 'void * window = this->window;'),
@@ -2194,7 +2117,7 @@ WIDE = {
         ('DWORD window;', 'HWND__ * window;'),
     ],
     'JSRF/CMusashi.hpp': [
-        ('UINT           window; ', 'HWND__ *       window; '),
+        ('\tUINT           window;', '\tHWND__ *       window;'),
         ('int Init(UINT * instance, UINT window);', 'int Init(UINT * instance, HWND window);'),
     ],
     'JSRF/Sound/SoundBankPlay.cpp': [
@@ -2218,21 +2141,20 @@ WIDE = {
     'MUSASHI/CVertexBuffer.hpp': [
         ('virtual DWORD   __stdcall GetBufferProperty(UINT query);', 'virtual size_t  __stdcall GetBufferProperty(UINT query);'),
     ],
-    'MUSASHI/DeviceLights.cpp': [
-        ('CDeviceLights::SetLightProperty(UINT index, UINT what, DWORD data) {', 'CDeviceLights::SetLightProperty(UINT index, UINT what, size_t data) {'),
-    ],
     'MUSASHI/CVertexShader.hpp': [
         ('DWORD                    declaration;', 'void *                   declaration;'),
         ('HRESULT LoadShader(DWORD declaration, DWORD * function, DWORD mode);', 'HRESULT LoadShader(size_t declaration, DWORD * function, DWORD mode);'),
     ],
     'JSRF/Musashi.cpp': [
-        ('g_inputManager->FindDevice((void *)4, (BYTE)connectedIndex, &device)', 'g_inputManager->FindDevice(4, (BYTE)connectedIndex, &device)'),
         ('int CMusashi::Init(UINT * instance, UINT window) {', 'int CMusashi::Init(UINT * instance, HWND window) {'),
         ('CreateInputManager((UINT)this->instance, this->window,',
          'CreateInputManager(this->instance, this->window,'),
+        ('FindDevice((void *)DIDEVTYPE_JOYSTICK,',
+         'FindDevice(DIDEVTYPE_JOYSTICK,'),
     ],
     'MUSASHI/ControllerItemTypes.hpp': [
-        ('DWORD key;           // the first argument of slot 6 of the device source', 'void * key;          // name, product id or type number, for slot 6 of the device source'),
+        ('DWORD key;          ',
+         'size_t key;         '),
     ],
     'JSRF/Graffiti/GraffitiTagSave.cpp': [
         ('g_pMGameGLInterface->LoadTexture((UINT)out, &desc);', 'g_pMGameGLInterface->LoadTexture((size_t)out, &desc);'),
@@ -2257,12 +2179,6 @@ WIDE = {
     'JSRF/Musashi.hpp': [
         ('CreateSoundSystem(DWORD window, IUnknown', 'CreateSoundSystem(HWND window, IUnknown'),
     ],
-    'MUSASHI/DrawObjects.cpp': [
-        ('(((DWORD)this + 0x13) & 0xFFFFFFF0)', '(((size_t)this + 0x13) & ~(size_t)0xF)'),
-        ('(((DWORD)this->stateStorage + 15) & ~15)', '(((size_t)this->stateStorage + 15) & ~(size_t)15)'),
-        ('SetWorld1Matrix(DWORD matrix) {\n\tg_drawGraphics->setTransform(7, (D3DMATRIX *)matrix);', 'SetWorld1Matrix(D3DMATRIX * matrix) {\n\tg_drawGraphics->setTransform(7, matrix);'),
-        ('CBufferEntryList::SetMemory(DWORD vertexData, DWORD indexData) {', 'CBufferEntryList::SetMemory(void * vertexData, void * indexData) {'),
-    ],
     'MUSASHI/CBufferEntryList.hpp': [
         ('SetWorld1Matrix(DWORD matrix);', 'SetWorld1Matrix(D3DMATRIX * matrix);'),
         ('SetMemory(DWORD vertexData, DWORD indexData);', 'SetMemory(void * vertexData, void * indexData);'),
@@ -2279,14 +2195,16 @@ WIDE = {
         ('SetMaterialPart(int index, UINT what, UINT data);', 'SetMaterialPart(int index, UINT what, size_t data);'),
         ('DWORD                          window;', 'HWND__ *                       window;'),
     ],
-    'MUSASHI/ShadowVolumes.cpp': [
+    'MUSASHI/CShadowList.cpp': [
         ('(((DWORD)g_lightVectorStorage + 15) & ~15)', '(((size_t)g_lightVectorStorage + 15) & ~(size_t)15)'),
     ],
     'MUSASHI/dinput.h': [
         ('DirectInput8Create(DWORD hinst,',
          'DirectInput8Create(void * hinst,'),
-        ('\tvirtual HRESULT __stdcall RunControlPanel(DWORD hwndOwner, DWORD dwFlags) = 0;\n\tvirtual HRESULT __stdcall Initialize(DWORD hinst, DWORD dwVersion, const GUID * rguid) = 0;\n',
-         '\tvirtual HRESULT __stdcall RunControlPanel(HWND hwndOwner, DWORD dwFlags) = 0;\n\tvirtual HRESULT __stdcall Initialize(void * hinst, DWORD dwVersion, const GUID * rguid) = 0;\n'),
+        ('''	virtual HRESULT __stdcall RunControlPanel(DWORD hwndOwner, DWORD dwFlags) = 0;
+	virtual HRESULT __stdcall Initialize(DWORD hinst, DWORD dwVersion, REFGUID rguid) = 0;''',
+         '''	virtual HRESULT __stdcall RunControlPanel(HWND hwndOwner, DWORD dwFlags) = 0;
+	virtual HRESULT __stdcall Initialize(void * hinst, DWORD dwVersion, REFGUID rguid) = 0;'''),
         ('\tvirtual HRESULT __stdcall RunControlPanel(DWORD hwndOwner, DWORD dwFlags) = 0;\n\tvirtual HRESULT __stdcall Initialize(DWORD hinst, DWORD dwVersion) = 0;\n',
          '\tvirtual HRESULT __stdcall RunControlPanel(HWND hwndOwner, DWORD dwFlags) = 0;\n\tvirtual HRESULT __stdcall Initialize(void * hinst, DWORD dwVersion) = 0;\n'),
         ('SetCooperativeLevel(DWORD hwnd,',
@@ -2303,8 +2221,12 @@ WIDE = {
     'MUSASHI/CInputDevice.cpp': [
         ('CInputDevice::Initialize(DWORD manager, DWORD window,', 'CInputDevice::Initialize(void * manager, HWND window,'),
         ('DWORD mapping = (DWORD)data.held;', 'BYTE * mapping = (BYTE *)data.held;'),
-        ('mapped = *(DWORD *)(entry + mapping);\n     value = values[offset];', 'mapped = *(DWORD *)(mapping + entry);\n     value = values[offset];'),
-        ('mapped = *(DWORD *)(entry + mapping);\n     value = *(DWORD *)(values + offset);', 'mapped = *(DWORD *)(mapping + entry);\n     value = *(DWORD *)(values + offset);'),
+        ('''					mapped = *(DWORD *)(entry + mapping);
+					value = values[offset];''', '''					mapped = *(DWORD *)(mapping + entry);
+					value = values[offset];'''),
+        ('''					mapped = *(DWORD *)(entry + mapping);
+					value = *(DWORD *)(values + offset);''', '''					mapped = *(DWORD *)(mapping + entry);
+					value = *(DWORD *)(values + offset);'''),
         ('CInputDevice::ApplyCooperativeLevel(DWORD hwnd, DWORD flags)',
          'CInputDevice::ApplyCooperativeLevel(HWND hwnd, DWORD flags)'),
     ],
@@ -2335,7 +2257,9 @@ WIDE = {
         ('*out = (DWORD)object;', '*out = object;'),
         ('this->CreateController(&setup->entries[i],(DWORD *)&this->controllers[i]);', 'this->CreateController(&setup->entries[i], &this->controllers[i]);'),
         ('CMGameInput8::FindDevice(void * key, UINT kindAndIndex, IInputDevice * * out) {', 'CMGameInput8::FindDevice(size_t key, UINT kindAndIndex, IInputDevice * * out) {'),
-        ('if (key != NULL) {\n\t\t\t\t\tif ((BYTE)(kindAndIndex >> 8) == 1) {', 'if (key != 0) {\n\t\t\t\t\tif ((BYTE)(kindAndIndex >> 8) == 1) {'),
+        ('''				if (key != NULL) {
+					if ((BYTE)(kindAndIndex >> 8) == FIND_DEVICE_BY_NAME) {''', '''				if (key != 0) {
+					if ((BYTE)(kindAndIndex >> 8) == FIND_DEVICE_BY_NAME) {'''),
         ('CMGameInput8::Initialize(DWORD instance, DWORD window, DWORD unused) {',
          'CMGameInput8::Initialize(void * instance, HWND window, DWORD unused) {'),
     ],
@@ -2363,14 +2287,11 @@ WIDE = {
          'record.type = (DWORD)(size_t)desc->typeOrDir;'),
         ('record.name = desc->nameOrData;',
          'record.name = (DWORD)(size_t)desc->nameOrData;'),
-        ('desc->size == 0x38 &&', 'desc->size == sizeof(SoundCreationEntry) &&'),
         ('setup->size != 0xC)', 'setup->size != sizeof(SoundSetup))'),
     ],
     'MUSASHI/CMGameSound8.cpp': [
-        ('CreateSoundSystem(DWORD window, IUnknown', 'CreateSoundSystem(HWND window, IUnknown'),
         ('CMGameSound8::CreateDirectSound(DWORD window) {', 'CMGameSound8::CreateDirectSound(HWND window) {'),
         ('DWORD level = this->window;', 'HWND level = this->window;'),
-        ('(HWND)level, 3);', 'level, 3);'),
     ],
     'JSRF/Mission/CMission.hpp': [
         ('	DWORD * portalsAllocated;', '	struct Portal ** portalsAllocated;'),
@@ -2382,7 +2303,6 @@ WIDE = {
         ('	DWORD * deathWarpsAllocated;', '	struct DeathWarp ** deathWarpsAllocated;'),
         ('	DWORD * teleportersAllocated;', '	struct Teleporter ** teleportersAllocated;'),
         ('	DWORD * challengeRegionListsAllocated;', '	struct ChallengeRegion ** challengeRegionListsAllocated;'),
-        ('	float * keyDataEnd[4];', '	UINT    keyDataEnd[4];'),
     ],
     'JSRF/Files/FileSection.hpp': [
         ('\tFileSectionEntry first; // 0x10\n};\n',
@@ -2394,7 +2314,6 @@ WIDE = {
         ('#include "FileSection.hpp"\n', '#include "FileSection.hpp"\n#include "WideFiles.hpp"\n'),
     ],
     'JSRF/Files/FileManager.hpp': [
-        ('\tDWORD effectFileBuf;', '\tvoid * effectFileBuf;'),
         ('typedef BOOL   (FileManager::*FileInitializer)(UINT id);', 'typedef BOOL   (FileManager::*FileInitializer)(size_t id);'),
         ('typedef BOOL   (FileManager::*FileChecker)(UINT id);', 'typedef BOOL   (FileManager::*FileChecker)(size_t id);'),
         ('typedef void * (FileManager::*FileGetter)(UINT id, UINT y, UINT z);', 'typedef void * (FileManager::*FileGetter)(size_t id, UINT y, UINT z);'),
@@ -2407,50 +2326,76 @@ WIDE = {
         ('void freeStage1(char * path);', 'void freeStage1(size_t id);'),
         ('\tMissionBin *        buf;\n',
          '\tMissionBin *        buf;       // the file, freed by the game\n\tMissionBin *        built;     // from WideLoadMission, returned by getMissionBin\n'),
-        ('void resolveMissionBinPtrs(MissionBin * mssn);\n',
-         'void resolveMissionBinPtrs(MissionBin * mssn);\nMissionBin * WideLoadMission(void * block);   // src/JSRF/Files/WideMission.cpp\n'),
     ],
     'JSRF/Files/IconAndSprNormLoaders.hpp': [
         ('\tDWORD          entryList;  ', '\tCBufferEntryList * entryList;'),
     ],
     'MUSASHI/MGameGL.hpp': [
-        ('extern DWORD          g_device;', 'extern D3DDevice *   g_device;'),
         ('SetLightProperty(UINT index, UINT what, DWORD data);', 'SetLightProperty(UINT index, UINT what, size_t data);'),
     ],
-    'MUSASHI/MGameGL.cpp': [
-        ('extern DWORD g_device;', 'extern D3DDevice * g_device;'),
-        ('D3DResource_Register(vertexBuffer, (PVOID)desc->vertexMemory);', 'D3DResource_Register(vertexBuffer, desc->vertexMemory);'),
-        ('indexBuffer->Data = desc->indexMemory;', 'indexBuffer->Data = (size_t)desc->indexMemory;'),
-        ('(BYTE *)(((DWORD)mem + 0x1F) & 0xFFFFFFE0);\n\t\t\t\tReadBytes((HANDLE)desc->data, aligned, size);\n\t\t\t\tSwizzleLevel((BYTE *)rect', '(BYTE *)(((size_t)mem + 0x1F) & ~(size_t)0x1F);\n\t\t\t\tReadBytes((HANDLE)desc->data, aligned, size);\n\t\t\t\tSwizzleLevel((BYTE *)rect'),
-        ('(BYTE *)(((DWORD)mem + 0x1F) & 0xFFFFFFE0);\n\t\t\tReadBytes((HANDLE)desc->data, aligned, size);\n\t\t\tSwizzleLevel((BYTE *)box', '(BYTE *)(((size_t)mem + 0x1F) & ~(size_t)0x1F);\n\t\t\tReadBytes((HANDLE)desc->data, aligned, size);\n\t\t\tSwizzleLevel((BYTE *)box'),
-        ('(BYTE *)(((UINT)mem + 0x1F) & 0xFFFFFFE0);', '(BYTE *)(((size_t)mem + 0x1F) & ~(size_t)0x1F);'),
-        ('CMGameGL::setTextureOps(UINT stage, DWORD setting) {', 'CMGameGL::setTextureOps(UINT stage, size_t setting) {'),
-        ('CMGameGL::SetMaterialPart(int index, UINT what, UINT data) {', 'CMGameGL::SetMaterialPart(int index, UINT what, size_t data) {'),
-        ('CMGameGL::CreateVertexShader(DWORD declaration, DWORD * function,', 'CMGameGL::CreateVertexShader(size_t declaration, DWORD * function,'),
-        ('CMGameGL::LoadTexture(UINT slot, TextureDesc * desc) {', 'CMGameGL::LoadTexture(size_t slot, TextureDesc * desc) {'),
-        ('} else if (slot & 0xFFFF0000) {', '} else if (slot & ~(size_t)0xFFFF) {'),
-        ('HRESULT CVertexShader::LoadShader(DWORD declaration, DWORD * function, DWORD mode) {', 'HRESULT CVertexShader::LoadShader(size_t declaration, DWORD * function, DWORD mode) {'),
-        ('this->declaration = declaration;\n\tif (declaration & 0xFFFF0000) {', 'this->declaration = (void *)declaration;\n\tif (declaration & ~(size_t)0xFFFF) {'),
-        ('this->sub.GetVertexSize(declaration);', 'this->sub.GetVertexSize((DWORD)declaration);'),
-        ('if (mode == 1) {\n\t\tDWORD handle = this->declaration;', 'if (mode == 1) {\n\t\tDWORD handle = (DWORD)(size_t)this->declaration;'),
-        ('ReadBytes(hFile, mem, size);\n\t\t\t\tDWORD handle = this->declaration;', 'ReadBytes(hFile, mem, size);\n\t\t\t\tDWORD handle = (DWORD)(size_t)this->declaration;'),
-        ('DWORD value = this->declaration;\n\t\tif (value & 0xFFFF0000) {', 'size_t value = (size_t)this->declaration;\n\t\tif (value & ~(size_t)0xFFFF) {'),
-        ('this->sub.WriteVertexDeclaration(value, declaration,', 'this->sub.WriteVertexDeclaration((DWORD)value, declaration,'),
-    ],
     'MUSASHI/GraphicsInitialize.cpp': [
-        ('DWORD g_device = 0;', 'D3DDevice * g_device = 0;'),
-        ('D3DDevice_AddRef(); return g_device;', 'D3DDevice_AddRef(); return (DWORD)g_device;'),
         ('DWORD __stdcall CMGameGL::GetProperty(UINT type, void * outOrIndex) {', 'size_t __stdcall CMGameGL::GetProperty(UINT type, size_t outOrIndex) {'),
-        ('case 0: return (DWORD)g_direct3D;', 'case 0: return (size_t)g_direct3D;'),
+        ('\tcase ePROPERTY_DIRECT3D: return (DWORD)g_direct3D;', '\tcase ePROPERTY_DIRECT3D: return (size_t)g_direct3D;'),
         ('D3DDevice_AddRef(); return (DWORD)g_device;', 'D3DDevice_AddRef(); return (size_t)g_device;'),
-        ('return (DWORD)surface;\n\tcase 3:', 'return (size_t)surface;\n\tcase 3:'),
-        ('return (DWORD)surface;\n\tcase 4:', 'return (size_t)surface;\n\tcase 4:'),
+        ('''		return (DWORD)surface;
+	case ePROPERTY_DEPTHBUFFER:''', '''		return (size_t)surface;
+	case ePROPERTY_DEPTHBUFFER:'''),
+        ('''		return (DWORD)surface;
+	case ePROPERTY_TEXTURE:''', '''		return (size_t)surface;
+	case ePROPERTY_TEXTURE:'''),
         ('if ((UINT)outOrIndex < g_textureCount) {\n\t\t\tD3DTexture * texture = g_textures[(UINT)outOrIndex];', 'if (outOrIndex < g_textureCount) {\n\t\t\tD3DTexture * texture = g_textures[outOrIndex];'),
         ('return (DWORD)texture;', 'return (size_t)texture;'),
-        ('case 5: if (outOrIndex != NULL) *(D3DLIGHT8 *)outOrIndex = g_sceneLighting.light; return (DWORD)&g_sceneLighting.light;', 'case 5: if (outOrIndex != 0) *(D3DLIGHT8 *)outOrIndex = g_sceneLighting.light; return (size_t)&g_sceneLighting.light;'),
-        ('case 6: if (outOrIndex != NULL) *(D3DMATERIAL8 *)outOrIndex = *g_material; return (DWORD)g_material;', 'case 6: if (outOrIndex != 0) *(D3DMATERIAL8 *)outOrIndex = *g_material; return (size_t)g_material;'),
-        ('case 7: if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction; return (DWORD)&g_sceneLighting.direction;', 'case 7: if (outOrIndex != 0) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction; return (size_t)&g_sceneLighting.direction;'),
-        ('case 8: if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector; return (DWORD)&g_sceneLighting.halfVector;', 'case 8: if (outOrIndex != 0) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector; return (size_t)&g_sceneLighting.halfVector;'),
+        ('''	case ePROPERTY_LIGHT:
+		if (outOrIndex != NULL) *(D3DLIGHT8 *)outOrIndex = g_sceneLighting.light;
+		return (DWORD)&g_sceneLighting.light;
+	case ePROPERTY_MATERIAL:
+		if (outOrIndex != NULL) *(D3DMATERIAL8 *)outOrIndex = *g_material;
+		return (DWORD)g_material;
+	case ePROPERTY_LIGHTDIRECTION:
+		if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction;
+		return (DWORD)&g_sceneLighting.direction;
+	case ePROPERTY_HALFVECTOR:
+		if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector;
+		return (DWORD)&g_sceneLighting.halfVector;
+	case ePROPERTY_LIGHTCOLOUR: return this->PackColourRGB((D3DVECTOR *)&g_sceneLighting.diffuse);
+	case ePROPERTY_AMBIENT:
+		vProd((D3DVECTOR *)&doubled, (D3DVECTOR *)&g_sceneLighting.ambient, 2.0f);
+		return this->PackColourRGB((D3DVECTOR *)&doubled);
+	case ePROPERTY_NEARZ: *(float *)outOrIndex = this->nearZ; break;
+	case ePROPERTY_FARZ: *(float *)outOrIndex = this->farZ; break;
+	case ePROPERTY_FOCALLENGTH: *(float *)outOrIndex = this->focalLength; break;
+	case ePROPERTY_FIELDOFVIEW: return this->fieldOfView;''', '''	case ePROPERTY_LIGHT:
+		if (outOrIndex != 0) *(D3DLIGHT8 *)outOrIndex = g_sceneLighting.light;
+		return (size_t)&g_sceneLighting.light;
+	case ePROPERTY_MATERIAL:
+		if (outOrIndex != NULL) *(D3DMATERIAL8 *)outOrIndex = *g_material;
+		return (DWORD)g_material;
+	case ePROPERTY_LIGHTDIRECTION:
+		if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction;
+		return (DWORD)&g_sceneLighting.direction;
+	case ePROPERTY_HALFVECTOR:
+		if (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector;
+		return (DWORD)&g_sceneLighting.halfVector;
+	case ePROPERTY_LIGHTCOLOUR: return this->PackColourRGB((D3DVECTOR *)&g_sceneLighting.diffuse);
+	case ePROPERTY_AMBIENT:
+		vProd((D3DVECTOR *)&doubled, (D3DVECTOR *)&g_sceneLighting.ambient, 2.0f);
+		return this->PackColourRGB((D3DVECTOR *)&doubled);
+	case ePROPERTY_NEARZ: *(float *)outOrIndex = this->nearZ; break;
+	case ePROPERTY_FARZ: *(float *)outOrIndex = this->farZ; break;
+	case ePROPERTY_FOCALLENGTH: *(float *)outOrIndex = this->focalLength; break;
+	case ePROPERTY_FIELDOFVIEW: return this->fieldOfView;'''),
+        ('\t\treturn (DWORD)g_material;',
+         '\t\treturn (size_t)g_material;'),
+        ('\t\treturn (DWORD)&g_sceneLighting.direction;',
+         '\t\treturn (size_t)&g_sceneLighting.direction;'),
+        ('\t\treturn (DWORD)&g_sceneLighting.halfVector;',
+         '\t\treturn (size_t)&g_sceneLighting.halfVector;'),
+        ('\t\tif (outOrIndex != NULL) *(D3DMATERIAL8 *)outOrIndex = *g_material;',
+         '\t\tif (outOrIndex != 0) *(D3DMATERIAL8 *)outOrIndex = *g_material;'),
+        ('\t\tif (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction;',
+         '\t\tif (outOrIndex != 0) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.direction;'),
+        ('\t\tif (outOrIndex != NULL) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector;',
+         '\t\tif (outOrIndex != 0) *(D3DVECTOR *)outOrIndex = *(D3DVECTOR *)&g_sceneLighting.halfVector;'),
     ],
     # globals that hold pointers get their own table (SetGlobalPointer, GetGlobalPointer)
     'JSRF/Event/Action.hpp': [
@@ -2469,14 +2414,10 @@ WIDE = {
         ('PlayerStart * src = (PlayerStart *)g_lpActMan->GetGlobal((eGLOBAL)(eGLOBAL_KEYRECORD_BASE + k));',
          'PlayerStart * src = (PlayerStart *)g_lpActMan->GetGlobalPointer((eGLOBAL)(eGLOBAL_KEYRECORD_BASE + k));'),
     ],
-    'JSRF/Mission/TalkCharLive.cpp': [
-        ('g_lpActMan->SetGlobal((eGLOBAL)(j + eGLOBAL_PLAYERSTART_BASE), (DWORD)&this->records[i]);',
-         'g_lpActMan->SetGlobalPointer((eGLOBAL)(j + eGLOBAL_PLAYERSTART_BASE), &this->records[i]);'),
-    ],
     # the state hash only notes whether a pointer global is set
     'JSRF/Player/Pickups.cpp': [
-        ('		DWORD value = g_lpActMan->GetGlobal((eGLOBAL)g);',
-         '		DWORD value = g_lpActMan->GetGlobalPointer((eGLOBAL)g) ? 1 : g_lpActMan->GetGlobal((eGLOBAL)g);'),
+        ('DWORD value = g_lpActMan->GetGlobal((eGLOBAL)g);',
+         'DWORD value = g_lpActMan->GetGlobalPointer((eGLOBAL)g) ? 1 : g_lpActMan->GetGlobal((eGLOBAL)g);'),
     ],
     # CRI keeps pointers in integers
     'CRI/adx_baif.c': [
@@ -2484,92 +2425,58 @@ WIDE = {
     ],
     # the ring's handle is a pointer. Entries stay 16 bytes.
     'CRI/adx_fs.c': [
-        ('	Sint32 a;\n	Sint32 b;\n	Sint32 c;\n} ADXF_HSTRY;', '	void *a;\n	Sint32 b;\n	Sint32 c;\n} ADXF_HSTRY;'),
-        ('void adxf_SetCmdHstry(Sint32 cmd, Sint32 phase, Sint32 a, Sint32 b, Sint32 c)', 'void adxf_SetCmdHstry(Sint32 cmd, Sint32 phase, void *a, Sint32 b, Sint32 c)'),
+        ('void adxf_SetCmdHstry(Sint32 cmdid, Sint32 fg, Sint32 prm0, Sint32 prm1, Sint32 prm2)', 'void adxf_SetCmdHstry(Sint32 cmdid, Sint32 fg, void *prm0, Sint32 prm1, Sint32 prm2)'),
         ('adxf_SetCmdHstry(5, 0, (Sint32)adxf, -1, -1);', 'adxf_SetCmdHstry(5, 0, adxf, -1, -1);'),
         ('adxf_SetCmdHstry(5, 1, (Sint32)adxf, -1, -1);', 'adxf_SetCmdHstry(5, 1, adxf, -1, -1);'),
         ('adxf_SetCmdHstry(3, 0, (Sint32)adxf, -1, -1);', 'adxf_SetCmdHstry(3, 0, adxf, -1, -1);'),
         ('adxf_SetCmdHstry(3, 1, (Sint32)adxf, -1, -1);', 'adxf_SetCmdHstry(3, 1, adxf, -1, -1);'),
     ],
-    'CRI/adxf_ini.c': [
-        ('	Sint32 a;\n	Sint32 b;\n	Sint32 c;\n} ADXF_HSTRY;', '	void *a;\n	Sint32 b;\n	Sint32 c;\n} ADXF_HSTRY;'),
-    ],
     # function pointers and their objects, which are the first argument
     'CRI/adx_sjd.c': [
-        ('n = ADXPD_GetNumBlk(sjd->adxb);', 'n = sjd->adxb->smplblk;   // the accessor ADXPD_GetNumBlk is folded with the decoder'+chr(39)+'s own in the original, both read +0x10'),
-        ('return ADXPD_GetNumBlk(sjd->adxb);', 'return sjd->adxb->smplblk;   // +0x10, like ADXPD_GetNumBlk'),
+        ('return ADXB_GetBlkSmpl(sjd->adxb);', 'return sjd->adxb->smplblk;   // +0x10, like ADXPD_GetNumBlk'),
         ('typedef struct {\n	Sint8 used;\n	Sint8 stat;\n	Sint8 maxNch;',
          'typedef void (*ADXSJD_TRAPFUNC)(void *obj);\ntypedef void (*ADXSJD_FLTFUNC)(void *obj, Sint32 ch, Sint8 *data, Sint32 len);\n\ntypedef struct {\n	Sint8 used;\n	Sint8 stat;\n	Sint8 maxNch;'),
-        ('	// Layout: stand-in (the trap and filter callbacks are kept as Sint32 words and cast to function types at each call)\n	Sint32 trapFunc;\n	Sint32 trapObj;\n	Sint32 fltFunc[2];',
-         '	ADXSJD_TRAPFUNC trapFunc;\n	void *trapObj;\n	ADXSJD_FLTFUNC fltFunc;\n	void *fltObj_MAYBE;'),
         ('extern Sint32 ADXB_GetPcmBuf(ADXB_OBJ *adxb);', 'extern Sint8 *ADXB_GetPcmBuf(ADXB_OBJ *adxb);'),
         ('extern void ADXB_EntryGetWrFunc(ADXB_OBJ *adxb, Sint32 (*func)(ADX_SJD *, Sint32 *, Sint32 *, Sint32 *), ADX_SJD *obj);',
          'extern void ADXB_EntryGetWrFunc(ADXB_OBJ *adxb, Sint8 *(*func)(ADX_SJD *, Sint32 *, Sint32 *, Sint32 *), ADX_SJD *obj);'),
         ('Sint32 adxsjd_get_wr(ADX_SJD *sjd, Sint32 *p, Sint32 *n, Sint32 *total)', 'Sint8 *adxsjd_get_wr(ADX_SJD *sjd, Sint32 *p, Sint32 *n, Sint32 *total)'),
-        ('		if (sjd->fltFunc[0] != 0)\n			((void (*)(Sint32, Sint32, Sint8 *, Sint32))sjd->fltFunc[0])(sjd->fltFunc[1], i, x.data, x.len);',
-         '		if (sjd->fltFunc != 0)\n			sjd->fltFunc(sjd->fltObj_MAYBE, i, x.data, x.len);'),
-        ('sjd->trapFunc != 0)\n		((void (*)(Sint32))sjd->trapFunc)(sjd->trapObj);', 'sjd->trapFunc != 0)\n		sjd->trapFunc(sjd->trapObj);'),
-        ('void ADXSJD_EntryTrapFunc(ADX_SJD *sjd, Sint32 func, Sint32 obj)', 'void ADXSJD_EntryTrapFunc(ADX_SJD *sjd, void (*func)(void *obj), void *obj)'),
-        ('	sjd->fltFunc[0] = 0;\n	sjd->fltFunc[1] = 0;', '	sjd->fltFunc = 0;\n	sjd->fltObj_MAYBE = 0;'),
     ],
     'CRI/adx_tlk.c': [
         ('wk = (Sint8 *)(((Uint32)work + 63) & 0xffffffc0);', 'wk = (Sint8 *)(((P32_SIZE)work + 63) & ~(P32_SIZE)63);'),
         ('remain = worksize - ((Sint32)wk - (Sint32)work);', 'remain = worksize - (Sint32)(wk - (Sint8 *)work);'),
     ],
     # address of the work directory string
-    'CRI/adx_tlk2.c': [
-        ('void ADXXB_SetupDvdFs(Sint32 *sprmd)', 'void ADXXB_SetupDvdFs(char **sprmd)'),
-    ],
     'JSRF/Sound/MusicAndVoiceLines.hpp': [
         ('extern "C" void ADXXB_SetupDvdFs(UINT * sprmd);', 'extern "C" void ADXXB_SetupDvdFs(char ** sprmd);'),
         ('ADXM_SetupThrd(int tprm);', 'ADXM_SetupThrd(void * tprm);'),
     ],
-    'CRI/adx_xb.c': [
-        ('void ADXXB_SetupSound(Sint32 ds)', 'void ADXXB_SetupSound(void *ds)'),
-    ],
     'CRI/cri_ext.h': [
-        ('extern Sint32 cvFsAddDev(const char *name, void (*func)(), void *arg);', 'extern void cvFsAddDev(char *name, void *(*func)(void), void *arg);'),
-        ('extern void cvFsSetDefDev(const char *name);', 'extern void cvFsSetDefDev(char *name);'),
-        ('extern void mfCiGetInterface();\nextern void wxCiGetInterface();', 'extern void *mfCiGetInterface(void);\nextern void *wxCiGetInterface(void);'),
-        ('extern void wxCiSetRootDir(Sint32 buf);', 'extern void wxCiSetRootDir(char *s);'),
-        ('extern void mwRnaSetupSnd(Sint32 a, Sint32 b);', 'struct MWRNA_LIB_IF;\nextern void mwRnaSetupSnd(struct MWRNA_LIB_IF *iface, void *arg);'),
     ],
     # read buffers are pointers
     'CRI/cri_cvfs.c': [
-        ('	Sint32 (*reqrd)(void *obj, Sint32 a, Sint32 b);', '	Sint32 (*reqrd)(void *obj, Sint32 nsct, void *buf);'),
-        ('Sint32 cvFsReqRd(CVFS_HANDLE *h, Sint32 a, Sint32 b)', 'Sint32 cvFsReqRd(CVFS_HANDLE *h, Sint32 nsct, void *buf)'),
-        ('ret = h->vtbl->reqrd(h->obj, a, b);', 'ret = h->vtbl->reqrd(h->obj, nsct, buf);'),
-        ('void cvFsAddDev(const char *name, CVFS_DEVIF *(*func)(void), void *unused)', 'void cvFsAddDev(char *name, CVFS_DEVIF *(*func)(void), void *unused)'),
     ],
     'CRI/adx_stmc.c': [
         ('extern Sint32 cvFsReqRd(void *fh, Sint32 nsect, Sint8 *buf);', 'extern Sint32 cvFsReqRd(void *fh, Sint32 nsect, void *buf);'),
     ],
-    'CRI/adx_rnas.c': [
-        ('extern void mwRnaSetStmHdInfo(ADXRNA rna, Sint32 b, Sint32 *out);', 'extern void mwRnaSetStmHdInfo(ADXRNA rna, void *b, Sint32 *out);'),
-        ('Sint32 ADXRNA_SetStmHdInfo(ADXRNA rna, Sint32 b)', 'Sint32 ADXRNA_SetStmHdInfo(ADXRNA rna, void *b)'),
-    ],
     'CRI/lsc.c': [
         ('extern void LSC_CallErrFunc(const char *msg, ...);', 'extern void LSC_CallErrFunc(const char *msg, ...);\nextern void ADXSTM_Close(void *stm);'),
-        ('extern void LSC_EntryErrFunc(void *func, void *obj);', 'extern void LSC_EntryErrFunc(void (*func)(void *obj, Char8 *msg), void *obj);'),
     ],
     'CRI/mw_rna.c': [
-        ('	void (*setExPrm)(void *drv, Sint32 a, Sint32 b, Sint32 c);', '	void (*setExPrm)(void *drv, Sint32 a, void *b, Sint32 c);'),
-        ('mwg_sndlib_vtbl = &mwg_dmylib_vtbl;', 'mwg_sndlib_vtbl = (struct MWRNA_LIB_IF *)mwg_dmylib_vtbl;'),
         ('extern void mwRnaErrEntryFunc(Sint32 a, Sint32 b);', 'extern void mwRnaErrEntryFunc(void (*func)(void *obj, Char8 *msg), void *obj);'),
-        ('void mwRnaSetStmHdInfo(MWRNA *mwrna, Sint32 a, Sint32 *b)', 'void mwRnaSetStmHdInfo(MWRNA *mwrna, void *a, Sint32 *b)'),
         ('	Sint32 i;\n	Sint32 buf;\n	if (n < rna->bufSize - rna->flshPos)', '	Sint32 i;\n	P32_SIZE buf;\n	if (n < rna->bufSize - rna->flshPos)'),
         ('buf = (Sint32)mwg_rna_zero_adpcm;', 'buf = (P32_SIZE)mwg_rna_zero_adpcm;'),
         ('buf = (Sint32)mwg_rna_zero;', 'buf = (P32_SIZE)mwg_rna_zero;'),
         ('buf = (buf + 0x20) & ~0x1f;', 'buf = (buf + 0x20) & ~(P32_SIZE)0x1f;'),
     ],
-    'CRI/mw_snd.c': [
-        ('	// Layout: stand-in (the locked pointer is kept as a Sint32 word)\n	Sint32 bufPtr;', '	void *bufPtr;'),
-        ('	void *buf = 0;\n	WAVEFORMATEX wfx;', '	LPDIRECTSOUNDBUFFER buf = 0;\n	WAVEFORMATEX wfx;'),
+    'CRI/mw_sdds.c': [
         ('	Sint64 t0, t1;\n	Uint32 status;', '	Sint64 t0, t1;\n	DWORD status;'),
         ('	void *p1, *p2;\n	Uint32 len1, len2;\n	if (IDirectSoundBuffer_Lock(', '	void *p1, *p2;\n	DWORD len1, len2;\n	if (IDirectSoundBuffer_Lock('),
-        ('h->bufPtr = (Sint32)p1;', 'h->bufPtr = p1;'),
         ('	Uint32 play, write;', '	DWORD play, write;'),
-        ('	void *p1, *p2;\n	Uint32 len1, len2;\n	void *dsb;', '	void *p1, *p2;\n	DWORD len1, len2;\n	void *dsb;'),
+        ('''	void *p1, *p2;
+	Uint32 len1, len2;
+	LPDIRECTSOUNDBUFFER dsb;''', '''	void *p1, *p2;
+	DWORD len1, len2;
+	LPDIRECTSOUNDBUFFER dsb;'''),
     ],
     # TalkEventNode must match FileManager's TalkEventNode (EffectAndStageObjFiles.hpp): 0x5C has ten pointers, lineCounts and
     # lineWaits
@@ -2581,9 +2488,114 @@ WIDE = {
         ('struct CameraAnim;\n',
          '#include "../Files/WideDemo.hpp"\nstruct CameraAnim;\n'),
     ],
-    'MUSASHI/CollisionPlane.hpp': [
-        # the triangle's second and third corners are pointers. The structure stays 0x30 bytes.
-        ('	void *    cornerB;      // second and third point (MakeTriangle)\n	void *    cornerC;\n	DWORD     pad_0x28[2];',
-         '	union {\n		struct {\n			float * cornerB;   // second and third corners (MakeTriangle)\n			float * cornerC;\n		};\n		DWORD reserved_0x20[4];   // two 8-byte pointers\n	};'),
+    'MUSASHI/CDirectInput8Factory.cpp': [
+        ('HRESULT __stdcall DirectInput8Create(DWORD instance, DWORD version, REFIID riid, void * * out, IUnknown * outer) {',
+         'HRESULT __stdcall DirectInput8Create(void * instance, DWORD version, REFIID riid, void * * out, IUnknown * outer) {'),
+    ],
+    'MUSASHI/InputManagerFactory.cpp': [
+        ('HRESULT __stdcall CreateInputManager(DWORD instance, DWORD window, DWORD unused, IInputManager * * out, IUnknown * outer) {',
+         'HRESULT __stdcall CreateInputManager(void * instance, HWND window, DWORD unused, IInputManager * * out, IUnknown * outer) {'),
+    ],
+    'JSRF/Files/CXboxSaveManager.cpp': [
+        ('BOOL CXboxSaveManager::LoadGame(char cDriveLetter, void * lpvFileBuffer, DWORD unused) {',
+         'BOOL CXboxSaveManager::LoadGame(char cDriveLetter, void * lpvFileBuffer, size_t unused) {'),
+        ('BOOL CXboxSaveManager::SaveGame(char cDriveLetter, void * lpvSaveData, DWORD unused) {',
+         'BOOL CXboxSaveManager::SaveGame(char cDriveLetter, void * lpvSaveData, size_t unused) {'),
+    ],
+    'MUSASHI/CDeviceLights.cpp': [
+        ('HRESULT __stdcall CDeviceLights::SetLightProperty(UINT index, UINT what, DWORD data) {',
+         'HRESULT __stdcall CDeviceLights::SetLightProperty(UINT index, UINT what, size_t data) {'),
+    ],
+    'MUSASHI/CTextQuad.cpp': [
+        ('\tthis->bitRows = (WORD (*)[8])(((DWORD)this + 0x13) & 0xFFFFFFF0);',
+         '\tthis->bitRows = (WORD (*)[8])(((size_t)this + 0x13) & ~(size_t)0xF);'),
+    ],
+    'MUSASHI/CLineBuffer.cpp': [
+        ('\tthis->texCoords = (float *)(((DWORD)this->stateStorage + 15) & ~15);',
+         '\tthis->texCoords = (float *)(((size_t)this->stateStorage + 15) & ~(size_t)15);'),
+    ],
+    'MUSASHI/CBufferEntryList.cpp': [
+        ('''void __stdcall CBufferEntryList::SetWorld1Matrix(DWORD matrix) {
+	g_drawGraphics->setTransform(D3DTS_WORLD1, (D3DMATRIX *)matrix);''',
+         '''void __stdcall CBufferEntryList::SetWorld1Matrix(D3DMATRIX * matrix) {
+	g_drawGraphics->setTransform(D3DTS_WORLD1, matrix);'''),
+        ('SetMemory(DWORD vertexData, DWORD indexData)',
+         'SetMemory(void * vertexData, void * indexData)'),
+    ],
+    'MUSASHI/SoundSystemFactory.cpp': [
+        ('HRESULT __stdcall CreateSoundSystem(DWORD window, IUnknown * * out, IUnknown * outer) {',
+         'HRESULT __stdcall CreateSoundSystem(HWND window, IUnknown * * out, IUnknown * outer) {'),
+    ],
+    'MUSASHI/CVertexBuffer.cpp': [
+        ('\t\t\tindexBuffer->Data = desc->indexMemory;',
+         '\t\t\tindexBuffer->Data = (size_t)desc->indexMemory;'),
+    ],
+    'MUSASHI/TextureStages.cpp': [
+        ('HRESULT __stdcall CMGameGL::setTextureOps(UINT stage, DWORD setting) {',
+         'HRESULT __stdcall CMGameGL::setTextureOps(UINT stage, size_t setting) {'),
+    ],
+    'MUSASHI/Materials.cpp': [
+        ('HRESULT __stdcall CMGameGL::SetMaterialPart(int index, UINT what, UINT data) {',
+         'HRESULT __stdcall CMGameGL::SetMaterialPart(int index, UINT what, size_t data) {'),
+    ],
+    'MUSASHI/CVertexShader.cpp': [
+        ('HRESULT __stdcall CMGameGL::CreateVertexShader(DWORD declaration, DWORD * function, DWORD mode, CVertexShader * * out) {',
+         'HRESULT __stdcall CMGameGL::CreateVertexShader(size_t declaration, DWORD * function, DWORD mode, CVertexShader * * out) {'),
+        ('HRESULT CVertexShader::LoadShader(DWORD declaration, DWORD * function, DWORD mode) {',
+         'HRESULT CVertexShader::LoadShader(size_t declaration, DWORD * function, DWORD mode) {'),
+        ('''	this->declaration = declaration;
+	if (declaration & 0xFFFF0000) {''',
+         '''	this->declaration = (void *)declaration;
+	if (declaration & ~(size_t)0xFFFF) {'''),
+        ('\t\tthis->vertexSize = this->sub.GetVertexSize(declaration);',
+         '\t\tthis->vertexSize = this->sub.GetVertexSize((DWORD)declaration);'),
+        ('''	if (mode == eLOAD_MEMORY) {
+		DWORD handle = this->declaration;''',
+         '''	if (mode == eLOAD_MEMORY) {
+		DWORD handle = (DWORD)(size_t)this->declaration;'''),
+        ('''				ReadFromFile(hFile, mem, size);
+				DWORD handle = this->declaration;''',
+         '''				ReadFromFile(hFile, mem, size);
+				DWORD handle = (DWORD)(size_t)this->declaration;'''),
+        ('''		DWORD value = this->declaration;
+		if (value & 0xFFFF0000) {''',
+         '''		size_t value = (size_t)this->declaration;
+		if (value & ~(size_t)0xFFFF) {'''),
+        ('\t\t\thr = this->sub.WriteVertexDeclaration(value, declaration, this->streamCount);',
+         '\t\t\thr = this->sub.WriteVertexDeclaration((DWORD)value, declaration, this->streamCount);'),
+    ],
+    'MUSASHI/Textures.cpp': [
+        ('HRESULT __stdcall CMGameGL::LoadTexture(UINT slot, TextureDesc * desc) {',
+         'HRESULT __stdcall CMGameGL::LoadTexture(size_t slot, TextureDesc * desc) {'),
+        ('\t\t\t} else if (slot & 0xFFFF0000) {',
+         '\t\t\t} else if (slot & ~(size_t)0xFFFF) {'),
+        ('''			if (mem != NULL) {
+				BYTE * aligned = (BYTE *)(((DWORD)mem + 31) & ~31);
+				ReadFromFile((HANDLE)desc->data, aligned, size);
+				SwizzleLevel((BYTE *)rect.pBits, aligned, desc->dimensions >> level, desc->flags, 0);
+''',
+         '''			if (mem != NULL) {
+				BYTE * aligned = (BYTE *)(((size_t)mem + 31) & ~(size_t)31);
+				ReadFromFile((HANDLE)desc->data, aligned, size);
+				SwizzleLevel((BYTE *)rect.pBits, aligned, desc->dimensions >> level, desc->flags, 0);
+'''),
+        ('''			if (mem != NULL) {
+				BYTE * aligned = (BYTE *)(((DWORD)mem + 31) & ~31);
+				ReadFromFile((HANDLE)desc->data, aligned, size);
+				SwizzleLevel((BYTE *)box.pBits, aligned, width, desc->flags, depth);
+''',
+         '''			if (mem != NULL) {
+				BYTE * aligned = (BYTE *)(((size_t)mem + 31) & ~(size_t)31);
+				ReadFromFile((HANDLE)desc->data, aligned, size);
+				SwizzleLevel((BYTE *)box.pBits, aligned, width, desc->flags, depth);
+'''),
+    ],
+    'JSRF/Mission/TalkTriggers.cpp': [
+        ('\t\t\t\t\tg_lpActMan->SetGlobal((eGLOBAL)(j + eGLOBAL_PLAYERSTART_BASE), (DWORD)&this->records[i]);',
+         '\t\t\t\t\tg_lpActMan->SetGlobalPointer((eGLOBAL)(j + eGLOBAL_PLAYERSTART_BASE), &this->records[i]);'),
+    ],
+    'MUSASHI/CMGameGLFont.cpp': [
+        ('\t\tBYTE * pix = (BYTE *)(((UINT)mem + 31) & ~31);\n',
+         '\t\tBYTE * pix = (BYTE *)(((size_t)mem + 31) & ~(size_t)31);\n'),
     ],
 }

@@ -44,7 +44,7 @@ CEventCamera::CEventCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	CDrawBase(lpParent, ActID, ActFlag) {
 	memset(&this->unused_0x98, 0, sizeof(CEventCamera) - sizeof(CDrawBase));
 	this->fov = 0x3555;
-	new CSunFlareSpawner(this, eACTID_NOTINDEXED, (eACTFLAG)0, 0x64);
+	new CSunFlareSpawner(this, eACTID_NOTINDEXED, eACTFLAG_NONE, 0x64);
 	PauseAllSounds(1);
 	memset(&this->from, 0, sizeof(D3DVECTOR));
 	memset(&this->to, 0, sizeof(D3DVECTOR));
@@ -130,12 +130,12 @@ DWORD CEventCamera::PackColour(float * colour) {
 void CEventCamera::Exec0Event() {
 	TICK_EVERY(this);
 	this->SaveLastCamera();
-	this->cameraPosition[0] = this->from.x;
-	this->cameraPosition[1] = this->from.y;
-	this->cameraPosition[2] = this->from.z;
-	this->cameraTarget[0] = this->to.x;
-	this->cameraTarget[1] = this->to.y;
-	this->cameraTarget[2] = this->to.z;
+	this->cameraPosition.x = this->from.x;
+	this->cameraPosition.y = this->from.y;
+	this->cameraPosition.z = this->from.z;
+	this->cameraTarget.x = this->to.x;
+	this->cameraTarget.y = this->to.y;
+	this->cameraTarget.z = this->to.z;
 	this->cameraFov = this->fov;
 	this->cameraRoll = this->roll;
 	if (this->done == 0) {
@@ -168,6 +168,7 @@ void CEventCamera::Exec0Event() {
 
 // Address: 0x00023F10
 void CEventCamera::Exec1Event() {
+	// the camera takes over what CEventPlayer has set in this frame; the fade makes a second step with it
 	this->Exec0Event();
 }
 
@@ -175,48 +176,36 @@ void CEventCamera::Exec1Event() {
 void CEventCamera::DrawListEvent(unsigned phase) {
 	D3DVECTOR farAway = { 100000.0f, 100000.0f, 100000.0f };
 	switch (phase) {
-	case 0x14:
+	case eDRAWPHASE_AFTERCAMERA:
 		if (this->packed & 0xFF000000) {
 			BOOL blend = g_alphaBlendEnabled;
-			if (g_alphaBlendEnabled != TRUE) {
-				g_alphaBlendEnabled = TRUE;
-				g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-			}
+			SET_ALPHA_BLEND(TRUE);
 			g_fadeQuad[0].colour = this->packed;
 			g_fadeQuad[1].colour = this->packed;
-			if (g_texIndexPerStage[0] != -1) {
-				g_texIndexPerStage[0] = -1;
-				g_pMGameGLInterface->setTextureByIndex(0, -1);
-			}
-			if (g_texIndexPerStage[1] != -1) {
-				g_texIndexPerStage[1] = -1;
-				g_pMGameGLInterface->setTextureByIndex(1, -1);
-			}
+			SET_TEXTURE(0, -1);
+			SET_TEXTURE(1, -1);
 			g_quadBatch->SetDepth(1.51f, 0);
-			g_quadBatch->DrawQuad(g_fadeQuad, 1);
+			g_quadBatch->DrawQuad(g_fadeQuad, eQUADSOURCE_TWOCORNERS);
 			g_quadBatch->SetDepth(5.0f, 0);
-			if (g_alphaBlendEnabled != blend) {
-				g_alphaBlendEnabled = blend;
-				g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-			}
+			SET_ALPHA_BLEND(blend);
 		}
 		break;
-	case 0x13: {
+	case eDRAWPHASE_CAMERA: {
 		if (this->to.x == this->from.x && this->to.y == this->from.y && this->to.z == this->from.z) {
 			this->to.x += 1.0f;
 		}
 		g_pMGameGLInterface->setViewport(&g_viewports[this->viewport]);
 		g_pMGameGLInterface->SetProjection(this->fov, 1.5f, 5000.0f);
-		LookAt(&this->from.x, &this->to.x, this->roll);
+		LookAt(&this->from, &this->to, this->roll);
 		if (this->regionsFollowEye) {
 			g_stageRegions.UpdateVisibleRegions(&this->from);
 		} else {
 			g_stageRegions.UpdateVisibleRegions(&farAway);
 		}
-		g_lightStack.LoadLightSettings((D3DVECTOR *)&this->cameraPosition);
+		g_lightStack.LoadLightSettings(&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
-		g_textureSlots.SetKey100Index(g_lightStack.currentPart->key100Index);
-		g_textureSlots.SetKey101Index(g_lightStack.currentPart->key101Index);
+		g_textureSlots.SetCharacterLightIndex(g_lightStack.currentPart->characterLightIndex);
+		g_textureSlots.SetStageLightIndex(g_lightStack.currentPart->stageLightIndex);
 		break;
 	}
 	default:

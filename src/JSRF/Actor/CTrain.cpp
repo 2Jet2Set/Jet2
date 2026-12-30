@@ -3,12 +3,10 @@ CTrainMachine is its state machine. */
 
 #include <string.h>
 #include "CTrain.hpp"
-#include "CTrainMachine.hpp" // CTrainMachine
+#include "CTrainMachine.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
-
-void PoseTreeAdded(struct ModelMesh * root, struct Motion * dst, int frame, struct Motion * a, float timeA, struct Motion * b, float timeB);
 
 // Address: 0x0021A9C8
 static TagMarkSource g_leftTagMark = {
@@ -49,8 +47,8 @@ static TagData g_leftTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ -11.052032f, 33.810177f, -66.90617f },
-	{ { &g_leftTagMark }, 1 },
-	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
+	&g_leftTagMark, 1,
+	(eTAGTYPE)3, 0, NULL, NULL, NULL
 };
 
 // Address: 0x0021AB28
@@ -92,8 +90,8 @@ static TagData g_rightTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 11.052f, 33.810177f, -66.90617f },
-	{ { &g_rightTagMark }, 1 },
-	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
+	&g_rightTagMark, 1,
+	(eTAGTYPE)3, 0, NULL, NULL, NULL
 };
 
 // Address: 0x0021AC88
@@ -135,8 +133,8 @@ static TagData g_leftTag2 = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ -10.9918f, 33.81023f, -69.27284f },
-	{ { &g_leftTagMark2 }, 1 },
-	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
+	&g_leftTagMark2, 1,
+	(eTAGTYPE)3, 0, NULL, NULL, NULL
 };
 
 // Address: 0x0021ADE8
@@ -178,23 +176,23 @@ static TagData g_rightTag2 = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 10.9918f, 33.81023f, -69.27284f },
-	{ { &g_rightTagMark2 }, 1 },
-	(eTAGTYPE)3, 0, { 0 }, { 0 }, { 0 }
+	&g_rightTagMark2, 1,
+	(eTAGTYPE)3, 0, NULL, NULL, NULL
 };
 
 // Address: 0x0021AF48
 // Probe spheres, one behind the model and one in front
 static ColliderSpherePart g_backProbePart[1] = {
-	{ { 0.0f, 20.0f, -75.0f, 25.0f }, { 0.0f, 0.0f, 0.0f }, 5, 13 }
+	{ { { 0.0f, 20.0f, -75.0f }, 25.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_TRAIN, eENEMY_TRAIN }
 };
 // Address: 0x0021AF6C
 static ColliderSpherePart g_frontProbePart[1] = {
-	{ { 0.0f, 20.0f, 36.0f, 25.0f }, { 0.0f, 0.0f, 0.0f }, 5, 13 }
+	{ { { 0.0f, 20.0f, 36.0f }, 25.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_TRAIN, eENEMY_TRAIN }
 };
 // Address: 0x0021AF90
-static ColliderSphere g_backProbe = { g_backProbePart, 1, { 0.0f, 20.0f, -75.0f, 25.0f } };
+static ColliderSphere g_backProbe = { g_backProbePart, 1, { { 0.0f, 20.0f, -75.0f }, 25.0f } };
 // Address: 0x0021AFA8
-static ColliderSphere g_frontProbe = { g_frontProbePart, 1, { 0.0f, 20.0f, 36.0f, 25.0f } };
+static ColliderSphere g_frontProbe = { g_frontProbePart, 1, { { 0.0f, 20.0f, 36.0f }, 25.0f } };
 
 // Address: 0x0021AFC0
 // Model parts (LoadMeshMatrix) that the effects and tags sit on, and their positions within those parts
@@ -249,36 +247,36 @@ static D3DVECTOR g_lastSparkPlace[1] = {
 // Address: 0x000F0CF0
 // Plays the sound for an owner event. Events 3 and 58 use the same sound from different banks.
 int __cdecl PlayTrainSound(int event, D3DVECTOR * position) {
-	int group = g_missionGeometry->GetSoundGroup(13);
+	int group = g_missionGeometry->GetSoundGroup(eENEMY_TRAIN);
 	int id;
 	switch (event) {
-	case 55:
+	case eENEMYSOUND_TRAINRUNS:
 		id = 0;
 		break;
-	case 56:
+	case eENEMYSOUND_TRAINSTANDS:
 		id = 1;
 		break;
-	case 57:
+	case eENEMYSOUND_TRAINFAR:
 		id = 2;
 		break;
-	case 59:
+	case eENEMYSOUND_RIBBON:
 		id = 4;
 		break;
-	case 60:
+	case eENEMYSOUND_TRAINGUN:
 		id = 5;
 		break;
-	case 61:
+	case eENEMYSOUND_TRAINGUNOPENS:
 		id = 6;
 		break;
-	case 62:
+	case eENEMYSOUND_TRAINSHOT:
 		id = 7;
 		break;
 	case 63:
 		id = 8;
 		break;
-	case 3:
+	case eENEMYSOUND_BLOWUP:
 		group = 0x22;
-	case 58:
+	case eENEMYSOUND_TRAINEFFECT:
 		id = 3;
 		break;
 	default:
@@ -295,21 +293,20 @@ void CTrain::LateUpdate() {
 		return;
 	}
 	CMissionObject * owner = this->owner;
-	if (!(owner->flags & 0x2000)) {
+	if (!(owner->flags & eOBJECTFLAG_BEATEN)) {
 		UINT count = 0;
 		float sum = 0.0f;
 		D3DVECTOR place;
-		owner->flags &= ~0x1000000;
-		D3DVECTOR * v = g_tagHitPlaces;
+		owner->flags &= ~eTRAINFLAG_FLEES;
 		for (UINT i = 0; i < 4; i++) {
 			UINT * tag = &this->tags[i];
 			if (*tag != -1) {
-				if (g_missionGeometry->UpdateTag(tag, &this->tagOffsets[i], (float *)&tag[4])) {
+				if (g_missionGeometry->CheckTagPainted(tag, &this->tagOffsets[i], &this->tagFractions[i])) {
 					this->model->LoadMeshMatrix(g_tagParts[i]);
-					TransformVertex(&place.x, &v[i].x);
+					TransformVertex(&place, &g_tagHitPlaces[i]);
 					CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 					if (effects != NULL) {
-						effects->CreateEffect(0x22, &place, NULL);
+						effects->CreateEffect(eEFFECT_SMALLEXPLOSION2, &place, NULL);
 					}
 					this->owner->StopSoundHandle(&this->sounds[0]);
 					this->owner->StopSoundHandle(&this->sounds[1]);
@@ -318,18 +315,19 @@ void CTrain::LateUpdate() {
 			} else {
 				count++;
 			}
-			if (this->lastTagFractions[i] != this->tagFractions[i]) {
-				this->owner->flags |= 0x1000000;
+			float * last = &this->lastTagFractions[i];
+			if (*last != this->tagFractions[i]) {
+				this->owner->flags |= eTRAINFLAG_FLEES;
 			}
-			sum = sum + this->tagFractions[i];
-			this->lastTagFractions[i] = this->tagFractions[i];
+			sum += this->tagFractions[i];
+			*last = this->tagFractions[i];
 		}
 		if (sum >= 2.0f) {
-			this->owner->flags |= 0x4000000;
+			this->owner->flags |= eTRAINFLAG_HALFPAINTED;
 		}
 		if (count >= 4) {
-			this->owner->flags |= 0x2000;
-			this->owner->flags |= 0x20;
+			this->owner->flags |= eOBJECTFLAG_BEATEN;
+			this->owner->flags |= eOBJECTFLAG_OVER;
 			this->owner->CountDefeated(1);
 			this->releasePoint = 1;
 			return;
@@ -342,9 +340,9 @@ void CTrain::LateUpdate() {
 // Draws the models with their tag paint. Once the owner is done, model3 replaces model2 and they use animations 20
 // and 21.
 void CTrain::Draw(unsigned phase) {
-	if (phase == 0) {
+	if (phase == eDRAWPHASE_OPAQUE1) {
 		float scale = this->tagFractions[0] + this->tagFractions[0];
-		if (!(this->owner->flags & 0x2000)) {
+		if (!(this->owner->flags & eOBJECTFLAG_BEATEN)) {
 			this->model2->paintAmount[0] = scale;
 			this->model2->paintOffset[0] = this->tagOffsets[0];
 			this->model2->paintAmount[1] = this->tagFractions[1] + this->tagFractions[1];
@@ -356,7 +354,7 @@ void CTrain::Draw(unsigned phase) {
 			this->model->Draw(this->pose, 0.0f);
 			this->model2->Draw(this->pose2, 0.0f);
 			PushMatrix();
-			TranslateCoord(&this->owner->position.x);
+			TranslateCoord(&this->owner->position);
 			if (this->releasePoint != 0) {
 				g_missionGeometry->ReleasePoint(&this->point);
 				this->releasePoint = 0;
@@ -386,9 +384,9 @@ void CTrain::Draw(unsigned phase) {
 // Address: 0x000F1170
 // As Draw, without the tag progress and sound point
 void CTrain::DrawFreezeCam(unsigned phase) {
-	if (phase == 0) {
+	if (phase == eDRAWPHASE_OPAQUE1) {
 		float scale = this->tagFractions[0] + this->tagFractions[0];
-		if (!(this->owner->flags & 0x2000)) {
+		if (!(this->owner->flags & eOBJECTFLAG_BEATEN)) {
 			this->model2->paintAmount[0] = scale;
 			this->model2->paintOffset[0] = this->tagOffsets[0];
 			this->model2->paintAmount[1] = this->tagFractions[1] + this->tagFractions[1];
@@ -460,12 +458,12 @@ void CTrain::EaseSpeed() {
 	float limit;
 	float step;
 	BOOL distant = FALSE;
-	if (this->owner->flags & 0x1000000) {
+	if (this->owner->flags & eTRAINFLAG_FLEES) {
 		if (this->owner->playerDistance < 250.0f) {
 			limit = 3.2407408f;
 			step = 0.008333334f;
 		} else {
-			this->owner->flags &= ~0x1000000;
+			this->owner->flags &= ~eTRAINFLAG_FLEES;
 			limit = 2.2685184f;
 			step = 0.013888889f;
 		}
@@ -474,7 +472,7 @@ void CTrain::EaseSpeed() {
 		step = 0.013888889f;
 		distant = TRUE;
 	} else {
-		if (this->owner->flags & 0x2000000) {
+		if (this->owner->flags & eTRAINFLAG_SLOW) {
 			limit = 1.8518518f;
 		} else {
 			limit = 2.2685184f;
@@ -489,23 +487,23 @@ void CTrain::EaseSpeed() {
 				if (this->owner->IsSoundHandlePlaying(this->sounds[0])) {
 					this->owner->MoveSoundHandle(this->sounds[0], &this->owner->position);
 				} else {
-					this->sounds[0] = this->owner->RunCallback(0x37, &this->owner->position);
+					this->sounds[0] = this->owner->PlayEventSound(0x37, &this->owner->position);
 				}
 			} else if (this->owner->speed == 0.0f) {
-				this->sounds[1] = this->owner->RunCallback(0x38, &this->owner->position);
+				this->sounds[1] = this->owner->PlayEventSound(0x38, &this->owner->position);
 			} else if (this->owner->IsSoundHandlePlaying(this->sounds[1])) {
 				this->owner->MoveSoundHandle(this->sounds[1], &this->owner->position);
 			} else if (this->owner->IsSoundHandlePlaying(this->sounds[0])) {
 				this->owner->MoveSoundHandle(this->sounds[0], &this->owner->position);
 			} else {
-				this->sounds[0] = this->owner->RunCallback(0x37, &this->owner->position);
+				this->sounds[0] = this->owner->PlayEventSound(eENEMYSOUND_TRAINRUNS, &this->owner->position);
 			}
 		} else {
 				this->owner->StopSoundHandle(&this->sounds[1]);
 				if (this->owner->IsSoundHandlePlaying(this->sounds[2])) {
 					this->owner->MoveSoundHandle(this->sounds[2], &this->owner->position);
 				} else {
-					this->sounds[2] = this->owner->RunCallback(0x39, &this->owner->position);
+					this->sounds[2] = this->owner->PlayEventSound(0x39, &this->owner->position);
 				}
 		}
 	}
@@ -532,7 +530,7 @@ void CTrain::UpdateWreck() {
 	this->model->LoadMeshMatrix(0);
 	PushMatrix();
 	TranslateZ(-250.0f);
-	TransformVertex(&this->owner->position.x, NULL);
+	TransformVertex(&this->owner->position, NULL);
 	PopMatrix();
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -551,11 +549,11 @@ void CTrain::UpdateWreck() {
 		D3DVECTOR place;
 		for (UINT i = 0; i < 4; i++) {
 			this->model->LoadMeshMatrix(g_tagParts[i]);
-			TransformVertex(&place.x, &g_wreckEffectPlaces[i].x);
+			TransformVertex(&place, &g_wreckEffectPlaces[i]);
 			if (this->tagEffects[i] != 0) {
 				effects->SetPosition(this->tagEffects[i], &place);
 			} else {
-				this->tagEffects[i] = effects->CreateEffect(0x34, &place, NULL);
+				this->tagEffects[i] = effects->CreateEffect(eEFFECT_TRAINTAG, &place, NULL);
 			}
 		}
 	}
@@ -586,23 +584,23 @@ CTrain::CTrain(CMissionObject * owner) {
 	memset(this->gunFrames, 0, sizeof(this->gunFrames));
 	for (int i = 0; i < 2; i++) {
 		this->queries[i].collider = g_collisionManager.createColliderSphere(&g_backProbe);
-		this->queries[i].mask1 = 0x20;
-		this->queries[i].mask2 = 0x400;
+		this->queries[i].mask1 = 1 << eCOLLIDERTYPE_TRAIN;
+		this->queries[i].mask2 = 1 << eCOLLIDERTYPE_MANIKIN;
 		this->queries[i].results = NULL;
 		this->queries[i + 2].collider = g_collisionManager.createColliderSphere(&g_frontProbe);
-		this->queries[i + 2].mask1 = 0x20;
-		this->queries[i + 2].mask2 = 0x400;
+		this->queries[i + 2].mask1 = 1 << eCOLLIDERTYPE_TRAIN;
+		this->queries[i + 2].mask2 = 1 << eCOLLIDERTYPE_MANIKIN;
 		this->queries[i + 2].results = NULL;
 	}
 	this->entry.collision = g_collisionManager.MakeObject(file->collisions[0], owner->m_ActID);
-	this->tags[0] = g_lpTagManager.AddTag(&g_leftTag, -1, -1, TRUE, 2.5f, 2, owner->m_ActID, -1);
-	this->tags[1] = g_lpTagManager.AddTag(&g_rightTag, -1, -1, TRUE, 2.5f, 2, owner->m_ActID, -1);
-	this->tags[2] = g_lpTagManager.AddTag(&g_leftTag2, -1, -1, TRUE, 2.5f, 2, owner->m_ActID, -1);
-	this->tags[3] = g_lpTagManager.AddTag(&g_rightTag2, -1, -1, TRUE, 2.5f, 2, owner->m_ActID, -1);
+	this->tags[0] = g_lpTagManager.AddTag(&g_leftTag, -1, -1, TRUE, 2.5f, eTAGTARGET_BOSS, owner->m_ActID, -1);
+	this->tags[1] = g_lpTagManager.AddTag(&g_rightTag, -1, -1, TRUE, 2.5f, eTAGTARGET_BOSS, owner->m_ActID, -1);
+	this->tags[2] = g_lpTagManager.AddTag(&g_leftTag2, -1, -1, TRUE, 2.5f, eTAGTARGET_BOSS, owner->m_ActID, -1);
+	this->tags[3] = g_lpTagManager.AddTag(&g_rightTag2, -1, -1, TRUE, 2.5f, eTAGTARGET_BOSS, owner->m_ActID, -1);
 	memset(this->tagFractions, 0, sizeof(this->tagFractions));
 	memset(this->tagOffsets, 0, sizeof(this->tagOffsets));
 	memset(this->lastTagFractions, 0, sizeof(this->lastTagFractions));
-	this->point = g_pointRegistry.AddPoint(1, FALSE, -1, -1);
+	this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, FALSE, -1, -1);
 	owner->speed = 0.0f;
 	this->releasePoint = 0;
 	this->sounds[2] = -1;
@@ -647,7 +645,7 @@ CTrain::~CTrain() {
 // Poses the models, makes the trail, spark and tag effects and queues the probes. A done owner only runs
 // UpdateWreck.
 void CTrain::Update() {
-	if (this->owner->flags & 0x2000) {
+	if (this->owner->flags & eOBJECTFLAG_BEATEN) {
 		this->UpdateWreck();
 		return;
 	}
@@ -658,9 +656,9 @@ void CTrain::Update() {
 	this->model->Animate(this->pose, 0.0f);
 	this->model2->Animate(this->pose2, 0.0f);
 	this->model->LoadMeshMatrix(8);
-	TransformVertex(&ends[0].x, &ends[0].x);
+	TransformVertex(&ends[0], &ends[0]);
 	this->model->LoadMeshMatrix(0x15);
-	TransformVertex(&ends[1].x, &ends[1].x);
+	TransformVertex(&ends[1], &ends[1]);
 	vLerp(&this->owner->position, &ends[0], &ends[1], 0.5f);
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
@@ -668,35 +666,35 @@ void CTrain::Update() {
 		D3DVECTOR * v = g_sparkPlaces;
 		int * effect = this->sparkEffects;
 		for (int n = 3; n != 0; n--) {
-			TransformVertex(&place.x, &v->x);
+			TransformVertex(&place, v);
 			if (*effect != 0) {
 				effects->SetPosition(*effect, &place);
 			} else {
-				*effect = effects->CreateEffect(0x4C, &place, NULL);
+				*effect = effects->CreateEffect(eEFFECT_TRAINSPARKS, &place, NULL);
 			}
 			effect++;
 			v++;
 		}
 		if (effects->IsOver(this->sparkEffects[3])) {
 			if (g_frame && g_missionPlayer->random->get() < 0.01f) {
-				TransformVertex(&place.x, &g_lastSparkPlace[0].x);
-				this->sparkEffects[3] = effects->CreateEffect(0x4D, &place, NULL);
+				TransformVertex(&place, &g_lastSparkPlace[0]);
+				this->sparkEffects[3] = effects->CreateEffect(eEFFECT_TRAINSPARKS2, &place, NULL);
 			}
 		} else {
-			TransformVertex(&place.x, &g_lastSparkPlace[0].x);
+			TransformVertex(&place, &g_lastSparkPlace[0]);
 			effects->SetPosition(this->sparkEffects[3], &place);
 		}
 		if (this->owner->speed > 0.0f) {
 			for (UINT i = 0; i < 4; i++) {
 				this->model->LoadMeshMatrix(g_trailParts[i]);
-				TransformVertex(&place.x, &g_trailPlaces[i].x);
+				TransformVertex(&place, &g_trailPlaces[i]);
 				if (this->trailStopped != 0) {
 					effects->SetEmissionStopped(this->trailEffects[i], 0);
 				}
 				if (this->trailEffects[i] != 0) {
 					effects->SetPosition(this->trailEffects[i], &place);
 				} else {
-					this->trailEffects[i] = effects->CreateEffect(0x4E, &place, NULL);
+					this->trailEffects[i] = effects->CreateEffect(eEFFECT_TRAINTRAIL, &place, NULL);
 				}
 			}
 			this->trailStopped = 0;
@@ -710,11 +708,11 @@ void CTrain::Update() {
 		for (UINT i = 0; i < 4; i++) {
 			if (this->tags[i] == -1) {
 				this->model->LoadMeshMatrix(g_tagParts[i]);
-				TransformVertex(&place.x, &g_freeTagEffectPlaces[i].x);
+				TransformVertex(&place, &g_freeTagEffectPlaces[i]);
 				if (this->tagEffects[i] != 0) {
 					effects->SetPosition(this->tagEffects[i], &place);
 				} else {
-					this->tagEffects[i] = effects->CreateEffect(0x34, &place, NULL);
+					this->tagEffects[i] = effects->CreateEffect(eEFFECT_TRAINTAG, &place, NULL);
 				}
 			}
 		}
@@ -741,11 +739,11 @@ void CTrain::Update() {
 void __cdecl MakeTrain(CMissionObject * owner) {
 	CTrain * object = new CTrain(owner);
 	CTrainMachine * machine = new CTrainMachine(owner);
-	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 4);
+	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | eACTFLAG_OPAQUE1);
 	object->owner = owner;
 	machine->owner = owner;
 	machine->body = object;
 	owner->walker = object;
 	owner->attack = machine;
-	owner->callback = PlayTrainSound;
+	owner->playEventSound = PlayTrainSound;
 }

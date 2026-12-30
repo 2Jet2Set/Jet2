@@ -65,7 +65,7 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 		g_waterFileIndex = 0;
 	}
 	g_waterRecordEntry = this->placementPtr->id - (g_waterFile << 10);
-	this->recordTable = FileGet(eFILETYPE_STAGEOBJ, g_waterFileIndex, 5, 0xF);
+	this->recordTable = FileGet(eFILETYPE_STAGEOBJ, g_waterFileIndex, eSTAGEOBJDATA_RECORDS, eSTAGEOBJRECORDS_WATER);
 	g_waterRecord = ((WaterRecord *)this->recordTable)[g_waterRecordEntry];
 	this->bumpScaleX = g_waterRecord.tuning[0];
 	this->bumpScaleY = g_waterRecord.tuning[1];
@@ -74,7 +74,7 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 	this->reflectionHeight = g_waterRecord.tuning[4];
 	this->hasReflection = g_waterRecord.kind;
 	this->collisionTree = NULL;
-	this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, g_waterFileIndex, 2, g_waterRecord.modelKey);
+	this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, g_waterFileIndex, eSTAGEOBJDATA_MODEL, g_waterRecord.modelKey);
 	if (this->model != NULL) {
 		this->entryList = this->model->entryList;
 		this->mesh = this->model->meshes;
@@ -84,14 +84,14 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 		this->stage0Key = this->textureKeys[2];
 		this->collisionTree = NULL;
 		if (g_waterRecord.collisionKey != -1) {
-			this->collisionTree = (CollisionTreeNode *)FileGet(eFILETYPE_STAGEOBJ, g_waterFileIndex, 4, g_waterRecord.collisionKey);
+			this->collisionTree = (CollisionTreeNode *)FileGet(eFILETYPE_STAGEOBJ, g_waterFileIndex, eSTAGEOBJDATA_COLLISIONTREE, g_waterRecord.collisionKey);
 			if (this->collisionTree != NULL) {
 				this->collisionObject = g_collisionManager.MakeObject(this->collisionTree, -1);
 				this->collisionEntry.collision = this->collisionObject;
 			}
 			if (g_waterRecord.collisionKey != -1 && this->collisionTree != NULL) {
 				PushIdentityMatrix();
-				TranslateCoord(&this->position.x);
+				TranslateCoord(&this->position);
 				RotateCoord(this->angles, 0);
 				g_collisionManager.PoseObject(this->collisionObject);
 				g_collisionManager.PoseObject(this->collisionObject);
@@ -100,19 +100,19 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 			}
 		}
 		D3DVECTOR origin;
-		origin.x = this->model->meshes->sphere.x;
-		origin.y = this->model->meshes->sphere.y;
-		origin.z = this->model->meshes->sphere.z;
+		origin.x = this->model->meshes->sphere.centre.x;
+		origin.y = this->model->meshes->sphere.centre.y;
+		origin.z = this->model->meshes->sphere.centre.z;
 		PushIdentityMatrix();
-		TranslateCoord(&origin.x);
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&origin);
+		TranslateCoord(&this->position);
 		RotateCoord(this->angles, 0);
-		TransformVertex(&origin.x, &origin.x);
+		TransformVertex(&origin, &origin);
 		this->regionHandle = g_stageRegions.FindRegion(&origin, this->regionHandle);
 		PopMatrix();
 		if (this->hasReflection != 0) {
 			this->reflectionTexture = g_textureSlots.CreateRenderTargetKey(0x100);
-			new CReflectionCamera(this, (eACTID)-1, (eACTFLAG)0x400001);
+			new CReflectionCamera(this, eACTID_NOTINDEXED, (eACTFLAG)(eACTFLAG_CAMERA | eACTFLAG_DRAWFIRST));
 			ReflectionVertex vertices[4] = {
 				{ -25.0f, 0.0f, -25.0f, 0x80FFFFFF, 0.0f, 0.0f },
 				{ -25.0f, 0.0f, 25.0f, 0x80FFFFFF, 0.0f, 256.0f },
@@ -124,12 +124,12 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 			MeshDescription desc;
 			desc.vertices = (BYTE *)vertices;
 			desc.vertexCount = 4;
-			desc.flags = 0x142;
+			desc.flags = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1;
 			desc.stride = 0x18;
 			desc.indices = indices;
 			desc.indexCount = 6;
 			g_drawFactory->CreateEntryList(1, 0, &this->reflectionEntries);
-			this->reflectionEntry = this->reflectionEntries->MakeEntryFromMesh(0x142, &desc, 0);
+			this->reflectionEntry = this->reflectionEntries->MakeEntryFromMesh(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, &desc, 0);
 		}
 		if (g_waterRecord.kind == 1) {
 			this->boxCount = g_waterRecord.boxCount;
@@ -139,22 +139,22 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 				ColliderBox * box = &this->boxes[0];
 				ColliderBoxQuery * query = &this->boxQueries[0];
 				do {
-					this->boxPart = (ColliderBoxPart *)FileGet(eFILETYPE_STAGEOBJ, g_waterFileIndex, 7, index + g_waterRecord.boxKey);
-					box->parts = (ColliderBoxPart *)operator new(sizeof(ColliderBoxPart));
-					box->parts->type = 3;
+					this->boxPart = (ColliderBoxPart *)FileGet(eFILETYPE_STAGEOBJ, g_waterFileIndex, eSTAGEOBJDATA_BOXPART, index + g_waterRecord.boxKey);
+					box->parts = new ColliderBoxPart;
+					box->parts->type = eCOLLIDERTYPE_OBJECT;
 					box->parts->subtype = 0;
 					box->partCnt = 1;
 					PushIdentityMatrix();
-					TranslateCoord(&this->position.x);
+					TranslateCoord(&this->position);
 					RotateCoord(this->angles, 0);
 					for (int i = 0; i < 8; i++) {
-						TransformVertex(&box->parts->corners[i].x, &this->boxPart->corners[i].x);
+						TransformVertex(&box->parts->corners[i], &this->boxPart->corners[i]);
 					}
 					PopMatrix();
 					box->parts->velocity = velocity;
 					query->collider = box;
-					query->mask2 = 1;
-					query->mask1 = 8;
+					query->mask2 = 1 << eCOLLIDERTYPE_PLAYER;
+					query->mask1 = 1 << eCOLLIDERTYPE_OBJECT;
 					index++;
 					box++;
 					query++;
@@ -218,7 +218,7 @@ void CWaterStageObject::Exec0Default() {
 		if (state != NULL) {
 			CActBase * camera = g_lpActMan->GetAction(state->cameraActID);
 			if (camera != NULL) {
-				D3DVECTOR * at = (D3DVECTOR *)((CDrawBase *)camera)->cameraPosition;
+				D3DVECTOR * at = &((CDrawBase *)camera)->cameraPosition;
 				this->cameraAt.x = at->x;
 				this->cameraAt.y = at->y;
 				this->cameraAt.z = at->z;
@@ -244,7 +244,7 @@ void CWaterStageObject::Exec1Default() {
 	if (this->hasReflection != 0 && this->playersFound <= 2) {
 		this->boxTouched = 0;
 		for (int i = 0; i < this->boxCount; i++) {
-			if (this->boxQueries[i].results != NULL && this->boxQueries[i].results->otherType == 0) {
+			if (this->boxQueries[i].results != NULL && this->boxQueries[i].results->otherType == eCOLLIDERTYPE_PLAYER) {
 				this->boxTouched = 1;
 			}
 		}
@@ -255,40 +255,28 @@ void CWaterStageObject::Exec1Default() {
 // Phase 7 stores the matrix and sets the sort depth. Phase 8 draws the model, and the mark if a box was touched.
 void CWaterStageObject::DrawListDefault(unsigned phase) {
 	switch (phase) {
-	case 7:
+	case eDRAWPHASE_DEPTH2:
 		PushMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		RotateCoord(this->angles, 0);
 		ScaleCoord(this->scale);
-		StoreMatrix(this->matrix);
+		StoreMatrix(&this->matrix);
 		PopMatrix();
 		this->m_fZ = 10.0f;
 		break;
-	case 8:
+	case eDRAWPHASE_SORTED2:
 		if (this->model != NULL) {
 			BOOL blend = g_alphaBlendEnabled;
 			BOOL lighting = g_lighting;
-			if (g_alphaBlendEnabled != TRUE) {
-				g_alphaBlendEnabled = TRUE;
-				g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-			}
-			if (g_lighting != FALSE) {
-				g_lighting = FALSE;
-				g_pMGameGLInterface->setLighting(FALSE);
-			}
-			if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->stage0Key)) {
-				g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->stage0Key);
-				g_pMGameGLInterface->setTextureByIndex(0, g_textureSlots.getTexIndex(this->stage0Key));
-			}
-			if (g_texIndexPerStage[1] != g_textureSlots.getTexIndex(this->stage1Key)) {
-				g_texIndexPerStage[1] = g_textureSlots.getTexIndex(this->stage1Key);
-				g_pMGameGLInterface->setTextureByIndex(1, g_textureSlots.getTexIndex(this->stage1Key));
-			}
+			SET_ALPHA_BLEND(TRUE);
+			SET_LIGHTING(FALSE);
+			SET_TEXTURE(0, g_textureSlots.getTexIndex(this->stage0Key));
+			SET_TEXTURE(1, g_textureSlots.getTexIndex(this->stage1Key));
 			PushMatrix();
-			LoadMatrix(this->matrix);
+			LoadMatrix(&this->matrix);
 			CPixelShader * begin = g_lpMusashi->pixelShaders[10];
 			if (begin->SelectPixelShader() >= 0) {
-				if (this->entryList->SetTextureTransformKind(0, 7) >= 0) {
+				if (this->entryList->SetTextureTransformKind(0, eTEXTURETRANSFORM_TEXCOORDS) >= 0) {
 					this->entryList->SetTextureTransform(0, this->textureTransform);
 					if (!(g_bumpEnvFlags & 1)) {
 						g_bumpEnvFlags |= 1;
@@ -308,41 +296,23 @@ void CWaterStageObject::DrawListDefault(unsigned phase) {
 			begin = g_lpMusashi->pixelShaders[10];
 			begin->DeselectPixelShader();
 			PopMatrix();
-			if (g_alphaBlendEnabled != blend) {
-				g_alphaBlendEnabled = blend;
-				g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-			}
-			if (g_lighting != lighting) {
-				g_lighting = lighting;
-				g_pMGameGLInterface->setLighting(lighting);
-			}
+			SET_ALPHA_BLEND(blend);
+			SET_LIGHTING(lighting);
 		}
 		if (this->hasReflection != 0 && this->boxTouched == 1) {
-			g_pMGameGLInterface->SetAddressMode(0, FALSE);
-			if (g_texIndexPerStage[0] != g_textureSlots.getTexIndex(this->reflectionTexture)) {
-				g_texIndexPerStage[0] = g_textureSlots.getTexIndex(this->reflectionTexture);
-				g_pMGameGLInterface->setTextureByIndex(0, g_textureSlots.getTexIndex(this->reflectionTexture));
-			}
-			if (g_texIndexPerStage[1] != -1) {
-				g_texIndexPerStage[1] = -1;
-				g_pMGameGLInterface->setTextureByIndex(1, -1);
-			}
-			if (g_lighting != FALSE) {
-				g_lighting = FALSE;
-				g_pMGameGLInterface->setLighting(FALSE);
-			}
+			g_pMGameGLInterface->SetAddressMode(0, eADDRESSMODE_CLAMP);
+			SET_TEXTURE(0, g_textureSlots.getTexIndex(this->reflectionTexture));
+			SET_TEXTURE(1, -1);
+			SET_LIGHTING(FALSE);
 			g_pMGameGLInterface->setWorldTransform(0, (D3DMATRIX *)-1);
-			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
 			PushMatrix();
-			TranslateCoord(&this->reflectionPosition.x);
+			TranslateCoord(&this->reflectionPosition);
 			this->reflectionEntries->DrawBufferEntry(this->reflectionEntry);
 			PopMatrix();
-			if (g_texIndexPerStage[0] != -1) {
-				g_texIndexPerStage[0] = -1;
-				g_pMGameGLInterface->setTextureByIndex(0, -1);
-			}
-			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
-			g_pMGameGLInterface->SetAddressMode(0, TRUE);
+			SET_TEXTURE(0, -1);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
+			g_pMGameGLInterface->SetAddressMode(0, eADDRESSMODE_WRAP);
 		}
 		break;
 	}
@@ -360,9 +330,9 @@ CReflectionCamera::~CReflectionCamera() {
 void CReflectionCamera::Exec1Default() {
 	TICK_EVERY(this);
 	CWaterStageObject * owner = (CWaterStageObject *)this->getParentAction();
-	this->cameraPosition[0] = owner->reflectionPosition.x;
-	this->cameraPosition[1] = owner->reflectionPosition.y;
-	this->cameraPosition[2] = owner->reflectionPosition.z;
+	this->cameraPosition.x = owner->reflectionPosition.x;
+	this->cameraPosition.y = owner->reflectionPosition.y;
+	this->cameraPosition.z = owner->reflectionPosition.z;
 	this->cameraFov = 0x71C;
 }
 
@@ -370,19 +340,16 @@ void CReflectionCamera::Exec1Default() {
 // Phase 0x13 renders the scene from 200 units above the mark into the mark's texture
 void CReflectionCamera::DrawListDefault(unsigned phase) {
 	CWaterStageObject * owner = (CWaterStageObject *)this->getParentAction();
-	if (phase == 0x13) {
-		if (g_texIndex != g_textureSlots.getTexIndex(owner->reflectionTexture)) {
-			g_texIndex = g_textureSlots.getTexIndex(owner->reflectionTexture);
-			g_pMGameGLInterface->setRenderTargetFromArray(g_textureSlots.getTexIndex(owner->reflectionTexture));
-		}
+	if (phase == eDRAWPHASE_CAMERA) {
+		SET_RENDER_TARGET(g_textureSlots.getTexIndex(owner->reflectionTexture));
 		g_lpActMan->ClearScreen();
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 200.0f, 5000.0f);
 		IdentityMatrix();
 		RotateX(0x4000);
-		Translate(-this->cameraPosition[0], -this->cameraPosition[1], -this->cameraPosition[2]);
+		Translate(-this->cameraPosition.x, -this->cameraPosition.y, -this->cameraPosition.z);
 		TranslateY(200.0f);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
+		g_stageRegions.UpdateVisibleRegions(&this->cameraPosition);
+		g_lightStack.LoadLightSettings(&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 	}

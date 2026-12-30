@@ -6,10 +6,10 @@
 
 // Address: 0x00218E04
 static ColliderSpherePart g_missileSphereParts[1] = {
-	{ { 0.0f, 0.0f, -9.0f, 3.0f }, { 0.0f, 0.0f, 0.0f }, 1, 0x12 }
+	{ { { 0.0f, 0.0f, -9.0f }, 3.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_EFFECT }
 };
 // Address: 0x00218E28
-static ColliderSphere g_missileSphere = { g_missileSphereParts, 1, { 0.0f, 0.0f, -9.0f, 3.0f } };
+static ColliderSphere g_missileSphere = { g_missileSphereParts, 1, { { 0.0f, 0.0f, -9.0f }, 3.0f } };
 
 // Address: 0x00218E40
 // Tip of the shot in its own frame, where the trail starts
@@ -37,7 +37,7 @@ CMissile::CMissile(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR 
 	this->speed = 0.0f;
 	g_missionGeometry->TurnTowards(this->angles, direction, 0x8000);
 	memcpy(this->segmentAngles, this->angles, sizeof(this->angles));
-	this->state = 0;
+	this->state = STATE_START;
 	this->contactFlags = 0;
 	this->counter = 0;
 	this->trailIndex = 0;
@@ -47,12 +47,12 @@ CMissile::CMissile(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR 
 	this->objectId = objectId;
 	this->fade = 1.0f;
 	PushIdentityMatrix();
-	TranslateCoord(&this->place.x);
+	TranslateCoord(&this->place);
 	RotateY(this->angles[1] + 0x8000);
 	RotateX(this->angles[0]);
 	RotateZ(this->angles[2]);
 	D3DVECTOR place;
-	TransformVertex(&place.x, &g_missileTip.x);
+	TransformVertex(&place, &g_missileTip);
 	PopMatrix();
 	D3DVECTOR * trail = this->trail;
 	for (int i = 0; i < 95; i++) {
@@ -64,11 +64,11 @@ CMissile::CMissile(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR 
 	this->segmentModel = file->models[5];
 	this->endModel = file->models[6];
 	memset(&this->query, 0, sizeof(this->query));
-	this->query.mask = 0x3F;
+	this->query.mask = eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_WALL | eSURFACE_STEP | eSURFACE_SLIDE | eSURFACE_WALLRIDE;
 	this->body.collider = g_collisionManager.createColliderSphere(&g_missileSphere);
 	this->body.results = NULL;
-	this->body.mask1 = 2;
-	this->body.mask2 = 1;
+	this->body.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+	this->body.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->handle = -1;
 }
 
@@ -77,9 +77,9 @@ CMissile::CMissile(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR 
 void CMissile::Exec0Default() {
 	TICK_EVERY(this);
 	(this->*g_missileStates[this->state])();
-	if (!(this->contactFlags & 1)) {
+	if (!(this->contactFlags & CONTACT_TOUCHED)) {
 		PushIdentityMatrix();
-		TranslateCoord(&this->segmentEnd.x);
+		TranslateCoord(&this->segmentEnd);
 		RotateY(this->segmentAngles[1] + 0x8000);
 		RotateX(this->segmentAngles[0]);
 		RotateZ(this->segmentAngles[2]);
@@ -90,13 +90,13 @@ void CMissile::Exec0Default() {
 			} else {
 				g_missionPlayer->RequestSound(0x2A, 3, &this->segmentEnd);
 			}
-			TransformVertex(&this->trail[this->trailIndex].x, &g_missileTip.x);
+			TransformVertex(&this->trail[this->trailIndex], &g_missileTip);
 			if ((UINT)++this->trailIndex >= 0x5F) {
 				this->trailIndex = 0;
 			}
 		} else {
 			// between frames the newest trail point follows the shot
-			TransformVertex(&this->trail[this->trailIndex > 0 ? this->trailIndex - 1 : 0x5E].x, &g_missileTip.x);
+			TransformVertex(&this->trail[this->trailIndex > 0 ? this->trailIndex - 1 : 0x5E], &g_missileTip);
 		}
 		PopMatrix();
 	}
@@ -104,7 +104,7 @@ void CMissile::Exec0Default() {
 
 // Address: 0x000E7540
 void CMissile::Exec1Default() {
-	if (!(this->contactFlags & 1)) {
+	if (!(this->contactFlags & CONTACT_TOUCHED)) {
 		this->StopAtContact();
 	}
 }
@@ -114,20 +114,20 @@ void CMissile::Exec1Default() {
 void CMissile::DrawListDefault(unsigned phase) {
 	D3DVECTOR place;
 	switch (phase) {
-	case 8:
+	case eDRAWPHASE_SORTED2:
 		this->headModel->alphaOverride = this->fade;
 		this->segmentModel->alphaOverride = this->fade;
 		this->endModel->alphaOverride = this->fade;
 		this->DrawTrail();
 		break;
-	case 7:
-		TranslateCoord(&this->segmentEnd.x);
-		TransformVertex(&place.x, NULL);
+	case eDRAWPHASE_DEPTH2:
+		TranslateCoord(&this->segmentEnd);
+		TransformVertex(&place, NULL);
 		this->m_fZ = place.z;
 		break;
-	case 0:
-		if (!(this->contactFlags & 1)) {
-			TranslateCoord(&this->segmentEnd.x);
+	case eDRAWPHASE_OPAQUE1:
+		if (!(this->contactFlags & CONTACT_TOUCHED)) {
+			TranslateCoord(&this->segmentEnd);
 			RotateY(this->segmentAngles[1] + 0x8000);
 			RotateX(this->segmentAngles[0]);
 			RotateZ(this->segmentAngles[2]);
@@ -161,7 +161,7 @@ CMissile::~CMissile() {
 void CMissile::Start() {
 	if (!g_frame) return;
 	this->counter = 0;
-	this->state = 1;
+	this->state = STATE_FLY_STRAIGHT;
 }
 
 // Address: 0x000E6CC0
@@ -179,16 +179,16 @@ void CMissile::FlyStraight() {
 	this->segmentEnd.z = this->movedPlace.z;
 	if (g_frame && ++this->counter > 0x3C) {
 		this->counter = 0;
-		this->state = 2;
+		this->state = STATE_HOME_IN;
 	}
 }
 
 // Address: 0x000E6D50
 // Bursts (effect kind 1, sound 0x2A)
 void CMissile::Burst() {
-	MakeExplosion(NULL, &this->place, 1);
-	this->state = 4;
-	g_missionPlayer->RequestSound(0x2A, 4, &this->segmentEnd);
+	MakeExplosion(NULL, &this->place, eEXPLOSION_SMALL);
+	this->state = STATE_FADE_TRAIL;
+	g_missionPlayer->RequestSound(eSFXFILE_E_HARRI, 4, &this->segmentEnd);
 	this->counter = 0;
 }
 
@@ -206,7 +206,7 @@ void CMissile::FadeTrail() {
 	if (!g_frame) return;
 	this->counter++;
 	if (this->counter > 0x3C) {
-		this->state = 5;
+		this->state = STATE_DONE;
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 	}
@@ -230,20 +230,20 @@ void CMissile::StopAtContact() {
 	void * hit;
 	if (this->body.results == NULL) {
 		if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
-			if (g_collisionManager.TraceSegment(&this->query.results, &this->segmentStart, &this->segmentEnd, &probe, 0xFFFF, -1)) {
+			if (g_collisionManager.TraceSegment(&this->query.results, &this->segmentStart, &this->segmentEnd, &probe, eSURFACEMASK_ALL, -1)) {
 				if (g_collisionManager.NearestContact(&probe, &hit) == 0) {
 					this->movedPlace = ((SegmentStageHit *)hit)->point;
 				} else {
-					this->movedPlace = ((SegmentObjectHit *)hit)->tri.point;
+					this->movedPlace = ((SegmentObjectHit *)hit)->point;
 				}
-				DWORD flags = this->contactFlags | 1;
-				this->state = 3;
+				DWORD flags = this->contactFlags | CONTACT_TOUCHED;
+				this->state = STATE_BURST;
 				this->contactFlags = flags;
 			}
 		}
 	} else {
-		DWORD flags = this->contactFlags | 1;
-		this->state = 3;
+		DWORD flags = this->contactFlags | CONTACT_TOUCHED;
+		this->state = STATE_BURST;
 		this->contactFlags = flags;
 	}
 	this->place = this->movedPlace;
@@ -267,57 +267,58 @@ void CMissile::DrawTrail() {
 	MGLROTATE rotation;
 	D3DVECTOR direction;
 	rotation.angle = 0;
-	rotation.axis[0] = 0.0f;
-	rotation.axis[1] = 1.0f;
-	rotation.axis[2] = 0.0f;
+	rotation.axis.x = 0.0f;
+	rotation.axis.y = 1.0f;
+	rotation.axis.z = 0.0f;
 	vDiff(&direction, &this->trail[older], &this->trail[newest]);
 	vNormalized(&direction, &direction);
 	float cosine = vDot(&direction, &g_trailAxis);
 	if (FAbs(cosine) < 0.999f) {
-		vVecProd((D3DVECTOR *)rotation.axis, &g_trailAxis, &direction);
-		vNormalized((D3DVECTOR *)rotation.axis, (D3DVECTOR *)rotation.axis);
+		vVecProd(&rotation.axis, &g_trailAxis, &direction);
+		vNormalized(&rotation.axis, &rotation.axis);
 		rotation.angle = ACos(cosine);
 	} else if (cosine < 0.0f) {
 		rotation.angle = 0x8000;
 	}
 	PushMatrix();
-	TranslateCoord(&this->trail[newest].x);
+	TranslateCoord(&this->trail[newest]);
 	Rotate(&rotation);
-	StoreMatrix(model->matrices[19].m);
+	StoreMatrix(&model->matrices[19]);
 	this->headModel->Draw(0, 0);
 	PopMatrix();
 	do {
 		PushMatrix();
 		model->LoadMeshMatrix(0x13);
-		StoreMatrix(model->matrices[0].m);
+		StoreMatrix(&model->matrices[0]);
 		PopMatrix();
 		for (UINT mesh = 1; mesh < 20; mesh++) {
 			BOOL turn = TRUE;
 			if (drawn < 0x5E) {
 				vDiff(&direction, &this->trail[older], &this->trail[newest]);
+				// a defect: a length is never negative, so two points in the same place count as well
 				turn = vNormalizedEx(&direction, &direction) >= 0.0f;
 			}
 			if (turn) {
 				cosine = vDot(&direction, &g_trailAxis);
 				if (FAbs(cosine) < 0.999f) {
-					vVecProd((D3DVECTOR *)rotation.axis, &g_trailAxis, &direction);
-					vNormalized((D3DVECTOR *)rotation.axis, (D3DVECTOR *)rotation.axis);
+					vVecProd(&rotation.axis, &g_trailAxis, &direction);
+					vNormalized(&rotation.axis, &rotation.axis);
 					rotation.angle = ACos(cosine);
 				} else if (cosine < 0.0f) {
-					rotation.axis[0] = rotation.axis[2] = 0.0f;
-					rotation.axis[1] = 1.0f;
+					rotation.axis.x = rotation.axis.z = 0.0f;
+					rotation.axis.y = 1.0f;
 					rotation.angle = 0x8000;
 				} else {
-					rotation.axis[0] = rotation.axis[2] = 0.0f;
-					rotation.axis[1] = 1.0f;
+					rotation.axis.x = rotation.axis.z = 0.0f;
+					rotation.axis.y = 1.0f;
 					rotation.angle = 0;
 				}
 			}
 			PushMatrix();
-			TranslateCoord(&this->trail[newest].x);
+			TranslateCoord(&this->trail[newest]);
 			Rotate(&rotation);
-			TranslateNegativeCoord(model->meshes[mesh].nodeMatrix.m);
-			StoreMatrix(model->matrices[mesh].m);
+			TranslateNegativeCoord(&model->meshes[mesh].placement.position);
+			StoreMatrix(&model->matrices[mesh]);
 			PopMatrix();
 			drawn++;
 			if (--newest < 0) {
@@ -343,7 +344,7 @@ void CMissile::MoveTowardPlayer() {
 	D3DVECTOR vector;
 	vDiff(&toPlayer, &g_missionPlayer->playerPosition, &this->place);
 	g_missionGeometry->TurnTowards(this->angles, &toPlayer, TickWhole(TickRest(this, 0), 0x111));
-	g_missionGeometry->DirectionFromAngles(this->angles, &this->direction.x);
+	g_missionGeometry->DirectionFromAngles(this->angles, &this->direction);
 	vAddProd(&this->movedPlace, &this->direction, this->speed * g_step);
 	vector.x = 0.0f;
 	vector.y = 1.0f;
@@ -352,7 +353,7 @@ void CMissile::MoveTowardPlayer() {
 	RotateY(this->angles[1] + 0x8000);
 	RotateX(this->angles[0]);
 	RotateZ(this->wobbleRoll);
-	TransformNormal(&vector.x, &vector.x);
+	TransformNormal(&vector, &vector);
 	PopMatrix();
 	vProd(&vector, &vector, this->wobble);
 	vSum(&this->segmentEnd, &this->movedPlace, &vector);
@@ -374,7 +375,7 @@ inline void CMissile::Nop0Arg() {
 // Address: 0x000E73D0
 void __cdecl SpawnMissile(D3DVECTOR * position, D3DVECTOR * direction, int id) {
 	CActBase * parent = g_lpActMan->GetAction(eACTID_MISSION);
-	new CMissile(parent, (eACTID)-1, (eACTFLAG)0x104, position, direction, id);
+	new CMissile(parent, eACTID_NOTINDEXED, (eACTFLAG)(eACTFLAG_OPAQUE1 | eACTFLAG_SORTED2), position, direction, id);
 }
 
 inline void CMissile::DrawListUncoveredPause(unsigned phase) {

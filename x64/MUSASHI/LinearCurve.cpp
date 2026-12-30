@@ -13,16 +13,16 @@ void __fastcall SetCurrentSegment(CurveKeys * keys, int segment) {
 
 // Address: 0x0015F3F0
 // out = key0 + (key1 - key0) * t. Copies the end key exactly at t = 0 and t = 1.
-void __fastcall InterpolateLinear(CurveKeys * keys, float * out, float t) {
+void __fastcall InterpolateLinear(CurveKeys * keys, D3DVECTOR4 * out, float t) {
 	DWORD bits = *(DWORD *)&t;
 	if (bits == 0) {
-		_mm_storeu_ps(out, _mm_loadu_ps((float *)keys->key0));
+		_mm_storeu_ps(&out->x, _mm_loadu_ps((float *)keys->key0));
 	} else if (bits == 0x3f800000) {
-		_mm_storeu_ps(out, _mm_loadu_ps((float *)keys->key1));
+		_mm_storeu_ps(&out->x, _mm_loadu_ps((float *)keys->key1));
 	} else {
 		__m128 a = _mm_loadu_ps((float *)keys->key0);
 		__m128 b = _mm_loadu_ps((float *)keys->key1);
-		_mm_storeu_ps(out, _mm_add_ps(a, _mm_mul_ps(_mm_sub_ps(b, a), _mm_set1_ps(t))));
+		_mm_storeu_ps(&out->x, _mm_add_ps(a, _mm_mul_ps(_mm_sub_ps(b, a), _mm_set1_ps(t))));
 	}
 }
 
@@ -62,7 +62,7 @@ void __fastcall SetCubicSegment(CurveKeys * keys, int segment) {
 
 // Address: 0x0015F6B0
 // out = sum of the four keys times their weights from the table at 255 * t
-void __fastcall InterpolateCubic(CurveKeys * keys, float * out, float t) {
+void __fastcall InterpolateCubic(CurveKeys * keys, D3DVECTOR4 * out, float t) {
 	int i = _mm_cvtt_ss2si(_mm_set_ss(255.0f * t));
 	const float * w = keys->weights + i * 4;
 	__m128 r = _mm_add_ps(
@@ -70,7 +70,7 @@ void __fastcall InterpolateCubic(CurveKeys * keys, float * out, float t) {
 		           _mm_mul_ps(_mm_loadu_ps((float *)keys->key1), _mm_set1_ps(w[1]))),
 		_mm_add_ps(_mm_mul_ps(_mm_loadu_ps((float *)keys->key2), _mm_set1_ps(w[2])),
 		           _mm_mul_ps(_mm_loadu_ps((float *)keys->key3), _mm_set1_ps(w[3]))));
-	_mm_storeu_ps(out, r);
+	_mm_storeu_ps(&out->x, r);
 }
 
 // Address: 0x0015FA20

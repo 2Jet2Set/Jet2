@@ -9,8 +9,8 @@
 struct FontSheet {
 	int   pages;        // 0x00, one file each (eFILETYPE_FONT)
 	int   firstFile;    // 0x04
-	float textureWidth; // 0x08, width of the sheet's texture in pixels
-	int   perPage;      // 0x0C, glyphs on a page
+	float textureWidth; // 0x08, in pixels
+	int   perPage;      // 0x0C
 	float cellWidth;    // 0x10
 	float cellHeight;   // 0x14
 	int   cols;         // 0x18
@@ -40,7 +40,7 @@ struct FontWidth {
 enum { LATIN_WIDTHS = 0xA5 };   // 0x9C, five from the European game, four PlayStation buttons
 extern FontWidth g_latinWidths[LATIN_WIDTHS];
 
-// A glyph waiting to be drawn (0x30 bytes)
+// A glyph waiting to be drawn
 struct TextGlyph {
 	int      sheet;        // 0 Japanese, 1 Latin
 	int      page;
@@ -77,8 +77,20 @@ struct TextVertex {
 #include "../../MUSASHI/CQuadBatch.hpp"
 
 struct CTextRenderer : CActBase {
+	// The colours that a code in a text sets (SetTextColour)
+	enum {
+		COLOUR_BLACK,
+		COLOUR_WHITE,
+		COLOUR_RED,
+		COLOUR_GREEN,
+		COLOUR_BLUE,
+		COLOUR_YELLOW,
+		COLOUR_MAGENTA,
+		COLOUR_CYAN
+	};
+
 	CQuadBatch *  quad;           // 0x44
-	TextBuffer  buffers[2][2];  // 0x48, [string index][sheet]
+	TextBuffer  buffers[2][2];  // 0x48, by strIndex and sheet
 	int             unused_0x4B0E8[2];
 	float           z[2];           // 0x4B0F0
 	D3DCOLOR        colours[2];     // 0x4B0F8

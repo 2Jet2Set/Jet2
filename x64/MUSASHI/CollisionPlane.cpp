@@ -20,9 +20,9 @@ static inline float CpDistance2(const float * a, const float * b) {
 }
 
 // Whether two spheres (x, y, z, radius) overlap. out, if not NULL, gets the squared distance of their centres.
-BOOL __fastcall SpheresOverlap(float *out, float *sphereA, float *sphereB) {
-	float x = sphereA[0] - sphereB[0], y = sphereA[1] - sphereB[1], z = sphereA[2] - sphereB[2];
-	float radius = sphereA[3] + sphereB[3];
+BOOL __fastcall SpheresOverlap(float * out, Sphere * sphereA, Sphere * sphereB) {
+	float x = sphereA->centre.x - sphereB->centre.x, y = sphereA->centre.y - sphereB->centre.y, z = sphereA->centre.z - sphereB->centre.z;
+	float radius = sphereA->radius + sphereB->radius;
 	float distance2 = (x * x + y * y) + z * z;
 	radius = radius * radius;
 	if (out != NULL) {
@@ -32,42 +32,42 @@ BOOL __fastcall SpheresOverlap(float *out, float *sphereA, float *sphereB) {
 }
 
 // Whether the point lies between the ends of the segment
-BOOL __fastcall IsPointBetween(float *segment, float *point) {
-	const SegmentRecord * s = (const SegmentRecord *)segment;
-	float a0 = s->start.x - point[0], a1 = s->start.y - point[1], a2 = s->start.z - point[2];
-	float b0 = s->end.x - point[0], b1 = s->end.y - point[1], b2 = s->end.z - point[2];
+BOOL __fastcall IsPointBetween(CollisionSegment * segment, D3DVECTOR * point) {
+	const CollisionSegment * s = (const CollisionSegment *)segment;
+	float a0 = s->point.x - point->x, a1 = s->point.y - point->y, a2 = s->point.z - point->z;
+	float b0 = s->end.x - point->x, b1 = s->end.y - point->y, b2 = s->end.z - point->z;
 	float dot = (a0 * b0 + a1 * b1) + a2 * b2;
 	return !(dot > 0.0f);
 }
 
 // Distance from the point to the line (a point and a unit direction). out gets the nearest point on the line.
-float __fastcall DistanceToLine(float *out, float *point, float *line) {
-	const PlaneLine * l = (const PlaneLine *)line;
-	float d0 = l->point.x - point[0], d1 = l->point.y - point[1], d2 = l->point.z - point[2];
+float __fastcall DistanceToLine(D3DVECTOR * out, D3DVECTOR * point, CollisionLine * line) {
+	const CollisionLine * l = (const CollisionLine *)line;
+	float d0 = l->point.x - point->x, d1 = l->point.y - point->y, d2 = l->point.z - point->z;
 	float along = (d0 * l->direction.x + d1 * l->direction.y) + d2 * l->direction.z;
 	along = 0.0f - along;
 	float x = l->direction.x * along + l->point.x;
 	float y = l->direction.y * along + l->point.y;
 	float z = l->direction.z * along + l->point.z;
 	if (out != NULL) {
-		out[0] = x;
-		out[1] = y;
-		out[2] = z;
+		out->x = x;
+		out->y = y;
+		out->z = z;
 	}
-	x = x - point[0];
-	y = y - point[1];
-	z = z - point[2];
+	x = x - point->x;
+	y = y - point->y;
+	z = z - point->z;
 	return CpSqrt((x * x + y * y) + z * z);
 }
 
 // Segment from start to end: both ends and the unit direction
-void __cdecl MakeSegment(float *out, float *start, float *end) {
-	SegmentRecord * s = (SegmentRecord *)out;
-	float s0 = start[0], s1 = start[1], s2 = start[2];
-	float e0 = end[0], e1 = end[1], e2 = end[2];
-	s->start.x = s0;
-	s->start.y = s1;
-	s->start.z = s2;
+void __cdecl MakeSegment(CollisionSegment * out, D3DVECTOR * start, D3DVECTOR * end) {
+	CollisionSegment * s = (CollisionSegment *)out;
+	float s0 = start->x, s1 = start->y, s2 = start->z;
+	float e0 = end->x, e1 = end->y, e2 = end->z;
+	s->point.x = s0;
+	s->point.y = s1;
+	s->point.z = s2;
 	s->end.x = e0;
 	s->end.y = e1;
 	s->end.z = e2;
@@ -82,8 +82,8 @@ void __cdecl MakeSegment(float *out, float *start, float *end) {
 // normal along the dropped one.
 static inline BOOL CpInTriangle(const TrianglePlane * t, const float * p, int i0, int i1, float normal) {
 	const float * a = (const float *)&t->point;
-	const float * b = t->cornerB;
-	const float * c = t->cornerC;
+	const float * b = &t->cornerB->x;
+	const float * c = &t->cornerC->x;
 	float a0 = a[i0] - p[i0], a1 = a[i1] - p[i1];
 	float b0 = b[i0] - p[i0], b1 = b[i1] - p[i1];
 	float c0 = c[i0] - p[i0], c1 = c[i1] - p[i1];
@@ -93,56 +93,56 @@ static inline BOOL CpInTriangle(const TrianglePlane * t, const float * p, int i0
 	return !(a0 * b1 > a1 * b0) && !(b0 * c1 > b1 * c0) && !(c0 * a1 > c1 * a0);
 }
 
-BOOL __fastcall IsInTriangleYZ(float *triangle, float *point) {
+BOOL __fastcall IsInTriangleYZ(float * triangle, float * point) {
 	const TrianglePlane * t = (const TrianglePlane *)triangle;
 	return CpInTriangle(t, point, 1, 2, t->normal.x);
 }
 
-BOOL __fastcall IsInTriangleXZ(float *triangle, float *point) {
+BOOL __fastcall IsInTriangleXZ(float * triangle, float * point) {
 	const TrianglePlane * t = (const TrianglePlane *)triangle;
 	return CpInTriangle(t, point, 2, 0, t->normal.y);
 }
 
-BOOL __fastcall IsInTriangleXY(float *triangle, float *point) {
+BOOL __fastcall IsInTriangleXY(float * triangle, float * point) {
 	const TrianglePlane * t = (const TrianglePlane *)triangle;
 	return CpInTriangle(t, point, 0, 1, t->normal.z);
 }
 
 // Tests along the axis where the plane's normal is largest
-BOOL __fastcall IsInTriangle(float *triangle, float *point) {
+BOOL __fastcall IsInTriangle(TrianglePlane * triangle, D3DVECTOR * point) {
 	const TrianglePlane * t = (const TrianglePlane *)triangle;
 	float x = fabsf(t->normal.x), y = fabsf(t->normal.y), z = fabsf(t->normal.z);
 	if (x >= y) {
 		if (x >= z) {
-			return IsInTriangleYZ(triangle, point);
+			return IsInTriangleYZ((float *)triangle, &point->x);
 		}
 	} else if (y >= z) {
-		return IsInTriangleXZ(triangle, point);
+		return IsInTriangleXZ((float *)triangle, &point->x);
 	}
-	return IsInTriangleXY(triangle, point);
+	return IsInTriangleXY((float *)triangle, &point->x);
 }
 
 // Distance from the point to the plane, always positive. out gets the nearest point on the plane.
-float __fastcall DistanceToPlane(float *out, float *point, float *plane) {
+float __fastcall DistanceToPlane(D3DVECTOR * out, D3DVECTOR * point, CollisionPlane * plane) {
 	const CollisionPlane * p = (const CollisionPlane *)plane;
 	float n0 = p->normal.x, n1 = p->normal.y, n2 = p->normal.z;
-	float dot = (n0 * point[0] + n1 * point[1]) + n2 * point[2];
+	float dot = (n0 * point->x + n1 * point->y) + n2 * point->z;
 	float distance = p->distance - dot;
 	if (out != NULL) {
-		out[0] = n0 * distance + point[0];
-		out[1] = n1 * distance + point[1];
-		out[2] = n2 * distance + point[2];
+		out->x = n0 * distance + point->x;
+		out->y = n1 * distance + point->y;
+		out->z = n2 * distance + point->z;
 	}
 	return fabsf(distance);
 }
 
 // Plane through three points: the first point, the unit normal and dot(point, normal)
-void __cdecl MakePlane(float *out, float *vertexA, float *vertexB, float *vertexC) {
+void __cdecl MakePlane(CollisionPlane * out, D3DVECTOR * vertexA, D3DVECTOR * vertexB, D3DVECTOR * vertexC) {
 	CollisionPlane * plane = (CollisionPlane *)out;
-	float b0 = vertexB[0], b1 = vertexB[1], b2 = vertexB[2];
-	float v0 = vertexC[0] - b0, v1 = vertexC[1] - b1, v2 = vertexC[2] - b2;   // B to C
-	float u0 = b0 - vertexA[0], u1 = b1 - vertexA[1], u2 = b2 - vertexA[2];   // A to B
-	float a0 = vertexA[0], a1 = vertexA[1], a2 = vertexA[2];
+	float b0 = vertexB->x, b1 = vertexB->y, b2 = vertexB->z;
+	float v0 = vertexC->x - b0, v1 = vertexC->y - b1, v2 = vertexC->z - b2;   // B to C
+	float u0 = b0 - vertexA->x, u1 = b1 - vertexA->y, u2 = b2 - vertexA->z;   // A to B
+	float a0 = vertexA->x, a1 = vertexA->y, a2 = vertexA->z;
 	plane->point.x = a0;
 	plane->point.y = a1;
 	plane->point.z = a2;
@@ -160,7 +160,7 @@ void __cdecl MakePlane(float *out, float *vertexA, float *vertexB, float *vertex
 }
 
 // Plane through three points that keeps the second and third for IsInTriangle
-void __cdecl MakeTriangle(float *plane, float *cornerA, float *cornerB, float *cornerC) {
+void __cdecl MakeTriangle(TrianglePlane * plane, D3DVECTOR * cornerA, D3DVECTOR * cornerB, D3DVECTOR * cornerC) {
 	TrianglePlane * t = (TrianglePlane *)plane;
 	t->cornerB = cornerB;
 	t->cornerC = cornerC;
@@ -169,9 +169,9 @@ void __cdecl MakeTriangle(float *plane, float *cornerA, float *cornerB, float *c
 
 // Shortest distance between two lines. The outputs, if not NULL, get the nearest point on each. Nearly parallel lines
 // use the first line's point.
-float __cdecl DistanceBetweenLines(float *outPointA, float *outPointB, float *lineA, float *lineB) {
-	const PlaneLine * a = (const PlaneLine *)lineA;
-	const PlaneLine * b = (const PlaneLine *)lineB;
+float __cdecl DistanceBetweenLines(D3DVECTOR * outPointA, D3DVECTOR * outPointB, CollisionLine * lineA, CollisionLine * lineB) {
+	const CollisionLine * a = (const CollisionLine *)lineA;
+	const CollisionLine * b = (const CollisionLine *)lineB;
 	const float * da = &a->direction.x;
 	const float * db = &b->direction.x;
 	float cosine = (da[0] * db[0] + da[1] * db[1]) + da[2] * db[2];
@@ -200,23 +200,23 @@ float __cdecl DistanceBetweenLines(float *outPointA, float *outPointB, float *li
 		pb[2] = db[2] * t + b->point.z;
 	}
 	if (outPointA != NULL) {
-		outPointA[0] = pa[0];
-		outPointA[1] = pa[1];
-		outPointA[2] = pa[2];
+		outPointA->x = pa[0];
+		outPointA->y = pa[1];
+		outPointA->z = pa[2];
 	}
 	if (outPointB != NULL) {
-		outPointB[0] = pb[0];
-		outPointB[1] = pb[1];
-		outPointB[2] = pb[2];
+		outPointB->x = pb[0];
+		outPointB->y = pb[1];
+		outPointB->z = pb[2];
 	}
 	float x = pb[0] - pa[0], y = pb[1] - pa[1], z = pb[2] - pa[2];
 	return CpSqrt((x * x + y * y) + z * z);
 }
 
 // Where the line meets the plane. FALSE if they are parallel, and out is not written.
-BOOL __fastcall IntersectLinePlane(float *out, float *line, float *plane) {
+BOOL __fastcall IntersectLinePlane(D3DVECTOR * out, CollisionLine * line, CollisionPlane * plane) {
 	const CollisionPlane * p = (const CollisionPlane *)plane;
-	const PlaneLine * l = (const PlaneLine *)line;
+	const CollisionLine * l = (const CollisionLine *)line;
 	float n0 = p->normal.x, n1 = p->normal.y, n2 = p->normal.z;
 	float denominator = (n0 * l->direction.x + n1 * l->direction.y) + n2 * l->direction.z;
 	if (!(denominator < 0.0f || denominator > 0.0f)) {
@@ -224,17 +224,17 @@ BOOL __fastcall IntersectLinePlane(float *out, float *line, float *plane) {
 	}
 	float reciprocal = PiiiRcp(denominator);
 	float t = (p->distance - ((n0 * l->point.x + n1 * l->point.y) + n2 * l->point.z)) * reciprocal;
-	out[0] = l->direction.x * t + l->point.x;
-	out[1] = l->direction.y * t + l->point.y;
-	out[2] = l->direction.z * t + l->point.z;
+	out->x = l->direction.x * t + l->point.x;
+	out->y = l->direction.y * t + l->point.y;
+	out->z = l->direction.z * t + l->point.z;
 	return TRUE;
 }
 
 // Line from start to end: the start and the unit direction
-void __cdecl MakeLine(float *out, float *start, float *end) {
-	PlaneLine * l = (PlaneLine *)out;
-	float s0 = start[0], s1 = start[1], s2 = start[2];
-	float e0 = end[0], e1 = end[1], e2 = end[2];
+void __cdecl MakeLine(CollisionLine * out, D3DVECTOR * start, D3DVECTOR * end) {
+	CollisionLine * l = (CollisionLine *)out;
+	float s0 = start->x, s1 = start->y, s2 = start->z;
+	float e0 = end->x, e1 = end->y, e2 = end->z;
 	l->point.x = s0;
 	l->point.y = s1;
 	l->point.z = s2;
@@ -246,9 +246,9 @@ void __cdecl MakeLine(float *out, float *start, float *end) {
 }
 
 // Whether two directions or normals are parallel: |dot| >= 1 - tolerance
-BOOL __fastcall AreParallel(float *a, float *b) {
-	const float * da = &((const PlaneLine *)a)->direction.x;
-	const float * db = &((const PlaneLine *)b)->direction.x;
+BOOL __fastcall AreParallel(CollisionLine * a, CollisionLine * b) {
+	const float * da = &((const CollisionLine *)a)->direction.x;
+	const float * db = &((const CollisionLine *)b)->direction.x;
 	float cosine = (da[0] * db[0] + da[1] * db[1]) + da[2] * db[2];
 	return fabsf(cosine) >= g_one - g_tolerance;
 }

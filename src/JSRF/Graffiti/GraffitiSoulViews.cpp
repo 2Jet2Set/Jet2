@@ -33,7 +33,7 @@ CGraffitiSoulSpawnView::CGraffitiSoulSpawnView(CActBase * lpParent, eACTID ActID
 
 	this->progress = 0.0f;
 	this->progressStep = 1.0f / 90.0f;
-	this->stage = 0;
+	this->stage = STAGE_FLIES;
 	this->framesLeft = 90;
 
 	g_lpActMan->setFreezeCamNextFrame(TRUE);
@@ -70,33 +70,30 @@ void CGraffitiSoulSpawnView::PlaceCamera() {
 
 	int roll = (int)(AngleDiff(this->rollStart, this->rollEnd) * s) + this->rollStart;
 
-	this->cameraPosition[0] = pos.x;
-	this->cameraPosition[1] = pos.y;
-	this->cameraPosition[2] = pos.z;
-	this->cameraTarget[0] = this->position.x;
-	this->cameraTarget[1] = this->position.y;
-	this->cameraTarget[2] = this->position.z;
+	this->cameraPosition.x = pos.x;
+	this->cameraPosition.y = pos.y;
+	this->cameraPosition.z = pos.z;
+	this->cameraTarget.x = this->position.x;
+	this->cameraTarget.y = this->position.y;
+	this->cameraTarget.z = this->position.z;
 	this->cameraFov    = this->fieldOfView;
 	this->cameraRoll    = roll;
 }
 
 void CGraffitiSoulSpawnView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
-	case 0x14:
+	case eDRAWPHASE_AFTERCAMERA:
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
 		g_lpActMan->DrawChildren();
 		break;
-	case 0x13:
-		if (g_texIndex != -1) {
-			g_texIndex = -1;
-			g_pMGameGLInterface->setRenderTargetFromArray(-1);
-		}
+	case eDRAWPHASE_CAMERA:
+		SET_RENDER_TARGET(-1);
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
-		LookAt(this->cameraPosition, this->cameraTarget, this->cameraRoll);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
+		LookAt(&this->cameraPosition, &this->cameraTarget, this->cameraRoll);
+		g_stageRegions.UpdateVisibleRegions(&this->cameraPosition);
+		g_lightStack.LoadLightSettings(&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 		break;
@@ -107,7 +104,7 @@ void CGraffitiSoulSpawnView::DrawListFreezeCam(unsigned phase) {
 CGraffitiSoulCollectView::CGraffitiSoulCollectView(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD dwSoulID) :
 	CDrawBase(lpParent, ActID, Flags) {
 	this->m_Viewport    = fullscreenViewport;
-	this->m_lpvMiscFile = FileGet(eFILETYPE_MISC, 0, 5, 0);
+	this->m_lpvMiscFile = FileGet(eFILETYPE_MISC, 0, eMISCDATA_CAMERAMOTION, 0);
 	this->animFrame      = 0;
 	this->soundPlayed      = 0;
 	this->m_dwSoulID    = dwSoulID;
@@ -119,7 +116,7 @@ CGraffitiSoulCollectView::CGraffitiSoulCollectView(CActBase * lpParent, eACTID A
 inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	TICK_EVERY(this);
 	if (this->soundPlayed == FALSE) {
-		playSound(eSFXFILE_P_CMN, 0x17, NULL);
+		playSound(eSFXFILE_P_CMN, ePLAYERSOUND_COLLECT, NULL);
 		this->soundPlayed = TRUE;
 	}
 	this->SaveLastCamera();
@@ -137,7 +134,7 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	CameraBlock out;
 
 	PushIdentityMatrix();
-	TranslateCoord(&player->position.x);
+	TranslateCoord(&player->position);
 	RotateX(player->drawAngles[0]);
 	RotateZ(player->drawAngles[2]);
 	RotateY(player->drawAngles[1] + 0x8000);
@@ -163,18 +160,17 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 	}
 	PopMatrix();
 
-	this->cameraPosition[0] = out.position.x;
-	this->cameraPosition[1] = out.position.y;
-	this->cameraPosition[2] = out.position.z;
-	this->cameraTarget[0] = out.target.x;
-	this->cameraTarget[1] = out.target.y;
-	this->cameraTarget[2] = out.target.z;
+	this->cameraPosition.x = out.position.x;
+	this->cameraPosition.y = out.position.y;
+	this->cameraPosition.z = out.position.z;
+	this->cameraTarget.x = out.target.x;
+	this->cameraTarget.y = out.target.y;
+	this->cameraTarget.z = out.target.z;
 	this->cameraFov    = out.fov;
 	this->cameraRoll    = out.roll;
 }
 
 // Address: 0x00042CA0
-// Status: matching
 // CGraffitiSoulCollectView::`scalar_deleting_destructor'.
 
 // Address: 0x001F8C38
@@ -230,21 +226,18 @@ CGraffitiSoulCollectView::~CGraffitiSoulCollectView() {
 // viewport and projection.
 void CGraffitiSoulCollectView::DrawListFreezeCam(unsigned phase) {
 	switch (phase) {
-	case 0x14:
+	case eDRAWPHASE_AFTERCAMERA:
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
 		g_lpActMan->DrawChildren();
 		break;
-	case 0x13:
-		if (g_texIndex != -1) {
-			g_texIndex = -1;
-			g_pMGameGLInterface->setRenderTargetFromArray(-1);
-		}
+	case eDRAWPHASE_CAMERA:
+		SET_RENDER_TARGET(-1);
 		g_pMGameGLInterface->setViewport(&this->m_Viewport);
 		g_pMGameGLInterface->SetProjection(this->cameraFov, 1.0f, 5000.0f);
-		LookAt(this->cameraPosition, this->cameraTarget, this->cameraRoll);
-		g_stageRegions.UpdateVisibleRegions((D3DVECTOR *)this->cameraPosition);
-		g_lightStack.LoadLightSettings((D3DVECTOR *)this->cameraPosition);
+		LookAt(&this->cameraPosition, &this->cameraTarget, this->cameraRoll);
+		g_stageRegions.UpdateVisibleRegions(&this->cameraPosition);
+		g_lightStack.LoadLightSettings(&this->cameraPosition);
 		g_lightStack.ApplyPartLights(FALSE);
 		g_lpActMan->DrawChildren();
 		break;
@@ -261,18 +254,18 @@ void createGraffitiSoulCollectView(CActBase * lpParent, DWORD dwSoulID) {
 // and its children are deleted.
 inline void CGraffitiSoulSpawnView::Exec1FreezeCam() {
 	switch (this->stage) {
-		case 0:
+		case STAGE_FLIES:
 			// the move advances every tick, framesLeft counts 60 Hz frames
 			this->progress += this->progressStep * g_step;
 			if (this->progress > 1.0f) {
 				this->progress = 1.0f;
 			}
 			if (g_frame && this->framesLeft > 0 && --this->framesLeft == 0) {
-				this->stage = 1;
+				this->stage = STAGE_STAYS;
 				this->framesLeft = 30;
 			}
 			break;
-		case 1:
+		case STAGE_STAYS:
 			if (g_frame && this->framesLeft > 0 && --this->framesLeft == 0) {
 				this->SetDelete(this);
 				this->SetDeleteChild(this->m_lpChild);

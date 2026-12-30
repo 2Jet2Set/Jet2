@@ -5,6 +5,30 @@ typedef struct IDirectSound IDirectSound, * LPDIRECTSOUND;
 typedef struct IDirectSoundBuffer IDirectSoundBuffer, * LPDIRECTSOUNDBUFFER;
 
 #define WAVE_FORMAT_PCM 1
+#define WAVE_FORMAT_XBOX_ADPCM 0x69
+#define DSSPEAKER_ENABLE_AC3 0x10000
+#define DSFX_IMMEDIATE 0
+#define DSMIXBIN_FRONT_CENTER 2
+#define DSI3DL2_ENVIRONMENT_PRESET_NOREVERB -10000, -10000, 0.0f, 1.0f, 1.0f, -10000, 0.0f, -10000, 0.0f, 0.0f, 0.0f, 5000.0f
+#define DSI3DL2_ENVIRONMENT_PRESET_GENERIC -1000, -100, 0.0f, 1.49f, 0.83f, -2602, 0.007f, 200, 0.011f, 100.0f, 100.0f, 5000.0f
+#define DSI3DL2_ENVIRONMENT_PRESET_SEWERPIPE -1000, -1000, 0.0f, 2.81f, 0.14f, 429, 0.014f, 648, 0.021f, 80.0f, 60.0f, 5000.0f
+#define DSSCL_PRIORITY 2
+#define DSSCL_EXCLUSIVE 3
+#define DSBCAPS_CTRL3D 0x10
+#define DSBCAPS_CTRLPOSITIONNOTIFY 0x100
+#define DSBCAPS_LOCDEFER 0x40000
+#define DSBLOCK_ENTIREBUFFER 2
+#define DSBPLAY_LOOPING 1
+#define DSBSTATUS_PLAYING 1
+#define DSBVOLUME_MIN (-10000)
+#define DSBVOLUME_MAX 0
+#define DS3D_DEFERRED 1
+#define DS3D_DEFAULTCONEANGLE 360
+#define DS3D_DEFAULTMINDISTANCE 1.0f
+#define DS3D_DEFAULTMAXDISTANCE 1000000000.0f
+#define DS3D_DEFAULTDISTANCEFACTOR 1.0f
+#define DS3D_DEFAULTROLLOFFFACTOR 1.0f
+#define DS3D_DEFAULTDOPPLERFACTOR 1.0f
 
 #pragma pack(push, 1)
 typedef struct tWAVEFORMATEX {
@@ -71,6 +95,23 @@ typedef struct _DSFILTERDESC { DWORD dwMode, dwQCoefficient, adwCoefficients[4];
 typedef const DSLFODESC * LPCDSLFODESC;
 typedef const DSENVELOPEDESC * LPCDSENVELOPEDESC;
 typedef const DSFILTERDESC * LPCDSFILTERDESC;
+
+// The state of an effect of the DSP. Its parameters follow it.
+typedef struct { BYTE state[0x20]; } DSFX_CHORUS_MONO_STATE;
+typedef struct { BYTE state[0x28]; } DSFX_CHORUS_STEREO_STATE;
+typedef struct { BYTE state[0x1c]; } DSFX_DISTORTION_STATE;
+typedef struct { BYTE state[0x1c]; } DSFX_ECHO_MONO_STATE;
+typedef struct { BYTE state[0x24]; } DSFX_ECHO_STEREO_STATE;
+typedef struct { BYTE state[0x20]; } DSFX_FLANGE_MONO_STATE;
+typedef struct { BYTE state[0x28]; } DSFX_FLANGE_STEREO_STATE;
+typedef struct { BYTE state[0xa8]; } DSFX_I3DL2REVERB_STATE;
+typedef struct { BYTE state[0x1c]; } DSFX_IIR_STATE;
+typedef struct { BYTE state[0x1c]; } DSFX_IIR2_STATE;
+typedef struct { BYTE state[0x48]; } DSFX_MINIREVERB_STATE;
+typedef struct { BYTE state[0x24]; } DSFX_OSCILLATOR_STATE;
+typedef struct { BYTE state[0x2c]; } DSFX_RMS_STATE;
+typedef struct { BYTE state[0x1c]; } DSFX_SAMPLE_RATE_CONVERTER_STATE;
+typedef struct { BYTE state[0x38]; } DSFX_SPLITTER_STATE;
 
 // DSP effects program
 typedef struct _DSEFFECTMAP {
@@ -158,6 +199,17 @@ struct IDirectSound {
 	HRESULT GetSpeakerConfig(DWORD * config) { return IDirectSound_GetSpeakerConfig(this, config); }
 	HRESULT SetCooperativeLevel(HWND window, DWORD level) { return IDirectSound_SetCooperativeLevel(this, window, level); }
 	HRESULT SetPosition(float x, float y, float z, DWORD apply) { return IDirectSound_SetPosition(this, x, y, z, apply); }
+	HRESULT Compact() { return IDirectSound_Compact(this); }
+	HRESULT CommitDeferredSettings() { return IDirectSound_CommitDeferredSettings(this); }
+	HRESULT DownloadEffectsImage(const void * image, DWORD bytes, const DSEFFECTIMAGELOC * place, DSEFFECTIMAGEDESC ** description) { return IDirectSound_DownloadEffectsImage(this, image, bytes, place, description); }
+	HRESULT GetEffectData(DWORD effect, DWORD offset, void * data, DWORD bytes) { return IDirectSound_GetEffectData(this, effect, offset, data, bytes); }
+	HRESULT SetEffectData(DWORD effect, DWORD offset, const void * data, DWORD bytes, DWORD apply) { return IDirectSound_SetEffectData(this, effect, offset, data, bytes, apply); }
+	HRESULT SetOrientation(float frontX, float frontY, float frontZ, float topX, float topY, float topZ, DWORD apply) { return IDirectSound_SetOrientation(this, frontX, frontY, frontZ, topX, topY, topZ, apply); }
+	HRESULT SetVelocity(float x, float y, float z, DWORD apply) { return IDirectSound_SetVelocity(this, x, y, z, apply); }
+	HRESULT SetDistanceFactor(float factor, DWORD apply) { return IDirectSound_SetDistanceFactor(this, factor, apply); }
+	HRESULT SetDopplerFactor(float factor, DWORD apply) { return IDirectSound_SetDopplerFactor(this, factor, apply); }
+	HRESULT SetRolloffFactor(float factor, DWORD apply) { return IDirectSound_SetRolloffFactor(this, factor, apply); }
+	HRESULT SetI3DL2Listener(const DSI3DL2LISTENER * listener, DWORD apply) { return IDirectSound_SetI3DL2Listener(this, listener, apply); }
 };
 struct IDirectSoundBuffer {
 	ULONG AddRef() { return IDirectSoundBuffer_AddRef(this); }
@@ -184,5 +236,11 @@ struct IDirectSoundBuffer {
 	HRESULT SetMaxDistance(float distance, DWORD apply) { return IDirectSoundBuffer_SetMaxDistance(this, distance, apply); }
 	HRESULT SetConeOutsideVolume(LONG volume, DWORD apply) { return IDirectSoundBuffer_SetConeOutsideVolume(this, volume, apply); }
 	HRESULT SetI3DL2Source(const DSI3DL2BUFFER * source, DWORD apply) { return IDirectSoundBuffer_SetI3DL2Source(this, source, apply); }
+	HRESULT SetVelocity(float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetVelocity(this, x, y, z, apply); }
+	HRESULT SetConeAngles(DWORD inside, DWORD outside, DWORD apply) { return IDirectSoundBuffer_SetConeAngles(this, inside, outside, apply); }
+	HRESULT SetConeOrientation(float x, float y, float z, DWORD apply) { return IDirectSoundBuffer_SetConeOrientation(this, x, y, z, apply); }
+	HRESULT SetDistanceFactor(float factor, DWORD apply) { return IDirectSoundBuffer_SetDistanceFactor(this, factor, apply); }
+	HRESULT SetDopplerFactor(float factor, DWORD apply) { return IDirectSoundBuffer_SetDopplerFactor(this, factor, apply); }
+	HRESULT SetRolloffFactor(float factor, DWORD apply) { return IDirectSoundBuffer_SetRolloffFactor(this, factor, apply); }
 };
 #endif

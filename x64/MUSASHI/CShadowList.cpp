@@ -1,4 +1,4 @@
-/* x64 versions of the assembly in Jet2's MUSASHI/ShadowVolumes.cpp */
+/* x64 versions of the assembly in Jet2's MUSASHI/CShadowList.cpp */
 #include <intrin.h>
 #include "piii.h"
 

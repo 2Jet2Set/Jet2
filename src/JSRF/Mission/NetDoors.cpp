@@ -19,6 +19,7 @@ Garage's is the road behind the barriers, whose invisible wall is removed (NetDo
 #include "../Event/CEventCamera.hpp"
 #include "../Hud/CTextBox.hpp"
 #include "../Player/CPlayer.hpp"
+#include "../Stage/CTumblingStageObjects.hpp"
 #include "../Stage/CSysColiManager.hpp"
 #include "../Effect/CLensFlare.hpp"
 #include "../Core/CTextureSlots.hpp"
@@ -125,9 +126,9 @@ static void Command(Cmd & cmd, int opcode) {
 	cmd.header.opcode = opcode;
 }
 
-template <class T> static void List(OffCnt & list, T * items, UINT count) {
-	list.offset.p = items;
-	list.count = count;
+template <class T> static void List(T *& list, UINT & listCount, T * items, UINT count) {
+	list = items;
+	listCount = count;
 }
 
 static const int ARENAS = sizeof s_arenas / sizeof *s_arenas;
@@ -159,7 +160,7 @@ static void AddDoors(UINT mission, ExitNameRegionSource * names, UINT & nameCoun
 				float at[3] = { door.origin.x + s * 60.0f, door.origin.y + 35.0f, door.origin.z + c * 60.0f };   // what the arrow points at
 				memset(&name, 0, sizeof name);
 				memcpy(&name.volume, volume, sizeof volume);
-				memcpy(&name.nameX, at, sizeof at);
+				memcpy(&name.namePosition, at, sizeof at);
 				name.name = door.own ? OWN_NAME + i : door.goes == GARAGE ? GARAGE_NAME : SKYSCRAPER_NAME;
 				Command(start[count], CMD_CREATEEXITNAMEREGION);
 				start[count++].args[0].i = (int)nameCount++;
@@ -194,10 +195,9 @@ static void ComeIn(Coordinates & place, int door, float from, float to) {
 	place.endPos.z = s_doors[door].origin.z + to * c;
 }
 
-static BOOL PickupNear(OffCnt & list, D3DVECTOR & at) {
-	MissionBinPickup * pickups = (MissionBinPickup *)list.offset.p;
+static BOOL PickupNear(MissionBinPickupList & list, D3DVECTOR & at) {
 	for (UINT i = 0; i < list.count; i++)
-		if (vDistSquared(&pickups[i].position, &at) <= 5.0f * 5.0f) return TRUE;
+		if (vDistSquared(&list.pickups[i].position, &at) <= 5.0f * 5.0f) return TRUE;
 	return FALSE;
 }
 
@@ -214,17 +214,17 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		// The story's Garage is full of the player's other characters (CMD_SPAWNPLAYER's fifth argument). Online only
 		// players are there.
 		for (UINT i = 0; i < bin->immediateCmds.count; i++) {
-			Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
+			Cmd * cmd = bin->immediateCmds.cmds + i;
 			if (cmd->header.opcode == CMD_SPAWNPLAYER) cmd->args[4].i = 0;
 		}
 	}
 	if (missionId >> 16 == CHAPTER && NumberOf(missionId) == EXPO_SITE) {
 		// Only 5,14 takes down the fence across the yard's corner in the story. Remove the command that makes it.
-		OffCnt * lists = (OffCnt *)bin->objectLists.offset.p;
-		Cmd * cmds = (Cmd *)bin->immediateCmds.offset.p;
+		StageObjectSpawnList * lists = bin->objectLists;
+		Cmd * cmds = bin->immediateCmds.cmds;
 		for (UINT i = 0; i < bin->immediateCmds.count; i++) {
 			if (cmds[i].header.opcode != CMD_SPAWNOBJECTS || cmds[i].args[0].i != EXPO_FENCE) continue;
-			if (bin->objectLists.count <= (UINT)EXPO_FENCE || lists[EXPO_FENCE].count != 16) break;   // not the file we know
+			if (bin->objectListCount <= (UINT)EXPO_FENCE || lists[EXPO_FENCE].count != 16) break;   // not the file we know
 			memmove(&cmds[i], &cmds[i + 1], (bin->immediateCmds.count - i - 1) * sizeof(Cmd));
 			bin->immediateCmds.count--;
 			HostLog("doors: removed the Expo Stadium site fence");
@@ -234,14 +234,14 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 	if (missionId >> 16 == CHAPTER && NumberOf(missionId) == SKYSCRAPER) {
 		// After the story the way to the Site of Tokyo Line turns the player back. Open it, as in 8,75.
 		for (UINT i = 0; i < bin->nonblockingCmds.count; i++) {
-			Cmd & cmd = ((Cmd *)bin->nonblockingCmds.offset.p)[i];
+			Cmd & cmd = bin->nonblockingCmds.cmds[i];
 			if (cmd.header.opcode == CMD_MOVEPLAYER && cmd.args[1].i == 13) cmd.args[1].i = 5, cmd.header.writes.count = 0;
 		}
 		for (UINT i = 0; i < bin->blockingCmds.count; i++) {
-			Cmd & cmd = ((Cmd *)bin->blockingCmds.offset.p)[i];
+			Cmd & cmd = bin->blockingCmds.cmds[i];
 			if (cmd.header.opcode == 230 && cmd.args[0].i == 2) cmd.header.conditions.count = 1;
 		}
-		if (bin->missionExits.count > 2) ((MissionExit *)bin->missionExits.offset.p)[2].args[0].i = CHAPTER * 100 + TOKYO_LINE;
+		if (bin->missionExitCount > 2) bin->missionExits[2].args[0].i = CHAPTER * 100 + TOKYO_LINE;
 	}
 	if (arena >= 0) {
 		// one set per arena, because the old and the new mission exist together for a moment
@@ -249,9 +249,9 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		Cmd * start = starts[arena], * listen = listens[arena], * block = blocks[arena];
 		UINT count = 0;
 		int music = -1;
-		if (bin->immediateCmds.offset.p == start) return;   // done already
+		if (bin->immediateCmds.cmds == start) return;   // done already
 		for (UINT i = 0; i < bin->immediateCmds.count; i++) {
-			Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
+			Cmd * cmd = bin->immediateCmds.cmds + i;
 			if (cmd->header.opcode == CMD_PLAYMUSIC) music = cmd->args[0].i;
 			if (cmd->header.opcode == 116 && count < 4) start[count++] = *cmd;   // a race's path, for counting laps
 		}
@@ -260,56 +260,56 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 			start[count++].args[0].i = music;
 		}
 		Command(start[count++], CMD_SPAWNPLAYER);
-		Command(start[count], CMD_SETPAUSEOPTS);
+		Command(start[count], CMD_SETPAUSEOPTIONS);
 		for (int i = 0; i < 7; i++) start[count].args[i].s = s_none;
 		start[count++].args[8].i = 1;
 		if (s_arenas[arena].story) {
-			static OffCnt pickups[ARENAS];
+			static struct { MissionBinPickupList * lists; UINT count; } pickups[ARENAS];
 			static BOOL tried[ARENAS];
-			OffCnt & story = pickups[arena];
+			auto & story = pickups[arena];
 			if (!tried[arena]) {
 				tried[arena] = TRUE;
 				char path[64];
 				sprintf(path, "D:\\Media\\Mission\\mssn09%02u.bin", s_arenas[arena].story);
 				MissionBin * world = WideLoadMission(HostDiscFileWhole(path, NULL));
-				if (world) story = world->pickupLists;
+				if (world) List(story.lists, story.count, world->pickupLists, world->pickupListCount);
 			}
 			if (s_arenas[arena].chapter == 32 && story.count) {
-				HostLog("doors: using the story's cans, %u lists instead of %u", story.count, bin->pickupLists.count);
-				bin->pickupLists = story;
-			} else if (s_arenas[arena].chapter == 20 && story.count == 1 && bin->pickupLists.count == 2) {
+				HostLog("doors: using the story's cans, %u lists instead of %u", story.count, bin->pickupListCount);
+				List(bin->pickupLists, bin->pickupListCount, story.lists, story.count);
+			} else if (s_arenas[arena].chapter == 20 && story.count == 1 && bin->pickupListCount == 2) {
 				// Keep City Rush's cans and boxes at their original online indices.
-				static OffCnt lists[ARENAS][3];
-				OffCnt * race = (OffCnt *)bin->pickupLists.offset.p;
-				OffCnt * merged = lists[arena];
-				OffCnt & extra = merged[2];
-				if (!extra.offset.p) {
+				static MissionBinPickupList lists[ARENAS][3];
+				MissionBinPickupList * race = bin->pickupLists;
+				MissionBinPickupList * merged = lists[arena];
+				MissionBinPickupList & extra = merged[2];
+				if (!extra.pickups) {
 					// Filter our private copy of the story cans once.
-					OffCnt & source = *(OffCnt *)story.offset.p;
-					MissionBinPickup * cans = (MissionBinPickup *)source.offset.p;
+					MissionBinPickupList & source = *story.lists;
+					MissionBinPickup * cans = source.pickups;
 					UINT n = 0;
 					for (UINT i = 0; i < source.count; i++) {
 						MissionBinPickup & can = cans[i];
 						if (can.type > 1 || PickupNear(race[0], can.position) || PickupNear(race[1], can.position)) continue;
 						cans[n++] = can;
 					}
-					List(extra, cans, n);
+					List(extra.pickups, extra.count, cans, n);
 				}
 				if (extra.count) {
 					merged[0] = race[0];
 					merged[1] = race[1];
-					List(bin->pickupLists, merged, 3);
+					List(bin->pickupLists, bin->pickupListCount, merged, 3);
 				}
 			}
 		}
-		for (UINT i = 0; i < bin->pickupLists.count && count < 12; i++) {
+		for (UINT i = 0; i < bin->pickupListCount && count < 12; i++) {
 			Command(start[count], CMD_SPAWNPICKUPS);
 			start[count++].args[0].i = (int)i;
 		}
 		BOOL keepScene = arena >= SCENES && s_arenas[arena].chapter != 24;
 		if (keepScene || s_arenas[arena].mission == HIGHWAY_TRACK) {
 			for (UINT i = 0; i < bin->immediateCmds.count && count < 24; i++) {
-				Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
+				Cmd * cmd = bin->immediateCmds.cmds + i;
 				// Keep the story's "enemies" that are scenery: the tower (Media\Enemy\Tower) and all of the last
 				// fight's place (LastStage). 160 is their paths. Not the Site of Tokyo Line's train, which every game
 				// would have its own of.
@@ -323,18 +323,18 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		}
 		if (keepScene) {
 			static Coordinates begins[ARENAS];
-			for (int i = 0; i < (int)(sizeof s_begin / sizeof *s_begin) && bin->coordinates.count == 0; i++) {
+			for (int i = 0; i < (int)(sizeof s_begin / sizeof *s_begin) && bin->coordinateCount == 0; i++) {
 				if (s_begin[i].mission != NumberOf(missionId)) continue;
 				memset(&begins[arena], 0, sizeof begins[arena]);
 				begins[arena].startPos = begins[arena].endPos = s_begin[i].at;
 				begins[arena].startAngles[1] = s_begin[i].angle;
-				List(bin->coordinates, &begins[arena], 1);
+				List(bin->coordinates, bin->coordinateCount, &begins[arena], 1);
 			}
 		}
 		// Keep the planes between parts of a stage (Dogenzaka Hill's halves, the sewers' drops) and the places a
 		// fallen player returns to, or the player falls forever
 		for (UINT i = 0; i < bin->immediateCmds.count && count < 56; i++) {
-			Cmd * cmd = (Cmd *)bin->immediateCmds.offset.p + i;
+			Cmd * cmd = bin->immediateCmds.cmds + i;
 			if (cmd->header.opcode == CMD_CREATEPLANEREGION || cmd->header.opcode == CMD_CREATEDEATHWARP || cmd->header.opcode == 124) start[count++] = *cmd;   // 124: a teleporter
 		}
 		// Its door: one more place, and regions, which versus missions don't have
@@ -342,28 +342,28 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		static ExitNameRegionSource names[ARENAS][1];
 		static CameraRegionSource cameras[ARENAS][1];
 		for (int i = 0; i < DOORS; i++) {
-			if (s_doors[i].mission != NumberOf(missionId) || bin->coordinates.count > ARENA_PLACE) continue;
-			UINT nameCount = 0, cameraCount = 0, place = bin->coordinates.count == ARENA_PLACE ? ARENA_PLACE : 0;
-			memcpy(places[arena], bin->coordinates.offset.p, bin->coordinates.count * sizeof(Coordinates));
+			if (s_doors[i].mission != NumberOf(missionId) || bin->coordinateCount > ARENA_PLACE) continue;
+			UINT nameCount = 0, cameraCount = 0, place = bin->coordinateCount == ARENA_PLACE ? ARENA_PLACE : 0;
+			memcpy(places[arena], bin->coordinates, bin->coordinateCount * sizeof(Coordinates));
 			ComeIn(places[arena][place], i, s_doors[i].exit - 8.0f, s_doors[i].name - 12.0f);
-			List(bin->coordinates, places[arena], place + 1);
+			List(bin->coordinates, bin->coordinateCount, places[arena], place + 1);
 			AddDoors(s_doors[i].mission, names[arena], nameCount, cameras[arena], cameraCount, start, count);
-			List(bin->exitNameRegions, names[arena], nameCount);
-			List(bin->cameraRegions, cameras[arena], cameraCount);
+			List(bin->exitNameRegions, bin->exitNameRegionCount, names[arena], nameCount);
+			List(bin->cameraRegions, bin->cameraRegionCount, cameras[arena], cameraCount);
 		}
 		// Keep only the start line's places on a track: four, or one in a Test Run. The rest are for the story.
-		UINT line = s_arenas[arena].chapter == 32 ? 1 : s_arenas[arena].chapter == 20 || s_arenas[arena].versus == 21 ? 4 : bin->coordinates.count;
-		if (bin->coordinates.count > line) bin->coordinates.count = line;
-		List(bin->immediateCmds, start, count);
+		UINT line = s_arenas[arena].chapter == 32 ? 1 : s_arenas[arena].chapter == 20 || s_arenas[arena].versus == 21 ? 4 : bin->coordinateCount;
+		if (bin->coordinateCount > line) bin->coordinateCount = line;
+		List(bin->immediateCmds.cmds, bin->immediateCmds.count, start, count);
 		Command(listen[0], 16);
-		List(listen[0].header.writes, s_dead, 1);
-		List(bin->listenerCmds, listen, 1);
+		List(listen[0].header.writes.flags, listen[0].header.writes.count, s_dead, 1);
+		List(bin->listenerCmds.cmds, bin->listenerCmds.count, listen, 1);
 		bin->nonblockingCmds.count = 0;
 		Command(block[0], CMD_GAMEOVERIFDEADORLOST);
-		List(block[0].header.conditions, s_dead, 1);
+		List(block[0].header.conditions.flags, block[0].header.conditions.count, s_dead, 1);
 		block[0].args[1].i = 5;
 		block[0].args[3].i = 11;
-		List(bin->blockingCmds, block, 1);
+		List(bin->blockingCmds.cmds, bin->blockingCmds.count, block, 1);
 		// Flags of the world's stages (mssn0965): one player, pause screen, no versus rules
 		bin->missionFlags[0] = 0xBF703100;
 		bin->missionFlags[1] = 0x20000000;
@@ -374,7 +374,7 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 		bin->pickupRespawnSeconds = 0x80000000 | 12;   // cans on a track are back in a fifth of a second (CanHideFrames)
 		bin->multipleControllers = FALSE;
 		bin->professorKMode = 1;
-		memset(bin->pad_0x24, 0, sizeof bin->pad_0x24);
+		memset(bin->unused_0x24, 0, sizeof bin->unused_0x24);
 		// City Rush items depend on the racer's place (CPlayer::rollVsItem): eight weights for each of four places.
 		// The arena's two-player file has none for third and fourth, so use the four-player file's (mssn2002).
 		if (s_arenas[arena].chapter == 20) {
@@ -384,25 +384,25 @@ void NetDoorsMission(MissionBin * bin, UINT missionId) {
 			memcpy(bin->playerItemWeights, items, sizeof items);
 		}
 		HostLog("doors: mission 9,%u uses the arena of %u,%u", NumberOf(missionId), s_arenas[arena].chapter, s_arenas[arena].versus);
-	} else if (IsGarage(missionId) && bin->coordinates.offset.p != s_places && bin->coordinates.count == 18) {
+	} else if (IsGarage(missionId) && bin->coordinates != s_places && bin->coordinateCount == 18) {
 		// Coming back: skate in through the three openings
 		static Cmd start[40];
 		static ExitNameRegionSource names[8];
 		static CameraRegionSource cameras[32];
-		UINT count = bin->immediateCmds.count, nameCount = bin->exitNameRegions.count, cameraCount = bin->cameraRegions.count;
+		UINT count = bin->immediateCmds.count, nameCount = bin->exitNameRegionCount, cameraCount = bin->cameraRegionCount;
 		if (count > 34 || nameCount > 5 || cameraCount > 29) return;
-		memcpy(s_places, bin->coordinates.offset.p, 18 * sizeof(Coordinates));
+		memcpy(s_places, bin->coordinates, 18 * sizeof(Coordinates));
 		ComeIn(s_places[18], 0, 40.0f, -136.0f);
 		ComeIn(s_places[19], 1, 50.0f, -102.0f);
 		ComeIn(s_places[20], 2, 60.0f, -40.0f);
-		memcpy(start, bin->immediateCmds.offset.p, count * sizeof(Cmd));
-		memcpy(names, bin->exitNameRegions.offset.p, nameCount * sizeof names[0]);
-		memcpy(cameras, bin->cameraRegions.offset.p, cameraCount * sizeof cameras[0]);
+		memcpy(start, bin->immediateCmds.cmds, count * sizeof(Cmd));
+		memcpy(names, bin->exitNameRegions, nameCount * sizeof names[0]);
+		memcpy(cameras, bin->cameraRegions, cameraCount * sizeof cameras[0]);
 		AddDoors(GARAGE, names, nameCount, cameras, cameraCount, start, count);
-		List(bin->immediateCmds, start, count);
-		List(bin->exitNameRegions, names, nameCount);
-		List(bin->cameraRegions, cameras, cameraCount);
-		List(bin->coordinates, s_places, 21);
+		List(bin->immediateCmds.cmds, bin->immediateCmds.count, start, count);
+		List(bin->exitNameRegions, bin->exitNameRegionCount, names, nameCount);
+		List(bin->cameraRegions, bin->cameraRegionCount, cameras, cameraCount);
+		List(bin->coordinates, bin->coordinateCount, s_places, 21);
 	}
 }
 
@@ -469,9 +469,9 @@ static void Alley(CollisionModel & model) {
 		triangles[t].vertexIndices = corner[0] | corner[1] << 10 | corner[2] << 20;
 		triangles[t].flags = flags;
 	}
-	memset(model.transform, 0, sizeof model.transform);
-	model.transform[0] = model.transform[5] = model.transform[10] = model.transform[15] = 1.0f;
-	model.vertices = (D3DVECTOR *)vertices;
+	memset(&model.transform, 0, sizeof model.transform);
+	model.transform._11 = model.transform._22 = model.transform._33 = model.transform._44 = 1.0f;
+	model.vertices = (D3DVECTOR4 *)vertices;
 	model.vertexCnt = 28;
 	model.triangles = triangles;
 	model.triangleCnt = 14;
@@ -828,7 +828,7 @@ static void CurtainsLow(StageBin * stage) {
 		for (UINT m = 0; m < group.modelCnt; m++) {
 			CollisionModel & model = group.models[m];
 			float * vertices = (float *)model.vertices;   // four floats a corner
-			const float * t = model.transform;
+			const float * t = &model.transform._11;
 			if (model.triangleCnt == 0 || model.vertexCnt == 0) continue;
 			bool curtain = true;
 			for (UINT k = 0; k < model.triangleCnt && curtain; k++) {
@@ -905,7 +905,7 @@ static void FencesLevel(StageBin * stage) {
 			UINT corners = model.vertexCnt, count = 0;
 			bool done[FENCES_LOW] = { false }, any = false;
 			for (UINT i = 0; i < corners; i++) {
-				const float * from = (const float *)model.vertices + i * 4, * t = model.transform;
+				const float * from = (const float *)model.vertices + i * 4, * t = &model.transform._11;
 				for (int k = 0; k < 3; k++) v[i][k] = from[0] * t[k] + from[1] * t[4 + k] + from[2] * t[8 + k] + t[12 + k];
 				v[i][3] = from[3];
 			}
@@ -957,9 +957,9 @@ static void FencesLevel(StageBin * stage) {
 			}
 			if (!any) continue;
 			models++;
-			model.vertices = (D3DVECTOR *)v, model.vertexCnt = corners;
+			model.vertices = (D3DVECTOR4 *)v, model.vertexCnt = corners;
 			model.triangles = out, model.triangleCnt = count;
-			for (int k = 0; k < 16; k++) model.transform[k] = k % 5 == 0 ? 1.0f : 0.0f;
+			for (int k = 0; k < 16; k++) (&model.transform._11)[k] = k % 5 == 0 ? 1.0f : 0.0f;
 		}
 	HostLog("doors: levelled %d of %d walls to their fences (%d models)", made, (int)FENCES_LOW, models);
 }
@@ -994,13 +994,13 @@ static void GuestLoad(StageBin * host) {
 		CollisionModelGroup & group = all->groups[g];
 		for (UINT m = 0; m < group.modelCnt; m++) {
 			CollisionModel & model = group.models[m];
-			float was[16];
-			memcpy(was, model.transform, sizeof was);
+			float * to = &model.transform._11, was[16];
+			memcpy(was, to, sizeof was);
 			for (int row = 0; row < 4; row++)
 				for (int col = 0; col < 4; col++) {
 					float sum = 0.0f;
 					for (int k = 0; k < 4; k++) sum += was[row * 4 + k] * matrix[k * 4 + col];
-					model.transform[row * 4 + col] = sum;
+					to[row * 4 + col] = sum;
 				}
 			GuestBox(model.bounds, matrix);
 			const float * corners = (const float *)model.vertices;   // four floats a corner
@@ -1010,7 +1010,7 @@ static void GuestLoad(StageBin * host) {
 				for (int corner = 0; corner < 3; corner++) {
 					const float * from = corners + ((triangle.vertexIndices >> (10 * corner)) & 0x3FF) * 4;
 					for (int k = 0; k < 3; k++)
-						at[corner][k] = from[0] * model.transform[k] + from[1] * model.transform[4 + k] + from[2] * model.transform[8 + k] + model.transform[12 + k];
+						at[corner][k] = from[0] * to[k] + from[1] * to[4 + k] + from[2] * to[8 + k] + to[12 + k];
 				}
 				triangle.flags = (triangle.flags & 0xF000FFFF) | Sides(at) << 16;
 			}
@@ -1041,7 +1041,7 @@ static void GuestDraw(StageBin * host) {
 	if (host == NULL || s_guest.host != host || s_guest.stage == NULL) return;
 	StageBin * stage = s_guest.stage;
 	PushMatrix();
-	MultiMatrix(s_guest.matrix);
+	MultiMatrix((D3DMATRIX *)s_guest.matrix);
 	if (g_specularEnable != TRUE) {
 		g_specularEnable = TRUE;
 		g_pMGameGLInterface->setSpecularEnable(TRUE);
@@ -1054,9 +1054,9 @@ static void GuestDraw(StageBin * host) {
 			g_pMGameGLInterface->setAlphaBlendEnabled(blend);
 		}
 		for (UINT g = 0; g < visuals->count; g++) {
-			StageObjectGroup & group = ((StageObjectGroup *)visuals->groups.p)[g];
+			StageObjectGroup & group = visuals->groups[g];
 			for (UINT k = 0; k < group.count; k++) {
-				StageObject & object = ((StageObject *)group.objects.p)[k];
+				StageObject & object = group.objects[k];
 				if (object.type < 0 || object.type > 3 || (object.type == 1 || object.type == 3) != (pass == 1)) continue;
 				if (object.model < 0 || (UINT)object.model >= stage->modelCnt) continue;
 				StageModel & model = stage->models[object.model];
@@ -1066,7 +1066,7 @@ static void GuestDraw(StageBin * host) {
 					g_pMGameGLInterface->setLighting(model.lighting);
 				}
 				PushMatrix();
-				if (object.type == 1 || object.type == 2) MultiMatrix(object.matrix);
+				if (object.type == 1 || object.type == 2) MultiMatrix(&object.matrix);
 				if (object.type == 1) model.model->stage1VOffset = object.stage1VOffset;
 				model.model->Draw(0, 0);
 				PopMatrix();
@@ -1126,7 +1126,7 @@ void NetDoorsHalls(StageBin * stage) {
 	int hall = HallIn(stage);
 	if (hall < 0 || s_hallOf[hall].stage != stage || !s_hallOf[hall].wall.is || !s_hallOf[hall].floor.is) return;
 	const HallOf & of = s_hallOf[hall];
-	const D3DVECTOR & o = s_doors[s_halls[hall].door].origin;
+	const D3DVECTOR & nodes = s_doors[s_halls[hall].door].origin;
 	const float H = s_halls[hall].half, T = s_halls[hall].high, STEP = HALL_END / 10.0f, RIM = 2.5f;
 	static HallVertex wall[10 * 18 + 6 + 6 * 6], floor[10 * 6];
 	UINT walls = 0, floors = 0;
@@ -1140,9 +1140,9 @@ void NetDoorsHalls(StageBin * stage) {
 	const float * light = s_halls[hall].light;
 	// The sides repeat the cut-out piece of wall back and forth, because what's beside it may be a window. z is
 	// measured from the wall until the end.
-	#define WALL(x_, y_, z_, along) HallPoint(of.wall, light, 1.0f, o.x + (x_), o.y + (y_), z_, o.x + (along), o.y + (y_))
-	#define ROOF(x_, z_) HallPoint(of.wall, light, 0.6f, o.x + (x_), o.y + T, z_, o.x + (x_), o.y + T + (z_))
-	#define FLOOR(x_, z_) HallPoint(of.floor, light, 1.0f, o.x + (x_), o.y, z_, o.x + (x_), o.z + (z_))
+	#define WALL(x_, y_, z_, along) HallPoint(of.wall, light, 1.0f, nodes.x + (x_), nodes.y + (y_), z_, nodes.x + (along), nodes.y + (y_))
+	#define ROOF(x_, z_) HallPoint(of.wall, light, 0.6f, nodes.x + (x_), nodes.y + T, z_, nodes.x + (x_), nodes.y + T + (z_))
+	#define FLOOR(x_, z_) HallPoint(of.floor, light, 1.0f, nodes.x + (x_), nodes.y, z_, nodes.x + (x_), nodes.z + (z_))
 	for (int i = 0; i < 10; i++) {
 		float a = i * STEP, b = a + STEP;
 		float W = H * 0.8f, s = i < 5 ? W - i * W * 0.4f : -W + (i - 5) * W * 0.4f, t = i < 5 ? s - W * 0.4f : s + W * 0.4f;
@@ -1153,14 +1153,14 @@ void NetDoorsHalls(StageBin * stage) {
 	}
 	const float E = HALL_END;
 	Quad::Add(wall, walls, WALL(-H, T, E, 0), WALL(H, T, E, 0), WALL(H, 0, E, 0), WALL(-H, 0, E, 0));
-	for (UINT i = 0; i < walls; i++) wall[i].z += o.z;
-	for (UINT i = 0; i < floors; i++) floor[i].z += o.z;
+	for (UINT i = 0; i < walls; i++) wall[i].z += nodes.z;
+	for (UINT i = 0; i < floors; i++) floor[i].z += nodes.z;
 	// The opening's rim, slightly in front of the wall and untextured
 	static HallVertex rim[5 * 6];
 	UINT rims = 0;
-	const float F = o.z - 1.0f, B = o.z;
+	const float F = nodes.z - 1.0f, B = nodes.z;
 	D3DCOLOR front = Lit(light, 0.36f), edge = Lit(light, 0.2f);
-	#define RIM(x_, y_, z_, colour) HallVertex{ o.x + (x_), o.y + (y_), z_, colour, 0.0f, 0.0f }
+	#define RIM(x_, y_, z_, colour) HallVertex{ nodes.x + (x_), nodes.y + (y_), z_, colour, 0.0f, 0.0f }
 	Quad::Add(rim, rims, RIM(-H - RIM, T + RIM, F, front), RIM(-H, T + RIM, F, front), RIM(-H, 0, F, front), RIM(-H - RIM, 0, F, front));
 	Quad::Add(rim, rims, RIM(H, T + RIM, F, front), RIM(H + RIM, T + RIM, F, front), RIM(H + RIM, 0, F, front), RIM(H, 0, F, front));
 	Quad::Add(rim, rims, RIM(-H, T + RIM, F, front), RIM(H, T + RIM, F, front), RIM(H, T, F, front), RIM(-H, T, F, front));
@@ -1210,13 +1210,13 @@ static UINT Extremes(const float * const corner[3]) {
 // Cuts the opening into the wall's collision and adds the passage's floor, sides and roof, which go on past the dark
 static void HallWalls(StageBin * stage, int hall) {
 	HallOf & of = Of(stage, hall);
-	const D3DVECTOR & o = s_doors[s_halls[hall].door].origin;
+	const D3DVECTOR & nodes = s_doors[s_halls[hall].door].origin;
 	Collisions * all = stage->GetCollisions();
 	for (UINT g = 0; g < all->groupCnt; g++) {
 		CollisionModelGroup & group = all->groups[g];
 		for (UINT m = 0; m < group.modelCnt; m++) {
 			CollisionModel & model = group.models[m];
-			const float * x = model.transform;
+			const float * x = &model.transform._11;
 			if (model.vertices == NULL || x[0] < 0.9999f || x[5] < 0.9999f || x[10] < 0.9999f) continue;   // skip turned models
 			UINT cuts = 0, vertexCount = model.vertexCnt, count = 0;
 			static float vertices[1024][4];
@@ -1249,7 +1249,7 @@ static void HallWalls(StageBin * stage, int hall) {
 				}
 			}
 			if (cuts == 0) continue;
-			const float H = s_halls[hall].half, T = o.y + s_halls[hall].high, F = o.y, A = o.z, B = o.z + HALL_FLOOR, L = o.x - H, R = o.x + H;
+			const float H = s_halls[hall].half, T = nodes.y + s_halls[hall].high, F = nodes.y, A = nodes.z, B = nodes.z + HALL_FLOOR, L = nodes.x - H, R = nodes.x + H;
 			const struct { UINT kind; float at[4][3]; } quads[4] = {
 				{ 1, { { L, F, B }, { R, F, B }, { R, F, A }, { L, F, A } } },
 				{ 4, { { L, T, A }, { L, T, B }, { L, F, B }, { L, F, A } } },
@@ -1272,8 +1272,8 @@ static void HallWalls(StageBin * stage, int hall) {
 			of.kept[1] = operator new(count * sizeof(CollisionTriangle));
 			memcpy(of.kept[0], vertices, vertexCount * 16);
 			memcpy(of.kept[1], triangles, count * sizeof(CollisionTriangle));
-			model.transform[12] = model.transform[13] = model.transform[14] = 0.0f;   // the vertices are in world space now
-			model.vertices = (D3DVECTOR *)of.kept[0];
+			model.transform._41 = model.transform._42 = model.transform._43 = 0.0f;   // the vertices are in world space now
+			model.vertices = (D3DVECTOR4 *)of.kept[0];
 			model.vertexCnt = vertexCount;
 			model.triangles = (CollisionTriangle *)of.kept[1];
 			model.triangleCnt = count;
@@ -1325,11 +1325,11 @@ void NetDoorsStage(StageBin * stage, UINT missionId) {
 	// The visible panels. None of the stage's lists draws type -1.
 	StageVisuals * visuals = stage->fileVisuals;
 	for (UINT g = 0; visuals != NULL && g < visuals->count; g++) {
-		StageObjectGroup & group = ((StageObjectGroup *)visuals->groups.p)[g];
+		StageObjectGroup & group = visuals->groups[g];
 		for (UINT k = 0; k < group.count; k++) {
-			StageObject & object = ((StageObject *)group.objects.p)[k];
+			StageObject & object = group.objects[k];
 			for (int i = 0; i < FENCES && object.type == 1; i++)
-				if (Near(object.matrix[12], s_fences[i].x) && Near(object.matrix[14], s_fences[i].z)) object.type = -1, stagePieces++;
+				if (Near(object.matrix._41, s_fences[i].x) && Near(object.matrix._43, s_fences[i].z)) object.type = -1, stagePieces++;
 		}
 	}
 	if (fences + stagePieces > 0) HostLog("doors: removed %d panels of the Garage fence and %d wall triangles", stagePieces, fences);

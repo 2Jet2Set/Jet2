@@ -1,4 +1,4 @@
-/* x64 versions of the assembly in Jet2's MUSASHI/QuadDrawing.cpp */
+/* x64 versions of the assembly in Jet2's MUSASHI/CQuadBatchDraw.cpp */
 #include <intrin.h>
 
 #define LOADL(x, p) x = _mm_loadl_pi(x, (const __m64 *)(p))
@@ -51,23 +51,11 @@ static inline void CornerQuad(BYTE * d, const BYTE * s, __m128 & x0) {
 	STOREL(d + 0x58, x1);
 }
 
-// Address: 0x0015A170
-// Copies 24 triples of 16-byte vectors from `table`, picked by the byte indices, `stride` bytes apart in `dest`
-void __fastcall CopyGlyphColours(float * dest, const BYTE * indices, const float * table, int stride) {
-	BYTE * d = (BYTE *)dest;
-	for (int row = 0x18; row != 0; row--) {
-		STORE(d, _mm_loadu_ps(table + indices[0] * 4));
-		STORE(d + 0x10, _mm_loadu_ps(table + indices[1] * 4));
-		STORE(d + 0x20, _mm_loadu_ps(table + indices[2] * 4));
-		indices += 3;
-		d += stride;
-	}
-}
-
 // Address: 0x0015A3A0
 // Builds `count` quads of four 8-float vertices from 6-float ones, inserting (u, v) after the first two floats. u
 // advances by du per quad.
-void __fastcall BuildQuads(float * dest, const float * source, float depth, float rhw, int count, float depthStep) {
+void __fastcall BuildQuads(float * dest, const float * source, float depth, float rhw, int count,
+		float depthStep) {
 	__m128 step = _mm_setr_ps(0.0f, 0.0f, depthStep, 0.0f);
 	__m128 x0 = UV(depth, rhw), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;
@@ -85,7 +73,8 @@ void __fastcall BuildQuads(float * dest, const float * source, float depth, floa
 
 // Address: 0x0015A430
 // BuildQuads from two corners per quad (12 floats)
-void __fastcall BuildCornerQuads(float * dest, const float * source, float depth, float rhw, int count, float depthStep) {
+void __fastcall BuildCornerQuads(float * dest, const float * source, float depth, float rhw, int count,
+		float depthStep) {
 	__m128 step = _mm_setr_ps(0.0f, 0.0f, depthStep, 0.0f);
 	__m128 x0 = UV(depth, rhw);
 	BYTE * d = (BYTE *)dest;
@@ -100,7 +89,8 @@ void __fastcall BuildCornerQuads(float * dest, const float * source, float depth
 
 // Address: 0x0015A4D0
 // BuildQuads from three vertices (18 floats), repeating the third
-void __fastcall BuildTriangleQuads(float * dest, const float * source, float depth, float rhw, int count, float depthStep) {
+void __fastcall BuildTriangleQuads(float * dest, const float * source, float depth, float rhw, int count,
+		float depthStep) {
 	__m128 step = _mm_setr_ps(0.0f, 0.0f, depthStep, 0.0f);
 	__m128 x0 = UV(depth, rhw), x1 = _mm_setzero_ps();
 	BYTE * d = (BYTE *)dest;

@@ -53,7 +53,8 @@ float __cdecl FloatPow(float x, float exponent) {
 
 // Address: 0x00186AD0
 // Unit normal of the triangle (a, b, c)
-void __fastcall TriangleNormal(D3DVECTOR * out, const D3DVECTOR * a, const D3DVECTOR * b, const D3DVECTOR * c) {
+void __fastcall TriangleNormal(D3DVECTOR * out, const D3DVECTOR * a, const D3DVECTOR * b,
+		const D3DVECTOR * c) {
 	float p0 = b->x - a->x, p1 = b->y - a->y, p2 = b->z - a->z;
 	float q0 = c->x - b->x, q1 = c->y - b->y, q2 = c->z - b->z;
 	float x = p1 * q2 - q1 * p2;

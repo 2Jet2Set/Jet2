@@ -1,5 +1,6 @@
 /* CInputDevice: a DirectInput device with its controls and force feedback effects */
 
+#include "stdafx_input.h"
 #include "fold_CInputDevice.h"
 #include "DirectInputWrapper.hpp"
 #include "InputDeviceClasses.hpp"
@@ -7,30 +8,37 @@
 
 #pragma intrinsic(_InterlockedDecrement, _InterlockedIncrement)
 
-static inline bool SameIID(const IID * a, const IID * b);
+// Address: 0x001636D0
+CInputDevice::CInputDevice(IUnknown * owner)
+	: owner(owner), refCnt(1), manager(0), window(0), tracker(NULL), native(NULL), cooperativeFlags(0) {
+	if (this->owner != NULL) this->owner->AddRef();
+	memset(&this->info, 0, sizeof(this->info));
+	memset(&this->state, 0, sizeof(this->state));
+	_InterlockedIncrement(&g_inputObjectCount);
+}
 
 // Address: 0x00163240
 // Releases native twice. The second is redundant, as in the original.
 CInputDevice::~CInputDevice() {
- if (this->native != NULL) this->native->Unacquire();
- RemoveObject(NULL);
- this->unused_0x3B4.clear();
- if (this->tracker != NULL) { this->tracker->Release(); this->tracker = NULL; }
- if (this->native != NULL) { this->native->Release(); this->native = NULL; }
- if (this->native != NULL) { this->native->Release(); this->native = NULL; }
- if (this->owner != NULL) { this->owner->Release(); this->owner = NULL; }
- _InterlockedDecrement(&g_inputObjectCount);
+	if (this->native != NULL) this->native->Unacquire();
+	RemoveObject(NULL);
+	this->unused_0x3B4.clear();
+	if (this->tracker != NULL) { this->tracker->Release(); this->tracker = NULL; }
+	if (this->native != NULL) { this->native->Release(); this->native = NULL; }
+	if (this->native != NULL) { this->native->Release(); this->native = NULL; }
+	if (this->owner != NULL) { this->owner->Release(); this->owner = NULL; }
+	_InterlockedDecrement(&g_inputObjectCount);
 }
 
 // Address: 0x00162A20
-HRESULT __stdcall CInputDevice::QueryInterface(const IID * riid, void * * ppvObject) {
+HRESULT __stdcall CInputDevice::QueryInterface(REFIID riid, void * * ppvObject) {
 	HRESULT hr;
-	if (SameIID(riid, &IID_IUnknown) || SameIID(riid, &IID_IInputDevice)) {
+	if (IsSameIID(riid, IID_IUnknown) || IsSameIID(riid, IID_IInputDevice)) {
 		*ppvObject = this;
 		this->AddRef();
 		hr = S_OK;
 	} else if (this->owner != NULL) {
-		hr = this->owner->QueryInterface(*riid, ppvObject);
+		hr = this->owner->QueryInterface(riid, ppvObject);
 	} else {
 		*ppvObject = NULL;
 		hr = E_NOINTERFACE;
@@ -41,9 +49,7 @@ HRESULT __stdcall CInputDevice::QueryInterface(const IID * riid, void * * ppvObj
 // Address: 0x00161C60
 ULONG __stdcall CInputDevice::Release() {
 	if (_InterlockedDecrement((long *)&this->refCnt) == 0) {
-		if (this != NULL) {
-			this->Destroy(1);
-		}
+		delete this;
 		return 0;
 	}
 	return this->refCnt;
@@ -52,15 +58,15 @@ ULONG __stdcall CInputDevice::Release() {
 // Address: 0x00161C90
 // Buffer size of a device type, in units of its data format: 5 for a mouse, 6 for others
 HRESULT __stdcall CInputDevice::GetCooperativeFlags(DWORD devType, DWORD * out) {
-	switch ((BYTE)devType) {
-	case 0x12:
-		*out = 5;
+	switch (GET_DIDEVICE_TYPE(devType)) {
+	case DI8DEVTYPE_MOUSE:
+		*out = DISCL_FOREGROUND | DISCL_EXCLUSIVE;
 		return S_OK;
-	case 0x13:
-		*out = 6;
+	case DI8DEVTYPE_KEYBOARD:
+		*out = DISCL_FOREGROUND | DISCL_NONEXCLUSIVE;
 		return S_OK;
 	default:
-		*out = 6;
+		*out = DISCL_FOREGROUND | DISCL_NONEXCLUSIVE;
 		return S_OK;
 	}
 }
@@ -68,14 +74,14 @@ HRESULT __stdcall CInputDevice::GetCooperativeFlags(DWORD devType, DWORD * out) 
 // Address: 0x00161CD0
 // Data offset of an axis, from the mouse or joystick table. Keyboards have none.
 HRESULT __stdcall CInputDevice::GetAxisOffset(DIDEVCAPS * caps, UINT index, DWORD * out) {
-	switch ((BYTE)caps->dwDevType) {
-	case 0x12:
+	switch (GET_DIDEVICE_TYPE(caps->dwDevType)) {
+	case DI8DEVTYPE_MOUSE:
 		if (index < 3) {
 			*out = g_mouseAxisOffsets[index];
 			return S_OK;
 		}
 		break;
-	case 0x13:
+	case DI8DEVTYPE_KEYBOARD:
 		return S_FALSE;
 	default:
 		if (index < 6) {
@@ -115,7 +121,7 @@ HRESULT __stdcall CInputDevice::ReacquireDevice() {
 	IDirectInputDevice8 * device = this->native;
 	if (device != NULL) {
 		HRESULT hr;
-		if ((BYTE)this->info.caps.dwDevType == 0x13) {
+		if (GET_DIDEVICE_TYPE(this->info.caps.dwDevType) == DI8DEVTYPE_KEYBOARD) {
 			hr = device->Acquire();
 			if (hr < 0) {
 				this->native->Unacquire();
@@ -188,7 +194,7 @@ HRESULT __stdcall CInputDevice::GetGranularity(DWORD * out) {
 			DIPROPDWORD prop;
 			prop.diph.dwSize = sizeof(DIPROPDWORD);
 			prop.diph.dwHeaderSize = sizeof(DIPROPHEADER);
-			prop.diph.dwObj = 8;
+			prop.diph.dwObj = DIMOFS_Z;
 			prop.diph.dwHow = DIPH_BYOFFSET;
 			hr = this->ReadProperty(DIPROP_GRANULARITY, &prop.diph);
 			if (hr >= 0) {
@@ -204,7 +210,8 @@ HRESULT __stdcall CInputDevice::GetGranularity(DWORD * out) {
 }
 
 // Address: 0x00161FF0
-HRESULT __stdcall CInputDevice::CreateDeviceEffect(const GUID * rguid, const DIEFFECT * effect, IDirectInputEffect * * out, IUnknown * outer) {
+HRESULT __stdcall CInputDevice::CreateDeviceEffect(REFGUID rguid, const DIEFFECT * effect, IDirectInputEffect * * out,
+		IUnknown * outer) {
 	if (this->native != NULL) {
 		return this->native->CreateEffect(rguid, effect, out, outer);
 	}
@@ -218,11 +225,23 @@ HRESULT __stdcall CInputDevice::CreateEffectFromDesc(ForceEffectDescription * de
 	if (this->native != NULL) {
 		if (desc != NULL && out != NULL) {
 			switch (desc->type) {
-			case 1: hr = this->CreateRampForce(desc->params[0], desc->params[1], desc->params[2], desc->params[3], out); break;
-			case 2: hr = this->CreateConstantForce(desc->params[0], desc->params[1], desc->params[2], out); break;
-			case 3: hr = this->CreateSpringEffect(desc->params[0], desc->params[1], desc->params[2], desc->params[3], out); break;
-			case 4: hr = this->CreateSawtoothEffect(desc->params[0], desc->params[1], desc->params[2], desc->params[3], desc->params[4], desc->params[5], out); break;
-			case 5: hr = this->CreateTriangleEffect(desc->params[0], desc->params[1], desc->params[2], desc->params[3], desc->params[4], desc->params[5], out); break;
+			case FORCE_EFFECT_RAMP:
+				hr = this->CreateRampForce(desc->params[0], desc->params[1], desc->params[2], desc->params[3], out);
+				break;
+			case FORCE_EFFECT_CONSTANT:
+				hr = this->CreateConstantForce(desc->params[0], desc->params[1], desc->params[2], out);
+				break;
+			case FORCE_EFFECT_SPRING:
+				hr = this->CreateSpringEffect(desc->params[0], desc->params[1], desc->params[2], desc->params[3], out);
+				break;
+			case FORCE_EFFECT_SAWTOOTH:
+				hr = this->CreateSawtoothEffect(desc->params[0], desc->params[1], desc->params[2], desc->params[3],
+						desc->params[4], desc->params[5], out);
+				break;
+			case FORCE_EFFECT_TRIANGLE:
+				hr = this->CreateTriangleEffect(desc->params[0], desc->params[1], desc->params[2], desc->params[3],
+						desc->params[4], desc->params[5], out);
+				break;
 			default: *out = NULL; hr = E_NOINTERFACE; break;
 			}
 			if (hr >= 0) hr = (*out)->Download();
@@ -258,7 +277,7 @@ HRESULT __stdcall CInputDevice::CreateRampForce(DWORD duration, DWORD directionX
 			effect.lpEnvelope = NULL;
 			effect.cbTypeSpecificParams = sizeof ramp;
 			effect.lpvTypeSpecificParams = &ramp;
-			return this->CreateDeviceEffect(&GUID_RampForce, &effect, out, NULL);
+			return this->CreateDeviceEffect(GUID_RampForce, &effect, out, NULL);
 		}
 		return E_INVALIDARG;
 	}
@@ -287,7 +306,7 @@ HRESULT __stdcall CInputDevice::CreateConstantForce(DWORD duration, DWORD direct
 			effect.lpEnvelope = NULL;
 			effect.cbTypeSpecificParams = sizeof magnitude;
 			effect.lpvTypeSpecificParams = &magnitude;
-			return this->CreateDeviceEffect(&GUID_ConstantForce, &effect, out, NULL);
+			return this->CreateDeviceEffect(GUID_ConstantForce, &effect, out, NULL);
 		}
 		return E_INVALIDARG;
 	}
@@ -316,7 +335,7 @@ HRESULT __stdcall CInputDevice::CreateSpringEffect(DWORD duration, DWORD axisOff
 			effect.lpEnvelope = NULL;
 			effect.cbTypeSpecificParams = sizeof condition;
 			effect.lpvTypeSpecificParams = &condition;
-			return this->CreateDeviceEffect(&GUID_Spring, &effect, out, NULL);
+			return this->CreateDeviceEffect(GUID_Spring, &effect, out, NULL);
 		}
 		return E_INVALIDARG;
 	}
@@ -324,8 +343,9 @@ HRESULT __stdcall CInputDevice::CreateSpringEffect(DWORD duration, DWORD axisOff
 }
 
 // Address: 0x001622A0
-// Creates a periodic effect (DIPERIODIC) of the given type with a duration and direction
-HRESULT __stdcall CInputDevice::CreatePeriodicEffect(const GUID * guid, DWORD duration, DWORD angle, DWORD magnitude, DWORD offset, DWORD phase, DWORD period, IDirectInputEffect * * out) {
+// The effect guid names: a force that repeats every period, angle its direction.
+HRESULT __stdcall CInputDevice::CreatePeriodicEffect(REFGUID guid, DWORD duration, DWORD angle, DWORD magnitude,
+		DWORD offset, DWORD phase, DWORD period, IDirectInputEffect * * out) {
 	if (this->native != NULL) {
 		if (out != NULL) {
 			DWORD axes[2] = { DIJOFS_X, DIJOFS_Y };
@@ -361,12 +381,13 @@ HRESULT __stdcall CInputDevice::CreateSawtoothEffect(DWORD duration, DWORD direc
 	} else {
 		guid = GUID_SawtoothUp;
 	}
-	return CreatePeriodicEffect(&guid, duration, direction, magnitude, offset, 0, period, out);
+	return CreatePeriodicEffect(guid, duration, direction, magnitude, offset, 0, period, out);
 }
 
 // Address: 0x00162420
-HRESULT __stdcall CInputDevice::CreateTriangleEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset, DWORD phase, DWORD period, IDirectInputEffect * * out) {
-	return CreatePeriodicEffect(&GUID_Triangle, duration, direction, magnitude, offset, phase, period, out);
+HRESULT __stdcall CInputDevice::CreateTriangleEffect(DWORD duration, DWORD direction, DWORD magnitude, DWORD offset,
+		DWORD phase, DWORD period, IDirectInputEffect * * out) {
+	return CreatePeriodicEffect(GUID_Triangle, duration, direction, magnitude, offset, phase, period, out);
 }
 
 // Address: 0x00162460
@@ -406,8 +427,8 @@ HRESULT __stdcall CInputDevice::ApplyCooperativeLevel(DWORD hwnd, DWORD flags) {
 }
 
 // Address: 0x00162520
-// Sets a property. If the device refuses, unacquires it, sets the property again and acquires it.
-HRESULT __stdcall CInputDevice::WriteProperty(const GUID * rguidProp, const DIPROPHEADER * header) {
+// When the device refuses the property it is set once more with the device unacquired.
+HRESULT __stdcall CInputDevice::WriteProperty(REFGUID rguidProp, const DIPROPHEADER * header) {
 	HRESULT hr;
 	if (this->native != NULL) {
 		hr = this->native->SetProperty(rguidProp, header);
@@ -423,7 +444,7 @@ HRESULT __stdcall CInputDevice::WriteProperty(const GUID * rguidProp, const DIPR
 }
 
 // Address: 0x00162580
-HRESULT __stdcall CInputDevice::ReadProperty(const GUID * rguidProp, DIPROPHEADER * header) {
+HRESULT __stdcall CInputDevice::ReadProperty(REFGUID rguidProp, DIPROPHEADER * header) {
 	if (this->native != NULL) {
 		return this->native->GetProperty(rguidProp, header);
 	}
@@ -461,8 +482,8 @@ HRESULT __stdcall CInputDevice::GetMouseValue(int object, DWORD * value, DWORD *
 	HRESULT hr = DIERR_OBJECTNOTFOUND;
 	DIDEVCAPS * caps = &this->info.caps;
 	if (object != 0) {
-		if (object >= 0x201 && object <= 0x204) {
-			UINT index = object - 0x201;
+		if (object >= INPUT_MOUSE_BUTTON && object <= INPUT_MOUSE_BUTTON + 3) {
+			UINT index = object - INPUT_MOUSE_BUTTON;
 			if (index < caps->dwButtons) {
 				BYTE button = this->state.mouse.rgbButtons[index];
 				if (button != 0) {
@@ -471,15 +492,15 @@ HRESULT __stdcall CInputDevice::GetMouseValue(int object, DWORD * value, DWORD *
 					hr = S_OK;
 				}
 			}
-		} else if (object >= 0x205 && object <= 0x207) {
-			UINT index = object - 0x205;
+		} else if (object >= INPUT_MOUSE_AXIS && object <= INPUT_MOUSE_AXIS + 2) {
+			UINT index = object - INPUT_MOUSE_AXIS;
 			if (index < caps->dwAxes) {
 				v = (&this->state.mouse.lX)[index];
 				r = 10000;
 				hr = S_OK;
 			}
-		} else if (object >= 0x208 && object <= 0x20B) {
-			UINT index = object - 0x208;
+		} else if (object >= INPUT_MOUSE_ANALOG_BUTTON && object <= INPUT_MOUSE_ANALOG_BUTTON + 3) {
+			UINT index = object - INPUT_MOUSE_ANALOG_BUTTON;
 			if (index < caps->dwButtons) {
 				BYTE button = this->state.mouse.rgbButtons[index];
 				if (button != 0) {
@@ -514,8 +535,8 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 	HRESULT hr = DIERR_OBJECTNOTFOUND;
 	DIDEVCAPS * caps = &this->info.caps;
 	if (object != 0) {
-		if (object >= 0x101 && object <= 0x120) {
-			UINT index = object - 0x101;
+		if (object >= INPUT_JOY_BUTTON && object <= INPUT_JOY_BUTTON + 31) {
+			UINT index = object - INPUT_JOY_BUTTON;
 			if (index < caps->dwButtons) {
 				BYTE button = this->state.joystick.rgbButtons[index];
 				if (button != 0) {
@@ -524,29 +545,29 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 					hr = S_OK;
 				}
 			}
-		} else if (object >= 0x121 && object <= 0x126) {
-			UINT index = object - 0x121;
+		} else if (object >= INPUT_JOY_AXIS && object <= INPUT_JOY_AXIS + 5) {
+			UINT index = object - INPUT_JOY_AXIS;
 			if (index < caps->dwAxes) {
 				v = (&this->state.joystick.lX)[index];
 				r = 10000;
 				hr = S_OK;
 			}
-		} else if (object >= 0x127 && object <= 0x128) {
-			UINT index = object - 0x127;
+		} else if (object >= INPUT_JOY_SLIDER && object <= INPUT_JOY_SLIDER + 1) {
+			UINT index = object - INPUT_JOY_SLIDER;
 			if (index < 2) {
 				v = this->state.joystick.rglSlider[index];
 				r = 10000;
 				hr = S_OK;
 			}
-		} else if (object >= 0x129 && object <= 0x12C) {
-			UINT index = object - 0x129;
-			if (index < caps->dwPOVs && (WORD)this->state.joystick.rgdwPOV[index] != 0xFFFF) {
+		} else if (object >= INPUT_JOY_POV && object <= INPUT_JOY_POV + 3) {
+			UINT index = object - INPUT_JOY_POV;
+			if (index < caps->dwPOVs && LOWORD(this->state.joystick.rgdwPOV[index]) != 0xFFFF) {
 				v = this->state.joystick.rgdwPOV[index];
-				r = 36000;
+				r = 360 * DI_DEGREES;
 				hr = S_OK;
 			}
-		} else if (object >= 0x12D && object <= 0x14C) {
-			UINT index = object - 0x12D;
+		} else if (object >= INPUT_JOY_ANALOG_BUTTON && object <= INPUT_JOY_ANALOG_BUTTON + 31) {
+			UINT index = object - INPUT_JOY_ANALOG_BUTTON;
 			if (index < caps->dwButtons) {
 				BYTE button = this->state.joystick.rgbButtons[index];
 				if (button != 0) {
@@ -561,30 +582,31 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 			int index;
 			int part;
 			int position;
-			if (object >= 0x14D && object <= 0x158) {
-				index = (object - 0x14D) / 2;
-				part = (object - 1) & 1;
+			if (object >= INPUT_JOY_AXIS_DIRECTION && object <= INPUT_JOY_AXIS_DIRECTION + 11) {
+				index = (object - INPUT_JOY_AXIS_DIRECTION) / 2;
+				part = (object - INPUT_JOY_AXIS_DIRECTION) & 1;
 				if ((UINT)index < caps->dwAxes) {
 					position = (&this->state.joystick.lX)[index];
 					half = TRUE;
 				}
-			} else if (object >= 0x159 && object <= 0x168) {
-				index = (object - 0x159) / 4;
-				part = (object - 1) & 3;
+			} else if (object >= INPUT_JOY_POV_DIRECTION && object <= INPUT_JOY_POV_DIRECTION + 15) {
+				index = (object - INPUT_JOY_POV_DIRECTION) / 4;
+				part = (object - INPUT_JOY_POV_DIRECTION) & 3;
 				if ((UINT)index < caps->dwPOVs) {
 					hat = TRUE;
 				}
-			} else if (object >= 0x169 && object <= 0x16C) {
-				index = (object - 0x169) / 2;
-				part = (object - 1) & 1;
+			} else if (object >= INPUT_JOY_SLIDER_DIRECTION && object <= INPUT_JOY_SLIDER_DIRECTION + 3) {
+				index = (object - INPUT_JOY_SLIDER_DIRECTION) / 2;
+				part = (object - INPUT_JOY_SLIDER_DIRECTION) & 1;
 				if (index < 2) {
 					position = this->state.joystick.rglSlider[index];
 					half = TRUE;
 				}
 			}
 			if (hat) {
-				int angle = (WORD)this->state.joystick.rgdwPOV[index];
-				if (angle >= part * 9000 - 4500 && angle <= part * 9000 + 4500) {
+				int angle = LOWORD(this->state.joystick.rgdwPOV[index]);
+				if (angle >= part * (90 * DI_DEGREES) - 45 * DI_DEGREES &&
+						angle <= part * (90 * DI_DEGREES) + 45 * DI_DEGREES) {
 					v = 0x80;
 					r = 0x80;
 					hr = S_OK;
@@ -613,10 +635,10 @@ HRESULT __stdcall CInputDevice::GetJoystickValue(int object, DWORD * value, DWOR
 HRESULT __stdcall CInputDevice::GetObjectValue(int object, DWORD * value, DWORD * range) {
 	if (this->native != NULL) {
 		if (object > 0) {
-			switch ((BYTE)this->info.caps.dwDevType) {
-			case 0x12:
+			switch (GET_DIDEVICE_TYPE(this->info.caps.dwDevType)) {
+			case DI8DEVTYPE_MOUSE:
 				return GetMouseValue(object, value, range);
-			case 0x13:
+			case DI8DEVTYPE_KEYBOARD:
 				return GetKeyValue(object, value, range);
 			default:
 				return GetJoystickValue(object, value, range);
@@ -666,255 +688,269 @@ HRESULT __stdcall CInputDevice::GetDoublePressTime(DWORD * out) {
 // Address: 0x00162BC0
 // Passes each object its raw and mapped values
 HRESULT __stdcall CInputDevice::PassStateToObjects() {
- TrackerInfo data;
- HRESULT hr = this->tracker->GetTrackerInfo(&data);
- if (hr >= 0) {
-  BYTE * values = data.state;
-  DWORD mapping = (DWORD)data.held;
-  for (std::vector<CDeviceObject *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
-   CDeviceObject * object = *it;
-   if (object != NULL && object->instance.dwOfs != -1) {
-    int offset = object->instance.dwOfs;
-    DWORD entry = this->stateMapping.offsets[offset];
-    DWORD value, mapped;
-    if ((object->instance.dwType & 0xC) != 0) {
-     mapped = *(DWORD *)(entry + mapping);
-     value = values[offset];
-    } else {
-     mapped = *(DWORD *)(entry + mapping);
-     value = *(DWORD *)(values + offset);
-    }
-    object->SetState(value, mapped);
-   }
-  }
- }
- return hr;
+	TrackerInfo data;
+	HRESULT hr = this->tracker->GetTrackerInfo(&data);
+	if (hr >= 0) {
+		BYTE * values = data.state;
+		DWORD mapping = (DWORD)data.held;
+		for (std::vector<CDeviceObject *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
+			CDeviceObject * object = *it;
+			if (object != NULL && object->instance.dwOfs != -1) {
+				int offset = object->instance.dwOfs;
+				DWORD entry = this->stateMapping.offsets[offset];
+				DWORD value, mapped;
+				if ((object->instance.dwType & DIDFT_BUTTON) != 0) {
+					mapped = *(DWORD *)(entry + mapping);
+					value = values[offset];
+				} else {
+					mapped = *(DWORD *)(entry + mapping);
+					value = *(DWORD *)(values + offset);
+				}
+				object->SetState(value, mapped);
+			}
+		}
+	}
+	return hr;
 }
 // Address: 0x00162C60
 // Reads the device, retrying once after setting the cooperative level again, then updates the wrappers
 HRESULT __stdcall CInputDevice::ReadDeviceState() {
- if (this->native != NULL) {
-  DeviceState * state = &this->state;
-  HRESULT hr = this->native->GetDeviceState(this->info.format.dwDataSize, state);
-  if (hr < 0) {
-   this->native->Unacquire();
-   hr = this->native->SetCooperativeLevel(this->window, this->cooperativeFlags);
-   this->native->Acquire();
-   if (hr >= 0) hr = this->native->GetDeviceState(this->info.format.dwDataSize, state);
-   else this->native->Unacquire();
-  }
-  if (hr >= 0) {
-   hr = this->tracker->UpdateState(state);
-   if (hr >= 0) PassStateToObjects();
-  }
-  return hr;
- }
- return CO_E_NOTINITIALIZED;
+	if (this->native != NULL) {
+		DeviceState * state = &this->state;
+		HRESULT hr = this->native->GetDeviceState(this->info.format.dwDataSize, state);
+		if (hr < 0) {
+			this->native->Unacquire();
+			hr = this->native->SetCooperativeLevel(this->window, this->cooperativeFlags);
+			this->native->Acquire();
+			if (hr >= 0) hr = this->native->GetDeviceState(this->info.format.dwDataSize, state);
+			else this->native->Unacquire();
+		}
+		if (hr >= 0) {
+			hr = this->tracker->UpdateState(state);
+			if (hr >= 0) PassStateToObjects();
+		}
+		return hr;
+	}
+	return CO_E_NOTINITIALIZED;
 }
 
 // Address: 0x00162D10
 // Returns the effect wrapper at index with a reference added. Empty slots are valid.
 HRESULT __stdcall CInputDevice::GetEffect(int index, IUnknown ** out) {
- if (this->native != NULL) {
-  if (out != NULL && index < (int)this->effects.size()) {
-   IUnknown * object = this->effects[index];
-   if (object != NULL) object->AddRef();
-   *out = object;
-   return S_OK;
-  }
-  return E_INVALIDARG;
- }
- return CO_E_NOTINITIALIZED;
+	if (this->native != NULL) {
+		if (out != NULL && index < (int)this->effects.size()) {
+			IUnknown * object = this->effects[index];
+			if (object != NULL) object->AddRef();
+			*out = object;
+			return S_OK;
+		}
+		return E_INVALIDARG;
+	}
+	return CO_E_NOTINITIALIZED;
 }
 
 // Address: 0x00162D80
 // Looks up a control by index, object type, usage or the wrapper's controller code. Mouse codes are checked against
 // 0x201 to 0x2FF but mapped from 0x101, an inconsistency of the original.
 HRESULT __stdcall CInputDevice::FindObject(UINT id, DWORD how, IUnknown ** out) {
- if (this->native != NULL) {
-  if (out != NULL) {
-   CDeviceObject * object;
-   std::vector<CDeviceObject *>::iterator it;
-   switch (how) {
-   case 2: {
-    it = this->objects.begin();
-    std::vector<CDeviceObject *>::iterator last = this->objects.end();
-    for (; it != last; ++it) {
-     object = *it;
-     if (object != NULL && object->instance.wUsage == id) goto found;
-    }
-    break;
-   }
-   case 1: {
-    it = this->objects.begin();
-    std::vector<CDeviceObject *>::iterator last = this->objects.end();
-    for (; it != last; ++it) {
-     object = *it;
-     if (object != NULL && ((BYTE)object->instance.dwType & (BYTE)id) && (WORD)(object->instance.dwType >> 8) == (WORD)(id >> 8)) goto found;
-    }
-    break;
-   }
-   case 0:
-    if (id >= this->objects.size()) break;
-    object = this->objects[id];
-   found:
-    if (object != NULL) {
-     object->AddRef();
-     *out = (IUnknown *)object;
-     return S_OK;
-    }
-    break;
-   case 3:
-    switch ((BYTE)this->info.caps.dwDevType) {
-    default: {
-     int mask;
-     int index = id;
-     if (id <= 0x100) break;
-     if (id >= 0x200) break;
-     if (id >= 0x101 && id <= 0x120) { mask = 0xC; index -= 0x101; }
-     else if (id >= 0x121 && id <= 0x126) { mask = 3; index -= 0x121; }
-     else if (id >= 0x127 && id <= 0x128) { mask = 3; index -= 0x125; }
-     else if (id >= 0x129 && id <= 0x12C) { index -= 0x129; mask = 0x10; }
-     else if (id >= 0x12D && id <= 0x14C) { mask = 0xC; index -= 0x12D; }
-     else if (id >= 0x14D && id <= 0x158) { mask = 3; index = (UINT)(index - 0x14D) >> 1; }
-     else {
-      if (id < 0x159) break;
-      if (id > 0x168) break;
-      index = (UINT)(index - 0x159) >> 2;
-      mask = 0x10;
-     }
-     it = this->objects.begin();
-     std::vector<CDeviceObject *>::iterator last = this->objects.end();
-     for (; it != last; ++it) {
-      object = *it;
-      if (object != NULL && ((BYTE)object->instance.dwType & mask) && (WORD)(object->instance.dwType >> 8) == (UINT)index) goto found;
-     }
-     break;
-    }
-    case 0x13: {
-     if (id <= 0) break;
-     if (id >= 0x100) break;
-     it = this->objects.begin();
-     std::vector<CDeviceObject *>::iterator last = this->objects.end();
-     for (; it != last; ++it) {
-      object = *it;
-      if (object != NULL && (WORD)(object->instance.dwType >> 8) == id) goto found;
-     }
-     break;
-    }
-    case 0x12: {
-     int mask;
-     UINT index;
-     if (id <= 0x200) break;
-     if (id >= 0x300) break;
-     if (id >= 0x101 && id <= 0x104) { index = id - 0x101; mask = 0xC; }
-     else if (id >= 0x121 && id <= 0x123) { mask = 3; index = id - 0x121; }
-     else {
-      if (id < 0x12D) break;
-      if (id > 0x130) break;
-      index = id - 0x12D;
-      mask = 0xC;
-     }
-     it = this->objects.begin();
-     std::vector<CDeviceObject *>::iterator last = this->objects.end();
-     for (; it != last; ++it) {
-      object = *it;
-      if (object != NULL && ((BYTE)object->instance.dwType & mask) && (WORD)(object->instance.dwType >> 8) == index) goto found;
-     }
-     break;
-    }
-    }
-    break;
-   }
-  }
-  return E_INVALIDARG;
- }
- return CO_E_NOTINITIALIZED;
+	if (this->native != NULL) {
+		if (out != NULL) {
+			CDeviceObject * object;
+			std::vector<CDeviceObject *>::iterator it;
+			switch (how) {
+			case FIND_OBJECT_BY_USAGE: {
+				it = this->objects.begin();
+				std::vector<CDeviceObject *>::iterator last = this->objects.end();
+				for (; it != last; ++it) {
+					object = *it;
+					if (object != NULL && object->instance.wUsage == id) goto found;
+				}
+				break;
+			}
+			case FIND_OBJECT_BY_TYPE: {
+				it = this->objects.begin();
+				std::vector<CDeviceObject *>::iterator last = this->objects.end();
+				for (; it != last; ++it) {
+					object = *it;
+					if (object != NULL && (DIDFT_GETTYPE(object->instance.dwType) & DIDFT_GETTYPE(id)) &&
+							DIDFT_GETINSTANCE(object->instance.dwType) == DIDFT_GETINSTANCE(id)) goto found;
+				}
+				break;
+			}
+			case FIND_OBJECT_BY_INDEX:
+				if (id >= this->objects.size()) break;
+				object = this->objects[id];
+			found:
+				if (object != NULL) {
+					object->AddRef();
+					*out = (IUnknown *)object;
+					return S_OK;
+				}
+				break;
+			case FIND_OBJECT_BY_INPUT:
+				switch (GET_DIDEVICE_TYPE(this->info.caps.dwDevType)) {
+				default: {
+					int mask;
+					int index = id;
+					if (id <= 0x100) break;
+					if (id >= 0x200) break;
+					if (id >= INPUT_JOY_BUTTON && id <= INPUT_JOY_BUTTON + 31) {
+						mask = DIDFT_BUTTON;
+						index -= INPUT_JOY_BUTTON;
+					} else if (id >= INPUT_JOY_AXIS && id <= INPUT_JOY_AXIS + 5) {
+						mask = DIDFT_AXIS;
+						index -= INPUT_JOY_AXIS;
+					} else if (id >= INPUT_JOY_SLIDER && id <= INPUT_JOY_SLIDER + 1) {
+						mask = DIDFT_AXIS;
+						index -= INPUT_JOY_SLIDER - 2;
+					} else if (id >= INPUT_JOY_POV && id <= INPUT_JOY_POV + 3) {
+						index -= INPUT_JOY_POV;
+						mask = DIDFT_POV;
+					} else if (id >= INPUT_JOY_ANALOG_BUTTON && id <= INPUT_JOY_ANALOG_BUTTON + 31) {
+						mask = DIDFT_BUTTON;
+						index -= INPUT_JOY_ANALOG_BUTTON;
+					} else if (id >= INPUT_JOY_AXIS_DIRECTION && id <= INPUT_JOY_AXIS_DIRECTION + 11) {
+						mask = DIDFT_AXIS;
+						index = (UINT)(index - INPUT_JOY_AXIS_DIRECTION) >> 1;
+					} else {
+						if (id < INPUT_JOY_POV_DIRECTION) break;
+						if (id > INPUT_JOY_POV_DIRECTION + 15) break;
+						index = (UINT)(index - INPUT_JOY_POV_DIRECTION) >> 2;
+						mask = DIDFT_POV;
+					}
+					it = this->objects.begin();
+					std::vector<CDeviceObject *>::iterator last = this->objects.end();
+					for (; it != last; ++it) {
+						object = *it;
+						if (object != NULL && (DIDFT_GETTYPE(object->instance.dwType) & mask) &&
+								DIDFT_GETINSTANCE(object->instance.dwType) == (UINT)index) goto found;
+					}
+					break;
+				}
+				case DI8DEVTYPE_KEYBOARD: {
+					if (id <= 0) break;
+					if (id >= 0x100) break;
+					it = this->objects.begin();
+					std::vector<CDeviceObject *>::iterator last = this->objects.end();
+					for (; it != last; ++it) {
+						object = *it;
+						if (object != NULL && DIDFT_GETINSTANCE(object->instance.dwType) == id) goto found;
+					}
+					break;
+				}
+				case DI8DEVTYPE_MOUSE: {
+					int mask;
+					UINT index;
+					if (id <= 0x200) break;
+					if (id >= 0x300) break;
+					if (id >= INPUT_JOY_BUTTON && id <= INPUT_JOY_BUTTON + 3) {
+						index = id - INPUT_JOY_BUTTON;
+						mask = DIDFT_BUTTON;
+					} else if (id >= INPUT_JOY_AXIS && id <= INPUT_JOY_AXIS + 2) {
+						mask = DIDFT_AXIS;
+						index = id - INPUT_JOY_AXIS;
+					} else {
+						if (id < INPUT_JOY_ANALOG_BUTTON) break;
+						if (id > INPUT_JOY_ANALOG_BUTTON + 3) break;
+						index = id - INPUT_JOY_ANALOG_BUTTON;
+						mask = DIDFT_BUTTON;
+					}
+					it = this->objects.begin();
+					std::vector<CDeviceObject *>::iterator last = this->objects.end();
+					for (; it != last; ++it) {
+						object = *it;
+						if (object != NULL && (DIDFT_GETTYPE(object->instance.dwType) & mask) &&
+								DIDFT_GETINSTANCE(object->instance.dwType) == index) goto found;
+					}
+					break;
+				}
+				}
+				break;
+			}
+		}
+		return E_INVALIDARG;
+	}
+	return CO_E_NOTINITIALIZED;
 }
 
 // Address: 0x001630C0
 // Releases a matching effect, or all of them and their storage for NULL
 HRESULT __stdcall CInputDevice::RemoveEffect(IUnknown * object) {
- HRESULT hr;
- if (object != NULL) {
-  hr = DIERR_OBJECTNOTFOUND;
-  std::vector<IUnknown *>::iterator it = this->effects.begin();
-  std::vector<IUnknown *>::iterator last = this->effects.end();
-  for (; it != last; ++it) {
-   if (*it == object) {
-    IUnknown * value = *it;
-    if (value != NULL) { value->Release(); *it = 0; }
-    hr = S_OK;
-    break;
-   }
-  }
- } else {
-  for (std::vector<IUnknown *>::iterator it = this->effects.begin(); it != this->effects.end(); ++it) {
-   IUnknown * value = *it;
-   if (value != NULL) { value->Release(); *it = 0; }
-  }
-  this->effects.clear();
-  hr = S_OK;
- }
- return hr;
+	HRESULT hr;
+	if (object != NULL) {
+		hr = DIERR_OBJECTNOTFOUND;
+		std::vector<IUnknown *>::iterator it = this->effects.begin();
+		std::vector<IUnknown *>::iterator last = this->effects.end();
+		for (; it != last; ++it) {
+			if (*it == object) {
+				IUnknown * value = *it;
+				if (value != NULL) { value->Release(); *it = 0; }
+				hr = S_OK;
+				break;
+			}
+		}
+	} else {
+		for (std::vector<IUnknown *>::iterator it = this->effects.begin(); it != this->effects.end(); ++it) {
+			IUnknown * value = *it;
+			if (value != NULL) { value->Release(); *it = 0; }
+		}
+		this->effects.clear();
+		hr = S_OK;
+	}
+	return hr;
 }
 
 // Address: 0x00163180
 // Releases a matching object, or all of them and their storage for NULL
 HRESULT __stdcall CInputDevice::RemoveObject(CDeviceObject * object) {
- HRESULT hr;
- if (object != NULL) {
-  hr = DIERR_OBJECTNOTFOUND;
-  std::vector<CDeviceObject *>::iterator it = this->objects.begin();
-  std::vector<CDeviceObject *>::iterator last = this->objects.end();
-  for (; it != last; ++it) {
-   if (*it == object) {
-    IUnknown * value = (IUnknown *)*it;
-    if (value != NULL) { value->Release(); *it = 0; }
-    hr = S_OK;
-    break;
-   }
-  }
- } else {
-  for (std::vector<CDeviceObject *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
-   IUnknown * value = (IUnknown *)*it;
-   if (value != NULL) { value->Release(); *it = 0; }
-  }
-  this->objects.clear();
-  hr = S_OK;
- }
- return hr;
+	HRESULT hr;
+	if (object != NULL) {
+		hr = DIERR_OBJECTNOTFOUND;
+		std::vector<CDeviceObject *>::iterator it = this->objects.begin();
+		std::vector<CDeviceObject *>::iterator last = this->objects.end();
+		for (; it != last; ++it) {
+			if (*it == object) {
+				IUnknown * value = (IUnknown *)*it;
+				if (value != NULL) { value->Release(); *it = 0; }
+				hr = S_OK;
+				break;
+			}
+		}
+	} else {
+		for (std::vector<CDeviceObject *>::iterator it = this->objects.begin(); it != this->objects.end(); ++it) {
+			IUnknown * value = (IUnknown *)*it;
+			if (value != NULL) { value->Release(); *it = 0; }
+		}
+		this->objects.clear();
+		hr = S_OK;
+	}
+	return hr;
 }
 
 // Address: 0x00163410
-CInputDevice * CInputDevice::Destroy(BYTE flags) {
- this->~CInputDevice();
- if (flags & 1) operator delete(this);
- return this;
-}
+// Symbol: ??_GCInputDevice@@UAEPAXI@Z
 
-// Address: 0x001636D0
-CInputDevice::CInputDevice(IUnknown * owner)
- : owner(owner), refCnt(1), manager(0), window(0), tracker(NULL), native(NULL), cooperativeFlags(0) {
- if (this->owner != NULL) this->owner->AddRef();
- memset(&this->info, 0, sizeof(this->info));
- memset(&this->state, 0, sizeof(this->state));
- _InterlockedIncrement(&g_inputObjectCount);
-}
+// Address: 0x00163430
+// Symbol: ?_Insert_n@?$vector@PAUIUnknown@@V?$allocator@PAUIUnknown@@@std@@@std@@IAEXV?$_Ptrit@PAUIUnknown@@HPAPAU1@AAPAU1@PAPAU1@AAPAU1@@2@IABQAUIUnknown@@@Z
+
+// Address: 0x00163390
+// Symbol: ?_Xlen@?$vector@PAUIUnknown@@V?$allocator@PAUIUnknown@@@std@@@std@@IBEXXZ
+
+// Address: 0x001637B0
+// Symbol: ?push_back@?$vector@PAUIUnknown@@V?$allocator@PAUIUnknown@@@std@@@std@@QAEXABQAUIUnknown@@@Z
 
 // Address: 0x00163820
 // Enumeration callback: creates a wrapper for the device object and keeps it on success
 BOOL __stdcall AddDeviceObject(const DIDEVICEOBJECTINSTANCE * object, CInputDevice * device) {
- HRESULT hr;
- CDeviceObject * wrapper = new CDeviceObject(NULL);
- CDeviceObject * kept = wrapper;
- if (wrapper == NULL) hr = E_OUTOFMEMORY;
- else {
-  hr = wrapper->SetDescription(object);
-  if (hr >= 0) device->objects.push_back(kept);
-  else wrapper->Release();
- }
- return hr >= 0;
+	HRESULT hr;
+	CDeviceObject * wrapper = new CDeviceObject(NULL);
+	if (wrapper == NULL) hr = E_OUTOFMEMORY;
+	else {
+		hr = wrapper->SetDescription(object);
+		if (hr >= 0) device->objects.push_back(wrapper);
+		else wrapper->Release();
+	}
+	return hr >= 0;
 }
 
 // Address: 0x001638D0
@@ -951,7 +987,7 @@ HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectI
      property.diph.dwObj = 0;
      property.dwData = 0;   // 2500 (a quarter) on the Xbox, the host has its own dead zone (StickDeadZone, host/input.cpp)
      device->SetProperty(DIPROP_DEADZONE, &property.diph);
-     device->EnumObjects((LPDIENUMDEVICEOBJECTSCALLBACK)AddDeviceObject, this, 0);
+     device->EnumObjects((LPDIENUMDEVICEOBJECTSCALLBACK)AddDeviceObject, this, DIDFT_ALL);
      hr = device->Acquire();
      if (hr >= 0) {
       this->tracker = new CInputTracker(NULL);
@@ -974,29 +1010,25 @@ HRESULT __stdcall CInputDevice::Initialize(DWORD manager, DWORD window, IDirectI
 // Address: 0x00163B00
 // Adds an effect slot, with a reference if not NULL
 HRESULT __stdcall CInputDevice::AddEffect(IUnknown * object) {
- if (this->native != NULL) {
-  if (object != NULL) object->AddRef();
-  this->effects.push_back(object);
-  return S_OK;
- }
- return CO_E_NOTINITIALIZED;
+	if (this->native != NULL) {
+		if (object != NULL) object->AddRef();
+		this->effects.push_back(object);
+		return S_OK;
+	}
+	return CO_E_NOTINITIALIZED;
 }
 
 // Address: 0x00163B40
 HRESULT __stdcall CInputDevice::AddObject(CDeviceObject * object) {
- if (this->native != NULL) {
-  if (object != NULL) {
-   object->AddRef();
-   this->objects.push_back(object);
-   return S_OK;
-  }
-  return E_INVALIDARG;
- }
- return CO_E_NOTINITIALIZED;
-}
-
-static inline bool SameIID(const IID * a, const IID * b) {
-	return a == b ? true : !memcmp(a, b, sizeof(IID));
+	if (this->native != NULL) {
+		if (object != NULL) {
+			object->AddRef();
+			this->objects.push_back(object);
+			return S_OK;
+		}
+		return E_INVALIDARG;
+	}
+	return CO_E_NOTINITIALIZED;
 }
 
 extern DWORD g_mouseAxisOffsets[3];
@@ -1006,7 +1038,7 @@ extern DWORD g_joystickAxisOffsets[6];
 extern const DIDATAFORMAT g_joystickDataFormat;
 
 // Address: 0x0022EA74
-DWORD g_mouseAxisOffsets[3] = { 0, 4, 8 };
+DWORD g_mouseAxisOffsets[3] = { DIMOFS_X, DIMOFS_Y, DIMOFS_Z };
 
 // Address: 0x0022EA80
-DWORD g_joystickAxisOffsets[6] = { 0, 4, 8, 12, 16, 20 };
+DWORD g_joystickAxisOffsets[6] = { DIJOFS_X, DIJOFS_Y, DIJOFS_Z, DIJOFS_RX, DIJOFS_RY, DIJOFS_RZ };

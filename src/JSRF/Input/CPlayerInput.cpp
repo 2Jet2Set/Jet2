@@ -7,7 +7,8 @@
 #include "../Core/TickRate.hpp"
 #include "../Player/PlayerTick.hpp"
 
-#define ABS(x) ((x) < 0 ? -(x) : (x))
+// In InputRecord::frames
+enum { LAST_RECORD = 0x8000 };
 
 inline void CopyVector(D3DVECTOR * dst, D3DVECTOR * src) {
 	*dst = *src;
@@ -56,8 +57,8 @@ CPlayerInput::CPlayerInput(CActBase * lpParent, eACTID ActID, eFLAGLIST Flags, P
 // Marks the last record of a recording (state 2) and frees the route section region
 CPlayerInput::~CPlayerInput() {
 	switch (this->state) {
-	case 2:
-		this->record->frames |= 0x8000;
+	case ePLAYERINPUT_RECORD:
+		this->record->frames |= LAST_RECORD;
 		break;
 	}
 	if (this->sectionRegion != NULL) {
@@ -85,14 +86,14 @@ void CPlayerInput::RestartFromSlot(PlayerSetup * slot) {
 BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 	if (this->pathGraph >= 0) {
 		switch (target->goalKind) {
-		case 2:
+		case RouteTarget::GOAL_OPPONENT:
 			if (this->followedPlayer >= 0) {
 				CPlayerInput * other = (CPlayerInput *)g_lpActMan->GetAction((eACTID)(this->followedPlayer + eACTID_PLAYERINPUT_MIN));
 				if (other != NULL) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(other->childActID);
 					if (player != NULL && this->pathGraph >= 0) {
 						PathGraph * graph = &target->graphs[this->pathGraph];
-						if (IsInVolume(&player->position, (D3DVECTOR *)&graph->nodes[this->pathGoalNode]) && this->IsOnPath(graph)) {
+						if (IsInVolume(&player->position, &graph->nodes[this->pathGoalNode].volume) && this->IsOnPath(graph)) {
 							this->pathGoal = player->position;
 							return TRUE;
 						}
@@ -100,7 +101,7 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 				}
 			}
 			break;
-		case 1: {
+		case RouteTarget::GOAL_CARRIER: {
 			int index;
 			int team;
 			if (g_CarriedBall.GetCarrier(&index, &team) && this->followedPlayer >= 0 && index == this->followedPlayer) {
@@ -109,7 +110,7 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(other->childActID);
 					if (player != NULL) {
 						PathGraph * graph = &target->graphs[this->pathGraph];
-						if (IsInVolume(&player->position, (D3DVECTOR *)&graph->nodes[this->pathGoalNode]) && this->IsOnPath(graph)) {
+						if (IsInVolume(&player->position, &graph->nodes[this->pathGoalNode].volume) && this->IsOnPath(graph)) {
 							this->pathGoal = player->position;
 							return TRUE;
 						}
@@ -118,11 +119,11 @@ BOOL CPlayerInput::IsPathStillValid(RouteTarget * target) {
 			}
 			break;
 		}
-		case 0: {
+		case RouteTarget::GOAL_BALL: {
 			D3DVECTOR goal;
-			if (g_CarriedBall.GetPosition(&goal) && this->pathGraph < target->graphCount) {
+			if (g_CarriedBall.GetPosition(&goal) && this->pathGraph < (int)target->graphCount) {
 				PathGraph * graph = &target->graphs[this->pathGraph];
-				if (IsInVolume(&goal, (D3DVECTOR *)&graph->nodes[this->pathGoalNode]) && this->IsOnPath(graph)) {
+				if (IsInVolume(&goal, &graph->nodes[this->pathGoalNode].volume) && this->IsOnPath(graph)) {
 					this->pathGoal = goal;
 					return TRUE;
 				}
@@ -145,7 +146,7 @@ BOOL CPlayerInput::FindPath(RouteTarget * target, D3DVECTOR * from, D3DVECTOR * 
 	this->pathNodeCount = 0;
 	this->bestPathLength = 100000.0f;
 	this->pathGraph = -1;
-	this->remainingLengths = (float *)&g_scratchPad;
+	this->remainingLengths = (float *)g_scratchPad;
 	BOOL found = FALSE;
 	for (UINT g = 0; g < target->graphCount; g++) {
 		PathGraph * graph = &target->graphs[g];
@@ -157,7 +158,7 @@ BOOL CPlayerInput::FindPath(RouteTarget * target, D3DVECTOR * from, D3DVECTOR * 
 		}
 		for (UINT n = 0; n < graph->nodeCount; n++) {
 			PathNode * node = graph->nodes + n;
-			if (node->kind == 0 && IsInVolume(to, (D3DVECTOR *)(graph->nodes + n))) {
+			if (node->kind == ePATHNODE_GO && IsInVolume(to, &graph->nodes[n].volume)) {
 				path[0] = n;
 				if (this->SearchGraph(graph, &graph->nodes[n], from, path, 1, 0.0f, to, &best, g)) {
 					found = TRUE;
@@ -177,7 +178,7 @@ BOOL CPlayerInput::FindPathToTarget(RouteTarget * target) {
 		if (player != NULL) {
 			D3DVECTOR from = player->position;
 			switch (target->goalKind) {
-			case 2: {
+			case RouteTarget::GOAL_OPPONENT: {
 				UINT i;
 				for (i = 0; i < 32; i++) {
 					order[i] = i;
@@ -204,7 +205,7 @@ BOOL CPlayerInput::FindPathToTarget(RouteTarget * target) {
 				}
 				break;
 			}
-			case 1: {
+			case RouteTarget::GOAL_CARRIER: {
 				int index;
 				int team;
 				if (g_CarriedBall.GetCarrier(&index, &team) && index != this->controllerIndex && team != this->team) {
@@ -220,7 +221,7 @@ BOOL CPlayerInput::FindPathToTarget(RouteTarget * target) {
 				}
 				break;
 			}
-			case 0: {
+			case RouteTarget::GOAL_BALL: {
 				D3DVECTOR goal;
 				if (g_CarriedBall.GetPosition(&goal) && this->FindPath(target, &from, &goal)) {
 					this->pathGoal = goal;
@@ -249,12 +250,12 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 	if (this->routeEntry != NULL) {
 		BOOL keep = TRUE;
 		switch (this->routeEntry->type) {
-		case 1:
+		case RouteEntry::ENTRY_TARGET:
 			if (!this->IsPathStillValid((RouteTarget *)this->routeEntry->content)) {
 				keep = FALSE;
 			}
 			break;
-		case 0:
+		case RouteEntry::ENTRY_GRAPH:
 			if (!this->IsConditionMet((PathGraph *)this->routeEntry->content)) {
 				keep = FALSE;
 			}
@@ -270,12 +271,12 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 				break;
 			}
 			switch (this->route->entries[i].type) {
-			case 1:
+			case RouteEntry::ENTRY_TARGET:
 				if (this->FindPathToTarget((RouteTarget *)this->route->entries[i].content)) {
 					this->routeEntry = &this->route->entries[i];
 				}
 				break;
-			case 0:
+			case RouteEntry::ENTRY_GRAPH:
 				if (this->IsConditionMet((PathGraph *)this->route->entries[i].content)) {
 					PathGraph * graph = (PathGraph *)this->route->entries[i].content;
 					if (this->IsOnGraph(graph) && this->AreSectionsOpen(graph->sectionIndices, graph->sectionCount)) {
@@ -290,35 +291,35 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 		return;
 	}
 	switch (this->routeEntry->type) {
-	case 1: {
+	case RouteEntry::ENTRY_TARGET: {
 		RouteTarget * target = (RouteTarget *)this->routeEntry->content;
 		PathGraph * graph = &target->graphs[this->pathGraph];
 		for (int k = 0; k < this->pathNodeCount; k++) {
 			PathNode * node = &graph->nodes[this->pathNodes[k]];
-			if (IsInVolume(&player->position, (D3DVECTOR *)node)) {
-				if (this->pathGoalNode == this->pathNodes[k] && node->kind == 0) {
+			if (IsInVolume(&player->position, &node->volume)) {
+				if (this->pathGoalNode == this->pathNodes[k] && node->kind == ePATHNODE_GO) {
 					input->stickAngle = xyToAngle(this->pathGoal.x - player->position.x, this->pathGoal.z - player->position.z);
 					input->stickMagnitude = (int)(node->stickMagnitude * 65535.0f);
 					this->nodeFlags = node->flags;
 				} else {
 					switch (node->kind) {
-					case 2:
+					case ePATHNODE_END:
 						this->routeEntry = NULL;
 						break;
-					case 1:
+					case ePATHNODE_JUMP:
 						input->stickAngle = xyToAngle(node->position.x - player->position.x, node->position.z - player->position.z);
 						input->stickMagnitude = (int)(node->stickMagnitude * 65535.0f);
 						switch (player->movementState) {
 						case MOVESTATE_SKATE:
 							if (!(player->frameCounter & 1)) {
-								break;
+								break; // every other frame, so that the button is pressed anew
 							}
 						default:
-							input->buttons |= 1;
+							input->buttons |= ePLAYERBUTTON_JUMP;
 						}
 						this->nodeFlags = node->flags;
 						break;
-					case 0:
+					case ePATHNODE_GO:
 						input->stickAngle = xyToAngle(node->position.x - player->position.x, node->position.z - player->position.z);
 						input->stickMagnitude = (int)(node->stickMagnitude * 65535.0f);
 						this->nodeFlags = node->flags;
@@ -329,25 +330,25 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 			}
 		}
 		for (UINT n = 0; n < graph->nodeCount; n++) {
-			if (IsInVolume(&player->position, (D3DVECTOR *)&graph->nodes[n])) {
+			if (IsInVolume(&player->position, &graph->nodes[n].volume)) {
 				PathNode * node = &graph->nodes[n];
-				if (this->AreSectionsOpen(node->sectionIndices, node->sectionCount) && node->kind == 3) {
-					input->buttons |= 2;
+				if (this->AreSectionsOpen(node->sectionIndices, node->sectionCount) && node->kind == ePATHNODE_BOOST) {
+					input->buttons |= ePLAYERBUTTON_BOOST;
 					return;
 				}
 			}
 		}
 		break;
 	}
-	case 0: {
+	case RouteEntry::ENTRY_GRAPH: {
 		PathGraph * graph = (PathGraph *)this->routeEntry->content;
 		for (UINT n = 0; n < graph->nodeCount; n++) {
 			PathNode * node = &graph->nodes[n];
-			if (!IsInVolume(&player->position, (D3DVECTOR *)node)) {
+			if (!IsInVolume(&player->position, &node->volume)) {
 				continue;
 			}
 			switch (node->kind) {
-			case 1:
+			case ePATHNODE_JUMP:
 				input->stickAngle = xyToAngle(node->position.x - player->position.x, node->position.z - player->position.z);
 				input->stickMagnitude = (int)(node->stickMagnitude * 65535.0f);
 				switch (player->movementState) {
@@ -356,24 +357,24 @@ void CPlayerInput::FillComputerInput(InputRecord * input) {
 						break;
 					}
 				default:
-					input->buttons |= 1;
+					input->buttons |= ePLAYERBUTTON_JUMP;
 				}
 				this->nodeFlags = node->flags;
 				break;
-			case 0:
+			case ePATHNODE_GO:
 				input->stickAngle = xyToAngle(node->position.x - player->position.x, node->position.z - player->position.z);
 				input->stickMagnitude = (int)(node->stickMagnitude * 65535.0f);
 				this->nodeFlags = node->flags;
 				break;
-			case 2:
+			case ePATHNODE_END:
 				goto drop;
 			default:
 				continue;
 			}
 			for (UINT m = 0; m < graph->nodeCount; m++) {
 				PathNode * button = &graph->nodes[m];
-				if (button->kind == 3 && IsInVolume(&player->position, (D3DVECTOR *)button) && this->AreSectionsOpen(button->sectionIndices, button->sectionCount)) {
-					input->buttons |= 2;
+				if (button->kind == ePATHNODE_BOOST && IsInVolume(&player->position, &button->volume) && this->AreSectionsOpen(button->sectionIndices, button->sectionCount)) {
+					input->buttons |= ePLAYERBUTTON_BOOST;
 					return;
 				}
 			}
@@ -414,12 +415,12 @@ void CPlayerInput::Exec0Default() {
 	input.buttons = 0;
 	if (this->cutsceneActive != 0) {
 		CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-		if (player != NULL && player->cameraMode != CAMMODE_CUTSCENE && g_lpActMan->GetGlobal((eGLOBAL)436) == 0) {
+		if (player != NULL && player->cameraMode != CAMMODE_CUTSCENE && g_lpActMan->GetGlobal(eGLOBAL_COUNTDOWN) == 0) {
 			this->cutsceneActive = 0;
-			player->EnterSkate(0);
+			player->EnterSkate(eLANDING_NONE);
 		}
 	} else {
-		int animation = g_tick60 ? g_lpActMan->GetGlobal((eGLOBAL)(this->controllerIndex + 237)) : -1;
+		int animation = g_tick60 ? g_lpActMan->GetGlobal((eGLOBAL)(this->controllerIndex + eGLOBAL_CAMERAANIMATION_BASE)) : -1;
 		if (animation >= 0) {
 			this->cutsceneActive = 1;
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
@@ -430,8 +431,8 @@ void CPlayerInput::Exec0Default() {
 			if (camera != NULL) {
 				camera->animationIndex = animation;
 			}
-			g_lpActMan->SetGlobal((eGLOBAL)(this->controllerIndex + 237), -1);
-		} else if (g_tick60 && g_lpActMan->GetGlobal((eGLOBAL)436)) {
+			g_lpActMan->SetGlobal((eGLOBAL)(this->controllerIndex + eGLOBAL_CAMERAANIMATION_BASE), -1);
+		} else if (g_tick60 && g_lpActMan->GetGlobal(eGLOBAL_COUNTDOWN)) {
 			this->cutsceneActive = 1;
 		}
 		if (this->cutsceneActive == 0 && this->skipInput == 0) {
@@ -447,11 +448,11 @@ void CPlayerInput::Exec0Default() {
 				player->ResetAtStart(this->playerMember, this->willPlayVictoryDance);
 				player->teleported = 1;
 				player->teleportCameraPosition = player->teleporterMember->cameraPosition;
-				this->state = 5;
+				this->state = ePLAYERINPUT_TELEPORTED;
 			}
 			switch (this->state) {
-			case 0:
-			case 2:
+			case ePLAYERINPUT_PAD:
+			case ePLAYERINPUT_RECORD:
 				if (this->controller != -1) {
 					PlayerCamera * camera = (PlayerCamera *)g_lpActMan->GetAction(this->cameraActID);
 					CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
@@ -499,26 +500,26 @@ void CPlayerInput::Exec0Default() {
 					UINT held = g_inputs[pad].heldButtonMask;
 					input.buttons = 0;
 					input.frames = 1;
-					if (held & 4) {
-						input.buttons = 1;
+					if (held & ePAD_A) {
+						input.buttons = ePLAYERBUTTON_JUMP;
 					}
-					if (held & 8) {
-						input.buttons |= 2;
+					if (held & ePAD_B) {
+						input.buttons |= ePLAYERBUTTON_BOOST;
 					}
-					if (held & 0x20) {
-						input.buttons |= 0x10;
+					if (held & ePAD_X) {
+						input.buttons |= ePLAYERBUTTON_XTRICK;
 					}
-					if (held & 0x40) {
-						input.buttons |= 8;
+					if (held & ePAD_Y) {
+						input.buttons |= ePLAYERBUTTON_YTRICK;
 					}
-					if (held & 0x200) {
-						input.buttons |= 4;
+					if (held & ePAD_RTRIGGER) {
+						input.buttons |= ePLAYERBUTTON_SPRAY;
 					}
-					if (held & 0x400) {
-						input.buttons |= 0x20;
+					if (held & ePAD_LTHUMB) {
+						input.buttons |= ePLAYERBUTTON_SLIDE;
 					}
-					if (g_inputs[pad].pressedButtonMask & 0x100) {
-						this->buttonMask |= 0x400000;
+					if (g_inputs[pad].pressedButtonMask & ePAD_LTRIGGER) {
+						this->buttonMask |= ePLAYERBUTTON_CAMERAPRESSED;
 					}
 					// Right stick dead zone: 0 below 0.25, 1 above 0.7, linear between
 					float x = g_inputs[pad].rStickX2;
@@ -561,11 +562,11 @@ void CPlayerInput::Exec0Default() {
 					this->rightStickY = y;
 				}
 				break;
-			case 3: {
+			case ePLAYERINPUT_AUTOSKATE: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 				if (player != NULL) {
 					if (vDist(&this->autoskateTarget, &player->position) < 5.0f) {
-						this->state = 0;
+						this->state = ePLAYERINPUT_PAD;
 					}
 					input.stickAngle = xyToAngle(this->autoskateTarget.x - player->position.x, this->autoskateTarget.z - player->position.z);
 					input.stickMagnitude = 0xFFFF;
@@ -574,11 +575,11 @@ void CPlayerInput::Exec0Default() {
 				}
 				break;
 			}
-			case 5: {
+			case ePLAYERINPUT_TELEPORTED: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 				if (player != NULL) {
 					if (vDist(&this->autoskateTarget, &player->position) < 5.0f) {
-						this->state = 0;
+						this->state = ePLAYERINPUT_PAD;
 						player->teleported = 0;
 					}
 					input.stickAngle = xyToAngle(this->autoskateTarget.x - player->position.x, this->autoskateTarget.z - player->position.z);
@@ -588,52 +589,52 @@ void CPlayerInput::Exec0Default() {
 				}
 				break;
 			}
-			case 4:
+			case ePLAYERINPUT_ROUTE:
 				this->FillComputerInput(&input);
 				break;
-			case 10: {
+			case ePLAYERINPUT_VICTORY: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-				if (player != NULL && player->movementState != 20) {
+				if (player != NULL && player->movementState != MOVESTATE_VICTORY) {
 					player->victory();
 				}
 				break;
 			}
-			case 11: {
+			case ePLAYERINPUT_DEAD: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-				if (player != NULL && player->movementState != 21) {
-					player->die(22);
+				if (player != NULL && player->movementState != MOVESTATE_DEAD) {
+					player->die(ePLAYERANIMATION_DIE);
 				}
 				break;
 			}
-			case 12: {
+			case ePLAYERINPUT_LOST: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-				if (player != NULL && player->movementState != 22) {
+				if (player != NULL && player->movementState != MOVESTATE_LOSE) {
 					player->lose();
 				}
 				break;
 			}
-			case 7: {
+			case ePLAYERINPUT_TALK: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-				if (player != NULL && player->movementState != 23) {
+				if (player != NULL && player->movementState != MOVESTATE_TALK) {
 					player->talk();
 				}
 				break;
 			}
-			case 8: {
+			case ePLAYERINPUT_TALKWAIT: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-				if (player != NULL && player->movementState != 24) {
+				if (player != NULL && player->movementState != MOVESTATE_TALKWAIT) {
 					player->EnterTalkWait(0);
 				}
 				break;
 			}
-			case 9: {
+			case ePLAYERINPUT_TALKTURN: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
-				if (player != NULL && player->movementState != 25) {
+				if (player != NULL && player->movementState != MOVESTATE_TALKTURN) {
 					player->EnterTalkTurn();
 				}
 				break;
 			}
-			case 13: {
+			case ePLAYERINPUT_EVENT: {
 				CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 				if (player != NULL && player->movementState != MOVESTATE_EVENT) {
 					player->EnterEvent();
@@ -651,7 +652,7 @@ void CPlayerInput::Exec0Default() {
 		}
 		break;
 	}
-	case 2: {
+	case ePLAYERINPUT_RECORD: {
 		if (this->atRecordStart) {
 			*this->record = input;
 			this->recordFramesLeft = 1;
@@ -672,23 +673,23 @@ void CPlayerInput::Exec0Default() {
 		}
 		break;
 	}
-	case 1: {
+	case ePLAYERINPUT_REPLAY: {
 		if (this->atRecordStart) {
-			this->recordFramesLeft = this->record->frames & ~0x8000;
+			this->recordFramesLeft = this->record->frames & ~LAST_RECORD;
 			input = *this->record;
 			this->atRecordStart = FALSE;
 		} else if (--this->recordFramesLeft == 0) {
-			if (this->record->frames & 0x8000) {
-				UINT sequence = g_lpActMan->GetGlobal((eGLOBAL)11);
-				if (sequence >= 2 && sequence <= 3) {
+			if (this->record->frames & LAST_RECORD) {
+				UINT sequence = g_lpActMan->GetGlobal(eGLOBAL_MISSIONMODE);
+				if (sequence >= eMISSIONMODE_KEYRECORDER && sequence <= eMISSIONMODE_KEYRECORDERMISSION) {
 					this->SetDelete(this);
 					this->SetDeleteChild(this->m_lpChild);
 				} else {
-					this->state = 6;
+					this->state = ePLAYERINPUT_REPLAYOVER;
 				}
 			} else {
 				this->record++;
-				this->recordFramesLeft = this->record->frames & ~0x8000;
+				this->recordFramesLeft = this->record->frames & ~LAST_RECORD;
 				input = *this->record;
 			}
 		} else {
@@ -709,23 +710,23 @@ void CPlayerInput::Exec0Default() {
 	this->stickMagnitude = (int)input.stickMagnitude * 1.52590219e-05f;
 	this->buttonMask |= input.buttons;
 	UINT pressed = ~this->lastInput.buttons & input.buttons;
-	if (pressed & 1) {
-		this->buttonMask |= 0x10000;
+	if (pressed & ePLAYERBUTTON_JUMP) {
+		this->buttonMask |= ePLAYERBUTTON_JUMPPRESSED;
 	}
-	if (pressed & 2) {
-		this->buttonMask |= 0x20000;
+	if (pressed & ePLAYERBUTTON_BOOST) {
+		this->buttonMask |= ePLAYERBUTTON_BOOSTPRESSED;
 	}
-	if (pressed & 8) {
-		this->buttonMask |= 0x80000;
+	if (pressed & ePLAYERBUTTON_YTRICK) {
+		this->buttonMask |= ePLAYERBUTTON_YTRICKPRESSED;
 	}
-	if (pressed & 0x10) {
-		this->buttonMask |= 0x100000;
+	if (pressed & ePLAYERBUTTON_XTRICK) {
+		this->buttonMask |= ePLAYERBUTTON_XTRICKPRESSED;
 	}
-	if (pressed & 4) {
-		this->buttonMask |= 0x40000;
+	if (pressed & ePLAYERBUTTON_SPRAY) {
+		this->buttonMask |= ePLAYERBUTTON_SPRAYPRESSED;
 	}
-	if (pressed & 0x20) {
-		this->buttonMask |= 0x200000;
+	if (pressed & ePLAYERBUTTON_SLIDE) {
+		this->buttonMask |= ePLAYERBUTTON_SLIDEPRESSED;
 	}
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (player != NULL) {
@@ -733,13 +734,13 @@ void CPlayerInput::Exec0Default() {
 		PlayerTickPresses(player, this->buttonMask);
 	}
 	if (player != NULL && g_tick60) {
-		this->playerMember->state = 0;
+		this->playerMember->state = ePLAYERINPUT_PAD;
 		this->playerMember->startFlags = 0;
 		this->playerMember->startSpeed = player->speedForwards;
 		switch (player->movementState) {
-		case 11:
-		case 13:
-		case 15:
+		case MOVESTATE_DROWN:
+		case MOVESTATE_PITTOSTART:
+		case MOVESTATE_PIT:
 			this->playerMember->startPosition.x = player->respawnPosition.x;
 			this->playerMember->startPosition.y = player->respawnPosition.y;
 			this->playerMember->startPosition.z = player->respawnPosition.z;
@@ -756,7 +757,7 @@ void CPlayerInput::Exec0Default() {
 			this->playerMember->startAngles[2] = player->angles[2];
 			break;
 		}
-		this->playerMember->movementState = 0;
+		this->playerMember->movementState = MOVESTATE_UNDEF;
 		this->playerMember->inputRecord = NULL;
 		this->playerMember->path = NULL;
 	}
@@ -766,10 +767,10 @@ void CPlayerInput::Exec0Default() {
 
 // Address: 0x000A6190
 void CPlayerInput::ResetState() {
-	this->state = 0;
+	this->state = ePLAYERINPUT_PAD;
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (player != NULL) {
-		player->EnterSkate(0);
+		player->EnterSkate(eLANDING_NONE);
 	}
 }
 
@@ -777,21 +778,21 @@ void CPlayerInput::ResetState() {
 // Starts a replay (1), a recording (2) or the member's route (4)
 void CPlayerInput::StartMemberState(PlayerStart * member) {
 	switch (this->state) {
-	case 1:
+	case ePLAYERINPUT_REPLAY:
 		this->record = (InputRecord *)member->inputRecord;
 		break;
-	case 2:
+	case ePLAYERINPUT_RECORD:
 		this->playerMember->recordOffset = 0;
 		this->record = (InputRecord *)member->inputRecord;
 		break;
-	case 4:
-		this->route = (Route *)member->path;
+	case ePLAYERINPUT_ROUTE:
+		this->route = member->path;
 		if (this->sectionRegion != NULL) {
 			g_routeSectionManager.RemoveRegion(this->sectionRegion);
 			this->sectionRegion = NULL;
 		}
-		if (this->route->sections != 0) {
-			this->sectionRegion = g_routeSectionManager.AddSectionRegion((SectionSource *)this->route->sections, this->route->sectionCount, this->controllerIndex, this->team);
+		if (this->route->sections != NULL) {
+			this->sectionRegion = g_routeSectionManager.AddSectionRegion(this->route->sections, this->route->sectionCount, this->controllerIndex, this->team);
 		}
 		break;
 	}
@@ -814,7 +815,7 @@ void CPlayerInput::TurnTowards(D3DVECTOR * point, int state, int animation) {
 		RotateX(player->angles[0]);
 		RotateZ(player->angles[2]);
 		TransposeMatrix();
-		TransformNormal(&local.x, &d.x);
+		TransformNormal(&local, &d);
 		PopMatrix();
 		player->talkAngle = ATan(local.x, local.z);
 		player->drawAngles[0] = player->angles[0];
@@ -832,7 +833,7 @@ void CPlayerInput::SetDialogueState(int State, int animation) {
 
 // Address: 0x000A6360
 void CPlayerInput::setAutoskate(D3DVECTOR * target) {
-	this->state = 3;
+	this->state = ePLAYERINPUT_AUTOSKATE;
 	this->autoskateTarget = *target;
 }
 
@@ -862,19 +863,19 @@ void CPlayerInput::SkipInput() {
 // team does (3)
 BOOL CPlayerInput::IsConditionMet(PathGraph * condition) {
 	switch (condition->condition) {
-	case 0:
+	case ePATHCONDITION_ALWAYS:
 		return TRUE;
-	case 1:
+	case ePATHCONDITION_FLAGSTAKEN:
 		if (FlagsTaken() == condition->conditionValue) {
 			return TRUE;
 		}
 		break;
-	case 2:
+	case ePATHCONDITION_OWNBALL:
 		if (g_CarriedBall.IsCarriedByTeam(this->team)) {
 			return TRUE;
 		}
 		break;
-	case 3: {
+	case ePATHCONDITION_OTHERBALL: {
 		int player;
 		int team;
 		if (g_CarriedBall.GetCarrier(&player, &team) && team != this->team) {
@@ -892,7 +893,7 @@ BOOL CPlayerInput::IsOnPath(PathGraph * graph) {
 	if (player != NULL) {
 		for (UINT i = 0; i < this->pathNodeCount; i++) {
 			PathNode * node = &graph->nodes[this->pathNodes[i]];
-			if (IsInVolume(&player->position, (D3DVECTOR *)node)) {
+			if (IsInVolume(&player->position, &node->volume)) {
 				return TRUE;
 			}
 		}
@@ -909,7 +910,7 @@ BOOL CPlayerInput::SearchGraph(PathGraph * graph, PathNode * node, D3DVECTOR * f
 	float shortest = 0.0f;
 	g_searchNodeCount++;
 	if (depth < 0x200) {
-		if (IsInVolume(from, (D3DVECTOR *)node)) {
+		if (IsInVolume(from, &node->volume)) {
 			float dist = vDist(from, to);
 			*best = dist;
 			dist += length;
@@ -1010,7 +1011,7 @@ BOOL CPlayerInput::IsOnGraph(PathGraph * graph) {
 	CPlayer * player = (CPlayer *)g_lpActMan->GetAction(this->childActID);
 	if (player != NULL) {
 		for (UINT i = 0; i < graph->nodeCount; i++) {
-			if (graph->nodes[i].kind <= 1 && IsInVolume(&player->position, (D3DVECTOR *)&graph->nodes[i])) {
+			if (graph->nodes[i].kind <= ePATHNODE_JUMP && IsInVolume(&player->position, &graph->nodes[i].volume)) {
 				return TRUE;
 			}
 		}
@@ -1027,8 +1028,8 @@ inline BOOL CPlayerInput::AreSectionsOpen(int * sectionIndices, int sectionCount
 }
 
 // Address: 0x000A6AF0
-// Status: matching
 // CPlayerInput::`scalar deleting destructor', generated with the vtable.
 
+// By CPlayerInput::controller. 4 is the active controller, as g_activeControllerInput lies behind g_inputs.
 // Address: 0x00215770
 UINT g_padIndices[8] = { 0, 1, 2, 3, 4, 0, 0, 0 };

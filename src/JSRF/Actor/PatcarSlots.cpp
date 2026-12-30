@@ -11,12 +11,12 @@ void CPatcar::UpdatePose() {
 	this->BlendAnimations();
 	this->lastYaw = this->owner->angles.y;
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->QueueCollision();
-	if (g_frame && this->tag != -1 && !(this->owner->flags & 1)) {
+	if (g_frame && this->tag != -1 && !(this->owner->flags & eOBJECTFLAG_WAITS)) {
 		if (this->owner->playerDistance < 100.0f) {
 			g_lpTagManager.SetTagActive(this->tag, TRUE);
 			g_missionGeometry->RefreshTagPosition(this->tag);
@@ -30,12 +30,12 @@ void CPatcar::UpdatePose() {
 // Address: 0x000E92B0
 void CPatcar::UpdateContacts() {
 	this->SettleCorners();
-	if (!(this->owner->flags & 0x2000)) {
+	if (!(this->owner->flags & eOBJECTFLAG_BEATEN)) {
 		// the tag and points update once a frame
 		if (g_frame) {
-			if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
-				this->owner->flags |= 0x2000;
-				this->state = 6;
+			if (g_missionGeometry->CheckTagPainted(&this->tag, &this->tagOffset, &this->tagFraction)) {
+				this->owner->flags |= eOBJECTFLAG_BEATEN;
+				this->state = STATE_STOP_TAGGED;
 				this->owner->CountDefeated(1);
 				this->releasePoint = 1;
 			} else {
@@ -55,6 +55,6 @@ void CPatcar::UpdateContacts() {
 void CPatcar::ChasePlayer() {
 	this->WalkToPlayer();
 	if (!this->IsPlayerNearRoute(1) || !this->owner->IsPlayerInRegion() || !g_missionGeometry->IsPlayerReachable()) {
-		this->state = 2;
+		this->state = STATE_PATROL;
 	}
 }

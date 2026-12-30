@@ -45,31 +45,31 @@ static TagData g_searchLightTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 3.2e-05f, 12.066109f, -3.690448f },
-	{ { &g_searchLightTagMark }, 1 },
-	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
+	&g_searchLightTagMark, 1,
+	(eTAGTYPE)0, 0, NULL, NULL, NULL
 };
 
 // Address: 0x00218A48
 // Unused
 ColliderSpherePart g_spareSphereParts[1] = {
-	{ { 0.0f, 5.0f, 0.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, 3, 0x10 }
+	{ { { 0.0f, 5.0f, 0.0f }, 5.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_OBJECT, eENEMY_SEARCHLIGHT }
 };
 // Address: 0x00218A6C
-ColliderSphere g_spareSphere = { g_spareSphereParts, 1, { 0.0f, 5.0f, 0.0f, 5.0f } };
+ColliderSphere g_spareSphere = { g_spareSphereParts, 1, { { 0.0f, 5.0f, 0.0f }, 5.0f } };
 
 // Address: 0x00218A84
 static ColliderCylinderPart g_memberCylinderParts[1] = {
-	{ { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 10.0f, { 0.0f, 0.0f, 0.0f }, 3, 0x10 }
+	{ { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, 10.0f, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_OBJECT, eENEMY_SEARCHLIGHT }
 };
 // Address: 0x00218AB4
-static ColliderCylinder g_memberCylinder = { g_memberCylinderParts, 1, { 0.0f, 0.0f, 0.0f, 10.0f } };
+static ColliderCylinder g_memberCylinder = { g_memberCylinderParts, 1, { { 0.0f, 0.0f, 0.0f }, 10.0f } };
 
 // Address: 0x00218ACC
 static D3DVECTOR g_sphereOffset = { 0.0f, 1.9f, -6.5f };
 // Address: 0x00218AD8
 static D3DVECTOR g_muzzleOffset = { -6.6f, -0.84f, -13.9f };
 // Address: 0x00218AE4
-D3DVECTOR4 g_drawSphereTemplate = { 0.0f, 0.0f, 0.0f, 300.0f };
+Sphere g_drawSphereTemplate = { { 0.0f, 0.0f, 0.0f }, 300.0f };
 
 // Address: 0x00218AF4
 static D3DVECTOR g_longRailNormals[3] = {
@@ -97,23 +97,23 @@ static D3DVECTOR g_shortRailPoints[2] = {
 // Address: 0x000E3720
 // Sound callback for the owner's events
 int __cdecl PlaySearchLightSound(int event, D3DVECTOR * position) {
-	int group = g_missionGeometry->GetSoundGroup(0x10);
+	int group = g_missionGeometry->GetSoundGroup(eENEMY_SEARCHLIGHT);
 	int id;
 	switch (event) {
-	case 12:
+	case eENEMYSOUND_ATTACK:
 		id = (int)(g_missionPlayer->random->get() * 3.0f);
 		break;
-	case 20:
+	case eENEMYSOUND_LIGHTTURNS:
 		id = 8;
 		break;
-	case 17:
+	case eENEMYSOUND_BEATEN:
 		id = 0xB;
 		break;
-	case 37:
+	case eENEMYSOUND_FIRE:
 		group = 0x22;
 		id = 4;
 		break;
-	case 39:
+	case eENEMYSOUND_ARMHITS:
 		group = 0x22;
 		id = 5;
 		break;
@@ -134,7 +134,7 @@ CSearchLight::CSearchLight(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Pa
 	this->points = record->points;
 	this->pointCount = record->count;
 	this->flags = 0;
-	this->state = 0;
+	this->state = STATE_SWEEP;
 	this->tilt = 0;
 	this->turn = 0;
 	this->target = this->points[0];
@@ -152,25 +152,25 @@ CSearchLight::CSearchLight(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Pa
 	this->pose = NewAnimation(this->animations[0], 1);
 	this->startPose = NewAnimation(this->animations[0], 1);
 	this->entry.collision = g_collisionManager.MakeObject(file->collisions[0], this->m_ActID);
-	ObjectGrindPathFile rail = { (GrindPathNode *)&g_scratchPad, 2, 0 };
+	ObjectGrindPathFile rail = { (GrindPathNode *)g_scratchPad, 2, 0 };
 	this->shortRail = g_collisionManager.MakeRail(&rail, -1);
 	rail.nodeCnt = 3;
 	this->longRail = g_collisionManager.MakeRail(&rail, -1);
 	this->cylinderQuery.collider = g_collisionManager.createColliderCylinder(&g_memberCylinder);
-	this->cylinderQuery.mask1 = 8;
-	this->cylinderQuery.mask2 = 1;
+	this->cylinderQuery.mask1 = 1 << eCOLLIDERTYPE_OBJECT;
+	this->cylinderQuery.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 	this->cylinderQuery.results = NULL;
 	memset(&this->query, 0, sizeof(this->query));
-	this->query.mask = 0xF3FF;
-	if (((CMissionObject *)this->m_lpParent)->flags & 0x4000) {
+	this->query.mask = eSURFACEMASK_ALL & ~(eSURFACE_ENEMYFLOOR | eSURFACE_ENEMYWALL);
+	if (((CMissionObject *)this->m_lpParent)->flags & eOBJECTFLAG_TAGGABLE) {
 		PushMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		RotateY(this->angles.y + 0x8000);
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
-		this->tag = g_lpTagManager.AddTag(&g_searchLightTag, -1, -1, TRUE, 0.1f, 1, this->m_ActID, -1);
+		this->tag = g_lpTagManager.AddTag(&g_searchLightTag, -1, -1, TRUE, 0.1f, eTAGTARGET_ENEMY, this->m_ActID, -1);
 		PopMatrix();
-		this->point = g_pointRegistry.AddPoint(1, FALSE, -1, -1);
+		this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, FALSE, -1, -1);
 	} else {
 		this->tag = -1;
 		this->point = -1;
@@ -209,13 +209,13 @@ CSearchLight::~CSearchLight() {
 
 // Address: 0x000E3930
 void CSearchLight::DrawListDefault(unsigned phase) {
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	switch (phase) {
-	case 7:
-		TransformVertex(&this->sphere.x, &this->models[0]->wholeMesh->sphere.x);
-		this->m_fZ = this->sphere.z;
+	case eDRAWPHASE_DEPTH2:
+		TransformVertex(&this->sphere.centre, &this->models[0]->wholeMesh->sphere.centre);
+		this->m_fZ = this->sphere.centre.z;
 		break;
-	case 8: {
+	case eDRAWPHASE_SORTED2: {
 		if (this->releasePoint != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
 			this->releasePoint = 0;
@@ -225,7 +225,7 @@ void CSearchLight::DrawListDefault(unsigned phase) {
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		CLayeredModel * model;
-		if (!(this->flags & 0x2000)) {
+		if (!(this->flags & eMEMBERFLAG_BEATEN)) {
 			model = (CLayeredModel *)this->models[0];
 		} else {
 			model = (CLayeredModel *)this->models[1];
@@ -233,27 +233,25 @@ void CSearchLight::DrawListDefault(unsigned phase) {
 		PushMatrix();
 		model->Animate(this->pose, 0.0f);
 		model->LoadMeshMatrix(2);
-		TranslateCoord(&g_sphereOffset.x);
-		StoreMatrix(this->matrix);
-		TransformVertex(&this->drawSphere.x, NULL);
+		TranslateCoord(&g_sphereOffset);
+		StoreMatrix(&this->matrix);
+		TransformVertex(&this->drawSphere.centre, NULL);
 		PopMatrix();
-		if (this->drawSphere.z > 600.0f || !g_pMGameGLInterface->SphereVisibility(&this->drawSphere)) {
-			this->flags |= 0x1000000;
+		if (this->drawSphere.centre.z > 600.0f || !g_pMGameGLInterface->SphereVisibility(&this->drawSphere)) {
+			this->flags |= FLAG_BEAM_HIDDEN;
 		} else {
-			this->flags &= ~0x1000000;
+			this->flags &= ~FLAG_BEAM_HIDDEN;
 		}
 		int visible = g_missionGeometry->GetVisibility(model, &this->sphere, 300.0f, 500.0f, 700.0f);
-		if (visible == 0) {
+		if (visible == eVISIBILITY_HIDDEN) {
 			return;
 		}
-		if (visible == 1) {
-			model->flags &= ~0x10;
-			model->flags |= 0x10;
-		} else if (visible == 2) {
-			model->flags &= ~0x10;
-			model->flags |= 0x10;
+		if (visible == eVISIBILITY_NEAR) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+		} else if (visible == eVISIBILITY_MIDDLE) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
 		} else {
-			model->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
 		}
 		model->layerAlpha[0] = this->tagFraction;
 		model->layerV[0] = this->tagOffset;
@@ -263,36 +261,36 @@ void CSearchLight::DrawListDefault(unsigned phase) {
 		g_missionGeometry->DrawTagMarker(this->tag);
 		break;
 	}
-	case 13:
-		if (this->flags & 0x2000) {
+	case eDRAWPHASE_SORTED3:
+		if (this->flags & eMEMBERFLAG_BEATEN) {
 			return;
 		}
 		RotateY(this->angles.y + 0x8000);
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		this->models[4]->Draw(this->animations[2], this->glowFrame);
-		LoadMatrix(this->matrix);
-		g_pMGameGLInterface->SetBlendFunc(0x302, 1);
+		LoadMatrix(&this->matrix);
+		g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
 		this->models[2]->Draw(0, 0);
-		g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+		g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		break;
 	}
 }
 
 // Address: 0x000E3BB0
 void CSearchLight::DrawListFreezeCam(unsigned phase) {
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	switch (phase) {
-	case 7:
-		TransformVertex(&this->sphere.x, &this->models[0]->wholeMesh->sphere.x);
-		this->m_fZ = this->sphere.z;
+	case eDRAWPHASE_DEPTH2:
+		TransformVertex(&this->sphere.centre, &this->models[0]->wholeMesh->sphere.centre);
+		this->m_fZ = this->sphere.centre.z;
 		break;
-	case 8: {
+	case eDRAWPHASE_SORTED2: {
 		RotateY(this->angles.y + 0x8000);
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		CLayeredModel * model;
-		if (!(this->flags & 0x2000)) {
+		if (!(this->flags & eMEMBERFLAG_BEATEN)) {
 			model = (CLayeredModel *)this->models[0];
 		} else {
 			model = (CLayeredModel *)this->models[1];
@@ -300,41 +298,39 @@ void CSearchLight::DrawListFreezeCam(unsigned phase) {
 		PushMatrix();
 		model->Animate(0, 0);
 		model->LoadMeshMatrix(2);
-		TranslateCoord(&g_sphereOffset.x);
-		StoreMatrix(this->matrix);
-		TransformVertex(&this->drawSphere.x, NULL);
+		TranslateCoord(&g_sphereOffset);
+		StoreMatrix(&this->matrix);
+		TransformVertex(&this->drawSphere.centre, NULL);
 		PopMatrix();
-		if (this->drawSphere.z > 600.0f || !g_pMGameGLInterface->SphereVisibility(&this->drawSphere)) {
-			this->flags |= 0x1000000;
+		if (this->drawSphere.centre.z > 600.0f || !g_pMGameGLInterface->SphereVisibility(&this->drawSphere)) {
+			this->flags |= FLAG_BEAM_HIDDEN;
 		} else {
-			this->flags &= ~0x1000000;
+			this->flags &= ~FLAG_BEAM_HIDDEN;
 		}
 		int visible = g_missionGeometry->GetVisibility(model, &this->sphere, 300.0f, 500.0f, 700.0f);
-		if (visible == 0) {
+		if (visible == eVISIBILITY_HIDDEN) {
 			return;
 		}
-		if (visible == 1) {
-			model->flags &= ~0x10;
-			model->flags |= 0x10;
-		} else if (visible == 2) {
-			model->flags &= ~0x10;
-			model->flags |= 0x10;
+		if (visible == eVISIBILITY_NEAR) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+		} else if (visible == eVISIBILITY_MIDDLE) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
 		} else {
-			model->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
 		}
 		model->layerAlpha[0] = this->tagFraction;
 		model->layerV[0] = this->tagOffset;
 		model->Draw(0, 0);
 		break;
 	}
-	case 13:
-		if (this->flags & 0x2000) {
+	case eDRAWPHASE_SORTED3:
+		if (this->flags & eMEMBERFLAG_BEATEN) {
 			return;
 		}
-		LoadMatrix(this->matrix);
-		g_pMGameGLInterface->SetBlendFunc(0x302, 1);
+		LoadMatrix(&this->matrix);
+		g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
 		this->models[2]->Draw(0, 0);
-		g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+		g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		break;
 	}
 }
@@ -350,8 +346,8 @@ void CSearchLight::EnterAimAtPlayer() {
 	this->cylinderQuery.collider->parts->radius = 15.0f;
 	this->cylinderQuery.collider->parts->radius = 15.0f;
 	this->counter = 0xC;
-	this->state = 2;
-	this->owner->RunCallback(0xC, &this->position);
+	this->state = STATE_SHOOT_AT_PLAYER;
+	this->owner->PlayEventSound(eENEMYSOUND_ATTACK, &this->position);
 }
 
 // Address: 0x000E3E00
@@ -361,19 +357,19 @@ void CSearchLight::EnterSweep() {
 	this->cylinderQuery.collider->parts->radius = 10.0f;
 	this->turnSpeed = 0xF;
 	this->cooldown = 0x3C;
-	this->state = 0;
+	this->state = STATE_SWEEP;
 	this->owner->StopSoundHandle(&this->gunSound);
 }
 
 // Address: 0x000E3E80
 void CSearchLight::EnterFinished() {
-	this->flags |= 0x2000;
-	this->state = 5;
+	this->flags |= eMEMBERFLAG_BEATEN;
+	this->state = STATE_STAY_FINISHED;
 	this->RemoveFromOwner();
 	this->finishBlend = 0.0f;
 	PoseTreeAtTime(this->models[0]->meshes, this->startPose, 0, this->pose, 0.0f);
 	this->owner->StopSoundHandle(&this->turnSound);
-	this->owner->RunCallback(0x11, &this->position);
+	this->owner->PlayEventSound(eENEMYSOUND_BEATEN, &this->position);
 	g_missionGeometry->ShowDefeatedCount();
 }
 
@@ -382,27 +378,27 @@ void CSearchLight::StayFinished() {
 
 // Address: 0x000E3F10
 void CSearchLight::UpdateCollision() {
-	if (this->flags & 0x100) {
+	if (this->flags & eMEMBERFLAG_HIDDEN) {
 		this->cylinderQuery.results = NULL;   // the query isn't queued this tick, so drop the old results
 		return;
 	}
 	PushMatrix();
 	g_collisionManager.MoveObjectCollision(this->entry.collision, this->pose, 0.0f);
 	g_collisionManager.registerObjectCollisions(&this->entry);
-	if (!(this->flags & 0x2000)) {
+	if (!(this->flags & eMEMBERFLAG_BEATEN)) {
 		this->models[0]->LoadMeshMatrix(2);
 		if (this->distance < 300.0f && this->cooldown == 0) {
 			this->cylinderQuery.collider->parts->from = this->probeFrom;
 			this->cylinderQuery.collider->parts->to = this->probeTo;
-			vLerp(&this->cylinderQuery.collider->centre, &this->probeFrom, &this->probeTo, 0.5f);
-			this->cylinderQuery.collider->radius = this->length * 0.5f + 10.0f;
+			vLerp(&this->cylinderQuery.collider->bounds.centre, &this->probeFrom, &this->probeTo, 0.5f);
+			this->cylinderQuery.collider->bounds.radius = this->length * 0.5f + 10.0f;
 			g_collisionManager.addColliderCylinderQuery(&this->cylinderQuery);
 		} else {
 			this->cylinderQuery.results = NULL;
 		}
 		D3DVECTOR direction = { 0.0f, 0.0f, -1.0f };
-		TransformVertex(&this->probeFrom.x, NULL);
-		TransformNormal(&direction.x, &direction.x);
+		TransformVertex(&this->probeFrom, NULL);
+		TransformNormal(&direction, &direction);
 		this->normal = direction;
 		vProd(&direction, &direction, 300.0f);
 		vSum(&this->probeTo, &this->probeFrom, &direction);
@@ -418,8 +414,8 @@ void CSearchLight::UpdateCollision() {
 	this->models[0]->LoadMeshMatrix(0);
 	if (object != NULL) {
 		for (int i = 0; i < (int)object->nodeCnt; i++) {
-			TransformVertex(&object->nodes[0][i].pos.x, &g_shortRailPoints[i].x);
-			TransformNormal(&object->nodes[0][i].normal.x, &g_shortRailNormals[i].x);
+			TransformVertex(&object->nodes[0][i].pos, &g_shortRailPoints[i]);
+			TransformNormal(&object->nodes[0][i].normal, &g_shortRailNormals[i]);
 			object->nodes[1][i].pos = object->nodes[0][i].pos;
 			object->nodes[1][i].normal = object->nodes[0][i].normal;
 		}
@@ -428,8 +424,8 @@ void CSearchLight::UpdateCollision() {
 	object = g_collisionManager.FindGrindPathNode(this->longRail);
 	if (object != NULL) {
 		for (int i = 0; i < (int)object->nodeCnt; i++) {
-			TransformVertex(&object->nodes[0][i].pos.x, &g_longRailPoints[i].x);
-			TransformNormal(&object->nodes[0][i].normal.x, &g_longRailNormals[i].x);
+			TransformVertex(&object->nodes[0][i].pos, &g_longRailPoints[i]);
+			TransformNormal(&object->nodes[0][i].normal, &g_longRailNormals[i]);
 			object->nodes[1][i].pos = object->nodes[0][i].pos;
 			object->nodes[1][i].normal = object->nodes[0][i].normal;
 		}
@@ -445,7 +441,7 @@ void CSearchLight::Exec0Default() {
 	this->UpdatePose();
 	this->distance = vDist(&this->position, &g_missionPlayer->playerPosition);
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateY(this->angles.y + 0x8000);
 	RotateX(this->angles.x);
 	RotateZ(this->angles.z);
@@ -465,7 +461,7 @@ void CSearchLight::Exec0Default() {
 
 // Address: 0x000E4250
 void CSearchLight::UpdatePose() {
-	if (!(this->flags & 0x2000)) {
+	if (!(this->flags & eMEMBERFLAG_BEATEN)) {
 		float turnFrame = (float)this->turn * 3.0517578e-05f + 1.0f;
 		float tiltFrame = 1.0f - (float)this->tilt * 0.00012207031f;
 		tiltFrame = fmax(tiltFrame, 0.0f);
@@ -515,22 +511,22 @@ void CSearchLight::ShootAtPlayer() {
 		this->counter = 0xC;
 		D3DVECTOR direction = g_missionPlayer->olderPositionCopy;
 		PushMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		RotateY(this->angles.y + 0x8000);
 		RotateX(this->angles.x);
 		RotateZ(this->angles.z);
 		this->models[0]->Animate(this->pose, 0.0f);
 		this->models[0]->LoadMeshMatrix(2);
 		D3DVECTOR muzzle;
-		TransformVertex(&muzzle.x, &g_muzzleOffset.x);
+		TransformVertex(&muzzle, &g_muzzleOffset);
 		PopMatrix();
 		vSub(&direction, &muzzle);
-		SpawnShot(NULL, &muzzle, &direction, 0);
+		SpawnShot(NULL, &muzzle, &direction, eSHOT_RIFLE);
 	}
 	if (this->owner->IsSoundHandlePlaying(this->gunSound)) {
 		this->owner->MoveSoundHandle(this->gunSound, &this->position);
 	} else if (g_frame) {
-		this->gunSound = this->owner->RunCallback(0x25, &this->owner->position);
+		this->gunSound = this->owner->PlayEventSound(eENEMYSOUND_FIRE, &this->owner->position);
 	}
 }
 
@@ -538,7 +534,7 @@ void CSearchLight::ShootAtPlayer() {
 // Turns and tilts toward the target at the turn speed (0x144). Returns how far the turn still has to go.
 int CSearchLight::TurnToTarget() {
 	PushMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateY(this->angles.y + 0x8000);
 	RotateX(this->angles.x);
 	RotateZ(this->angles.z);
@@ -546,15 +542,15 @@ int CSearchLight::TurnToTarget() {
 	this->models[0]->LoadMeshMatrix(2);
 	D3DVECTOR direction;
 	D3DVECTOR here;
-	TransformVertex(&here.x, NULL);
+	TransformVertex(&here, NULL);
 	vDiff(&direction, &this->target, &here);
 	if (this->owner->IsSoundHandlePlaying(this->turnSound)) {
 		this->owner->MoveSoundHandle(this->turnSound, &here);
 	} else if (g_frame) {
-		this->turnSound = this->owner->RunCallback(0x14, &here);
+		this->turnSound = this->owner->PlayEventSound(eENEMYSOUND_LIGHTTURNS, &here);
 	}
 	TransposeMatrix();
-	TransformNormal(&direction.x, &direction.x);
+	TransformNormal(&direction, &direction);
 	PopMatrix();
 	int tilt;
 	if (direction.y > 0.0f) {
@@ -582,11 +578,11 @@ int CSearchLight::TurnToTarget() {
 // far contact lies in front of the near one.
 void CSearchLight::TraceBeam() {
 	if (this->cylinderQuery.results != NULL) {
-		if (this->state != 2) {
-			this->state = 1;
+		if (this->state != STATE_SHOOT_AT_PLAYER) {
+			this->state = STATE_ENTER_AIM_AT_PLAYER;
 		}
-	} else if (this->state == 2) {
-		this->state = 3;
+	} else if (this->state == STATE_SHOOT_AT_PLAYER) {
+		this->state = STATE_ENTER_SWEEP;
 	}
 	if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt != 0) {
 		void * first = 0;
@@ -596,34 +592,36 @@ void CSearchLight::TraceBeam() {
 		float distance;
 		D3DVECTOR pointA;
 		D3DVECTOR pointB;
-		if (g_collisionManager.TraceSegment(&this->query.results, &this->probeFrom, &this->probeTo, &hits, 0xFFFF, -1)) {
-			if (g_collisionManager.NearestContact(&hits, (void * *)&first) == 0) {
-				pointA = ((SegmentStageHit *)first)->point;
-				distance = ((SegmentStageHit *)first)->distance;
+		if (g_collisionManager.TraceSegment(&this->query.results, &this->probeFrom, &this->probeTo, &hits, eSURFACEMASK_ALL, -1)) {
+			void * contact;
+			if (g_collisionManager.NearestContact(&hits, &contact) == 0) {
+				pointA = ((SegmentStageHit *)contact)->point;
+				distance = ((SegmentStageHit *)contact)->distance;
 			} else {
-				pointA = ((SegmentObjectHit *)first)->tri.point;
-				distance = ((SegmentObjectHit *)first)->tri.distance;
+				pointA = ((SegmentObjectHit *)contact)->point;
+				distance = ((SegmentObjectHit *)contact)->distance;
 			}
 			first = (void *)1;
 		}
-		if (g_collisionManager.TraceSegment(&this->query.results, &this->probeTo, &this->probeFrom, &hits, 0xFFFF, -1)) {
-			if (this->FindFarthestContact(&hits, (void * *)&second) == 0) {
-				pointB = ((SegmentStageHit *)second)->point;
+		if (g_collisionManager.TraceSegment(&this->query.results, &this->probeTo, &this->probeFrom, &hits, eSURFACEMASK_ALL, -1)) {
+			void * contact;
+			if (this->FindFarthestContact(&hits, &contact) == 0) {
+				pointB = ((SegmentStageHit *)contact)->point;
 			} else {
-				pointB = ((SegmentObjectHit *)second)->tri.point;
+				pointB = ((SegmentObjectHit *)contact)->point;
 			}
 			second = (void *)1;
-			if (first != 0 && vDist(&this->probeFrom, &pointB) < distance) {
+			if (first && vDist(&this->probeFrom, &pointB) < distance) {
 				reversed = TRUE;
 			}
 		}
-		if (!reversed && first != 0 && second != 0) {
+		if (!reversed && first && second) {
 			vLerp(&this->probeTo, &pointA, &pointB, 0.5f);
-		} else if (!reversed && first != 0) {
+		} else if (!reversed && first) {
 			D3DVECTOR push = this->normal;
 			vProd(&push, &push, 10.0f);
 			vAdd(&this->probeTo, &push);
-		} else if (second != 0) {
+		} else if (second) {
 			D3DVECTOR push = this->normal;
 			vProd(&push, &push, -10.0f);
 			vAdd(&this->probeTo, &push);
@@ -647,9 +645,9 @@ int CSearchLight::FindFarthestContact(SegmentHits * hits, void * * best) {
 	}
 	if (hits->objectCnt > 0) {
 		for (UINT i = 0; i < hits->objectCnt; i++) {
-			if (farthest < hits->object[i].tri.distance) {
+			if (farthest < hits->object[i].distance) {
 				object = 1;
-				farthest = hits->object[i].tri.distance;
+				farthest = hits->object[i].distance;
 				*best = &hits->object[i];
 			}
 		}
@@ -665,10 +663,10 @@ void __cdecl MakeSearchLight(CMissionObject * owner, PathRecords * record) {
 	CLightBeams * machine = new CLightBeams;
 	owner->walker = machine;
 	machine->owner = owner;
-	owner->m_ActFlag = (eACTFLAG)0x400;
-	owner->callback = PlaySearchLightSound;
+	owner->m_ActFlag = eACTFLAG_OPAQUE3;
+	owner->playEventSound = PlaySearchLightSound;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		CSearchLight * member = new CSearchLight(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x1100, entry);
+		CSearchLight * member = new CSearchLight(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)(eACTFLAG_SORTED2 | eACTFLAG_SORTED3), entry);
 		member->AddToOwner(prev, owner, i);
 		prev = member;
 	}

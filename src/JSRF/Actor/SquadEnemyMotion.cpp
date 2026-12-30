@@ -13,10 +13,10 @@ static int g_squadEnemyTaggedAnimations[0x28] = { 0, 1, 32, 32, 32, 32, 32, 32, 
 // Address: 0x000C9420
 void CSquadEnemy::UpdateCollisionQueries() {
 	UINT flags = this->flags;
-	if (flags & 0x100) {
+	if (flags & eMEMBERFLAG_HIDDEN) {
 		this->bodyQuery.results = NULL;
 	}
-	if (flags & 0x4000100) {
+	if (flags & (eMEMBERFLAG_CLINGS | eMEMBERFLAG_HIDDEN)) {
 		this->queries[0].results.objectResultCnt = 0;
 		this->queries[0].results.stageResultCnt = 0;
 		this->queries[1].results.objectResultCnt = 0;
@@ -24,17 +24,17 @@ void CSquadEnemy::UpdateCollisionQueries() {
 		this->queries[2].results.objectResultCnt = 0;
 		this->queries[2].results.stageResultCnt = 0;
 	} else {
-		if ((flags & 0x2200000) && !(flags & 0x1000000) && this->state != 5) {
+		if ((flags & (eMEMBERFLAG_DIVES | eMEMBERFLAG_THROWN)) && !(flags & eMEMBERFLAG_GETSUP) && this->state != STATE_AIRBORNE) {
 			if (this->speed != 0.0f) {
 				g_collisionManager.TransformSphereCollider(this->bodyQuery.collider, this->colliderTemplate);
-				if (this->flags & 0x200000) {
-					this->bodyQuery.mask1 = 4;
-					this->bodyQuery.collider->parts[0].type = 2;
-					this->bodyQuery.collider->parts[1].type = 2;
+				if (this->flags & eMEMBERFLAG_THROWN) {
+					this->bodyQuery.mask1 = 1 << eCOLLIDERTYPE_KNOCKEDENEMY;
+					this->bodyQuery.collider->parts[0].type = eCOLLIDERTYPE_KNOCKEDENEMY;
+					this->bodyQuery.collider->parts[1].type = eCOLLIDERTYPE_KNOCKEDENEMY;
 				} else {
-					this->bodyQuery.mask1 = 2;
-					this->bodyQuery.collider->parts[0].type = 1;
-					this->bodyQuery.collider->parts[1].type = 1;
+					this->bodyQuery.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+					this->bodyQuery.collider->parts[0].type = eCOLLIDERTYPE_ENEMY;
+					this->bodyQuery.collider->parts[1].type = eCOLLIDERTYPE_ENEMY;
 				}
 				g_collisionManager.addColliderSphereQuery(&this->bodyQuery);
 			} else {
@@ -42,12 +42,12 @@ void CSquadEnemy::UpdateCollisionQueries() {
 			}
 		} else {
 			g_collisionManager.TransformSphereCollider(this->bodyQuery.collider, this->colliderTemplate);
-			this->bodyQuery.mask1 = 2;
-			this->bodyQuery.collider->parts[0].type = 1;
-			this->bodyQuery.collider->parts[1].type = 1;
+			this->bodyQuery.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+			this->bodyQuery.collider->parts[0].type = eCOLLIDERTYPE_ENEMY;
+			this->bodyQuery.collider->parts[1].type = eCOLLIDERTYPE_ENEMY;
 			g_collisionManager.addColliderSphereQuery(&this->bodyQuery);
 		}
-		if (this->flags & 0x2000000) {
+		if (this->flags & eMEMBERFLAG_DIVES) {
 			D3DVECTOR points[2];
 			D3DVECTOR * source = &this->feet[0];
 			points[1] = *source;
@@ -68,14 +68,14 @@ void CSquadEnemy::UpdateCollisionQueries() {
 			g_collisionManager.PointsBounds(&this->queries[5].bounds, points, 2);
 			g_collisionManager.addQuery(&this->queries[5], this->m_ActID);
 			PushMatrix();
-			this->model->LoadMeshMatrix(0xB);
-			TransformVertex(&this->sweepFrom.x, NULL);
+			this->model->LoadMeshMatrix(eBONE_HEAD);
+			TransformVertex(&this->sweepFrom.centre, NULL);
 			PopMatrix();
-			g_collisionManager.makeAABB(&this->queries[1].bounds, (D3DVECTOR *)&this->sweepFrom, 1, this->sweepFrom.w);
+			g_collisionManager.makeAABB(&this->queries[1].bounds, &this->sweepFrom.centre, 1, this->sweepFrom.radius);
 			g_collisionManager.addQuery(&this->queries[1], this->m_ActID);
 			return;
 		}
-		if ((this->flags & 0x80) || this->speed != 0.0f || this->fall != 0.0f) {
+		if ((this->flags & eMEMBERFLAG_INAIR) || this->speed != 0.0f || this->fall != 0.0f) {
 			D3DVECTOR points[2];
 			D3DVECTOR * position = &this->position;
 			D3DVECTOR * draw = &this->nextPosition;
@@ -86,16 +86,16 @@ void CSquadEnemy::UpdateCollisionQueries() {
 			g_collisionManager.PointsBounds(&this->queries[0].bounds, points, 2);
 			g_collisionManager.addQuery(&this->queries[0], -1);
 			PushMatrix();
-			this->model->LoadMeshMatrix(8);
-			TransformVertex(&this->sweepFrom.x, NULL);
+			this->model->LoadMeshMatrix(eBONE_WAIST);
+			TransformVertex(&this->sweepFrom.centre, NULL);
 			PopMatrix();
-			g_collisionManager.makeAABB(&this->queries[1].bounds, (D3DVECTOR *)&this->sweepFrom, 1, this->sweepFrom.w);
+			g_collisionManager.makeAABB(&this->queries[1].bounds, &this->sweepFrom.centre, 1, this->sweepFrom.radius);
 			g_collisionManager.addQuery(&this->queries[1], -1);
 			points[0] = *position;
-			points[0].y += this->sweepTo.w;
+			points[0].y += this->sweepTo.radius;
 			points[1] = *draw;
-			points[1].y += this->sweepTo.w;
-			g_collisionManager.makeAABB(&this->queries[2].bounds, points, 2, this->sweepTo.w);
+			points[1].y += this->sweepTo.radius;
+			g_collisionManager.makeAABB(&this->queries[2].bounds, points, 2, this->sweepTo.radius);
 			g_collisionManager.addQuery(&this->queries[2], -1);
 			return;
 		}
@@ -112,56 +112,56 @@ void CSquadEnemy::UpdateCollisionQueries() {
 void CSquadEnemy::ResolveSweptSphere() {
 	if (this->queries[1].results.stageResultCnt > 0 || this->queries[1].results.objectResultCnt > 0) {
 		SegmentHits hits;
-		if (g_collisionManager.TraceSweptSphere(&this->queries[1].results, (D3DVECTOR *)&this->sweepFrom, (D3DVECTOR *)&this->sweepTo, this->sweepFrom.w, &hits, 0xFFFF, 0, -1)) {
+		if (g_collisionManager.TraceSweptSphere(&this->queries[1].results, &this->sweepFrom.centre, &this->sweepTo.centre, this->sweepFrom.radius, &hits, eSURFACEMASK_ALL, 0, -1)) {
 			D3DVECTOR target;
 			D3DVECTOR toTarget;
 			D3DVECTOR toSphere;
 			D3DVECTOR cross;
-			target.x = this->sweepTo.x;
-			target.y = this->sweepTo.y;
-			target.z = this->sweepTo.z;
+			target.x = this->sweepTo.centre.x;
+			target.y = this->sweepTo.centre.y;
+			target.z = this->sweepTo.centre.z;
 			float nearest = 10000.0f;
 			for (UINT i = 0; i < hits.stageCnt; i++) {
-				if ((hits.stage[i].flags & 0x824) && nearest > hits.stage[i].distance) {
+				if ((hits.stage[i].flags & eSURFACEMASK_ENEMYWALLS) && nearest > hits.stage[i].distance) {
 					nearest = hits.stage[i].distance;
 					D3DVECTOR * normal = &hits.stage[i].normal;
 					this->contactNormal = *normal;
-					vAddProd(&target, normal, this->sweepFrom.w + 2.0f);
+					vAddProd(&target, normal, this->sweepFrom.radius + 2.0f);
 				}
 			}
 			for (UINT i = 0; i < hits.objectCnt; i++) {
-				if ((hits.object[i].tri.flags & 0x824) && nearest > hits.object[i].tri.distance) {
-					nearest = hits.object[i].tri.distance;
-					D3DVECTOR * normal = &hits.object[i].tri.normal;
+				if ((hits.object[i].flags & eSURFACEMASK_ENEMYWALLS) && nearest > hits.object[i].distance) {
+					nearest = hits.object[i].distance;
+					D3DVECTOR * normal = &hits.object[i].normal;
 					this->contactNormal = *normal;
-					vAddProd(&target, normal, this->sweepFrom.w + 2.0f);
+					vAddProd(&target, normal, this->sweepFrom.radius + 2.0f);
 				}
 			}
 			float nearestLow = 10000.0f;
 			for (UINT i = 0; i < hits.stageCnt; i++) {
 				SegmentStageHit * hit = &hits.stage[i];
-				if ((hit->flags & 0x41B) && nearestLow > hit->distance) {
+				if ((hit->flags & eSURFACEMASK_ENEMYFLOORS) && nearestLow > hit->distance) {
 					D3DVECTOR point = hit->point;
-					vAddProd(&point, &hit->normal, this->sweepFrom.w);
+					vAddProd(&point, &hit->normal, this->sweepFrom.radius);
 					target.y = point.y;
 					nearestLow = hit->distance;
 				}
 			}
 			for (UINT i = 0; i < hits.objectCnt; i++) {
 				SegmentObjectHit * hit = &hits.object[i];
-				if ((hit->tri.flags & 0x41B) && nearestLow > hit->tri.distance) {
-					D3DVECTOR point = hit->tri.point;
-					vAddProd(&point, &hit->tri.normal, this->sweepFrom.w);
+				if ((hit->flags & eSURFACEMASK_ENEMYFLOORS) && nearestLow > hit->distance) {
+					D3DVECTOR point = hit->point;
+					vAddProd(&point, &hit->normal, this->sweepFrom.radius);
 					target.y = point.y;
-					nearestLow = hit->tri.distance;
+					nearestLow = hit->distance;
 				}
 			}
-			this->sweepTo.x = target.x;
-			this->sweepTo.y = target.y;
-			this->sweepTo.z = target.z;
+			this->sweepTo.centre.x = target.x;
+			this->sweepTo.centre.y = target.y;
+			this->sweepTo.centre.z = target.z;
 			vDiff(&toTarget, &target, &this->nextPosition);
 			float length = vNorm(&toTarget);
-			vDiff(&toSphere, &target, (D3DVECTOR *)&this->sweepFrom);
+			vDiff(&toSphere, &target, &this->sweepFrom.centre);
 			this->angles.x -= ATan(toSphere.y, length);
 			toSphere.y = 0.0f;
 			vVecProd(&cross, &toTarget, &toSphere);
@@ -179,32 +179,32 @@ void CSquadEnemy::ResolveSweptSphere() {
 void CSquadEnemy::AddSweepQuery() {
 	this->sweepFrom = this->sweepTo;
 	PushMatrix();
-	this->model->LoadMeshMatrix(7);
-	TransformVertex(&this->sweepTo.x, NULL);
+	this->model->LoadMeshMatrix(eBONE_LEFTFOOT);
+	TransformVertex(&this->sweepTo.centre, NULL);
 	PopMatrix();
 	D3DVECTOR points[2];
-	points[0].x = this->sweepFrom.x;
-	points[0].y = this->sweepFrom.y;
-	points[0].z = this->sweepFrom.z;
-	points[1].x = this->sweepTo.x;
-	points[1].y = this->sweepTo.y;
-	points[1].z = this->sweepTo.z;
-	g_collisionManager.makeAABB(&this->queries[1].bounds, points, 2, this->sweepFrom.w);
+	points[0].x = this->sweepFrom.centre.x;
+	points[0].y = this->sweepFrom.centre.y;
+	points[0].z = this->sweepFrom.centre.z;
+	points[1].x = this->sweepTo.centre.x;
+	points[1].y = this->sweepTo.centre.y;
+	points[1].z = this->sweepTo.centre.z;
+	g_collisionManager.makeAABB(&this->queries[1].bounds, points, 2, this->sweepFrom.radius);
 	g_collisionManager.addQuery(&this->queries[1], -1);
 	g_collisionManager.TransformSphereCollider(this->bodyQuery.collider, this->colliderTemplate);
-	this->bodyQuery.mask1 = 2;
-	this->bodyQuery.collider->parts[0].type = 1;
-	this->bodyQuery.collider->parts[1].type = 1;
+	this->bodyQuery.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+	this->bodyQuery.collider->parts[0].type = eCOLLIDERTYPE_ENEMY;
+	this->bodyQuery.collider->parts[1].type = eCOLLIDERTYPE_ENEMY;
 	g_collisionManager.addColliderSphereQuery(&this->bodyQuery);
 }
 
 // Address: 0x000C9CC0
 float CSquadEnemy::MoveForward() {
-	if (this->flags & 0x200) {
+	if (this->flags & eMEMBERFLAG_ATWALL) {
 		this->speed = 0.0f;
 	}
 	D3DVECTOR forward;
-	g_missionGeometry->DirectionFromAngles(&this->angles.x, &forward.x);
+	g_missionGeometry->DirectionFromAngles(&this->angles.x, &forward);
 	this->nextPosition.x = forward.x * this->speed * g_step + this->nextPosition.x;
 	float y = this->nextPosition.y;
 	this->nextPosition.y = y + this->verticalSpeed * g_step;
@@ -222,9 +222,9 @@ float CSquadEnemy::MoveForward() {
 void CSquadEnemy::FaceTarget() {
 	int * angles = &this->angles.x;
 	this->prevHeading = angles[1];
-	if (!(this->flags & 2)) {
+	if (!(this->flags & eMEMBERFLAG_ATTACKS)) {
 		CMissionObject * mission = this->walker->owner;
-		if (!(mission->flags & 2)) {
+		if (!(mission->flags & eOBJECTFLAG_CHASES)) {
 			*angles = g_missionGeometry->MoveAngleTowards(*angles, mission->angles.x, this->walker->params->turnStep);
 			angles[1] = g_missionGeometry->MoveAngleTowards(angles[1], this->walker->owner->angles.y, this->walker->params->turnStep);
 			return;
@@ -241,7 +241,7 @@ void CSquadEnemy::FaceTarget() {
 void CSquadEnemy::ApproachSpeed(float targetSpeed) {
 	RouteWalkerParams * config = this->walker->params;
 	float accel = config->accelStep;
-	if (this->flags & 0x10) {
+	if (this->flags & eMEMBERFLAG_LEAVES) {
 		targetSpeed = config->walkSpeed + config->walkSpeed;
 		accel = accel * 4.0f;
 	}
@@ -262,7 +262,8 @@ void CSquadEnemy::RemoveFromOwner() {
 		machine->current = this->next;
 	}
 	CMissionMember::RemoveFromOwner();
-	if ((this->owner->flags & 0x2000) && this->owner != NULL) {
+	// a defect: the null test comes after the use
+	if ((this->owner->flags & eOBJECTFLAG_BEATEN) && this->owner != NULL) {
 		CMissionObject * owner = this->owner;
 		owner->SetDelete(owner);
 		owner->SetDeleteChild(owner->m_lpChild);
@@ -274,12 +275,12 @@ void CSquadEnemy::RemoveFromOwner() {
 void CSquadEnemy::AimDive() {
 	D3DVECTOR target = this->aimPoint;
 	D3DVECTOR direction;
-	if (this->walker->owner->flags & 0x400) {
-		target.x = (g_missionPlayer->random->get() * 40.0f - 20.0f) + target.x;
-		float z = g_missionPlayer->random->get() * 40.0f - 20.0f + target.z;
+	if (this->walker->owner->flags & eOBJECTFLAG_SAMEWAY) {
+		target.x += g_missionPlayer->random->get() * 40.0f - 20.0f;
+		target.z += g_missionPlayer->random->get() * 40.0f - 20.0f;
 		direction.y = 0.0f;
 		direction.x = target.x - this->nextPosition.x;
-		direction.z = z - this->nextPosition.z;
+		direction.z = target.z - this->nextPosition.z;
 		float squares = direction.x * direction.x + direction.z * direction.z;
 		float length = FSqrt(squares);
 		this->speed = length / (float)this->walker->params->hopFrames;
@@ -300,10 +301,10 @@ void CSquadEnemy::AimDive() {
 // Address: 0x000CA070
 void CSquadEnemy::MarkPlayerContact() {
 	UINT flags = this->flags;
-	if (!(flags & 4)) {
+	if (!(flags & eMEMBERFLAG_TOUCHED)) {
 		for (ColliderResult * hit = this->bodyQuery.results; hit != NULL; hit = hit->next) {
-			if (hit->otherType == 0) {
-				this->flags = flags | 4;
+			if (hit->otherType == eCOLLIDERTYPE_PLAYER) {
+				this->flags = flags | eMEMBERFLAG_TOUCHED;
 				return;
 			}
 		}
@@ -312,9 +313,9 @@ void CSquadEnemy::MarkPlayerContact() {
 
 // Address: 0x000CA0A0
 // Original bug, kept: the object loop adds the first hit's offset every time
-void CSquadEnemy::PushAwayFromContacts(CollisionQuery * query, D3DVECTOR4 * sphere) {
+void CSquadEnemy::PushAwayFromContacts(CollisionQuery * query, Sphere * sphere) {
 	SegmentHits hits;
-	if (g_collisionManager.TraceSphere(&query->results, (D3DVECTOR *)sphere, sphere->w, &hits, 0xFFFF, -1)) {
+	if (g_collisionManager.TraceSphere(&query->results, &sphere->centre, sphere->radius, &hits, eSURFACEMASK_ALL, -1)) {
 		D3DVECTOR sum = { 0.0f, 0.0f, 0.0f };
 		SegmentStageHit * stage = hits.stage;
 		for (UINT i = 0; i < hits.stageCnt; i++) {
@@ -322,43 +323,43 @@ void CSquadEnemy::PushAwayFromContacts(CollisionQuery * query, D3DVECTOR4 * sphe
 		}
 		SegmentObjectHit * object = hits.object;
 		for (UINT i = 0; i < hits.objectCnt; i++) {
-			vAdd(&sum, &object->tri.offset);
+			vAdd(&sum, &object->offset);   // a defect: always the first, as object isn't stepped
 		}
 		vProd(&sum, &sum, 1.0f / (float)(hits.objectCnt + hits.stageCnt));
 		vAdd(&this->nextPosition, &sum);
 		this->contactNormal = sum;
-		this->flags |= 0x200;
+		this->flags |= eMEMBERFLAG_ATWALL;
 	}
 }
 
 // Address: 0x000CA1C0
-void CSquadEnemy::StopAtSweepContact(CollisionQuery * query, D3DVECTOR4 * sphere) {
+void CSquadEnemy::StopAtSweepContact(CollisionQuery * query, Sphere * sphere) {
 	SegmentHits hits;
 	void * hit;
 	D3DVECTOR points[2];
 	points[0] = this->position;
-	points[0].y = points[0].y + sphere->w;
+	points[0].y = points[0].y + sphere->radius;
 	points[1] = this->nextPosition;
-	points[1].y = points[1].y + sphere->w;
-	if (g_collisionManager.TraceSweptSphere(&query->results, &points[0], &points[1], sphere->w, &hits, 0xFFFF, 0, -1)) {
+	points[1].y = points[1].y + sphere->radius;
+	if (g_collisionManager.TraceSweptSphere(&query->results, &points[0], &points[1], sphere->radius, &hits, eSURFACEMASK_ALL, 0, -1)) {
 		D3DVECTOR target;
 		D3DVECTOR * normal;
 		if (g_collisionManager.NearestContact(&hits, &hit) == 0) {
 			target = ((SegmentStageHit *)hit)->point;
 			normal = &((SegmentStageHit *)hit)->normal;
-			vAddProd(&target, normal, sphere->w + 1.0f);
+			vAddProd(&target, normal, sphere->radius + 1.0f);
 			this->nextPosition.x = target.x;
 			this->nextPosition.z = target.z;
 			this->contactNormal = *normal;
 		} else {
-			target = ((SegmentObjectHit *)hit)->tri.point;
-			normal = &((SegmentObjectHit *)hit)->tri.normal;
-			vAddProd(&target, normal, sphere->w + 1.0f);
+			target = ((SegmentObjectHit *)hit)->point;
+			normal = &((SegmentObjectHit *)hit)->normal;
+			vAddProd(&target, normal, sphere->radius + 1.0f);
 			this->nextPosition.x = target.x;
 			this->nextPosition.z = target.z;
 			this->contactNormal = *normal;
 		}
-		this->flags |= 0x200;
+		this->flags |= eMEMBERFLAG_ATWALL;
 	}
 }
 
@@ -373,8 +374,9 @@ static inline void FlatDiff(D3DVECTOR * out, const D3DVECTOR * a, const D3DVECTO
 // Walks toward the origin of the path (0x60 of the node), or toward the player when close to it. Returns the
 // horizontal distance minus the speed.
 float CSquadEnemy::WalkToPlace() {
-	this->flags &= ~0x40;
+	this->flags &= ~eMEMBERFLAG_INPLACE;
 	D3DVECTOR direction;
+	float * pace = &this->speed;   // with this->speed itself it compiles differently
 	FlatDiff(&direction, &this->origin, &this->nextPosition);
 	float distance = direction.x * direction.x + direction.z * direction.z;
 	distance = FSqrt(distance);
@@ -382,33 +384,32 @@ float CSquadEnemy::WalkToPlace() {
 	RouteWalkerParams * config = walker->params;
 	if (distance < config->followDistance) {
 		float speed = walker->owner->speed;
-		float * range = &this->arriveDistance;
-		if (distance < *range) {
-			*range = config->leaveDistance;
-			this->speed = speed;
+		if (distance < this->arriveDistance) {
+			this->arriveDistance = config->leaveDistance;
+			*pace = speed;
 			distance = distance - 1.0f;
 			if (distance < 0.0f) {
 				distance = 0.0f;
 			}
 			if (distance < speed) {
-				this->speed = distance;
+				*pace = distance;
 			}
 			FlatDiff(&direction, &g_missionPlayer->playerPosition, &this->nextPosition);
 		} else {
-			*range = config->arriveDistance;
-			if (speed < this->speed) {
-				this->speed = this->speed - walker->params->decelStep * g_step;
-				if (this->speed < 0.0f) {
-					this->speed = 0.0f;
+			this->arriveDistance = config->arriveDistance;
+			if (speed < *pace) {
+				*pace = *pace - walker->params->decelStep * g_step;
+				if (*pace < 0.0f) {
+					*pace = 0.0f;
 				}
-			} else if (this->speed == 0.0f) {
+			} else if (*pace == 0.0f) {
 				FlatDiff(&direction, &g_missionPlayer->playerPosition, &this->nextPosition);
 			}
 		}
-	} else if (!(this->flags & 0x80)) {
+	} else if (!(this->flags & eMEMBERFLAG_INAIR)) {
 		this->arriveDistance = config->arriveDistance;
 		float target;
-		if (walker->owner->flags & 2) {
+		if (walker->owner->flags & eOBJECTFLAG_CHASES) {
 			target = walker->params->chaseSpeed;
 		} else {
 			target = walker->params->walkSpeed;
@@ -420,16 +421,16 @@ float CSquadEnemy::WalkToPlace() {
 		this->ApproachSpeed(target);
 	}
 	if (distance < this->walker->params->placeDistance) {
-		this->flags |= 0x40;
+		this->flags |= eMEMBERFLAG_INPLACE;
 	}
 	Angles angles;
 	if (this->turnTimer <= 0) {
-	if (this->flags & 0x200) {
+	if (this->flags & eMEMBERFLAG_ATWALL) {
 		g_missionGeometry->TurnTowards(&angles.x, &this->motion, 0x8000);
 		if (vDist(&this->position, &this->turnStart) > 2.0f) {
-			g_missionGeometry->TurnToSide(&this->contactNormal.x, &angles.x, 1);
+			g_missionGeometry->TurnToSide(&this->contactNormal, &angles.x, 1);
 		} else {
-			g_missionGeometry->TurnToSide(&this->contactNormal.x, &angles.x, this->turnSide);
+			g_missionGeometry->TurnToSide(&this->contactNormal, &angles.x, this->turnSide);
 			this->turnSide = this->turnSide == 0;
 		}
 		this->turnTimer = rint(12.0f);
@@ -455,13 +456,12 @@ float CSquadEnemy::WalkToPlace() {
 			this->turnTimer--;
 		}
 	}
-	g_missionGeometry->DirectionFromAngles(&angles.x, &direction.x);
-	int * heading = &this->angles.y;
-	*heading = angles.y;
-	this->nextPosition.x = direction.x * this->speed * g_step + this->nextPosition.x;
+	g_missionGeometry->DirectionFromAngles(&angles.x, &direction);
+	this->angles.y = angles.y;
+	this->nextPosition.x = direction.x * *pace * g_step + this->nextPosition.x;
 	this->nextPosition.y = this->fall * g_step + this->nextPosition.y;
-	this->nextPosition.z = direction.z * this->speed * g_step + this->nextPosition.z;
-	return distance - this->speed;
+	this->nextPosition.z = direction.z * *pace * g_step + this->nextPosition.z;
+	return distance - *pace;
 }
 
 // Address: 0x000CA6B0
@@ -475,7 +475,7 @@ void CSquadEnemy::PlaceFeet() {
 	D3DVECTOR middle;
 	SegmentHits hits;
 	D3DVECTOR feet[3];
-	this->flags |= 0x80;
+	this->flags |= eMEMBERFLAG_INAIR;
 	for (int i = 0; i < 3; i++) {
 		CollisionQuery * query = &this->queries[3 + i];
 		D3DVECTOR * source = &this->feet[i];
@@ -483,16 +483,16 @@ void CSquadEnemy::PlaceFeet() {
 			to = *source;
 			from = *source;
 			from.y = from.y + 3.0f;
-			if (g_collisionManager.TraceSegment(&query->results, &from, &to, &hits, 0xFFFF, -1)) {
+			if (g_collisionManager.TraceSegment(&query->results, &from, &to, &hits, eSURFACEMASK_ALL, -1)) {
 				if (g_collisionManager.NearestContact(&hits, &hit) == 0) {
 					feet[i] = ((SegmentStageHit *)hit)->point;
-					this->flags &= ~0x10000000;
+					this->flags &= ~eMEMBERFLAG_ONOBJECT;
 				} else {
-					feet[i] = ((SegmentObjectHit *)hit)->tri.point;
-					this->flags |= 0x10000000;
+					feet[i] = ((SegmentObjectHit *)hit)->point;
+					this->flags |= eMEMBERFLAG_ONOBJECT;
 				}
 				this->footFall[i] = 0.0f;
-				this->flags &= ~0x80;
+				this->flags &= ~eMEMBERFLAG_INAIR;
 				continue;
 			}
 		}
@@ -514,7 +514,7 @@ void CSquadEnemy::PlaceFeet() {
 	PushIdentityMatrix();
 	RotateX(-this->angles.x);
 	RotateY(-this->angles.y);
-	TransformNormal(&axis.x, &axis.x);
+	TransformNormal(&axis, &axis);
 	PopMatrix();
 	this->angles.z = -ATan(axis.y, axis.x);
 }
@@ -525,17 +525,17 @@ void CSquadEnemy::PlaceFeet() {
 void CSquadEnemy::MoveToNextPosition() {
 	this->lastPosition = this->position;
 	UINT flags = this->flags;
-	if (flags & 0x4000100) {
+	if (flags & (eMEMBERFLAG_CLINGS | eMEMBERFLAG_HIDDEN)) {
 		return;
 	}
-	flags &= ~0x200;
+	flags &= ~eMEMBERFLAG_ATWALL;
 	this->flags = flags;
-	if (flags & 0x2000000) {
+	if (flags & eMEMBERFLAG_DIVES) {
 		this->PlaceFeet();
 		this->position = this->nextPosition;
 		return;
 	}
-	if ((flags & 0x80) || this->speed != 0.0f || this->fall != 0.0f) {
+	if ((flags & eMEMBERFLAG_INAIR) || this->speed != 0.0f || this->fall != 0.0f) {
 		BOOL grounded = FALSE;
 		if (this->queries[0].results.stageResultCnt > 0 || this->queries[0].results.objectResultCnt > 0) {
 			void * hit;
@@ -545,18 +545,18 @@ void CSquadEnemy::MoveToNextPosition() {
 			from = this->position;
 			from.y = from.y + 3.0f;
 			to = this->nextPosition;
-			if (!(flags & 0x200000)) {
+			if (!(flags & eMEMBERFLAG_THROWN)) {
 				to.y = to.y - 1.0f;
 			}
-			if (g_collisionManager.TraceSegment(&this->queries[0].results, &from, &to, &hits, 0xFFFF, -1)) {
+			if (g_collisionManager.TraceSegment(&this->queries[0].results, &from, &to, &hits, eSURFACEMASK_ALL, -1)) {
 				if (g_collisionManager.NearestContact(&hits, &hit) == 0) {
 					grounded = TRUE;
-					this->flags &= ~0x10000000;
+					this->flags &= ~eMEMBERFLAG_ONOBJECT;
 					this->nextPosition = ((SegmentStageHit *)hit)->point;
 				} else {
 					grounded = TRUE;
-					this->flags |= 0x10000000;
-					this->nextPosition = ((SegmentObjectHit *)hit)->tri.point;
+					this->flags |= eMEMBERFLAG_ONOBJECT;
+					this->nextPosition = ((SegmentObjectHit *)hit)->point;
 				}
 			}
 		}
@@ -573,13 +573,13 @@ void CSquadEnemy::MoveToNextPosition() {
 				vProd(&this->motion, &this->motion, 1.0f / g_step);
 			}
 			flags = this->flags;
-			if (!(flags & 0x200000)) {
+			if (!(flags & eMEMBERFLAG_THROWN)) {
 				this->fall = this->motion.y;
 			}
-			this->flags = flags & ~0x80;
+			this->flags = flags & ~eMEMBERFLAG_INAIR;
 		} else {
 			flags = this->flags;
-			if (!(flags & 0x200000) && this->fall > 0.0f) {
+			if (!(flags & eMEMBERFLAG_THROWN) && this->fall > 0.0f) {
 				this->fall = 0.0f;
 			}
 			this->fall = this->fall - this->walker->params->fallStep * g_step;
@@ -588,13 +588,13 @@ void CSquadEnemy::MoveToNextPosition() {
 				this->fall = limit;
 			}
 			this->angles.x = 0;
-			if (flags & 0x80) {
-				if (!(flags & 0x400000) && this->fallStartY - this->nextPosition.y > 30.0f) {
-					this->state = 0x1B;
-					this->flags = flags | 0x400000;
+			if (flags & eMEMBERFLAG_INAIR) {
+				if (!(flags & eMEMBERFLAG_FATALFALL) && this->fallStartY - this->nextPosition.y > 30.0f) {
+					this->state = STATE_START_FATAL_FALL;
+					this->flags = flags | eMEMBERFLAG_FATALFALL;
 				}
 			} else {
-				this->flags = flags | 0x80;
+				this->flags = flags | eMEMBERFLAG_INAIR;
 				this->fallStartY = this->nextPosition.y;
 			}
 		}
@@ -606,12 +606,12 @@ void CSquadEnemy::MoveToNextPosition() {
 
 // Address: 0x000CAC10
 void CSquadEnemy::UpdateAnimation() {
-	if (this->flags & 0x100) {
+	if (this->flags & eMEMBERFLAG_HIDDEN) {
 		return;
 	}
 	int animationState = this->animation_state;
 	if (animationState != this->lastAnimationState) {
-		this->animationPhase = 0;
+		this->animationPhase = eANIMATIONPHASE_START;
 		this->lastAnimationState = animationState;
 		this->blendFrame = 0.0f;
 		this->frame = 0.0f;
@@ -620,7 +620,7 @@ void CSquadEnemy::UpdateAnimation() {
 		this->usePose2 = 1;
 	}
 	(this->*this->animationStates[animationState])();
-	if (!(this->flags & 0x40000) || this->walker->owner->kind == 10) {
+	if (!(this->flags & eMEMBERFLAG_OUTOFVIEW) || this->walker->owner->kind == eENEMY_FIREKAIJIN) {
 		Motion * pose;
 		if (this->usePose2 != 0) {
 			pose = this->pose2;
@@ -644,13 +644,13 @@ void CSquadEnemy::UpdateAnimation() {
 // Address: 0x000CAD70
 void CSquadEnemy::PlayStand() {
 	Motion * limit;
-	if (!(this->flags & 0x8000000) || (limit = this->animations[9]) == NULL) {
+	if (!(this->flags & eMEMBERFLAG_OVERLAY) || (limit = this->animations[9]) == NULL) {
 		this->overlay = NULL;
 	} else {
 		this->overlay = limit;
 		AdvanceMotionFrame(limit, &this->overlayFrame, 0.5f * g_step, FALSE);
 	}
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		PoseTreeAtTime(this->model->meshes, this->blendPose, 0, this->pose1, 0);
 		if (this->animations[17] == (Motion *)-1) {
 			this->animation = this->animations[15];
@@ -675,7 +675,7 @@ void CSquadEnemy::PlayStand() {
 		this->blendWeight = this->blendLeft;
 	}
 	if (DistanceSquaredXZ(&this->position, &this->lastPosition) != 0.0f) {
-		this->animation_state = 1;
+		this->animation_state = ANIMATION_WALK;
 	}
 }
 
@@ -683,13 +683,13 @@ void CSquadEnemy::PlayStand() {
 void CSquadEnemy::PlayWalk() {
 	float moved;
 	Motion * limit;
-	if (!(this->flags & 0x8000000) || (limit = this->animations[9]) == NULL) {
+	if (!(this->flags & eMEMBERFLAG_OVERLAY) || (limit = this->animations[9]) == NULL) {
 		this->overlay = NULL;
 	} else {
 		this->overlay = limit;
 		AdvanceMotionFrame(limit, &this->overlayFrame, 0.5f * g_step, FALSE);
 	}
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		PoseTreeAtTime(this->model->meshes, this->blendPose, 0, this->pose1, 0);
 		this->animation = this->animations[39];
 		AdvanceMotionFrame(this->animation, &this->secondFrame, 0.5f * g_step, FALSE);
@@ -703,7 +703,7 @@ void CSquadEnemy::PlayWalk() {
 	}
 	moved = DistanceSquaredXZ(&this->position, &this->lastPosition);
 	if (moved == 0.0f) {
-		this->animation_state = 0;
+		this->animation_state = ANIMATION_STAND;
 		return;
 	}
 	if (g_step != 1.0f) {
@@ -741,10 +741,10 @@ void CSquadEnemy::PlayWalk() {
 // Address: 0x000CB130
 void CSquadEnemy::PlayDive() {
 	float ratio = (float)this->animation->frames / (float)this->walker->params->hopFrames;
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[18];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, ratio * 0.5f * g_step, TRUE);
@@ -752,23 +752,23 @@ void CSquadEnemy::PlayDive() {
 
 // Address: 0x000CB1A0
 void CSquadEnemy::PlayDiveLanding() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[19];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animation_state = 4;
+		this->animation_state = ANIMATION_LIE_AFTER_DIVE;
 	}
 }
 
 // Address: 0x000CB200
 void CSquadEnemy::PlayLieAfterDive() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[21];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
@@ -776,10 +776,10 @@ void CSquadEnemy::PlayLieAfterDive() {
 
 // Address: 0x000CB250
 void CSquadEnemy::PlayGetUpAfterDive() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[20];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE);
@@ -787,11 +787,11 @@ void CSquadEnemy::PlayGetUpAfterDive() {
 
 // Address: 0x000CB2A0
 void CSquadEnemy::PlayIdle() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[15];
 		this->frame = 0.0f;
 		this->overlayFrame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
@@ -807,10 +807,10 @@ void CSquadEnemy::PlayIdle() {
 
 // Address: 0x000CB360
 void CSquadEnemy::PlayNotice() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[2];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE);
@@ -818,163 +818,163 @@ void CSquadEnemy::PlayNotice() {
 
 // Address: 0x000CB3B0
 void CSquadEnemy::PlayFlyForwardSoft() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[27];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB410
 void CSquadEnemy::PlayFlyForwardHard() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[28];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB470
 void CSquadEnemy::PlayLandForward() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[29];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB4D0
 void CSquadEnemy::PlayGetUpForward() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[7];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animation_state = 0;
+		this->animation_state = ANIMATION_STAND;
 	}
 }
 
 // Address: 0x000CB530
 void CSquadEnemy::PlayFlyBackwardSoft() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[22];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB590
 void CSquadEnemy::PlayFlyBackwardHard() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[23];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB5F0
 void CSquadEnemy::PlayLandBackward() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[24];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB650
 void CSquadEnemy::PlayGetUpBackward() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[6];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animation_state = 0;
+		this->animation_state = ANIMATION_STAND;
 	}
 }
 
 // Address: 0x000CB6B0
 void CSquadEnemy::PlayFlyRight() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[33];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB720
 void CSquadEnemy::PlayLandRight() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[34];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB790
 void CSquadEnemy::PlayFlyLeft() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[35];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB800
 void CSquadEnemy::PlayLandLeft() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[36];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CB870
 void CSquadEnemy::PlayGrab() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		if (this->slot != 1) {
 			this->animation = this->animations[38];
 		} else {
@@ -991,20 +991,20 @@ void CSquadEnemy::PlayGrab() {
 	}
 	this->blendWeight = this->blendWeight - 0.2f * g_step;
 	if (this->blendWeight <= 0.0f) {
-		this->animation_state = 0x15;
+		this->animation_state = ANIMATION_HOLD;
 	}
 }
 
 // Address: 0x000CB950
 void CSquadEnemy::PlayHold() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		if (this->slot != 1) {
 			this->animation = this->animations[38];
 		} else {
 			this->animation = this->animations[37];
 		}
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
@@ -1012,35 +1012,35 @@ void CSquadEnemy::PlayHold() {
 
 // Address: 0x000CB9C0
 void CSquadEnemy::PlayDropForward() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[29];
 		this->frame = 11.0f;
 		this->usePose2 = 0;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CBA30
 void CSquadEnemy::PlayDropBackward() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[22];
 		this->frame = 0.0f;
 		this->usePose2 = 0;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animationPhase = 2;
+		this->animationPhase = eANIMATIONPHASE_OVER;
 	}
 }
 
 // Address: 0x000CBAA0
 void CSquadEnemy::PlayTagged() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		UINT i = 0;
 		Motion ** entry = this->animations;
 		do {
@@ -1052,43 +1052,43 @@ void CSquadEnemy::PlayTagged() {
 			entry++;
 		} while (i < 0x28);
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->animation_state = 0x19;
+		this->animation_state = ANIMATION_HOLD_LAST_FRAME;
 	}
 }
 
 // Address: 0x000CBB30
 void CSquadEnemy::HoldLastFrame() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		int last = this->animation->frames;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		this->frame = (float)last - 1.0f;
 	}
 }
 
 // Address: 0x000CBB70
 void CSquadEnemy::PlayFallForward() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[12];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
-	if (this->animationPhase == 2) {
-		this->animation_state = 0x1B;
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
+		this->animation_state = ANIMATION_FALL_FORWARD_LANDING;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 }
 
 // Address: 0x000CBBD0
 void CSquadEnemy::PlayFallForwardLanding() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[13];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE);
@@ -1096,24 +1096,24 @@ void CSquadEnemy::PlayFallForwardLanding() {
 
 // Address: 0x000CBC20
 void CSquadEnemy::PlayFallBackward() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[10];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
-	if (this->animationPhase == 2) {
-		this->animation_state = 0x1D;
+	if (this->animationPhase == eANIMATIONPHASE_OVER) {
+		this->animation_state = ANIMATION_FALL_BACKWARD_LANDING;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, FALSE);
 }
 
 // Address: 0x000CBC80
 void CSquadEnemy::PlayFallBackwardLanding() {
-	if (this->animationPhase == 0) {
+	if (this->animationPhase == eANIMATIONPHASE_START) {
 		this->animation = this->animations[11];
 		this->frame = 0.0f;
-		this->animationPhase = 1;
+		this->animationPhase = eANIMATIONPHASE_PLAYS;
 		return;
 	}
 	AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE);

@@ -8,7 +8,7 @@
 // Address: 0x000E93C0
 // CBenz::UpdateAnimations without the state test, plus one more frame counter at 0x100
 void CPatcar::BlendAnimations() {
-	if (this->owner->flags & 0x100) {
+	if (this->owner->flags & eOBJECTFLAG_HIDDEN) {
 		return;
 	}
 	float step = this->owner->speed * 0.16f * g_step;

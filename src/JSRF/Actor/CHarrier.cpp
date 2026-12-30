@@ -14,24 +14,24 @@ extern HarrierRecord g_harrierRecord;
 // Sound callback for the owner's events
 int __cdecl PlayHarrierSound(int event, D3DVECTOR * point) {
 	D3DVECTOR * position = point;
-	int group = g_missionGeometry->GetSoundGroup(7);
+	int group = g_missionGeometry->GetSoundGroup(eENEMY_HARRIER);
 	int kind;
 	switch (event) {
-	case 36:
+	case eENEMYSOUND_HOVER:
 		kind = 0;
 		break;
-	case 35:
+	case eENEMYSOUND_FLY:
 		kind = 1;
 		break;
-	case 37:
+	case eENEMYSOUND_FIRE:
 		kind = 2;
 		break;
-	case 39:
+	case eENEMYSOUND_ARMHITS:
 		kind = 4;
 		break;
-	case 3:
+	case eENEMYSOUND_BLOWUP:
 		group = 0x22;
-	case 38:
+	case eENEMYSOUND_ARMMOVES:
 		kind = 3;
 		break;
 	default:
@@ -47,20 +47,20 @@ CHarrier::CHarrier(CMissionObject * owner) {
 	CShadowModel * model = (CShadowModel *)this->models[1];
 	model->shadowLength = 300.0f;
 	model->shadowOffset = 3.0f;
-	this->state = 0;
-	this->mode = 0;
+	this->state = STATE_PLACE_AT_START;
+	this->mode = MODE_HOLD_FIRE;
 	this->viewSphere = this->models[0]->wholeMesh->sphere;
 	this->states = (PointWalkerState *)g_harrierStates;
 	this->collider = g_collisionManager.createColliderSphere(&g_harrierCollider);
 	this->shape = &g_harrierCollider;
 	this->objectCollision.collision = this->collision = g_collisionManager.MakeObject(file->collisions[0], owner->m_ActID);
 	memset(&this->floor, 0, sizeof(this->floor));
-	this->floor.mask = 0x43F;
-	this->sphereQuery.mask1 = 2;
-	this->sphereQuery.mask2 = 1;
-	if (owner->flags & 0x4000) {
-		this->tag = g_lpTagManager.AddTag(&g_harrierTag, -1, -1, TRUE, 1.0f, 1, owner->m_ActID, -1);
-		this->point = g_pointRegistry.AddPoint(1, FALSE, -1, -1);
+	this->floor.mask = eSURFACEMASK_ENEMYFLOORS | eSURFACE_WALL | eSURFACE_WALLRIDE;
+	this->sphereQuery.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+	this->sphereQuery.mask2 = 1 << eCOLLIDERTYPE_PLAYER;
+	if (owner->flags & eOBJECTFLAG_TAGGABLE) {
+		this->tag = g_lpTagManager.AddTag(&g_harrierTag, -1, -1, TRUE, 1.0f, eTAGTARGET_ENEMY, owner->m_ActID, -1);
+		this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, FALSE, -1, -1);
 	} else {
 		this->tag = -1;
 		this->point = -1;
@@ -106,12 +106,12 @@ CHarrier::~CHarrier() {
 
 // Address: 0x000DBBA0
 void CHarrier::Draw(unsigned phase) {
-	if (this->owner->flags & 0x8000000) {
+	if (this->owner->flags & FLAG_GONE) {
 		return;
 	}
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	switch (phase) {
-	case 0: {
+	case eDRAWPHASE_OPAQUE1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
@@ -123,16 +123,17 @@ void CHarrier::Draw(unsigned phase) {
 		g_missionGeometry->UpdatePointSprite(this->point);
 		PointWalkParams * params = this->params;
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
-		BOOL shown = this->visibility == 1 || this->visibility == 2;
+		// in a variable of its own: in the if it compiles differently
+		BOOL shown = this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE;
 		if (shown) {
-			model->flags |= 0x10;
-		} else if (this->visibility == 3) {
-			model->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+		} else if (this->visibility == eVISIBILITY_FADES) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
 		} else {
-			this->owner->flags |= 0x400000;
+			this->owner->flags |= FLAG_OUT_OF_VIEW;
 			return;
 		}
-		this->owner->flags &= ~0x400000;
+		this->owner->flags &= ~FLAG_OUT_OF_VIEW;
 		g_missionGeometry->DrawTagMarker(this->tag);
 		model->layerAlpha[0] = this->tagFraction;
 		model->layerV[0] = this->tagOffset;
@@ -140,12 +141,12 @@ void CHarrier::Draw(unsigned phase) {
 		model->Draw(0, 0);
 		break;
 	}
-	case 2:
-		TransformVertex(&this->viewSphere.x, &this->models[0]->wholeMesh->sphere.x);
-		this->owner->m_fZ = this->viewSphere.z;
+	case eDRAWPHASE_DEPTH1:
+		TransformVertex(&this->viewSphere.centre, &this->models[0]->wholeMesh->sphere.centre);
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 0x11:
-	case 0x12:
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2:
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
@@ -157,23 +158,24 @@ void CHarrier::Draw(unsigned phase) {
 
 // Address: 0x000DBD80
 void CHarrier::DrawFreezeCam(unsigned phase) {
-	if (this->owner->flags & 0x8000000) {
+	if (this->owner->flags & FLAG_GONE) {
 		return;
 	}
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	switch (phase) {
-	case 0: {
+	case eDRAWPHASE_OPAQUE1: {
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		PointWalkParams * params = this->params;
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
-		BOOL shown = this->visibility == 1 || this->visibility == 2;
+		// as in Draw
+		BOOL shown = this->visibility == eVISIBILITY_NEAR || this->visibility == eVISIBILITY_MIDDLE;
 		if (shown) {
-			model->flags |= 0x10;
-		} else if (this->visibility == 3) {
-			model->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+		} else if (this->visibility == eVISIBILITY_FADES) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
 		} else {
 			return;
 		}
@@ -183,12 +185,12 @@ void CHarrier::DrawFreezeCam(unsigned phase) {
 		model->Draw(0, 0);
 		break;
 	}
-	case 2:
-		TransformVertex(&this->viewSphere.x, &this->models[0]->wholeMesh->sphere.x);
-		this->owner->m_fZ = this->viewSphere.z;
+	case eDRAWPHASE_DEPTH1:
+		TransformVertex(&this->viewSphere.centre, &this->models[0]->wholeMesh->sphere.centre);
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 0x11:
-	case 0x12:
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2:
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
@@ -203,10 +205,10 @@ void CHarrier::DrawFreezeCam(unsigned phase) {
 void CHarrier::PlaceAtStart() {
 	CPointWalker::PlaceAtStart();
 	this->nextPlace = 0;
-	this->state = 3;
+	this->state = STATE_WATCH_PLAYER;
 	this->owner->angles.z = 0;
 	this->owner->angles.x = 0;
-	this->owner->flags &= ~0x101;
+	this->owner->flags &= ~(eOBJECTFLAG_HIDDEN | eOBJECTFLAG_WAITS);
 }
 
 // Address: 0x000DBF40
@@ -215,7 +217,7 @@ void CHarrier::Patrol() {
 	float scaled = this->points[this->index].speed * 10000.0f;
 	this->AdjustSpeed(scaled * 4.6296295e-06f);
 	if (this->WalkTowardPoint() < this->params->reachDistance) {
-		this->state = 3;
+		this->state = STATE_WATCH_PLAYER;
 		this->owner->speed = 0.0f;
 		this->counter = 0;
 		this->owner->angles.z = 0;
@@ -229,10 +231,10 @@ void CHarrier::TurnToPoint() {
 	Angles angles = this->owner->angles;
 	D3DVECTOR direction;
 	vDiff(&direction, &this->points[this->index].position, &this->owner->position);
-	this->TurnTowardPoint(&angles.x, this->params->reachDistance, &direction.x);
+	this->TurnTowardPoint(&angles.x, this->params->reachDistance, &direction);
 	if (g_frame && ++this->counter > 0xB4) {
 		if (angles.y - this->owner->angles.y == 0) {
-			this->state = 2;
+			this->state = STATE_PATROL;
 		}
 	}
 	this->owner->angles.y = angles.y;
@@ -242,18 +244,18 @@ void CHarrier::TurnToPoint() {
 // The attack lands
 void CHarrier::BlowUp() {
 	PushMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
-	SpawnFadingModel(2);
+	SpawnFadingModel(eFADINGMODEL_HARRIER);
 	PopMatrix();
-	MakeExplosion(NULL, &this->owner->position, 2);
+	MakeExplosion(NULL, &this->owner->position, eEXPLOSION_LARGE2);
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
-		effects->CreateEffect(0x32, &this->owner->position, NULL);
+		effects->CreateEffect(eEFFECT_HARRIEREXPLOSION, &this->owner->position, NULL);
 	}
-	this->state = 6;
+	this->state = STATE_HIDE_AFTER_BLAST;
 	this->counter = 0;
 	this->owner->speed = 0.0f;
 	if (this->hoverSound != 0) {
@@ -262,7 +264,7 @@ void CHarrier::BlowUp() {
 	if (this->flySound != 0) {
 		this->owner->StopSoundHandle(&this->flySound);
 	}
-	this->owner->RunCallback(3, &this->owner->position);
+	this->owner->PlayEventSound(eENEMYSOUND_BLOWUP, &this->owner->position);
 	g_missionGeometry->ShowDefeatedCount();
 }
 
@@ -272,11 +274,11 @@ void CHarrier::HideAfterBlast() {
 	if (!g_frame) return;
 	this->counter++;
 	if (this->counter > 0x78) {
-		this->state = 7;
+		this->state = STATE_REMOVE;
 		return;
 	}
-	if (!(this->owner->flags & 0x8000000) && this->counter > 5) {
-		this->owner->flags |= 0x8000000;
+	if (!(this->owner->flags & FLAG_GONE) && this->counter > 5) {
+		this->owner->flags |= FLAG_GONE;
 	}
 }
 
@@ -288,25 +290,25 @@ void CHarrier::Remove() {
 		owner->SetDelete(owner);
 		owner->SetDeleteChild(owner->m_lpChild);
 	}
-	this->owner->flags |= 0x2020;
+	this->owner->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 }
 
 // Address: 0x000DC1A0
 // Mode 1
 void CHarrier::StartAttack() {
-	this->owner->flags |= 0x2000000;
+	this->owner->flags |= FLAG_SHOOTS;
 	this->counter = 0;
-	this->mode = 2;
+	this->mode = MODE_LAUNCH_MISSILE;
 }
 
 // Address: 0x000DC1C0
 // Mode 3
 void CHarrier::Rearm() {
-	this->owner->flags &= ~0x2000000;
+	this->owner->flags &= ~FLAG_SHOOTS;
 	if (!g_frame) return;
 	this->countdown--;
 	if (this->countdown <= 0) {
-		this->mode = 0;
+		this->mode = MODE_HOLD_FIRE;
 	}
 }
 
@@ -315,15 +317,16 @@ void CHarrier::Rearm() {
 void CHarrier::UpdateCollision() {
 	ObjectCollisionNode * collision = this->objectCollision.collision;
 	int * actId = &collision->riders[0].actId;
-	this->owner->flags &= ~0x1000000;
+	this->owner->flags &= ~FLAG_RIDDEN;
 	UINT i = 0;
+	// a defect: actId stays on the first rider, so no other is tested
 	while (i < this->objectCollision.collision->riderCnt) {
-		if (*actId == 0x2C) {
-			this->owner->flags |= 0x1000000;
+		if (*actId == eACTID_PLAYER_MIN) {
+			this->owner->flags |= FLAG_RIDDEN;
 			if (this->count > 1) {
-				this->state = 4;
-				if (this->mode != 0) {
-					this->mode = 3;
+				this->state = STATE_TURN_TO_POINT;
+				if (this->mode != MODE_HOLD_FIRE) {
+					this->mode = MODE_REARM;
 				}
 			}
 			break;
@@ -335,13 +338,13 @@ void CHarrier::UpdateCollision() {
 }
 
 // Address: 0x000DC290
-// Turns toward the direction by a limited angle. Returns TRUE within reach of the point.
-BOOL CHarrier::TurnTowardPoint(int * angles, float distance, float * direction) {
+// Turns by turnSpeed, which grows to maxTurn and never passes what is left. TRUE within reachDistance.
+BOOL CHarrier::TurnTowardPoint(int * angles, float distance, D3DVECTOR * direction) {
 	if (distance < this->params->reachDistance) {
 		return TRUE;
 	}
 	int target[3];
-	g_missionGeometry->TurnTowards(target, (D3DVECTOR *)direction, 0x8000);
+	g_missionGeometry->TurnTowards(target, direction, 0x8000);
 	int turn = g_missionGeometry->AngleDifference(angles[1], target[1]);
 	turn = max(turn, -turn);
 	if (this->turnSpeed < turn) {
@@ -384,6 +387,6 @@ void __cdecl MakeHarrier(CMissionObject * owner, MissionRecord * record) {
 	machine->points = (WalkPoint *)record->data;
 	owner->walker = machine;
 	owner->firstMember = NULL;
-	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x8010);
-	owner->callback = PlayHarrierSound;
+	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | eACTFLAG_SORTED1 | eACTFLAG_SHADOW2);
+	owner->playEventSound = PlayHarrierSound;
 }

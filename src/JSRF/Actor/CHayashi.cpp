@@ -92,8 +92,8 @@ static TagData g_hayashiTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 24.71777f, 0.016741f },
-	{ { &g_hayashiTagMark }, 1 },
-	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
+	&g_hayashiTagMark, 1,
+	(eTAGTYPE)0, 0, NULL, NULL, NULL
 };
 
 // Address: 0x00217930
@@ -109,12 +109,12 @@ static HayashiAttackParams g_hayashiAttackParams = {
 
 // Address: 0x002179B0
 static ColliderSpherePart g_hayashiColliderParts[2] = {
-	{ { 0.0f, 14.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 1, 1 },
-	{ { 0.0f, 4.0f, 0.0f, 4.0f }, { 0.0f, 0.0f, 0.0f }, 1, 1 }
+	{ { { 0.0f, 14.0f, 0.0f }, 4.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_HAYASHI },
+	{ { { 0.0f, 4.0f, 0.0f }, 4.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_HAYASHI }
 };
 
 // Address: 0x002179F8
-static ColliderSphere g_hayashiCollider = { g_hayashiColliderParts, 2, { 0.0f, 9.0f, 0.0f, 9.0f } };
+static ColliderSphere g_hayashiCollider = { g_hayashiColliderParts, 2, { { 0.0f, 9.0f, 0.0f }, 9.0f } };
 
 // Address: 0x00217A10
 D3DVECTOR g_shotOffset = { 0.14f, -5.32f, -1.1f };
@@ -139,40 +139,40 @@ HayashiState g_hayashiStates[38] = {
 // Sound callback for the owner's events. Events 9, 12 and 16 pick one of a few sounds at random.
 int __cdecl PlayHayashiSound(int event, D3DVECTOR * origin) {
 	D3DVECTOR * position = origin;
-	int group = g_missionGeometry->GetSoundGroup(1);
+	int group = g_missionGeometry->GetSoundGroup(eENEMY_HAYASHI);
 	int kind;
 	switch (event) {
-	case 8:
+	case eENEMYSOUND_NOTICE:
 		kind = 0;
 		break;
-	case 12:
+	case eENEMYSOUND_ATTACK:
 		kind = 1 - (int)(g_missionPlayer->random->get() * -2.0f);
 		break;
 	case 14:
 		kind = 3;
 		break;
-	case 15:
+	case eENEMYSOUND_REST:
 		kind = 4;
 		break;
 	case 9:
 		kind = 5 - (int)(g_missionPlayer->random->get() * -2.0f);
 		break;
-	case 16:
+	case eENEMYSOUND_HIT:
 		kind = 9 - (int)(g_missionPlayer->random->get() * -2.0f);
 		break;
-	case 17:
+	case eENEMYSOUND_BEATEN:
 		kind = 11;
 		break;
-	case 0:
+	case eENEMYSOUND_WALK:
 		kind = 12;
 		break;
 	case 23:
 		kind = 13;
 		break;
-	case 24:
+	case eENEMYSOUND_WARNINGSHOT:
 		kind = 14;
 		break;
-	case 25:
+	case eENEMYSOUND_SHOT:
 		kind = 15;
 		break;
 	case 26:
@@ -192,7 +192,7 @@ int __cdecl PlayHayashiSound(int event, D3DVECTOR * origin) {
 void __cdecl MakeHayashi(CMissionObject * owner, MissionRecord * record) {
 	CHayashi * machine = new CHayashi(owner);
 	CChainAttack * helper = new CChainAttack;
-	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x100);
+	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | eACTFLAG_SORTED2);
 	machine->owner = owner;
 	machine->params = &g_hayashiParams;
 	machine->points = (D3DVECTOR4 *)record->data;
@@ -202,7 +202,7 @@ void __cdecl MakeHayashi(CMissionObject * owner, MissionRecord * record) {
 	owner->walker = machine;
 	owner->attack = helper;
 	owner->firstMember = NULL;
-	owner->callback = PlayHayashiSound;
+	owner->playEventSound = PlayHayashiSound;
 }
 
 // Address: 0x000DCBC0
@@ -214,10 +214,10 @@ CHayashi::CHayashi(CMissionObject * owner) {
 	this->index2 = 6;
 	this->index3 = 0xB;
 	this->viewSphere = this->models[0]->wholeMesh->sphere;
-	this->state = 0;
-	this->lastAnimation = 0;
-	this->animationState = 0;
-	this->animPhase = 0;
+	this->state = STATE_PLACE_AT_START;
+	this->lastAnimation = ANIMATION_STAND;
+	this->animationState = ANIMATION_STAND;
+	this->animPhase = eANIMATIONPHASE_START;
 	this->walkFrame = 0.0f;
 	this->frame = 0.0f;
 	this->frameOverlay = 0.0f;
@@ -228,13 +228,13 @@ CHayashi::CHayashi(CMissionObject * owner) {
 	this->pose3 = NewAnimation(this->animations[0], 1);
 	PoseTreeAtTime(this->models[0]->meshes, this->pose1, 0, this->animation, 0.0f);
 	this->sphereQuery.collider = g_collisionManager.createColliderSphere(&g_hayashiCollider);
-	this->sphereQuery.mask1 = 2;
-	this->sphereQuery.mask2 = 0x201;
+	this->sphereQuery.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+	this->sphereQuery.mask2 = (1 << eCOLLIDERTYPE_PLAYER) | (1 << eCOLLIDERTYPE_BARRICADE);
 	this->sphereQuery.results = NULL;
-	if (owner->flags & 0x4000) {
-		this->tag = g_lpTagManager.AddTag(&g_hayashiTag, -1, -1, TRUE, 3.0f, 2, owner->m_ActID, -1);
+	if (owner->flags & eOBJECTFLAG_TAGGABLE) {
+		this->tag = g_lpTagManager.AddTag(&g_hayashiTag, -1, -1, TRUE, 3.0f, eTAGTARGET_BOSS, owner->m_ActID, -1);
 		g_lpTagManager.SetTagActive(this->tag, FALSE);
-		this->point = g_pointRegistry.AddPoint(1, FALSE, -1, -1);
+		this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, FALSE, -1, -1);
 		if (this->point != -1) {
 			g_pointRegistry.SetPointEnabled(this->point, FALSE);
 		}
@@ -268,24 +268,24 @@ CHayashi::~CHayashi() {
 // Runs the state, then queues the collision queries and updates the tag and sound
 void CHayashi::Update() {
 	CMissionObject * owner = this->owner;
-	if (owner->flags & 0x10) {
-		this->state = 0xB;
+	if (owner->flags & eOBJECTFLAG_LEAVES) {
+		this->state = STATE_END_CHASE;
 	}
 	this->previous = owner->position;
 	this->angle = owner->angles.y;
 	(this->*g_hayashiStates[this->state])();
 	this->UpdateAnimation();
-	if (!(this->owner->flags & 0x2000)) {
+	if (!(this->owner->flags & eOBJECTFLAG_BEATEN)) {
 		this->BounceOffBarricade();
 		PushIdentityMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		this->QueueCollisionQueries();
 		this->QueueSphereQuery();
 		if (g_frame && this->tag != -1) {
 			UINT flags = this->owner->flags;
-			if (!(flags & 1)) {
-				if ((flags & 0x8000) && this->owner->playerDistance < 100.0f) {
+			if (!(flags & eOBJECTFLAG_WAITS)) {
+				if ((flags & FLAG_LIES) && this->owner->playerDistance < 100.0f) {
 					g_lpTagManager.SetTagActive(this->tag, TRUE);
 					g_missionGeometry->RefreshTagPosition(this->tag);
 				} else {
@@ -298,7 +298,7 @@ void CHayashi::Update() {
 			if (this->owner->IsSoundHandlePlaying(this->handle)) {
 				this->owner->MoveSoundHandle(this->handle, &this->owner->position);
 			} else {
-				this->handle = this->owner->RunCallback(0, &this->owner->position);
+				this->handle = this->owner->PlayEventSound(eENEMYSOUND_WALK, &this->owner->position);
 			}
 		}
 	}
@@ -307,13 +307,13 @@ void CHayashi::Update() {
 // Address: 0x000DCE90
 // Does the base's step and checks the tag. A hit stops the owner (state 30).
 void CHayashi::LateUpdate() {
-	UINT wasFalling = this->owner->flags & 0x80;
+	UINT wasFalling = this->owner->flags & eOBJECTFLAG_INAIR;
 	this->PlaceOnFloor();
-	if (!(this->owner->flags & 0x2000)) {
+	if (!(this->owner->flags & eOBJECTFLAG_BEATEN)) {
 		if (wasFalling) {
-			if (!(this->owner->flags & 0x400000) && 30.0f < this->groundHeight - this->position.y) {
-				this->state = 0x1F;
-				this->owner->flags |= 0x400000;
+			if (!(this->owner->flags & FLAG_FATAL_FALL) && 30.0f < this->groundHeight - this->position.y) {
+				this->state = STATE_START_FATAL_FALL;
+				this->owner->flags |= FLAG_FATAL_FALL;
 			}
 		} else {
 			this->groundHeight = this->position.y;
@@ -323,22 +323,22 @@ void CHayashi::LateUpdate() {
 			this->sphereQuery.results = KeepContacts(this, this->sphereQuery.results);
 			return;
 		}
-		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
-			this->owner->flags |= 0x2000;
-			this->owner->flags &= ~0x8208000;
-			this->state = 0x1E;
-			this->animationState = 0x16;
+		if (g_missionGeometry->CheckTagPainted(&this->tag, &this->tagOffset, &this->tagFraction)) {
+			this->owner->flags |= eOBJECTFLAG_BEATEN;
+			this->owner->flags &= ~(FLAG_GETS_UP | FLAG_THROWN | FLAG_LIES);
+			this->state = STATE_TAGGED;
+			this->animationState = ANIMATION_TAGGED;
 			this->owner->CountDefeated(1);
 			this->releasePoint = 1;
-			this->owner->RunCallback(0x11, &this->owner->position);
+			this->owner->PlayEventSound(eENEMYSOUND_BEATEN, &this->owner->position);
 		}
 		if (this->point != -1) {
 			D3DVECTOR vertex;
 			PushMatrix();
-			TranslateCoord(&this->owner->position.x);
+			TranslateCoord(&this->owner->position);
 			this->models[0]->Animate(this->pose1, 0.0f);
-			this->models[0]->LoadMeshMatrix(9);
-			TransformVertex(&vertex.x, NULL);
+			this->models[0]->LoadMeshMatrix(eBONE_CHEST);
+			TransformVertex(&vertex, NULL);
 			PopMatrix();
 			g_pointRegistry.SetPointPosition(this->point, &vertex);
 		}
@@ -349,13 +349,13 @@ void CHayashi::LateUpdate() {
 
 // Address: 0x000DCFF0
 void CHayashi::Draw(unsigned phase) {
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	switch (phase) {
-	case 7:
-		TransformVertex(&this->viewSphere.x, &this->models[0]->wholeMesh->sphere.x);
-		this->owner->m_fZ = this->viewSphere.z;
+	case eDRAWPHASE_DEPTH2:
+		TransformVertex(&this->viewSphere.centre, &this->models[0]->wholeMesh->sphere.centre);
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 8:
+	case eDRAWPHASE_SORTED2:
 		if (this->releasePoint != 0) {
 			g_missionGeometry->ReleasePoint(&this->point);
 			this->releasePoint = 0;
@@ -366,35 +366,29 @@ void CHayashi::Draw(unsigned phase) {
 		RotateY(this->owner->angles.y + 0x8000);
 		RouteWalkerParams * params = this->params;
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
-		if (this->visibility == 0) {
-			this->owner->flags |= 0x40000;
+		if (this->visibility == eVISIBILITY_HIDDEN) {
+			this->owner->flags |= FLAG_OUT_OF_VIEW;
 			PopMatrix();
 			return;
 		}
-		this->owner->flags &= ~0x40000;
-		if (this->visibility == 1) {
-			model->flags |= 0x10;
-			this->models[this->index1]->flags &= ~0x10;
-			this->models[this->index1]->flags |= 0x10;
-			this->models[this->index2]->flags &= ~0x10;
-			this->models[this->index2]->flags |= 0x10;
-			this->models[this->index3]->flags &= ~0x10;
-			this->models[this->index3]->flags |= 0x10;
-		} else if (this->visibility == 2) {
-			model->flags |= 0x10;
-			this->models[this->index1]->flags &= ~0x10;
-			this->models[this->index1]->flags |= 0x10;
-			this->models[this->index2]->flags &= ~0x10;
-			this->models[this->index2]->flags |= 0x10;
-			this->models[this->index3]->flags &= ~0x10;
-			this->models[this->index3]->flags |= 0x10;
+		this->owner->flags &= ~FLAG_OUT_OF_VIEW;
+		if (this->visibility == eVISIBILITY_NEAR) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index1], eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index2], eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index3], eMODELFLAG_OUTLINED, TRUE);
+		} else if (this->visibility == eVISIBILITY_MIDDLE) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index1], eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index2], eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index3], eMODELFLAG_OUTLINED, TRUE);
 		} else {
-			model->flags &= ~0x10;
-			this->models[this->index1]->flags &= ~0x10;
-			this->models[this->index2]->flags &= ~0x10;
-			this->models[this->index3]->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
+			SET_MODEL_FLAG(this->models[this->index1], eMODELFLAG_OUTLINED, FALSE);
+			SET_MODEL_FLAG(this->models[this->index2], eMODELFLAG_OUTLINED, FALSE);
+			SET_MODEL_FLAG(this->models[this->index3], eMODELFLAG_OUTLINED, FALSE);
 		}
-		if (this->owner->flags & 0x8000) {
+		if (this->owner->flags & FLAG_LIES) {
 			g_missionGeometry->DrawTagMarker(this->tag);
 		}
 		model->layerAlpha[0] = this->tagFraction;
@@ -412,11 +406,11 @@ void CHayashi::Draw(unsigned phase) {
 		this->models[this->index3]->stage1VOffset = this->light;
 		this->models[this->index3]->DrawAt(this->models[0]);
 		PopMatrix();
-		if (this->visibility == 2 || this->visibility == 1) {
-			g_pMGameGLInterface->SetBlendFunc(0x306, 0);
+		if (this->visibility == eVISIBILITY_MIDDLE || this->visibility == eVISIBILITY_NEAR) {
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_DESTCOLOR, D3DBLEND_ZERO);
 			RotateY(g_missionPlayer->lightAngle);
 			this->models[12]->Draw(0, 0);
-			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		}
 		break;
 	}
@@ -424,43 +418,37 @@ void CHayashi::Draw(unsigned phase) {
 
 // Address: 0x000DD370
 void CHayashi::DrawFreezeCam(unsigned phase) {
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	switch (phase) {
-	case 7:
-		TransformVertex(&this->viewSphere.x, &this->models[0]->wholeMesh->sphere.x);
-		this->owner->m_fZ = this->viewSphere.z;
+	case eDRAWPHASE_DEPTH2:
+		TransformVertex(&this->viewSphere.centre, &this->models[0]->wholeMesh->sphere.centre);
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 8:
+	case eDRAWPHASE_SORTED2:
 		CLayeredModel * model = (CLayeredModel *)this->models[0];
 		PushMatrix();
 		RotateY(this->owner->angles.y + 0x8000);
 		RouteWalkerParams * params = this->params;
 		this->visibility = g_missionGeometry->GetVisibility(model, &this->viewSphere, params->nearLimit, params->fadeDistance, params->goneDistance);
-		if (this->visibility == 0) {
+		if (this->visibility == eVISIBILITY_HIDDEN) {
 			PopMatrix();
 			return;
 		}
-		if (this->visibility == 1) {
-			model->flags |= 0x10;
-			this->models[this->index1]->flags &= ~0x10;
-			this->models[this->index1]->flags |= 0x10;
-			this->models[this->index2]->flags &= ~0x10;
-			this->models[this->index2]->flags |= 0x10;
-			this->models[this->index3]->flags &= ~0x10;
-			this->models[this->index3]->flags |= 0x10;
-		} else if (this->visibility == 2) {
-			model->flags |= 0x10;
-			this->models[this->index1]->flags &= ~0x10;
-			this->models[this->index1]->flags |= 0x10;
-			this->models[this->index2]->flags &= ~0x10;
-			this->models[this->index2]->flags |= 0x10;
-			this->models[this->index3]->flags &= ~0x10;
-			this->models[this->index3]->flags |= 0x10;
+		if (this->visibility == eVISIBILITY_NEAR) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index1], eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index2], eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index3], eMODELFLAG_OUTLINED, TRUE);
+		} else if (this->visibility == eVISIBILITY_MIDDLE) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index1], eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index2], eMODELFLAG_OUTLINED, TRUE);
+			SET_MODEL_FLAG(this->models[this->index3], eMODELFLAG_OUTLINED, TRUE);
 		} else {
-			model->flags &= ~0x10;
-			this->models[this->index1]->flags &= ~0x10;
-			this->models[this->index2]->flags &= ~0x10;
-			this->models[this->index3]->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
+			SET_MODEL_FLAG(this->models[this->index1], eMODELFLAG_OUTLINED, FALSE);
+			SET_MODEL_FLAG(this->models[this->index2], eMODELFLAG_OUTLINED, FALSE);
+			SET_MODEL_FLAG(this->models[this->index3], eMODELFLAG_OUTLINED, FALSE);
 		}
 		model->layerAlpha[0] = this->tagFraction;
 		model->layerV[0] = this->tagOffset;
@@ -477,11 +465,11 @@ void CHayashi::DrawFreezeCam(unsigned phase) {
 		this->models[this->index3]->stage1VOffset = this->light;
 		this->models[this->index3]->DrawAt(this->models[0]);
 		PopMatrix();
-		if (this->visibility == 2 || this->visibility == 1) {
-			g_pMGameGLInterface->SetBlendFunc(0x306, 0);
+		if (this->visibility == eVISIBILITY_MIDDLE || this->visibility == eVISIBILITY_NEAR) {
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_DESTCOLOR, D3DBLEND_ZERO);
 			RotateY(g_missionPlayer->lightAngle);
 			this->models[12]->Draw(0, 0);
-			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		}
 		break;
 	}
@@ -504,16 +492,16 @@ void CHayashi::PlaceAtStart() {
 	this->owner->target = (D3DVECTOR *)(this->points + this->index);
 	this->index = 1;
 	this->owner->timer = 0;
-	this->owner->flags |= 0x101;
-	this->state = 1;
+	this->owner->flags |= eOBJECTFLAG_HIDDEN | eOBJECTFLAG_WAITS;
+	this->state = STATE_WAIT_FOR_PLAYER;
 	this->pickupSpawned = 0;
 	this->counter = 0;
 	this->hits = 0;
 	this->releasePoint = 0;
 	this->blinkCount = 0;
-	this->lastAnimation = 7;
+	this->lastAnimation = ANIMATION_IDLE;
 	this->blink = 1.0f;
-	this->animationState = 7;
+	this->animationState = ANIMATION_IDLE;
 	this->fadeLevel = 1.0f;
 	this->effect = -1;
 	this->light = g_lightStack.LightValue(&this->owner->position, -1);
@@ -523,15 +511,15 @@ void CHayashi::PlaceAtStart() {
 // State 1: waits until the owner is out of view, then starts walking
 void CHayashi::WaitForPlayer() {
 	if (!g_frame) return;
-	if (this->owner->flags & 0x100) {
+	if (this->owner->flags & eOBJECTFLAG_HIDDEN) {
 		if (!g_missionGeometry->IsSphereInView(&this->viewSphere, this->params->goneDistance)) {
-			this->owner->flags &= ~0x100;
+			this->owner->flags &= ~eOBJECTFLAG_HIDDEN;
 			if (this->point != -1) {
 				g_pointRegistry.SetPointEnabled(this->point, TRUE);
 			}
-			this->owner->flags &= ~1;
-			this->state = this->count > 1 ? 2 : 4;
-			this->animationState = 0;
+			this->owner->flags &= ~eOBJECTFLAG_WAITS;
+			this->state = this->count > 1 ? STATE_LOCATE_IN_GRAPH : STATE_WAIT_AT_POST;
+			this->animationState = ANIMATION_STAND;
 		}
 	}
 }
@@ -541,14 +529,14 @@ void CHayashi::WaitForPlayer() {
 // slows down and bounces.
 void CHayashi::LocateInGraph() {
 	this->counter = 0;
-	if (g_missionPlayer->playerBox < 0 && (this->owner->flags & 0x1000000)) {
+	if (g_missionPlayer->playerBox < 0 && (this->owner->flags & FLAG_NOTICED)) {
 		if (this->owner->speed > 0.0f) {
 			this->owner->speed = this->owner->speed - this->params->decelStep * g_step;
 			if (this->owner->speed < 0.0f) {
 				this->owner->speed = 0.0f;
 			}
 		}
-		if (this->owner->flags & 0x80) {
+		if (this->owner->flags & eOBJECTFLAG_INAIR) {
 			this->position.y = this->owner->verticalSpeed * g_step + this->position.y;
 		}
 		this->ReactToBodyHit();
@@ -559,9 +547,9 @@ void CHayashi::LocateInGraph() {
 		this->ReactToBodyHit();
 		return;
 	}
-	this->owner->startNode = g_graphSearch->FindContainingBox(&this->owner->position.x);
+	this->owner->startNode = g_graphSearch->FindContainingBox(&this->owner->position);
 	if (this->owner->startNode < 0) {
-		int node = g_graphSearch->FindContainingBox(&this->lastGraphPosition.x);
+		int node = g_graphSearch->FindContainingBox(&this->lastGraphPosition);
 		if (node < 0) {
 			if (this->owner->speed > 0.0f) {
 				this->owner->speed = this->owner->speed - this->params->decelStep;
@@ -573,34 +561,34 @@ void CHayashi::LocateInGraph() {
 			}
 		} else {
 			this->owner->target = &g_graphSearch->graph->nodes[node].center;
-			this->state = 8;
+			this->state = STATE_RETURN_TO_GRAPH;
 		}
 		this->ReactToBodyHit();
 		return;
 	}
 	if (this->owner->UpdateRoute() == 1) {
-		this->state = 5;
+		this->state = STATE_PATROL_ROUTE;
 		this->ReactToBodyHit();
 		return;
 	}
-	if ((this->owner->flags & 0x1000000) != 0) {
-		this->state = 7;
+	if ((this->owner->flags & FLAG_NOTICED) != 0) {
+		this->state = STATE_APPROACH_TARGET;
 	} else {
-		this->state = 6;
+		this->state = STATE_WALK_TO_TARGET;
 	}
 	this->ReactToBodyHit();
 }
 
 // Address: 0x000DEB40
 void CHayashi::WaitAtPost() {
-	this->animationState = 7;
+	this->animationState = ANIMATION_IDLE;
 	this->RaiseSpeedToLimit(0.0f);
-	if (!(this->owner->flags & 0x1000000)) {
+	if (!(this->owner->flags & FLAG_NOTICED)) {
 		if (this->owner->IsPlayerInRegion()) {
-			this->state = 7;
+			this->state = STATE_APPROACH_TARGET;
 			this->owner->target = &g_missionPlayer->playerPosition;
-			this->owner->flags |= 0x1000000;
-			this->owner->RunCallback(8, &this->owner->position);
+			this->owner->flags |= FLAG_NOTICED;
+			this->owner->PlayEventSound(eENEMYSOUND_NOTICE, &this->owner->position);
 		}
 	}
 	this->ReactToBodyHit();
@@ -609,20 +597,20 @@ void CHayashi::WaitAtPost() {
 // Address: 0x000DEBB0
 // State 5
 void CHayashi::PatrolRoute() {
-	this->animationState = 1;
+	this->animationState = ANIMATION_WALK;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
 	if (g_frame && this->counter++ > this->params->waitFrames) {
-		this->state = 2;
+		this->state = STATE_LOCATE_IN_GRAPH;
 	}
 	if (!this->WalkRoute()) {
-		this->state = 2;
+		this->state = STATE_LOCATE_IN_GRAPH;
 	}
-	if (!(this->owner->flags & 0x1000000)) {
+	if (!(this->owner->flags & FLAG_NOTICED)) {
 		if (this->owner->IsPlayerInRegion()) {
-			this->state = 7;
+			this->state = STATE_APPROACH_TARGET;
 			this->owner->target = &g_missionPlayer->playerPosition;
-			this->owner->flags |= 0x1000000;
-			this->owner->RunCallback(8, &this->owner->position);
+			this->owner->flags |= FLAG_NOTICED;
+			this->owner->PlayEventSound(eENEMYSOUND_NOTICE, &this->owner->position);
 		}
 	}
 	this->ReactToBodyHit();
@@ -631,17 +619,17 @@ void CHayashi::PatrolRoute() {
 // Address: 0x000DEC50
 // State 6
 void CHayashi::WalkToTarget() {
-	this->animationState = 1;
+	this->animationState = ANIMATION_WALK;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
 	if (!this->WalkToPoint()) {
-		this->state = 2;
-		this->owner->flags &= ~0x40;
+		this->state = STATE_LOCATE_IN_GRAPH;
+		this->owner->flags &= ~eOBJECTFLAG_INPLACE;
 	}
 	if (this->owner->IsPlayerInRegion()) {
-		this->state = 7;
+		this->state = STATE_APPROACH_TARGET;
 		this->owner->target = &g_missionPlayer->playerPosition;
-		this->owner->flags |= 0x1000000;
-		this->owner->RunCallback(8, &this->owner->position);
+		this->owner->flags |= FLAG_NOTICED;
+		this->owner->PlayEventSound(eENEMYSOUND_NOTICE, &this->owner->position);
 	}
 	this->ReactToBodyHit();
 }
@@ -649,15 +637,15 @@ void CHayashi::WalkToTarget() {
 // Address: 0x000DECD0
 // State 7
 void CHayashi::ApproachTarget() {
-	this->animationState = 1;
+	this->animationState = ANIMATION_WALK;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
 	float distance = this->StepTowardTarget();
 	if (distance < 0.0f || this->owner->startNode != g_missionPlayer->playerBox) {
-		this->state = 2;
-		this->owner->flags &= ~0x40;
+		this->state = STATE_LOCATE_IN_GRAPH;
+		this->owner->flags &= ~eOBJECTFLAG_INPLACE;
 	} else if (distance <= this->params->seeDistance) {
-		this->state = 9;
-		this->owner->flags |= 2;
+		this->state = STATE_AIM_AT_PLAYER;
+		this->owner->flags |= eOBJECTFLAG_CHASES;
 		this->owner->timer = 0;
 		return;
 	}
@@ -666,12 +654,12 @@ void CHayashi::ApproachTarget() {
 
 // Address: 0x000DED50
 void CHayashi::ReturnToGraph() {
-	this->animationState = 1;
+	this->animationState = ANIMATION_WALK;
 	this->RaiseSpeedToLimit(this->params->walkSpeed);
 	this->AccelerateTowardTarget();
-	this->owner->startNode = g_graphSearch->FindContainingBox(&this->owner->position.x);
+	this->owner->startNode = g_graphSearch->FindContainingBox(&this->owner->position);
 	if (this->owner->startNode >= 0) {
-		this->state = 2;
+		this->state = STATE_LOCATE_IN_GRAPH;
 		this->owner->target = &g_missionPlayer->playerPosition;
 	}
 	this->ReactToBodyHit();
@@ -680,13 +668,13 @@ void CHayashi::ReturnToGraph() {
 // Address: 0x000DEDC0
 void CHayashi::AimAtPlayer() {
 	if (this->owner->timer == 0) {
-		this->owner->RunCallback(0xC, &this->owner->position);
+		this->owner->PlayEventSound(eENEMYSOUND_ATTACK, &this->owner->position);
 		this->owner->timer = 1;
 		this->shotsLeft = g_hayashiAttackParams.shots;
-		this->animationState = 3;
+		this->animationState = ANIMATION_AIM;
 	}
 	if (g_frame && (int)this->owner->timer++ >= g_hayashiAttackParams.stepFrames) {
-		this->state = 0xA;
+		this->state = STATE_CHASE_PLAYER;
 		this->owner->timer = g_hayashiAttackParams.shotWaitFrames;
 	}
 	this->RaiseSpeedToLimit(this->params->chaseSpeed);
@@ -698,13 +686,13 @@ void CHayashi::AimAtPlayer() {
 // State 10
 void CHayashi::ChasePlayer() {
 	D3DVECTOR vertex = this->owner->position;
-	if (this->owner->flags & 2) {
-		this->owner->flags |= 0x20000;
+	if (this->owner->flags & eOBJECTFLAG_CHASES) {
+		this->owner->flags |= eOBJECTFLAG_INCHASE;
 		this->RaiseSpeedToLimit(this->params->chaseSpeed);
 		float distance = this->StepTowardTarget();
 		if (!(distance > this->params->seeDistance) && g_missionPlayer->playerBox >= 0) {
 			this->ReactToBodyHit();
-			if (this->owner->flags & 0x200000) {
+			if (this->owner->flags & FLAG_THROWN) {
 				return;
 			}
 			// the wait between throws counts frames
@@ -714,32 +702,32 @@ void CHayashi::ChasePlayer() {
 			if ((int)this->owner->timer-- > 0) {
 				return;
 			}
-			this->animationState = 4;
+			this->animationState = ANIMATION_SHOOT;
 			if (this->shotsLeft > 0) {
 				D3DVECTOR target = g_missionPlayer->playerPosition;
 				PushIdentityMatrix();
-				TranslateCoord(&this->owner->position.x);
+				TranslateCoord(&this->owner->position);
 				RotateY(this->owner->angles.y + 0x8000);
 				this->models[0]->Animate(this->pose1, 0.0f);
-				this->models[0]->LoadMeshMatrix(0xF);
-				TransformVertex(&vertex.x, &g_shotOffset.x);
+				this->models[0]->LoadMeshMatrix(eBONE_RIGHTHAND);
+				TransformVertex(&vertex, &g_shotOffset);
 				if (this->shotsLeft > g_hayashiAttackParams.shots - 3) {
 					target.y = target.y + 30.0f;
 					vDiff(&target, &target, &vertex);
-					SpawnShot(this->owner, &vertex, &target, 3);
-					this->owner->RunCallback(0x18, &vertex);
+					SpawnShot(this->owner, &vertex, &target, eSHOT_HAYASHI);
+					this->owner->PlayEventSound(eENEMYSOUND_WARNINGSHOT, &vertex);
 				} else {
 					vDiff(&target, &target, &vertex);
-					SpawnShot(this->owner, &vertex, &target, 3);
-					this->owner->RunCallback(0x19, &vertex);
+					SpawnShot(this->owner, &vertex, &target, eSHOT_HAYASHI);
+					this->owner->PlayEventSound(eENEMYSOUND_SHOT, &vertex);
 				}
-				this->owner->flags &= 0x9FFFFFFF;
-				this->animPhase = 0;
+				this->owner->flags &= ~0x60000000;
+				this->animPhase = eANIMATIONPHASE_START;
 				PopMatrix();
 			}
 			int steps = --this->shotsLeft;
 			if (steps <= -3) {
-				this->state = 0xB;
+				this->state = STATE_END_CHASE;
 				this->owner->timer = 0;
 			} else if (steps == g_hayashiAttackParams.shots - 3) {
 				this->owner->timer = g_hayashiAttackParams.windupFrames;
@@ -748,10 +736,10 @@ void CHayashi::ChasePlayer() {
 			}
 			return;
 		}
-		this->state = 0xB;
+		this->state = STATE_END_CHASE;
 		this->owner->timer = 0;
 	} else {
-		this->state = 0xB;
+		this->state = STATE_END_CHASE;
 		this->owner->timer = 0;
 	}
 }
@@ -765,16 +753,16 @@ void CHayashi::EndChase() {
 	}
 	int frame = this->owner->timer++;
 	if (frame == 0) {
-		this->animationState = 5;
+		this->animationState = ANIMATION_LOWER;
 		this->owner->speed = 0;
 		this->owner->target = &g_missionPlayer->playerPosition;
 		this->ReactToBodyHit();
 		return;
 	}
 	if ((int)this->owner->timer >= 0xB4) {
-		this->owner->flags &= ~0x20000;
-		this->state = 2;
-		this->owner->flags &= ~2;
+		this->owner->flags &= ~eOBJECTFLAG_INCHASE;
+		this->state = STATE_LOCATE_IN_GRAPH;
+		this->owner->flags &= ~eOBJECTFLAG_CHASES;
 		this->owner->timer = 0;
 	}
 	this->ReactToBodyHit();
@@ -783,25 +771,25 @@ void CHayashi::EndChase() {
 // Address: 0x000DD830
 // State 12
 void CHayashi::StartLeaving() {
-	if (this->owner->flags & 0x100) {
-		this->owner->flags |= 0x20;
-		this->state = 0xD;
-		this->animationState = 1;
+	if (this->owner->flags & eOBJECTFLAG_HIDDEN) {
+		this->owner->flags |= eOBJECTFLAG_OVER;
+		this->state = STATE_LEAVE;
+		this->animationState = ANIMATION_WALK;
 		return;
 	}
 	if (!this->owner->IsInRange(this->params->goneDistance)) {
-		this->owner->flags |= 0x20;
+		this->owner->flags |= eOBJECTFLAG_OVER;
 	} else {
-		this->owner->flags &= ~0x10;
+		this->owner->flags &= ~eOBJECTFLAG_LEAVES;
 	}
-	this->state = 0xD;
-	this->animationState = 1;
+	this->state = STATE_LEAVE;
+	this->animationState = ANIMATION_WALK;
 }
 
 // Address: 0x000DD8A0
 // State 13: speeds up to twice the walking speed and stops when the walk ends
 void CHayashi::Leave() {
-	if (!(this->owner->flags & 0x20)) {
+	if (!(this->owner->flags & eOBJECTFLAG_OVER)) {
 		if (this->owner->speed < this->params->walkSpeed + this->params->walkSpeed) {
 			this->owner->speed = (this->params->accelStep + this->params->accelStep) * g_step + this->owner->speed;
 			float limit = this->params->walkSpeed + this->params->walkSpeed;
@@ -810,7 +798,7 @@ void CHayashi::Leave() {
 			}
 		}
 		if (!this->WalkRoute()) {
-			this->owner->flags |= 0x20;
+			this->owner->flags |= eOBJECTFLAG_OVER;
 			this->owner->speed = 0.0f;
 		}
 	}
@@ -820,11 +808,11 @@ void CHayashi::Leave() {
 void CHayashi::StartRest() {
 	this->owner->speed = 0;
 	this->owner->target = &g_missionPlayer->playerPosition;
-	this->owner->flags &= 0xFDFDFFFD;
+	this->owner->flags &= ~(0x2000000 | eOBJECTFLAG_INCHASE | eOBJECTFLAG_CHASES);
 	this->owner->timer = 0;
-	this->owner->RunCallback(0xF, &this->owner->position);
-	this->state = 0xF;
-	this->animationState = 0x15;
+	this->owner->PlayEventSound(eENEMYSOUND_REST, &this->owner->position);
+	this->state = STATE_REST;
+	this->animationState = ANIMATION_KNOCKED_BACK;
 	this->ReactToBodyHit();
 }
 
@@ -833,8 +821,8 @@ void CHayashi::StartRest() {
 void CHayashi::Rest() {
 	if (g_frame) this->owner->timer++;
 	if (g_frame && (int)this->owner->timer > this->params->idleFrames) {
-		this->state = 2;
-		this->animationState = 0;
+		this->state = STATE_LOCATE_IN_GRAPH;
+		this->animationState = ANIMATION_STAND;
 	}
 	this->ReactToBodyHit();
 }
@@ -844,9 +832,9 @@ void CHayashi::Rest() {
 void CHayashi::FlyForwardSoft() {
 	CMissionObject * owner = this->owner;
 	this->slide();
-	if (this->animPhase == 2) {
-		this->state = 0x13;
-		owner->flags |= 0x8000;
+	if (this->animPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_LIE_FORWARD;
+		owner->flags |= FLAG_LIES;
 		this->counter = 0;
 		this->owner->speed = 0.0f;
 	}
@@ -857,10 +845,10 @@ void CHayashi::FlyForwardSoft() {
 void CHayashi::FlyForwardHard() {
 	CMissionObject * owner = this->owner;
 	this->slide();
-	if (this->animPhase == 2 && !(owner->flags & 0x80)) {
-		this->state = 0x12;
-		this->animationState = 0xB;
-		owner->flags |= 0x8000;
+	if (this->animPhase == eANIMATIONPHASE_OVER && !(owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_FORWARD;
+		this->animationState = ANIMATION_LAND_FORWARD;
+		owner->flags |= FLAG_LIES;
 		this->owner->speed = 0.0f;
 		if (this->pickupSpawned == 0) {
 			SpawnPickupPair(&this->owner->position, &this->push);
@@ -871,8 +859,8 @@ void CHayashi::FlyForwardHard() {
 
 // Address: 0x000DD910
 void CHayashi::LandForward() {
-	if (this->animPhase == 2) {
-		this->state = 0x13;
+	if (this->animPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_LIE_FORWARD;
 		this->counter = 0;
 	}
 }
@@ -882,9 +870,9 @@ void CHayashi::LieForward() {
 	if (!g_frame) return;
 	this->counter++;
 	if (this->counter > this->params->stateFrames) {
-		this->state = 0x14;
-		this->animationState = 0xC;
-		this->owner->flags |= 0x8000000;
+		this->state = STATE_GET_UP_FORWARD;
+		this->animationState = ANIMATION_GET_UP_FORWARD;
+		this->owner->flags |= FLAG_GETS_UP;
 		this->counter = 0;
 	}
 }
@@ -893,10 +881,10 @@ void CHayashi::LieForward() {
 // Falls until animation 12 ends
 void CHayashi::GetUpForward() {
 	this->position.y = this->position.y + this->owner->verticalSpeed * g_step;
-	if (this->animationState != 0xC) {
-		this->state = 2;
-		this->animationState = 0;
-		this->owner->flags &= 0xF7DF7FFF;
+	if (this->animationState != ANIMATION_GET_UP_FORWARD) {
+		this->state = STATE_LOCATE_IN_GRAPH;
+		this->animationState = ANIMATION_STAND;
+		this->owner->flags &= ~(FLAG_GETS_UP | FLAG_THROWN | FLAG_LIES);
 	}
 	this->ReactToBodyHit();
 }
@@ -905,9 +893,9 @@ void CHayashi::GetUpForward() {
 void CHayashi::FlyBackwardSoft() {
 	CMissionObject * owner = this->owner;
 	this->slide();
-	if (this->animPhase == 2) {
-		this->state = 0x18;
-		owner->flags |= 0x8000;
+	if (this->animPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_LIE_BACKWARD;
+		owner->flags |= FLAG_LIES;
 		this->counter = 0;
 		this->owner->speed = 0.0f;
 	}
@@ -918,10 +906,10 @@ void CHayashi::FlyBackwardSoft() {
 void CHayashi::FlyBackwardHard() {
 	CMissionObject * owner = this->owner;
 	this->slide();
-	if (this->animPhase == 2 && !(owner->flags & 0x80)) {
-		this->state = 0x17;
-		this->animationState = 0xF;
-		owner->flags |= 0x8000;
+	if (this->animPhase == eANIMATIONPHASE_OVER && !(owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_BACKWARD;
+		this->animationState = ANIMATION_LAND_BACKWARD;
+		owner->flags |= FLAG_LIES;
 		this->owner->speed = 0.0f;
 		if (this->pickupSpawned == 0) {
 			SpawnPickupPair(&this->owner->position, &this->push);
@@ -932,8 +920,8 @@ void CHayashi::FlyBackwardHard() {
 
 // Address: 0x000DD970
 void CHayashi::LandBackward() {
-	if (this->animPhase == 2) {
-		this->state = 0x18;
+	if (this->animPhase == eANIMATIONPHASE_OVER) {
+		this->state = STATE_LIE_BACKWARD;
 		this->counter = 0;
 	}
 }
@@ -943,9 +931,9 @@ void CHayashi::LieBackward() {
 	if (!g_frame) return;
 	this->counter++;
 	if (this->counter > this->params->stateFrames) {
-		this->state = 0x19;
-		this->animationState = 0x10;
-		this->owner->flags |= 0x8000000;
+		this->state = STATE_GET_UP_BACKWARD;
+		this->animationState = ANIMATION_GET_UP_BACKWARD;
+		this->owner->flags |= FLAG_GETS_UP;
 		this->counter = 0;
 	}
 }
@@ -954,10 +942,10 @@ void CHayashi::LieBackward() {
 // Falls until animation 16 ends
 void CHayashi::GetUpBackward() {
 	this->position.y = this->position.y + this->owner->verticalSpeed * g_step;
-	if (this->animationState != 0x10) {
-		this->state = 2;
-		this->animationState = 0;
-		this->owner->flags &= 0xF7DF7FFF;
+	if (this->animationState != ANIMATION_GET_UP_BACKWARD) {
+		this->state = STATE_LOCATE_IN_GRAPH;
+		this->animationState = ANIMATION_STAND;
+		this->owner->flags &= ~(FLAG_GETS_UP | FLAG_THROWN | FLAG_LIES);
 	}
 	this->ReactToBodyHit();
 }
@@ -967,10 +955,10 @@ void CHayashi::GetUpBackward() {
 void CHayashi::FlyRight() {
 	CMissionObject * owner = this->owner;
 	this->slide();
-	if (this->animPhase == 2 && !(owner->flags & 0x80)) {
-		this->state = 0x1B;
-		this->animationState = 0x12;
-		owner->flags |= 0x8000;
+	if (this->animPhase == eANIMATIONPHASE_OVER && !(owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_RIGHT;
+		this->animationState = ANIMATION_LAND_RIGHT;
+		owner->flags |= FLAG_LIES;
 		this->owner->speed = 0.0f;
 		if (this->pickupSpawned == 0) {
 			SpawnPickupPair(&this->owner->position, &this->push);
@@ -984,10 +972,10 @@ void CHayashi::FlyRight() {
 void CHayashi::FlyLeft() {
 	CMissionObject * owner = this->owner;
 	this->slide();
-	if (this->animPhase == 2 && !(owner->flags & 0x80)) {
-		this->state = 0x1D;
-		this->animationState = 0x14;
-		owner->flags |= 0x8000;
+	if (this->animPhase == eANIMATIONPHASE_OVER && !(owner->flags & eOBJECTFLAG_INAIR)) {
+		this->state = STATE_LAND_LEFT;
+		this->animationState = ANIMATION_LAND_LEFT;
+		owner->flags |= FLAG_LIES;
 		this->owner->speed = 0.0f;
 		if (this->pickupSpawned == 0) {
 			SpawnPickupPair(&this->owner->position, &this->push);
@@ -1000,21 +988,21 @@ void CHayashi::FlyLeft() {
 // Once the animation reaches 0x17, starts the effect on the ground below the owner
 void CHayashi::Tagged() {
 	D3DVECTOR vertex;
-	if (this->animationState == 0x17) {
-		this->state = 0x21;
+	if (this->animationState == ANIMATION_HOLD_LAST_FRAME) {
+		this->state = STATE_VANISH;
 		PushMatrix();
-		TranslateCoord(&this->owner->position.x);
+		TranslateCoord(&this->owner->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		this->models[0]->Animate(this->pose1, 0.0f);
-		this->models[0]->LoadMeshMatrix(9);
-		TransformVertex(&vertex.x, NULL);
+		this->models[0]->LoadMeshMatrix(eBONE_CHEST);
+		TransformVertex(&vertex, NULL);
 		PopMatrix();
 		vertex.y = this->owner->position.y + 1.0f;
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			effects->CreateEffect(0x26, &vertex, NULL);
+			effects->CreateEffect(eEFFECT_BEATENENEMY, &vertex, NULL);
 		}
 	}
 }
@@ -1023,11 +1011,11 @@ void CHayashi::Tagged() {
 void CHayashi::StartFatalFall() {
 	this->MoveAtSpeed();
 	UINT animation = this->animationState;
-	this->state = 0x20;
+	this->state = STATE_FATAL_FALL;
 	if (animation >= 0xD && animation <= 0x12) {
-		this->animationState = 0x1A;
+		this->animationState = ANIMATION_FALL_BACKWARD;
 	} else {
-		this->animationState = 0x18;
+		this->animationState = ANIMATION_FALL_FORWARD;
 	}
 }
 
@@ -1035,27 +1023,27 @@ void CHayashi::StartFatalFall() {
 // Knocked out once it lands or falls 200 units. Starts the effect and removes the tag.
 void CHayashi::FatalFall() {
 	this->MoveAtSpeed();
-	if (!(this->owner->flags & 0x80) || this->groundHeight - this->owner->position.y > 200.0f) {
-		this->owner->flags |= 0x2000;
-		this->state = 0x21;
-		this->animPhase = 2;
+	if (!(this->owner->flags & eOBJECTFLAG_INAIR) || this->groundHeight - this->owner->position.y > 200.0f) {
+		this->owner->flags |= eOBJECTFLAG_BEATEN;
+		this->state = STATE_VANISH;
+		this->animPhase = eANIMATIONPHASE_OVER;
 		this->owner->CountDefeated(1);
 		this->owner->speed = 0.0f;
 		this->owner->verticalSpeed = 0.0f;
 		PushMatrix();
-		TranslateCoord(&this->owner->position.x);
+		TranslateCoord(&this->owner->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		RotateX(this->owner->angles.x);
 		RotateZ(this->owner->angles.z);
 		this->models[0]->Animate(this->pose1, 0.0f);
-		this->models[0]->LoadMeshMatrix(9);
+		this->models[0]->LoadMeshMatrix(eBONE_CHEST);
 		D3DVECTOR vertex;
-		TransformVertex(&vertex.x, NULL);
+		TransformVertex(&vertex, NULL);
 		PopMatrix();
 		vertex.y = this->owner->position.y + 1.0f;
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			effects->CreateEffect(0x26, &vertex, NULL);
+			effects->CreateEffect(eEFFECT_BEATENENEMY, &vertex, NULL);
 		}
 		g_lpTagManager.RemoveTag(this->tag);
 		this->tag = -1;
@@ -1088,7 +1076,7 @@ void CHayashi::Vanish() {
 				owner->SetDelete(owner);
 				owner->SetDeleteChild(owner->m_lpChild);
 			}
-			this->owner->flags |= 0x20;
+			this->owner->flags |= eOBJECTFLAG_OVER;
 		}
 	}
 }
@@ -1101,7 +1089,7 @@ void CHayashi::BounceOffBarricade() {
 	ColliderResult * hit = this->sphereQuery.results;
 	if (hit != NULL) {
 		for (; hit != NULL; hit = hit->next) {
-			if (hit->otherType == 9) {
+			if (hit->otherType == eCOLLIDERTYPE_BARRICADE) {
 				goto found;
 			}
 		}
@@ -1116,7 +1104,7 @@ void CHayashi::BounceOffBarricade() {
 			vNormalized(&this->push, &this->push);
 		}
 		D3DVECTOR forward;
-		g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward.x);
+		g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward);
 		float dot = vDot(&this->push, &forward);
 		this->owner->speed = 1.388888836f;
 		if (dot > 0.7f) {
@@ -1134,17 +1122,17 @@ void CHayashi::BounceOffBarricade() {
 		}
 		this->owner->speed = 1.388888836f;
 		float * depth = &hit->depth;
-		if (*depth < 0.0f || *depth > this->sphereQuery.collider->parts[0].sphere.w) {
-			*depth = this->sphereQuery.collider->parts[0].sphere.w;
+		if (*depth < 0.0f || *depth > this->sphereQuery.collider->parts[0].sphere.radius) {
+			*depth = this->sphereQuery.collider->parts[0].sphere.radius;
 		}
 		vAddProd(&this->position, &this->push, *depth + 1.0f);
-		this->owner->flags &= 0xF7FF7FF9;
-		this->owner->flags |= 0xA00000;
-		this->owner->RunCallback(0x10, &this->owner->position);
+		this->owner->flags &= ~(FLAG_GETS_UP | FLAG_LIES | 4 | eOBJECTFLAG_CHASES);
+		this->owner->flags |= FLAG_BOUNCED | FLAG_THROWN;
+		this->owner->PlayEventSound(eENEMYSOUND_HIT, &this->owner->position);
 		this->hits++;
 		if (this->hits >= 10) {
-			this->state = 0x1F;
-			this->owner->flags |= 0x400000;
+			this->state = STATE_START_FATAL_FALL;
+			this->owner->flags |= FLAG_FATAL_FALL;
 		}
 	}
 }
@@ -1158,14 +1146,14 @@ void CHayashi::ReactToBodyHit() {
 		return;
 	}
 	for (; hit != NULL; hit = hit->next) {
-		if (hit->otherType == 0) {
+		if (hit->otherType == eCOLLIDERTYPE_PLAYER) {
 			goto found;
 		}
 	}
 	return;
 found:
-	if (!(this->owner->flags & 0x1000000)) {
-		this->owner->flags |= 0x800;
+	if (!(this->owner->flags & FLAG_NOTICED)) {
+		this->owner->flags |= eOBJECTFLAG_WAKES;
 	}
 	ColliderResult * contact = hit;
 	g_missionGeometry->ReflectContact(&this->push, contact, 0.0f, 1.0f);
@@ -1179,11 +1167,11 @@ found:
 		vProd(&this->push, &contact->normal, -hit->depth);
 		this->position.x = this->position.x + this->push.x;
 		this->position.z = this->push.z + this->position.z;
-		this->owner->flags |= 0x80;
+		this->owner->flags |= eOBJECTFLAG_INAIR;
 		return;
 	}
 	D3DVECTOR forward;
-	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &forward);
 	float dot = vDot(&this->push, &forward);
 	this->owner->speed = speed;
 	if (dot > 0.7f) {
@@ -1203,9 +1191,9 @@ found:
 		this->owner->speed = 2.777777791f;
 	}
 	g_missionGeometry->NudgeDirection(&g_missionPlayer->moveVector, &this->push);
-	this->owner->flags &= ~0x8000;
-	this->owner->flags |= 0x200000;
-	this->owner->RunCallback(0x10, &this->owner->position);
+	this->owner->flags &= ~FLAG_LIES;
+	this->owner->flags |= FLAG_THROWN;
+	this->owner->PlayEventSound(eENEMYSOUND_HIT, &this->owner->position);
 }
 
 // Address: 0x000DDB30
@@ -1214,14 +1202,14 @@ void CHayashi::BounceForward() {
 	if (this->owner->speed < 1.388888836f) {
 		this->owner->speed = this->owner->speed * 1.5f;
 		this->owner->verticalSpeed = 0.46296296f;
-		this->state = 0x10;
-		this->animationState = 9;
+		this->state = STATE_FLY_FORWARD_SOFT;
+		this->animationState = ANIMATION_FLY_FORWARD_SOFT;
 		return;
 	}
 	this->owner->speed = this->owner->speed + this->owner->speed;
 	this->owner->verticalSpeed = 0.9259259f;
-	this->state = 0x11;
-	this->animationState = 0xA;
+	this->state = STATE_FLY_FORWARD_HARD;
+	this->animationState = ANIMATION_FLY_FORWARD_HARD;
 }
 
 // Address: 0x000DDB90
@@ -1229,14 +1217,14 @@ void CHayashi::BounceBackward() {
 	if (this->owner->speed < 1.388888836f) {
 		this->owner->speed = this->owner->speed * 1.5f;
 		this->owner->verticalSpeed = 0.46296296f;
-		this->state = 0x15;
-		this->animationState = 0xD;
+		this->state = STATE_FLY_BACKWARD_SOFT;
+		this->animationState = ANIMATION_FLY_BACKWARD_SOFT;
 		return;
 	}
 	this->owner->speed = this->owner->speed + this->owner->speed;
 	this->owner->verticalSpeed = 0.9259259f;
-	this->state = 0x16;
-	this->animationState = 0xE;
+	this->state = STATE_FLY_BACKWARD_HARD;
+	this->animationState = ANIMATION_FLY_BACKWARD_HARD;
 }
 
 // Address: 0x000DDBF0
@@ -1244,14 +1232,14 @@ void CHayashi::BounceRight() {
 	if (this->owner->speed < 1.388888836f) {
 		this->owner->speed = this->owner->speed * 1.5f;
 		this->owner->verticalSpeed = 0.46296296f;
-		this->state = 0x1A;
-		this->animationState = 0x11;
+		this->state = STATE_FLY_RIGHT;
+		this->animationState = ANIMATION_FLY_RIGHT;
 		return;
 	}
 	this->owner->speed = this->owner->speed + this->owner->speed;
 	this->owner->verticalSpeed = 0.9259259f;
-	this->state = 0x1A;
-	this->animationState = 0x11;
+	this->state = STATE_FLY_RIGHT;
+	this->animationState = ANIMATION_FLY_RIGHT;
 }
 
 // Address: 0x000DDC50
@@ -1259,14 +1247,14 @@ void CHayashi::BounceLeft() {
 	if (this->owner->speed < 1.388888836f) {
 		this->owner->speed = this->owner->speed * 1.5f;
 		this->owner->verticalSpeed = 0.46296296f;
-		this->state = 0x1C;
-		this->animationState = 0x13;
+		this->state = STATE_FLY_LEFT;
+		this->animationState = ANIMATION_FLY_LEFT;
 		return;
 	}
 	this->owner->speed = this->owner->speed + this->owner->speed;
 	this->owner->verticalSpeed = 0.9259259f;
-	this->state = 0x1C;
-	this->animationState = 0x13;
+	this->state = STATE_FLY_LEFT;
+	this->animationState = ANIMATION_FLY_LEFT;
 }
 
 // Address: 0x000DDCB0
@@ -1289,16 +1277,16 @@ BOOL CHayashi::WalkToPoint() {
 		this->owner->target = (D3DVECTOR *)(this->points + this->index);
 		return FALSE;
 	}
-	if (this->owner->flags & 0x200) {
-		g_missionGeometry->TurnToSide(&this->contactNormal.x, &this->owner->angles.x, 1);
+	if (this->owner->flags & eOBJECTFLAG_ATWALL) {
+		g_missionGeometry->TurnToSide(&this->contactNormal, &this->owner->angles.x, 1);
 	} else {
 		g_missionGeometry->TurnTowards(&this->owner->angles.x, &direction, TickWhole(TickRest(this, 110), (float)this->params->turnStep));
 	}
-	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction);
 	position->x = direction.x * *speed * g_step + position->x;
 	position->y = this->owner->verticalSpeed * g_step + position->y;
 	position->z = direction.z * *speed * g_step + position->z;
-	this->owner->startNode = g_graphSearch->FindContainingBox(&position->x);
+	this->owner->startNode = g_graphSearch->FindContainingBox(position);
 	if (this->owner->startNode >= 0) {
 		this->lastGraphPosition = this->owner->position;
 	}
@@ -1310,22 +1298,22 @@ BOOL CHayashi::WalkToPoint() {
 // Queues the sphere query at the owner's position. While it slides along the push the parts have type 2 and mask 4,
 // otherwise type 1 and mask 2.
 void CHayashi::QueueSphereQuery() {
-	if (this->owner->flags & 0x100) {
+	if (this->owner->flags & eOBJECTFLAG_HIDDEN) {
 		this->sphereQuery.results = NULL;
 	} else {
 		g_collisionManager.TransformSphereCollider(this->sphereQuery.collider, &g_hayashiCollider);
 		UINT flags = this->owner->flags;
-		if (!(flags & 0x8000000) && (flags & 0x200000) && this->owner->speed == 0.0f) {
+		if (!(flags & FLAG_GETS_UP) && (flags & FLAG_THROWN) && this->owner->speed == 0.0f) {
 			this->sphereQuery.results = NULL;
 		} else {
-			if ((flags & 0x200000) && this->owner->speed != 0.0f) {
-				this->sphereQuery.mask1 = 4;
-				this->sphereQuery.collider->parts[0].type = 2;
-				this->sphereQuery.collider->parts[1].type = 2;
+			if ((flags & FLAG_THROWN) && this->owner->speed != 0.0f) {
+				this->sphereQuery.mask1 = 1 << eCOLLIDERTYPE_KNOCKEDENEMY;
+				this->sphereQuery.collider->parts[0].type = eCOLLIDERTYPE_KNOCKEDENEMY;
+				this->sphereQuery.collider->parts[1].type = eCOLLIDERTYPE_KNOCKEDENEMY;
 			} else {
-				this->sphereQuery.mask1 = 2;
-				this->sphereQuery.collider->parts[0].type = 1;
-				this->sphereQuery.collider->parts[1].type = 1;
+				this->sphereQuery.mask1 = 1 << eCOLLIDERTYPE_ENEMY;
+				this->sphereQuery.collider->parts[0].type = eCOLLIDERTYPE_ENEMY;
+				this->sphereQuery.collider->parts[1].type = eCOLLIDERTYPE_ENEMY;
 			}
 			g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 		}
@@ -1336,7 +1324,7 @@ void CHayashi::QueueSphereQuery() {
 // Moves by the owner's speed along the push while bouncing, else along the base's direction, and falls
 void CHayashi::MoveAtSpeed() {
 	CMissionObject * owner = this->owner;
-	if (owner->flags & 0x200000) {
+	if (owner->flags & FLAG_THROWN) {
 		this->position.x = this->push.x * owner->speed * g_step + this->position.x;
 		this->position.y = owner->verticalSpeed * g_step + this->position.y;
 		this->position.z = this->push.z * owner->speed * g_step + this->position.z;

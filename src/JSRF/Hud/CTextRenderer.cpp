@@ -18,10 +18,7 @@ Each string is its own draw call because widescreen places every draw by its pos
 #include "../Files/Language.hpp"
 #include "../../MUSASHI/CDrawFactory.hpp"
 #include "../../MUSASHI/CMGameGL.hpp"
-
-extern int g_texIndexPerStage[4];
-extern BOOL g_alphaBlendEnabled;
-void WriteDigits(UINT value, UINT digits, int * out, int fill);
+#include "../Mission/CMissionWindow.hpp"
 
 // Glyphs that begin a string, by string index, sheet, page and glyph. The draw pass starts a new draw at each.
 static bool s_stringStart[2][2][5][TEXT_PAGE_GLYPHS];
@@ -56,7 +53,7 @@ CTextRenderer::CTextRenderer(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 		this->alphas[i] = 0xFF;
 	}
 	this->strIndex = 0;
-	if (g_drawFactory->CreateQuadBatch(0x140, 0, &this->quad) < 0) {
+	if (g_drawFactory->CreateQuadBatch(320, 0, &this->quad) < 0) {
 		this->quad = NULL;
 	}
 	for (int sheet = 0; sheet < 2; sheet++) {
@@ -137,6 +134,7 @@ float CTextRenderer::AddLatinGlyph(WORD c) {
 	int page = 0;
 	int row;
 	int col;
+	// a defect: row and col stay unset for a character that the font has not
 	if (entry != -1) {
 		int glyph = g_latinWidths[entry].glyph - 1;
 		page = glyph / g_fontSheets[1].perPage;
@@ -212,7 +210,7 @@ int CTextRenderer::DrawMissingSouls(char * str) {
 				this->positions[this->strIndex][0] = g_fontSheets[0].cellWidth * this->scales[this->strIndex][0] + this->positions[this->strIndex][0];
 				this->positions[this->strIndex][0] = this->positions[this->strIndex][0] - (this->scales[this->strIndex][0] + this->scales[this->strIndex][0]);
 			} else {
-				char digit = glyphs[i] + '0';
+				char digit = glyphs[i] + '0';   // a local: as the argument itself it compiles differently
 				float width = this->AddLatinGlyph(digit);
 				this->positions[this->strIndex][0] = width + this->positions[this->strIndex][0];
 				this->positions[this->strIndex][0] = this->positions[this->strIndex][0] - this->scales[this->strIndex][0] * 4.0f;
@@ -252,7 +250,7 @@ void CTextRenderer::LayOut(char * str) {
 				digits[0] = *str++;
 				digits[1] = *str++;
 				digits[2] = *str++;
-				digits[4] = 0;
+				digits[4] = 0;   // digits[3] is never set; it only matters if it happens to be a digit
 				this->positions[this->strIndex][0] = (float)atoi(digits);
 				break;
 			}
@@ -309,8 +307,8 @@ void CTextRenderer::DrawTextNow(float x, float y, float depth, D3DCOLOR colour, 
 	CountGlyphs(this, counts);
 	this->LayOut(str);
 	MarkStringStart(this, counts);
-	this->DrawListDefault(7);
-	this->DrawListDefault(8);
+	this->DrawListDefault(eDRAWPHASE_DEPTH2);
+	this->DrawListDefault(eDRAWPHASE_SORTED2);
 	this->strIndex = 0;
 }
 
@@ -346,26 +344,17 @@ CTextRenderer::~CTextRenderer() {
 void CTextRenderer::DrawListDefault(unsigned drawPass) {
 	BOOL alphaBlend = g_alphaBlendEnabled;
 	switch (drawPass) {
-	case 0:
-	case 3:
-	case 8: {
-		if (g_alphaBlendEnabled != 1) {
-			g_alphaBlendEnabled = 1;
-			g_pMGameGLInterface->setAlphaBlendEnabled(1);
-		}
-		g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+	case eDRAWPHASE_OPAQUE1:
+	case eDRAWPHASE_SORTED1:
+	case eDRAWPHASE_SORTED2: {
+		SET_ALPHA_BLEND(TRUE);
+		g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		for (int sheet = 0; sheet < 2; sheet++) {
 			const FontSheet * font = &g_fontSheets[sheet];
 			for (int page = 0; page < font->pages; page++) {
 				if (this->buffers[this->strIndex][sheet].count[page] > 0) {
-					if (g_texIndexPerStage[0] != this->buffers[this->strIndex][sheet].texture[page]) {
-						g_texIndexPerStage[0] = this->buffers[this->strIndex][sheet].texture[page];
-						g_pMGameGLInterface->setTextureByIndex(0, this->buffers[this->strIndex][sheet].texture[page]);
-					}
-					if (g_texIndexPerStage[1] != -1) {
-						g_texIndexPerStage[1] = -1;
-						g_pMGameGLInterface->setTextureByIndex(1, -1);
-					}
+					SET_TEXTURE(0, this->buffers[this->strIndex][sheet].texture[page]);
+					SET_TEXTURE(1, -1);
 					if (this->quad != NULL && this->quad->BeginBatch() >= 0) {
 						float z = this->buffers[this->strIndex][sheet].glyphs[page][0].z;
 						this->quad->SetDepth(z, 0);
@@ -406,7 +395,7 @@ void CTextRenderer::DrawListDefault(unsigned drawPass) {
 							vertices[3].specular = 0xFFFFFF;
 							vertices[3].u = this->buffers[this->strIndex][sheet].glyphs[page][i].u1;
 							vertices[3].v = this->buffers[this->strIndex][sheet].glyphs[page][i].v1;
-							this->quad->WriteQuad(vertices, 0);
+							this->quad->WriteQuad(vertices, eQUADSOURCE_FOURCORNERS);
 						}
 						UINT pending = this->quad->EndBatch();
 						if (pending > 0) {
@@ -418,14 +407,11 @@ void CTextRenderer::DrawListDefault(unsigned drawPass) {
 			}
 		}
 		this->unused_0x4B0E8[this->strIndex] = 0;
-		if (g_alphaBlendEnabled != alphaBlend) {
-			g_alphaBlendEnabled = alphaBlend;
-			g_pMGameGLInterface->setAlphaBlendEnabled(alphaBlend);
-		}
+		SET_ALPHA_BLEND(alphaBlend);
 		break;
 	}
-	case 2:
-	case 7:
+	case eDRAWPHASE_DEPTH1:
+	case eDRAWPHASE_DEPTH2:
 		this->m_fZ = 0.0f;
 	}
 }
@@ -466,6 +452,7 @@ int CTextRenderer::FindGlyphInRange(int kind, WORD code) {
 	case 3:
 		count = g_glyphRangeStart[1] - g_glyphRangeStart[3];
 		break;
+	// a defect without effect: count is not set for another kind, but the callers pass 0 to 3 only
 	}
 	for (int i = 0; i < count; i++) {
 		if (code == g_fontCodes[g_glyphRangeStart[kind] + i].code) {
@@ -512,28 +499,28 @@ int CTextRenderer::FindLatinGlyph(int hint, WORD code) {
 // magenta, 7 cyan
 void CTextRenderer::SetTextColour(int colour) {
 	switch (colour) {
-	case 0:
+	case COLOUR_BLACK:
 		this->colours[this->strIndex] = this->alphas[this->strIndex] << 24;
 		break;
-	case 2:
+	case COLOUR_RED:
 		this->colours[this->strIndex] = (this->alphas[this->strIndex] << 24) | 0xFF0000;
 		break;
-	case 3:
+	case COLOUR_GREEN:
 		this->colours[this->strIndex] = (this->alphas[this->strIndex] << 24) | 0xFF00;
 		break;
-	case 4:
+	case COLOUR_BLUE:
 		this->colours[this->strIndex] = (this->alphas[this->strIndex] << 24) | 0xFF;
 		break;
-	case 5:
+	case COLOUR_YELLOW:
 		this->colours[this->strIndex] = (this->alphas[this->strIndex] << 24) | 0xFFFF00;
 		break;
-	case 6:
+	case COLOUR_MAGENTA:
 		this->colours[this->strIndex] = (this->alphas[this->strIndex] << 24) | 0xFF00FF;
 		break;
-	case 7:
+	case COLOUR_CYAN:
 		this->colours[this->strIndex] = (this->alphas[this->strIndex] << 24) | 0xFFFF;
 		break;
-	case 1:
+	case COLOUR_WHITE:
 	default:
 		this->colours[this->strIndex] = (this->alphas[this->strIndex] << 24) | 0xFFFFFF;
 		break;

@@ -4,6 +4,7 @@
 #include "CTitleScreen.hpp"
 #include "../Files/LoadedFiles.hpp"
 #include "../Sound/CTrtADXStreamManagerXbox.hpp"
+#include "../Event/ActSequence.hpp"
 #include "../Event/CFadeManager.hpp"
 #include "../Mission/CProgress.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
@@ -13,6 +14,8 @@
 #include "../Sound/TrtSoundXbox.hpp"
 #include "../Hud/CTextRenderer.hpp"
 #include "../../MUSASHI/CMGameGL.hpp"
+#include "../Core/CBatchBuffer.hpp"
+#include "../Mission/CProgressObject.hpp"
 #include "../../MUSASHI/CQuadBatch.hpp"
 #include "../Hud/ScreenVertex.hpp"
 
@@ -88,20 +91,20 @@ static float g_titleDepthBias[4] = { -5.0f, 0.0f, 0.0f, -50.0f };
 // Address: 0x0007D5D0
 CTitleScreen::CTitleScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) :
 	CActBase(lpParent, ActID, ActFlag) {
-	this->state = 0;
+	this->state = STATE_WAIT_ONE_SECOND;
 	this->frameCount = 0;
 	this->stateFrames = 0;
 	this->pressSeen = 0;
 	this->menuCursor = 0;
 	this->unused_0x58 = 0;
 	this->animFrame = 0;
-	this->lastDirection = 0;
+	this->lastDirection = DIRECTION_NONE;
 	this->directionFrames = 0;
 	this->menuFrames = 0;
 	this->chosen = 0;
 	this->padConnected = 0;
 	this->saveExists = g_XboxSaveManager.SaveDataExists(NULL);
-	TitleFile * file = (TitleFile *)FileGet(eFILETYPE_TITLE, 0, 0, 0);
+	TitleFile * file = (TitleFile *)FileGet(eFILETYPE_TITLE, 0, eTITLEDATA_FILE, 0);
 	this->models = file->models;
 	this->motions = file->motions;
 	g_lpProgress->Hide();
@@ -143,23 +146,17 @@ void CTitleScreen::Exec0Default() {
 // Address: 0x0007DA30
 void CTitleScreen::DrawListDefault(unsigned) {
 	BOOL fog = g_fogEnable;
-	if (g_fogEnable) {
-		g_fogEnable = FALSE;
-		g_pMGameGLInterface->setFogEnable(FALSE);
-	}
+	SET_FOG(FALSE);
 	this->SetView();
 	(this->*g_titleStateDraws[this->state])();
 	g_pMGameGLInterface->SetDepthBias(0);
-	if (g_fogEnable != fog) {
-		g_fogEnable = fog;
-		g_pMGameGLInterface->setFogEnable(fog);
-	}
+	SET_FOG(fog);
 }
 
 // Address: 0x0007D700
 void CTitleScreen::WaitOneSecond() {
 	if (this->stateFrames++ >= 60) {
-		this->state = 1;
+		this->state = STATE_PLAY_FORWARD;
 		this->stateFrames = 0;
 		this->animFrame = 0;
 		this->fadeStep = 1.0f / 60.0f;
@@ -171,16 +168,16 @@ void CTitleScreen::WaitOneSecond() {
 void CTitleScreen::PlayAnimationForward() {
 	float frame = this->animFrame + 1.0f;
 	this->animFrame = frame;
-	if (!(g_inputs[0].pressedButtonMask & 5) && !(g_inputs[1].pressedButtonMask & 5) &&
-		!(g_inputs[2].pressedButtonMask & 5) && !(g_inputs[3].pressedButtonMask & 5)) {
+	if (!(g_inputs[0].pressedButtonMask & (ePAD_A | ePAD_START)) && !(g_inputs[1].pressedButtonMask & (ePAD_A | ePAD_START)) &&
+		!(g_inputs[2].pressedButtonMask & (ePAD_A | ePAD_START)) && !(g_inputs[3].pressedButtonMask & (ePAD_A | ePAD_START))) {
 		float last = (float)(*this->motions)->frames - 1.0f;
 		if (last <= frame) {
-			this->state = 2;
+			this->state = STATE_WAIT_FOR_PRESS;
 			this->stateFrames = 0;
 			this->animFrame = (float)(*this->motions)->frames - 1.0f;
 		}
 	} else {
-		this->state = 3;
+		this->state = STATE_PULSE_PRESS_START;
 		this->stateFrames = 0;
 		this->animFrame = (float)(*this->motions)->frames - 1.0f;
 	}
@@ -188,36 +185,36 @@ void CTitleScreen::PlayAnimationForward() {
 
 // Address: 0x0007D7F0
 void CTitleScreen::WaitForPress() {
-	if (!(g_inputs[0].pressedButtonMask & 1) && !(g_inputs[1].pressedButtonMask & 1) &&
-		!(g_inputs[2].pressedButtonMask & 1) && !(g_inputs[3].pressedButtonMask & 1)) {
+	if (!(g_inputs[0].pressedButtonMask & ePAD_START) && !(g_inputs[1].pressedButtonMask & ePAD_START) &&
+		!(g_inputs[2].pressedButtonMask & ePAD_START) && !(g_inputs[3].pressedButtonMask & ePAD_START)) {
 		if (this->stateFrames++ >= 180) {
 			this->stateFrames = 0;
-			this->state = 3;
+			this->state = STATE_PULSE_PRESS_START;
 			this->pressSeen = 0;
 		}
 	} else {
 		this->stateFrames = 0;
-		this->state = 3;
+		this->state = STATE_PULSE_PRESS_START;
 		this->pressSeen = 1;
 	}
 }
 
 // Address: 0x0007DAE0
 void CTitleScreen::PulsePressStart() {
-	if (!(g_inputs[0].pressedButtonMask & 1) && !(g_inputs[1].pressedButtonMask & 1) &&
-		!(g_inputs[2].pressedButtonMask & 1) && !(g_inputs[3].pressedButtonMask & 1)) {
+	if (!(g_inputs[0].pressedButtonMask & ePAD_START) && !(g_inputs[1].pressedButtonMask & ePAD_START) &&
+		!(g_inputs[2].pressedButtonMask & ePAD_START) && !(g_inputs[3].pressedButtonMask & ePAD_START)) {
 		if (this->stateFrames++ >= 420) {
-			this->state = 5;
+			this->state = STATE_PLAY_BACKWARD;
 			this->UpdateControllerConnections();
 			this->stateFrames = 0;
 			this->pressSeen = 1;
 			this->animFrame = (float)(*this->motions)->frames - 1.0f;
 		}
 	} else {
-		this->state = 4;
+		this->state = STATE_MENU;
 		this->stateFrames = 0;
 		this->pressSeen = 1;
-		playSound(eSFXFILE_SYS, 0, NULL);
+		playSound(eSFXFILE_SYS, eSYSSOUND_OK, NULL);
 	}
 	this->models[2]->alphaOverride = this->fadeStep + this->models[2]->alphaOverride;
 	if (this->models[2]->alphaOverride > 1.0f) {
@@ -308,8 +305,8 @@ void CTitleScreen::RunTitleMenu() {
 	}
 	if (up || down) {
 		// the d-pad already chose
-	} else if ((g_inputs[0].heldButtonMask & 0x1000) || (g_inputs[1].heldButtonMask & 0x1000) ||
-		(g_inputs[2].heldButtonMask & 0x1000) || (g_inputs[3].heldButtonMask & 0x1000)) {
+	} else if ((g_inputs[0].heldButtonMask & ePAD_UP) || (g_inputs[1].heldButtonMask & ePAD_UP) ||
+		(g_inputs[2].heldButtonMask & ePAD_UP) || (g_inputs[3].heldButtonMask & ePAD_UP)) {
 		up = TRUE;
 	} else {
 		for (UINT i = 0; i < 4; i++) {
@@ -320,8 +317,8 @@ void CTitleScreen::RunTitleMenu() {
 		}
 	}
 	if (!up && !down) {
-		if ((g_inputs[0].heldButtonMask & 0x2000) || (g_inputs[1].heldButtonMask & 0x2000) ||
-			(g_inputs[2].heldButtonMask & 0x2000) || (g_inputs[3].heldButtonMask & 0x2000)) {
+		if ((g_inputs[0].heldButtonMask & ePAD_DOWN) || (g_inputs[1].heldButtonMask & ePAD_DOWN) ||
+			(g_inputs[2].heldButtonMask & ePAD_DOWN) || (g_inputs[3].heldButtonMask & ePAD_DOWN)) {
 			down = TRUE;
 		} else {
 			for (UINT i = 0; i < 4; i++) {
@@ -346,27 +343,27 @@ void CTitleScreen::RunTitleMenu() {
 				this->lastDirection = 0;
 				return;
 			}
-			this->state = 7;
-			g_lpActMan->SetGlobal(eGLOBAL_NEXTSEQUENCEMETHOD, 14);
+			this->state = STATE_DELETE_DEMO;
+			g_lpActMan->SetGlobal(eGLOBAL_NEXTSEQUENCEMETHOD, eSEQUENCE_PrepareHandleTitleMenuSelection);
 			g_lpActMan->SetGlobal(eGLOBAL_TITLEMENUSELECTION, this->menuCursor);
-			this->lastDirection = 0;
+			this->lastDirection = DIRECTION_NONE;
 			SetFadeEndColour(0xFF000000, 1.0f / 60.0f);
-			playSound(eSFXFILE_SYS, 0, NULL);
+			playSound(eSFXFILE_SYS, eSYSSOUND_OK, NULL);
 			this->chosen = 1;
-			setGarageMusic(0x1E);   // see above
+			setGarageMusic(eSONG_G_PARK);
 		} else {
 			if (this->menuCursor != 3 && this->stateFrames++ >= 600) {
-				this->state = 5;
+				this->state = STATE_PLAY_BACKWARD;
 				this->UpdateControllerConnections();
 				this->stateFrames = 0;
 				this->animFrame = (float)(*this->motions)->frames - 1.0f;
 			}
-			this->lastDirection = 0;
+			this->lastDirection = DIRECTION_NONE;
 		}
 		return;
 	}
 	if (down) {
-		if (this->lastDirection != 2 || ++this->directionFrames > 10) {
+		if (this->lastDirection != DIRECTION_DOWN || ++this->directionFrames > 10) {
 			this->menuCursor++;
 			if (this->menuCursor >= (NetLobbyAvailable() ? 4 : 3)) {
 				this->menuCursor = 0;
@@ -375,12 +372,12 @@ void CTitleScreen::RunTitleMenu() {
 				this->menuCursor = 2;
 			}
 			this->stateFrames = 0;
-			this->lastDirection = 2;
+			this->lastDirection = DIRECTION_DOWN;
 			this->directionFrames = 0;
-			playSound(eSFXFILE_SYS, 3, NULL);
+			playSound(eSFXFILE_SYS, eSYSSOUND_CURSOR, NULL);
 		}
 	} else {
-		if (this->lastDirection != 1 || ++this->directionFrames > 10) {
+		if (this->lastDirection != DIRECTION_UP || ++this->directionFrames > 10) {
 			this->menuCursor--;
 			if (this->menuCursor < 0) {
 				this->menuCursor = NetLobbyAvailable() ? 3 : 2;
@@ -389,9 +386,9 @@ void CTitleScreen::RunTitleMenu() {
 				this->menuCursor = 0;
 			}
 			this->stateFrames = 0;
-			this->lastDirection = 1;
+			this->lastDirection = DIRECTION_UP;
 			this->directionFrames = 0;
-			playSound(eSFXFILE_SYS, 3, NULL);
+			playSound(eSFXFILE_SYS, eSYSSOUND_CURSOR, NULL);
 		}
 	}
 }
@@ -399,18 +396,18 @@ void CTitleScreen::RunTitleMenu() {
 // Address: 0x0007DE20
 void CTitleScreen::PlayAnimationBackward() {
 	this->animFrame -= 1.0f;
-	if (!(g_inputs[0].pressedButtonMask & 0xFFF) && !(g_inputs[1].pressedButtonMask & 0xFFF) &&
-		!(g_inputs[2].pressedButtonMask & 0xFFF) && !(g_inputs[3].pressedButtonMask & 0xFFF) &&
+	if (!(g_inputs[0].pressedButtonMask & ePAD_ANYBUTTON) && !(g_inputs[1].pressedButtonMask & ePAD_ANYBUTTON) &&
+		!(g_inputs[2].pressedButtonMask & ePAD_ANYBUTTON) && !(g_inputs[3].pressedButtonMask & ePAD_ANYBUTTON) &&
 		!this->UpdateControllerConnections()) {
 		if (this->animFrame <= 0.0f) {
-			this->state = 6;
+			this->state = STATE_PULSE_UNTIL_PRESS;
 			this->stateFrames = 0;
 			this->animFrame = 0;
 			this->models[1]->alphaOverride = 0;
 			this->fadeStep = 1.0f / 60.0f;
 		}
 	} else {
-		this->state = 3;
+		this->state = STATE_PULSE_PRESS_START;
 		this->stateFrames = 0;
 		this->animFrame = (float)(*this->motions)->frames - 1.0f;
 		this->models[2]->alphaOverride = 0;
@@ -419,10 +416,10 @@ void CTitleScreen::PlayAnimationBackward() {
 
 // Address: 0x0007DED0
 void CTitleScreen::PulseUntilPress() {
-	if ((g_inputs[0].pressedButtonMask & 0xFFF) || (g_inputs[1].pressedButtonMask & 0xFFF) ||
-		(g_inputs[2].pressedButtonMask & 0xFFF) || (g_inputs[3].pressedButtonMask & 0xFFF) ||
+	if ((g_inputs[0].pressedButtonMask & ePAD_ANYBUTTON) || (g_inputs[1].pressedButtonMask & ePAD_ANYBUTTON) ||
+		(g_inputs[2].pressedButtonMask & ePAD_ANYBUTTON) || (g_inputs[3].pressedButtonMask & ePAD_ANYBUTTON) ||
 		this->UpdateControllerConnections()) {
-		this->state = 3;
+		this->state = STATE_PULSE_PRESS_START;
 		this->models[2]->alphaOverride = 0;
 		this->stateFrames = 0;
 		this->animFrame = (float)(*this->motions)->frames - 1.0f;
@@ -446,7 +443,7 @@ void CTitleScreen::DeleteDemoWhenReady() {
 			demo->SetDelete(demo);
 			demo->SetDeleteChild(demo->m_lpChild);
 		}
-		this->state = 9;
+		this->state = STATE_DONE;
 	}
 }
 
@@ -573,7 +570,7 @@ BOOL CTitleScreen::UpdateControllerConnections() {
 inline void CTitleScreen::SetView() {
 	g_pMGameGLInterface->SetDepthBias(g_titleDepthBias[0]);
 	g_pMGameGLInterface->SetProjection(0xB6, 1.0f, 4000.0f);
-	LookAt((float *)&g_titleEye, (float *)&g_titleTarget, 0);
+	LookAt(&g_titleEye, &g_titleTarget, 0);
 }
 
 void CTitleScreen::nop() {

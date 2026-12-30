@@ -5,29 +5,28 @@
 #include "../Files/SaveData.hpp" // g_scratchPad
 
 // Address: 0x000C3860
-// Makes an element for each record of the table, up to a kind of 0xFF or above 0x30. Records with variant 0x28 or
-// more are skipped.
-CPeopleList::CPeopleList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, BYTE * table)
+// The list ends at kind 0xFF or one above the models.
+CPeopleList::CPeopleList(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, PeoplePathRecord * table)
 	: CActBase(lpParent, ActID, Flags) {
-	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | 0x100);
+	this->m_ActFlag = (eACTFLAG)(this->m_ActFlag | eACTFLAG_SORTED2);
 	PeopleElement * last;
-	g_lpActMan->GetAction(eACTID_PLAYER_MIN);
+	g_lpActMan->GetAction(eACTID_PLAYER_MIN);   // the result is not used
 	this->first = NULL;
-	PeoplePathRecord * record = (PeoplePathRecord *)table;   // built by MissionBin (WideMission.cpp)
+	PeoplePathRecord * record = table;   // built by MissionBin (WideMission.cpp)
 	if (record->kind == 0xFF) {
 		return;
 	}
 	BYTE next;
 	do {
-		if (record->kind >= 0x31) {
+		if (record->kind >= ePEOPLE_COUNT) {
 			break;
 		}
 		if (record->variant < 0x28) {
 			PeopleElement * element;
-			if (record->kind == 0x21 || record->kind == 0x22) {
-				element = new CPeopleBird((BYTE *)record);
+			if (record->kind == ePEOPLE_PIGEON || record->kind == ePEOPLE_CROW) {
+				element = new CPeopleBird(record);
 			} else {
-				element = new CPeopleWalker((BYTE *)record);
+				element = new CPeopleWalker(record);
 			}
 			if (this->first != NULL) {
 				last->next = element;
@@ -73,7 +72,7 @@ void SnowPerson(const void * who, const D3DVECTOR & at);   // Stage/Snow.cpp
 void CPeopleList::Exec1Default() {
 	for (PeopleElement * element = this->first; element != NULL; element = element->next) {
 		if ((element->flags & 2) == 0) SnowPerson(element, element->position);
-		if (element->cameraDistance <= 400.0f * DrawScale() && (element->flags & 2) == 0 && (element->flags & 1) != 0) {
+		if (element->cameraDistance <= 400.0f * DrawScale() && (element->flags & CPeople::FLAG_HIDDEN) == 0 && (element->flags & CPeople::FLAG_SEEN) != 0) {
 			element->TryFlee();
 		}
 	}
@@ -83,8 +82,8 @@ void CPeopleList::Exec1Default() {
 // Draws every element, then the shadows of those with visibility 2, then their second pass within 50. Phase 7 only
 // sets the sort depth.
 void CPeopleList::DrawListDefault(unsigned phase) {
-	ScratchPad * pad = &g_scratchPad;
-	if (phase == 7) {
+	BYTE * pad = g_scratchPad;
+	if (phase == eDRAWPHASE_DEPTH2) {
 		this->m_fZ = 20.0f;
 		return;
 	}
@@ -95,17 +94,17 @@ void CPeopleList::DrawListDefault(unsigned phase) {
 		PopMatrix();
 	}
 	element = this->first;
-	g_pMGameGLInterface->SetBlendFunc(0x306, 0);
+	g_pMGameGLInterface->SetBlendFunc(D3DBLEND_DESTCOLOR, D3DBLEND_ZERO);
 	for (; element != NULL; element = element->next) {
-		if ((element->flags & 2) == 0 && element->visibility == 2) {
+		if ((element->flags & CPeople::FLAG_HIDDEN) == 0 && element->visibility == CPeople::VISIBILITY_SHOWN) {
 			PushMatrix();
 			element->DrawShadow();
 			PopMatrix();
 		}
 	}
-	g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+	g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 	for (element = this->first; element != NULL; element = element->next) {
-		if ((element->flags & 2) == 0 && element->visibility == 2 && element->cameraDistance <= 50.0f * DrawScale()) {
+		if ((element->flags & CPeople::FLAG_HIDDEN) == 0 && element->visibility == CPeople::VISIBILITY_SHOWN && element->cameraDistance <= 50.0f * DrawScale()) {
 			PushMatrix();
 			element->DrawOutline();
 			PopMatrix();

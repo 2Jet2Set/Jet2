@@ -24,7 +24,7 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 			fileIndex = 0;
 		}
 		UINT entry = placement->id - (file << 10);
-		StageChildRecord * table = (StageChildRecord *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 5, 0x10);
+		StageChildRecord * table = (StageChildRecord *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_RECORDS, eSTAGEOBJRECORDS_CHILD);
 		this->data = table[entry];
 		this->model = NULL;
 		this->motion = NULL;
@@ -44,7 +44,7 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 		this->velocity.x = 0.0f;
 		this->velocity.y = 0.0f;
 		this->velocity.z = 0.0f;
-		this->state = 0;
+		this->state = STATE_SET_UP;
 		this->followFrame = 0;
 		this->flags = 0;
 		this->alpha = 0xFF;
@@ -57,27 +57,27 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 		this->baseAngles[1] = (int)(degrees * 182.04445f);
 		degrees = this->data.angles[2];
 		this->baseAngles[2] = (int)(degrees * 182.04445f);
-		if (this->data.flags & 0x40000000) {
-			this->flags = 0x80000000;
+		if (this->data.flags & RECORD_SHOWN) {
+			this->flags = FLAG_SHOWN;
 		}
-		this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 2, this->data.modelKey);
+		this->model = (CModel *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MODEL, this->data.modelKey);
 		if (this->model != NULL) {
-			this->radius = this->model->meshes->sphere.w;
+			this->radius = this->model->meshes->sphere.radius;
 			if (this->data.motionKey != -1) {
-				this->motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, this->data.motionKey);
+				this->motions[0] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MOTION, this->data.motionKey);
 			}
 			this->motion = this->motions[0];
 			if (this->data.motion2Key != -1) {
-				this->motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, 3, this->data.motion2Key);
+				this->motions[1] = (Motion *)FileGet(eFILETYPE_STAGEOBJ, fileIndex, eSTAGEOBJDATA_MOTION, this->data.motion2Key);
 			}
 			this->frame = 0.0f;
 			if (this->data.motionKey != -1 && this->data.motion2Key != -1) {
 				this->blend = NewAnimation(this->motions[0], this->model->matrixCount);
 			}
-			this->collider.parts = (ColliderSpherePart *)operator new(sizeof(ColliderSpherePart));
-			this->collider.parts->type = 0;
+			this->collider.parts = new ColliderSpherePart;
+			this->collider.parts->type = eCOLLIDERTYPE_PLAYER;
 			this->collider.parts->subtype = 0;
-			this->collider.parts->sphere.w = this->radius;
+			this->collider.parts->sphere.radius = this->radius;
 			this->collider.partCnt = 1;
 		} else {
 			this->SetDelete(this);
@@ -95,8 +95,8 @@ void CStageChildObject::Exec0Default() {
 	float low;
 	float end;
 	switch (this->state) {
-	case 0:
-		this->state = 1;
+	case STATE_SET_UP:
+		this->state = STATE_REST;
 		for (int j = 0; j < 3; j++) {
 			this->angles[j] = this->placement.angles[j];
 			this->scale[j] = this->placement.scale[j];
@@ -118,13 +118,13 @@ void CStageChildObject::Exec0Default() {
 		this->lift = 0.0f;
 		this->alpha = 0xFF;
 		this->followFrame = 0;
-		this->visibility = 0;
-		this->query.mask = 0xF;
+		this->visibility = eMODELVISIBILITY_FULL;
+		this->query.mask = eSURFACE_FLOOR | eSURFACE_FLOOR2 | eSURFACE_WALL | eSURFACE_STEP;
 		this->frame = 0.0f;
 		break;
-	case 1:
+	case STATE_REST:
 		break;
-	case 2:
+	case STATE_WAIT:
 		if (g_frame) {
 			this->followFrame++;
 		}
@@ -137,15 +137,15 @@ void CStageChildObject::Exec0Default() {
 		this->placement.position.y = this->placement.position.y - owner->lift;
 		if (g_frame && (UINT)this->followFrame >= this->data.frames - 1) {
 			this->followFrame = 0;
-			this->state = 3;
+			this->state = STATE_FLY;
 			this->InheritParentMotion();
-			g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->collider.parts->sphere.w);
+			g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->collider.parts->sphere.radius);
 			g_collisionManager.addQuery(&this->query, -1);
 		}
 		break;
-	case 3:
+	case STATE_FLY:
 		this->velocity.y = this->velocity.y - this->data.gravity * g_step;
-		this->flags |= 0x40000000;
+		this->flags |= FLAG_FLIES;
 		low = this->radius * -1.0f;
 		if (this->velocity.y <= low) {
 			this->velocity.y = low;
@@ -161,21 +161,21 @@ void CStageChildObject::Exec0Default() {
 			this->velocity.y = 0.0f;
 			this->velocity.z = 0.0f;
 			if (this->motions[1] == NULL) {
-				this->state = 6;
+				this->state = STATE_FADE_OUT;
 			} else if (this->motions[0] == NULL) {
 				this->motion = NULL;
-				this->state = 5;
+				this->state = STATE_PLAY_SECOND;
 			} else {
 				this->blendStartFrame = this->frame;
 				this->motion = this->blend;
 				this->frame = 0.0f;
 				this->blendWeight = 0.0f;
 				PoseTreeBlend(this->model->meshes, this->blend, 0, this->motions[0], this->blendStartFrame, this->motions[1], 0, 0.0f);
-				this->state = 4;
+				this->state = STATE_BLEND;
 			}
 		} else {
 			if (this->motions[0] == NULL) {
-				if (!(this->data.flags & 0x20000000)) {
+				if (!(this->data.flags & RECORD_PASSES)) {
 					if (FAbs(this->velocity.z) >= this->data.spinSpeedZ) {
 						int spin = rint(this->velocity.z);
 						float rate = (float)spin * 5.0f;
@@ -224,9 +224,9 @@ void CStageChildObject::Exec0Default() {
 			this->previous.x = this->position.x;
 			this->previous.y = this->position.y;
 			this->previous.z = this->position.z;
-			if (!(this->data.flags & 0x20000000)) {
-				g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->collider.parts->sphere.w);
-				this->query.mask = 0xFFFF;
+			if (!(this->data.flags & RECORD_PASSES)) {
+				g_collisionManager.makeAABB(&this->query.bounds, &this->previous, 1, this->collider.parts->sphere.radius);
+				this->query.mask = eSURFACEMASK_ALL;
 				g_collisionManager.addQuery(&this->query, -1);
 			}
 			float reach = FAbs(this->radius * 0.7072136f);
@@ -237,7 +237,7 @@ void CStageChildObject::Exec0Default() {
 				this->frame += g_step;
 				float last = (float)this->motion->frames - 1.0f;
 				if (this->frame >= last) {
-					if (this->data.flags & 0x80000000) {
+					if (this->data.flags & RECORD_LOOPS) {
 						this->frame = 0.0f;
 					} else {
 						this->frame = last;
@@ -246,27 +246,27 @@ void CStageChildObject::Exec0Default() {
 			}
 		}
 		break;
-	case 4:
+	case STATE_BLEND:
 		PoseTreeBlend(this->model->meshes, this->blend, 0, this->motions[0], this->blendStartFrame, this->motions[1], 0, this->blendWeight);
 		this->blendWeight += 0.2f * g_step;
 		if (this->blendWeight >= 1.0f) {
 			this->motion = this->motions[1];
-			this->state = 5;
+			this->state = STATE_PLAY_SECOND;
 		}
 		break;
-	case 5:
+	case STATE_PLAY_SECOND:
 		this->frame += g_step;
 		end = (float)this->motions[1]->frames - 1.0f;
 		if (this->frame >= end) {
 			this->frame = end;
-			this->state = 6;
+			this->state = STATE_FADE_OUT;
 		}
 		break;
-	case 6:
+	case STATE_FADE_OUT:
 		this->alpha -= TickWhole(TickRest(this, 3), 5);
 		if (this->alpha < 0) {
 			this->alpha = 0;
-			this->state = 7;
+			this->state = STATE_GONE;
 		}
 		break;
 	}
@@ -278,36 +278,36 @@ void CStageChildObject::Exec0Default() {
 void CStageChildObject::Exec1Default() {
 	CStageHitObject * owner = (CStageHitObject *)g_lpActMan->GetAction(this->parent);
 	switch (this->state) {
-	case 1:
-		if (owner->flags & 0x80000000) {
-			this->flags |= 0x80000000;
+	case STATE_REST:
+		if (owner->flags & CStageHitObject::FLAG_HIT) {
+			this->flags |= FLAG_SHOWN;
 			if ((UINT)this->data.frames <= 0) {
-				this->state = 3;
+				this->state = STATE_FLY;
 				this->InheritParentMotion();
 			} else {
-				this->state = 2;
+				this->state = STATE_WAIT;
 				this->InheritParentMotion();
 			}
 			this->region = g_stageRegions.FindRegion(&this->position, this->region);
 			this->lightValue = g_stageRegions.GetLightValue(&this->position, this->region);
 		}
 		break;
-	case 3:
-		if (!(this->data.flags & 0x20000000)) {
+	case STATE_FLY:
+		if (!(this->data.flags & RECORD_PASSES)) {
 			if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
-				if (g_collisionManager.TraceSphere(&this->query.results, &this->previous, this->collider.parts->sphere.w, &this->contacts, 0xFFFF, -1)) {
+				if (g_collisionManager.TraceSphere(&this->query.results, &this->previous, this->collider.parts->sphere.radius, &this->contacts, eSURFACEMASK_ALL, -1)) {
 					void * found;
 					if (!PickContact(&this->contacts, &found)) {
 						SegmentStageHit * contact = (SegmentStageHit *)found;
 						CollisionPlane plane;
-						MakePlane((float *)&plane, (float *)&contact->vertices[0], (float *)&contact->vertices[1], (float *)&contact->vertices[2]);
+						MakePlane(&plane, &contact->vertices[0], &contact->vertices[1], &contact->vertices[2]);
 						if (vDot(&plane.normal, &this->velocity) < 0.0f) {
 							D3DVECTOR point;
 							D3DVECTOR reflected;
 							point.x = contact->point.x + this->velocity.x;
 							point.y = contact->point.y + this->velocity.y;
 							point.z = this->velocity.z + contact->point.z;
-							DistanceToPlane((float *)&reflected, (float *)&point, (float *)&plane);
+							DistanceToPlane(&reflected, &point, &plane);
 							this->velocity.x = (reflected.x - point.x) * 2.0f + point.x - contact->point.x;
 							this->velocity.y = (2.0f - this->data.gravity) * (reflected.y - point.y) + point.y - contact->point.y;
 							this->velocity.z = (reflected.z - point.z) * 2.0f + point.z - contact->point.z;
@@ -365,19 +365,16 @@ CStageChildObject::~CStageChildObject() {
 // Phase 2 places the object (at the placement until hit, then at its own position) and takes its depth. Phase 3 draws
 // the model once the parent was hit.
 void CStageChildObject::DrawListDefault(unsigned phase) {
-	if (this->state != 7) {
+	if (this->state != STATE_GONE) {
 		switch (phase) {
-		case 3:
-			if ((this->flags & 0x80000000) && this->model != NULL) {
+		case eDRAWPHASE_SORTED1:
+			if ((this->flags & FLAG_SHOWN) && this->model != NULL) {
 				if (this->alpha < 0xFF) {
-					if (g_alphaBlendEnabled != TRUE) {
-						g_alphaBlendEnabled = TRUE;
-						g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-					}
+					SET_ALPHA_BLEND(TRUE);
 					this->model->alphaOverride = (float)this->alpha * 0.003921569f;
 				}
 				PushMatrix();
-				LoadMatrix(this->matrix);
+				LoadMatrix(&this->matrix);
 				this->model->stage1VOffset = this->lightValue;
 				this->model->Draw(this->motion, this->frame);
 				PopMatrix();
@@ -386,34 +383,34 @@ void CStageChildObject::DrawListDefault(unsigned phase) {
 				}
 			}
 			break;
-		case 2:
-			if (this->flags & 0x80000000) {
+		case eDRAWPHASE_DEPTH1:
+			if (this->flags & FLAG_SHOWN) {
 				D3DVECTOR here;
 				here.x = 0.0f;
 				here.y = 0.0f;
 				here.z = 0.0f;
 				PushMatrix();
-				if (!(this->flags & 0x40000000)) {
-					TranslateCoord(&this->placement.position.x);
+				if (!(this->flags & FLAG_FLIES)) {
+					TranslateCoord(&this->placement.position);
 					RotateCoord(this->placement.angles, 0);
 					ScaleCoord(this->placement.scale);
-					TranslateCoord(&this->data.offset.x);
+					TranslateCoord(&this->data.offset);
 					RotateCoord(this->baseAngles, 0);
 				} else {
-					TranslateCoord(&this->position.x);
+					TranslateCoord(&this->position);
 					TranslateY(this->lift * -1.0f);
 					RotateCoord(this->angles, 0);
 					ScaleCoord(this->scale);
 				}
-				TransformVertex(&here.x, &here.x);
+				TransformVertex(&here, &here);
 				this->m_fZ = here.z;
-				if ((this->data.flags & 0x20000000) && this->state == 3) {
+				if ((this->data.flags & RECORD_PASSES) && this->state == STATE_FLY) {
 					this->visibility = GetModelVisibility((this->model), &this->depth);
-					if (this->visibility == 3 || this->visibility == 2) {
-						this->state = 7;
+					if (this->visibility == eMODELVISIBILITY_HIDDEN || this->visibility == eMODELVISIBILITY_FAR) {
+						this->state = STATE_GONE;
 					}
 				}
-				StoreMatrix(this->matrix);
+				StoreMatrix(&this->matrix);
 				PopMatrix();
 			}
 			break;
@@ -434,7 +431,7 @@ void CStageChildObject::InheritParentMotion() {
 	CStageHitObject * owner = (CStageHitObject *)g_lpActMan->GetAction(this->parent);
 	PushMatrix();
 	IdentityMatrix();
-	TranslateCoord(&owner->position.x);
+	TranslateCoord(&owner->position);
 	TranslateY(owner->lift * -1.0f);
 	RotateCoord(owner->baseAngles, 0);
 	RotateCoord(owner->angles, 0);
@@ -444,7 +441,7 @@ void CStageChildObject::InheritParentMotion() {
 	turn[1] = (int)(owner->data.turn[1] * 182.04445f);
 	turn[2] = (int)(owner->data.turn[2] * 182.04445f);
 	RotateCoord(turn, 0);
-	TransformVertex(&direction.x, &direction.x);
+	TransformVertex(&direction, &direction);
 	vNormalized(&direction, &direction);
 	vNormalized(&heading, &owner->velocity);
 	float speed = vNorm(&owner->velocity);
@@ -452,9 +449,9 @@ void CStageChildObject::InheritParentMotion() {
 	this->velocity.y = (direction.y + owner->velocity.y) * speed * 0.6f;
 	this->velocity.z = (direction.z + owner->velocity.z) * speed * 0.6f;
 	PopMatrix();
-	TranslateCoord(&this->data.offset.x);
+	TranslateCoord(&this->data.offset);
 	RotateCoord(this->baseAngles, 0);
-	GetTranslate(&this->position.x);
+	GetTranslate(&this->position);
 	GetRotationCoord(this->angles, 0);
 	PopMatrix();
 }

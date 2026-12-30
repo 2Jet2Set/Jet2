@@ -1,6 +1,7 @@
 #include "Countdown.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Files/Files.hpp"
+#include "../Sound/CTrtADXStreamManagerXbox.hpp"
 #include "../Core/TickRate.hpp"
 
 
@@ -11,11 +12,11 @@ CCountdown::CCountdown(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int mo
     this->flags = flags;
     this->mode = mode;
     this->unused_0x48 = 0;
-    if (mode == 0) g_lpActMan->SetGlobal((eGLOBAL)0x1B4, 1);
+    if (mode == MODE_321GO) g_lpActMan->SetGlobal(eGLOBAL_COUNTDOWN, 1);
     this->position.x = g_spriteOrigins[1][0].x;
     this->position.y = g_spriteOrigins[1][0].y;
     this->position.z = g_spriteOrigins[1][0].z;
-    this->state = 0;
+    this->state = STATE_NEW;
     this->counter = 0;
     for (int i = 0; i < 4; i++) {
         this->alpha[i] = 0.0f;
@@ -24,35 +25,35 @@ CCountdown::CCountdown(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, int mo
     }
     this->index = 0;
     switch (this->mode) {
-    case 2:
-        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x68);
+    case MODE_OK:
+        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x68);
         this->sprites[1] = NULL;
         this->sprites[2] = NULL;
         this->sprites[3] = NULL;
-        this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xF);
+        this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 0xF);
         this->animations[1] = NULL;
         this->animations[2] = NULL;
         this->animations[3] = NULL;
         break;
-    case 1:
-        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x67);
+    case MODE_GO:
+        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x67);
         this->sprites[1] = NULL;
         this->sprites[2] = NULL;
         this->sprites[3] = NULL;
-        this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xE);
+        this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 0xE);
         this->animations[1] = NULL;
         this->animations[2] = NULL;
         this->animations[3] = NULL;
         break;
-    case 0:
-        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x63);
-        this->sprites[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x64);
-        this->sprites[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x65);
-        this->sprites[3] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, 1, 0x66);
-        this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xA);
-        this->animations[1] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xB);
-        this->animations[2] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xC);
-        this->animations[3] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, 2, 0xD);
+    case MODE_321GO:
+        this->sprites[0] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x63);
+        this->sprites[1] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x64);
+        this->sprites[2] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x65);
+        this->sprites[3] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, 0x66);
+        this->animations[0] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 0xA);
+        this->animations[1] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 0xB);
+        this->animations[2] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 0xC);
+        this->animations[3] = (Motion *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MOTION, 0xD);
         break;
     }
 }
@@ -74,25 +75,26 @@ void CCountdown::Exec0Default() {
     *part = 0.0f;
     int i;
     switch ((UINT)this->state) {
-    case 0:
+    case STATE_NEW:
         this->counter = 0;
         for (i = 0; i < 4; i++) {
             this->alpha[i] = 0.0f;
             this->unused_0x7C[i] = 0;
             this->size[i] = 1.0f;
         }
-        if (this->mode != 0) this->state = 2;
+        if (this->mode != MODE_321GO) this->state = STATE_SHOWS;
         else {
-            this->state = 1;
+            this->state = STATE_WAITS_FOR_VOICE;
             playVoiceLine(1);
         }
-    case 1:
-        if (GetVoiceLine1State() != 2) break;
-        this->state = 2;
+    // falls through
+    case STATE_WAITS_FOR_VOICE:
+        if (GetVoiceLine1State() != eSTREAMSTATE_PLAYS) break;
+        this->state = STATE_SHOWS;
         this->counter++;
         switch (this->mode) {
-        case 0:
-            if (this->counter == 240) g_lpActMan->SetGlobal((eGLOBAL)0x1B4, 0);
+        case MODE_321GO:
+            if (this->counter == 240) g_lpActMan->SetGlobal(eGLOBAL_COUNTDOWN, 0);
             this->alpha[this->index] += (1.0f / 60.0f);
             if (this->alpha[this->index] >= 1.0f) this->alpha[this->index] = 1.0f;
             this->size[this->index] -= (1.0f / 60.0f);
@@ -100,7 +102,7 @@ void CCountdown::Exec0Default() {
                 this->index++;
                 if (this->index > 3) {
                     this->index = 3;
-                    this->state = 4;
+                    this->state = STATE_FADES_OUT;
                 }
             }
             i = 0;
@@ -111,23 +113,23 @@ void CCountdown::Exec0Default() {
             } while (i < this->index);
             break;
 
-        case 1:
-        case 2:
+        case MODE_GO:
+        case MODE_OK:
             this->alpha[this->index] += (1.0f / 30.0f);
             if (this->alpha[this->index] >= 1.0f) this->alpha[this->index] = 1.0f;
             this->size[this->index] -= (1.0f / 30.0f);
             if (this->size[this->index] <= 0.0f) {
                 this->counter = 0;
-                this->state = 3;
+                this->state = STATE_PAUSES;
             }
             break;
         }
         break;
-    case 2:
+    case STATE_SHOWS:
         this->counter++;
         switch (this->mode) {
-        case 0:
-            if (this->counter == 240) g_lpActMan->SetGlobal((eGLOBAL)0x1B4, 0);
+        case MODE_321GO:
+            if (this->counter == 240) g_lpActMan->SetGlobal(eGLOBAL_COUNTDOWN, 0);
             this->alpha[this->index] += (1.0f / 60.0f);
             if (this->alpha[this->index] >= 1.0f) this->alpha[this->index] = 1.0f;
             this->size[this->index] -= (1.0f / 60.0f);
@@ -135,7 +137,7 @@ void CCountdown::Exec0Default() {
                 this->index++;
                 if (this->index > 3) {
                     this->index = 3;
-                    this->state = 4;
+                    this->state = STATE_FADES_OUT;
                 }
             }
             i = 0;
@@ -146,33 +148,33 @@ void CCountdown::Exec0Default() {
             } while (i < this->index);
             break;
 
-        case 1:
-        case 2:
+        case MODE_GO:
+        case MODE_OK:
             this->alpha[this->index] += (1.0f / 30.0f);
             if (this->alpha[this->index] >= 1.0f) this->alpha[this->index] = 1.0f;
             this->size[this->index] -= (1.0f / 30.0f);
             if (this->size[this->index] <= 0.0f) {
                 this->counter = 0;
-                this->state = 3;
+                this->state = STATE_PAUSES;
             }
             break;
         }
         break;
-    case 3:
+    case STATE_PAUSES:
         this->counter++;
-        if (this->counter >= 60) this->state = 4;
+        if (this->counter >= 60) this->state = STATE_FADES_OUT;
         break;
-    case 4:
+    case STATE_FADES_OUT:
         this->alpha[this->index] -= (1.0f / 30.0f);
         if (this->alpha[this->index] <= 0.0f) {
             this->alpha[this->index] = 0.0f;
-            this->state = 5;
+            this->state = STATE_ENDS;
         }
         break;
-    case 5:
-        if (this->flags & 0x80000000) {
+    case STATE_ENDS:
+        if (this->flags & FLAG_TELLS_WINDOW) {
             CActBase * parent = this->getParentAction();
-            if (parent != NULL) ((CMissionWindow *)parent)->ForgetPart(0x11);
+            if (parent != NULL) ((CMissionWindow *)parent)->ForgetPart(CMissionWindow::PART_COUNTDOWN);
         }
         this->SetDelete(this);
         this->SetDeleteChild(this->m_lpChild);
@@ -207,23 +209,23 @@ void CCountdown::DrawListDefault(unsigned phase) {
         if (alpha[this->index] <= 0.0f) alpha[this->index] = 0.0f;
     }
     switch (phase) {
-    case 0:
-    case 3:
-    case 5:
-    case 8:
-        if (this->state != 5) {
+    case eDRAWPHASE_OPAQUE1:
+    case eDRAWPHASE_SORTED1:
+    case eDRAWPHASE_OPAQUE2:
+    case eDRAWPHASE_SORTED2:
+        if (this->state != STATE_ENDS) {
             g_pMGameGLInterface->SetDepthBias(-24.9f);
             PushIdentityMatrix();
-            TranslateCoord(&this->position.x);
+            TranslateCoord(&this->position);
             for (int i = 0; i < 4; i++) {
                 PushMatrix();
                 if (this->sprites[i] != NULL) {
                     if (0.0f < alpha[i]) {
                         if (alpha[i] < 1.0f) this->sprites[i]->SetPartColour(rint(alpha[i] * 255.0f) << 24 | 0xFFFFFF);
                         if (alpha[i] > 0.0f) {
-                            TranslateCoord(this->sprites[i]->meshes->nodeMatrix.m);
+                            TranslateCoord(&this->sprites[i]->meshes->placement.position);
                             Scale(size[i] * 3.0f + 1.5f, size[i] * 3.0f + 1.5f, size[i] * 3.0f + 1.5f);
-                            TranslateNegativeCoord(this->sprites[i]->meshes->nodeMatrix.m);
+                            TranslateNegativeCoord(&this->sprites[i]->meshes->placement.position);
                             this->sprites[i]->Draw(NULL, 0.0f);
                         }
                     }
@@ -235,7 +237,7 @@ void CCountdown::DrawListDefault(unsigned phase) {
             g_pMGameGLInterface->SetDepthBias(0.0f);
         }
         break;
-    case 7:
+    case eDRAWPHASE_DEPTH2:
         this->m_fZ = 0.9f;
         break;
     }

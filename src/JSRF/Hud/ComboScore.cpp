@@ -33,30 +33,27 @@ CComboScore::CComboScore(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, in
 	this->slide = 0.0f;
 	this->alpha2 = 0.0f;
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(ownerId);
-	this->shownTrickScore = this->trickScore = owner->GetPlayerWord(0xD);
-	this->shownMultiplier = this->multiplier = owner->GetPlayerWord(0xE);
-	this->shownComboScore = this->comboScore = owner->GetPlayerWord(0xF);
+	this->shownTrickScore = this->trickScore = owner->GetPlayerWord(ePLAYERWORD_TRICKSCORE);
+	this->shownMultiplier = this->multiplier = owner->GetPlayerWord(ePLAYERWORD_MULTIPLIER);
+	this->shownComboScore = this->comboScore = owner->GetPlayerWord(ePLAYERWORD_COMBOSCORE);
 	WriteDigits(this->trickScore, 4, this->trickDigits, -1);
 	WriteDigits(this->multiplier, 4, this->multiplierDigits, -1);
 	WriteDigits(this->comboScore, 8, this->comboDigits, -1);
-	this->state = 0;
+	this->state = STATE_NEW;
 	this->counter = 0;
 	this->alpha = 1.0f;
-	if (g_drawFactory->CreateQuadBatch(0x10, 0, &this->quad) < 0) {
+	if (g_drawFactory->CreateQuadBatch(16, 0, &this->quad) < 0) {
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		this->quad = NULL;
 	} else {
-		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, 0, 0));
+		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));
 	}
 }
 
 // Address: 0x000FFD10
 CComboScore::~CComboScore() {
-	if (this->quad != NULL) {
-		this->quad->Release();
-		this->quad = NULL;
-	}
+	SAFE_RELEASE(this->quad);
 }
 
 // Address: 0x000FFD70
@@ -65,9 +62,9 @@ CComboScore::~CComboScore() {
 void CComboScore::Exec0Default() {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
-		this->trickScore = owner->GetPlayerWord(0xD);
-		this->multiplier = owner->GetPlayerWord(0xE);
-		this->comboScore = owner->GetPlayerWord(0xF);
+		this->trickScore = owner->GetPlayerWord(ePLAYERWORD_TRICKSCORE);
+		this->multiplier = owner->GetPlayerWord(ePLAYERWORD_MULTIPLIER);
+		this->comboScore = owner->GetPlayerWord(ePLAYERWORD_COMBOSCORE);
 		if (this->trickScore != this->shownTrickScore || this->multiplier != this->shownMultiplier || this->comboScore != this->shownComboScore) {
 			this->shownTrickScore = this->trickScore;
 			this->shownMultiplier = this->multiplier;
@@ -78,52 +75,52 @@ void CComboScore::Exec0Default() {
 			this->counter = 0;
 			this->alpha = 1.0f;
 			this->slide = 0.0f;
-			if (this->state >= 3) {
-				this->state = 4;
+			if (this->state >= STATE_WAITS) {
+				this->state = STATE_SLIDES_AGAIN;
 			}
 		}
 		switch (this->state) {
-		case 0:
+		case STATE_NEW:
 			this->counter = 0;
 			this->alpha = 1.0f;
 			this->slide = 0.0f;
 			this->alpha2 = 0.0f;
-			this->state = 2;
-		case 2:
+			this->state = STATE_SLIDES_IN;
+		case STATE_SLIDES_IN:
 			this->slide += 0.1f;
 			if (this->slide >= 1.0f) {
 				this->slide = 1.0f;
-				this->state = 1;
+				this->state = STATE_SUM_FADES_IN;
 			}
 			break;
-		case 1:
+		case STATE_SUM_FADES_IN:
 			this->alpha2 += 0.1f;
 			if (this->alpha2 >= 1.0f) {
 				this->alpha2 = 1.0f;
-				this->state = 3;
+				this->state = STATE_WAITS;
 			}
 			break;
-		case 3:
+		case STATE_WAITS:
 			this->counter++;
 			if (this->counter > 0x78) {
-				this->state = 5;
+				this->state = STATE_FADES_OUT;
 			}
 			break;
-		case 4:
+		case STATE_SLIDES_AGAIN:
 			this->slide += 0.1f;
 			if (this->slide >= 1.0f) {
 				this->slide = 1.0f;
-				this->state = 3;
+				this->state = STATE_WAITS;
 			}
 			break;
-		case 5:
+		case STATE_FADES_OUT:
 			this->alpha -= (1.0f / 30.0f);
 			if (this->alpha < 0.0f) {
 				this->alpha = 0.0f;
-				this->state = 6;
+				this->state = STATE_ENDS;
 			}
 			break;
-		case 6:
+		case STATE_ENDS:
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 			break;
@@ -137,10 +134,10 @@ void CComboScore::DrawListDefault(unsigned phase) {
 	CMissionWindow * owner = (CMissionWindow *)g_lpActMan->GetAction(this->ownerId);
 	if (owner != NULL) {
 		switch (phase) {
-		case 0:
-		case 3:
-		case 5:
-		case 8:
+		case eDRAWPHASE_OPAQUE1:
+		case eDRAWPHASE_SORTED1:
+		case eDRAWPHASE_OPAQUE2:
+		case eDRAWPHASE_SORTED2:
 			if (this->alpha > 0.0f) {
 				DWORD colour = rint(this->alpha * 255.0f) << 24 | 0xE6C800;
 				DWORD colour2;
@@ -149,20 +146,11 @@ void CComboScore::DrawListDefault(unsigned phase) {
 				} else {
 					colour2 = colour;
 				}
-				if (owner->partFlags & 0x100) {
+				if (owner->partFlags & eWINDOWPART_COMBOSCORE) {
 					BOOL blend = g_alphaBlendEnabled;
-					if (g_alphaBlendEnabled != TRUE) {
-						g_alphaBlendEnabled = TRUE;
-						g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-					}
-					if (g_texIndexPerStage[0] != this->texIndex) {
-						g_texIndexPerStage[0] = this->texIndex;
-						g_pMGameGLInterface->setTextureByIndex(0, this->texIndex);
-					}
-					if (g_texIndexPerStage[1] != -1) {
-						g_texIndexPerStage[1] = -1;
-						g_pMGameGLInterface->setTextureByIndex(1, -1);
-					}
+					SET_ALPHA_BLEND(TRUE);
+					SET_TEXTURE(0, this->texIndex);
+					SET_TEXTURE(1, -1);
 					if (this->quad->BeginBatch() >= 0) {
 						for (int i = 0; i < 4; i++) {
 							if (this->trickDigits[i] != -1) {
@@ -186,7 +174,7 @@ void CComboScore::DrawListDefault(unsigned phase) {
 								this->vertices[2].v = g_hudDigitGlyphs[this->trickDigits[i]].v1;
 								this->vertices[3].u = g_hudDigitGlyphs[this->trickDigits[i]].u1;
 								this->vertices[3].v = g_hudDigitGlyphs[this->trickDigits[i]].v1;
-								HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1));
+								HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(-1));
 							}
 							if (this->multiplierDigits[i] != -1) {
 								this->vertices[0].colour = colour;
@@ -209,7 +197,7 @@ void CComboScore::DrawListDefault(unsigned phase) {
 								this->vertices[2].v = g_hudDigitGlyphs[this->multiplierDigits[i]].v1;
 								this->vertices[3].u = g_hudDigitGlyphs[this->multiplierDigits[i]].u1;
 								this->vertices[3].v = g_hudDigitGlyphs[this->multiplierDigits[i]].v1;
-								HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1));
+								HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(-1));
 							}
 						}
 						if (this->alpha2 > 0.0f) {
@@ -235,7 +223,7 @@ void CComboScore::DrawListDefault(unsigned phase) {
 									this->vertices[2].v = g_hudDigitGlyphs[this->comboDigits[i]].v1;
 									this->vertices[3].u = g_hudDigitGlyphs[this->comboDigits[i]].u1;
 									this->vertices[3].v = g_hudDigitGlyphs[this->comboDigits[i]].v1;
-									HudWriteQuad(this->quad, this->vertices, FALSE, HudDx(-1));
+									HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(-1));
 								}
 							}
 						}
@@ -245,15 +233,12 @@ void CComboScore::DrawListDefault(unsigned phase) {
 					}
 					drawText(HudDx(-1) + 115.0f - (g_firstNumberGlyphs[0].x + g_thirdNumberGlyphs[5].x + 16.0f) * (1.0f - this->slide),
 					         HudDy(-1) + g_textRowPositions[this->kind][1], 1.1f, colour, 0.7f, 0.7f, "\x82\x77");
-					if (g_alphaBlendEnabled != blend) {
-						g_alphaBlendEnabled = blend;
-						g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-					}
+					SET_ALPHA_BLEND(blend);
 				}
 			}
 			break;
-		case 2:
-		case 7:
+		case eDRAWPHASE_DEPTH1:
+		case eDRAWPHASE_DEPTH2:
 			this->m_fZ = 0.9f;
 			break;
 		}

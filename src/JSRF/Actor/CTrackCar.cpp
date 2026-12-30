@@ -6,8 +6,7 @@
 #include "../Core/TickRate.hpp"
 #include "../Files/Files.hpp"
 #include "../../MUSASHI/MMath.hpp"
-
-extern BOOL g_alphaBlendEnabled;
+#include "../Stage/StageObjectHelpers.hpp"
 
 // Address: 0x000AD4B0
 CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec * spec, float startDistance)
@@ -17,13 +16,13 @@ CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec 
 		this->SetDeleteChild(this->m_lpChild);
 	} else {
 		this->spec = *spec;
-		if (((CCarGroup *)lpParent)->group.flags & 0x80000000) {
-			this->spec.flags |= 0x80000000;
+		if (((CCarGroup *)lpParent)->group.flags & CarSpec::ONE_LANE) {
+			this->spec.flags |= CarSpec::ONE_LANE;
 		} else {
-			this->spec.flags &= 0x7FFFFFFF;
+			this->spec.flags &= ~CarSpec::ONE_LANE;
 		}
 		memset(&this->drive, 0, sizeof(this->drive));
-		this->drive.flags = 0x4000000;
+		this->drive.flags = CarDrive::NEW;
 		this->drive.segmentIndex = 0;
 		this->drive.distance = startDistance;
 		this->drive.lane = 0;
@@ -36,46 +35,46 @@ CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec 
 		this->regionHandle = -1;
 		this->effectHandle = -1;
 		this->soundHandle = -1;
-		this->state = 0;
+		this->state = STATE_NEW;
 		this->unused_0xF0 = 0;
 		this->ResetCar();
 		this->fileIndex = this->spec.id >> 10;
-		this->model = (CModel *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 2, this->spec.id);
+		this->model = (CModel *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, eCAROBJDATA_MODEL1, this->spec.id);
 		if (this->model != NULL) {
-			this->model->drawMode = 5;
+			this->model->drawMode = eMODELDRAW_WHOLEBYMATERIAL;
 			ModelMesh * front = FindNthMesh(this->model->meshes, 1);
 			ModelMesh * rear = FindNthMesh(this->model->meshes, 3);
-			this->drive.length = FAbs(rear->nodeMatrix.m[2] - front->nodeMatrix.m[2]);
+			this->drive.length = FAbs(rear->placement.position.z - front->placement.position.z);
 		}
 		if (this->model == NULL) {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 		} else {
-			if (this->spec.flags & 0x20000000) {
-				this->tiltedModel = (CModel *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 3, this->spec.id);
+			if (this->spec.flags & CarSpec::TILTED_MODEL) {
+				this->tiltedModel = (CModel *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, eCAROBJDATA_MODEL2, this->spec.id);
 			}
 			ObjectCollisionEntry * entry = &this->collisionEntry;
 			memset(entry, 0, sizeof(*entry));
-			this->collisionFile = (CollisionTreeNode *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 5, this->spec.id);
+			this->collisionFile = (CollisionTreeNode *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, eCAROBJDATA_COLLISIONTREE, this->spec.id);
 			if (this->collisionFile != NULL) {
 				this->collisionObject = g_collisionManager.MakeObject(this->collisionFile, -1);
 				entry->collision = this->collisionObject;
 			}
 			memset(&this->sphereQuery, 0, sizeof(this->sphereQuery));
 			memset(&this->collider, 0, sizeof(this->collider));
-			this->collider.parts = (ColliderSpherePart *)operator new(sizeof(ColliderSpherePart));
+			this->collider.parts = new ColliderSpherePart;
 			memset(this->collider.parts, 0, sizeof(ColliderSpherePart));
-			this->collider.parts->type = 3;
+			this->collider.parts->type = eCOLLIDERTYPE_OBJECT;
 			this->collider.parts->subtype = 0;
-			this->collider.parts->sphere.w = this->drive.length * 2.5f;
+			this->collider.parts->sphere.radius = this->drive.length * 2.5f;
 			this->collider.partCnt = 1;
 			memset(&this->boxQuery, 0, sizeof(this->boxQuery));
 			memset(&this->box, 0, sizeof(this->box));
-			this->boxTemplate = (ColliderBoxPart *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 8, this->spec.id);
+			this->boxTemplate = (ColliderBoxPart *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, eCAROBJDATA_BOXPART, this->spec.id);
 			if (this->boxTemplate != NULL) {
-				this->box.parts = (ColliderBoxPart *)operator new(sizeof(ColliderBoxPart));
+				this->box.parts = new ColliderBoxPart;
 				memset(this->box.parts, 0, sizeof(ColliderBoxPart));
-				this->box.parts->type = 4;
+				this->box.parts->type = eCOLLIDERTYPE_SLAM;
 				this->box.parts->subtype = 0;
 				this->box.partCnt = 1;
 			} else {
@@ -115,27 +114,27 @@ void CTrackCar::Exec0Default() {
 	}
 	CCarGroup * owner = (CCarGroup *)this->getParentAction();
 	switch (this->state) {
-	case 0:
+	case STATE_NEW:
 		this->ResetCar();
-		this->state = 1;
+		this->state = STATE_DRIVES;
 		if (this->collider.parts != NULL) {
-			this->sphereQuery.mask2 = 3;
+			this->sphereQuery.mask2 = (1 << eCOLLIDERTYPE_PLAYER) | (1 << eCOLLIDERTYPE_ENEMY);
 			this->sphereQuery.mask1 = 0x800;
 			this->sphereQuery.collider = &this->collider;
 		}
 		if (this->boxTemplate != NULL) {
-			this->boxQuery.mask2 = 3;
-			this->boxQuery.mask1 = 0x10;
+			this->boxQuery.mask2 = (1 << eCOLLIDERTYPE_PLAYER) | (1 << eCOLLIDERTYPE_ENEMY);
+			this->boxQuery.mask1 = 1 << eCOLLIDERTYPE_SLAM;
 			this->boxQuery.collider = &this->box;
 		}
 		// fall through
-	case 1:
+	case STATE_DRIVES:
 		owner->MoveAlongTrack(this);
-		if (this->drive.flags & 0x4000000) {
+		if (this->drive.flags & CarDrive::NEW) {
 			for (int i = 0; i < 3; i++) {
 				(&this->previous.x)[i] = (&this->position.x)[i];
 			}
-			this->drive.flags &= ~0x4000000;
+			this->drive.flags &= ~CarDrive::NEW;
 		}
 		this->drive.distance += this->spec.speed * g_step;
 		if (this->drive.distance >= (float)owner->tracks[this->drive.lane]->length - this->drive.lookAhead) {
@@ -143,29 +142,29 @@ void CTrackCar::Exec0Default() {
 			this->drive.segmentIndex = 0;
 			this->drive.lookAhead = 0.0f;
 			this->drive.lane = 0;
-			if (this->spec.flags & 0x40000000) {
-				this->state = 6;
+			if (this->spec.flags & CarSpec::ONE_WAY) {
+				this->state = STATE_ENDS;
 				break;
 			}
 		}
 		this->RollWheels();
 		break;
-	case 2:
+	case STATE_CHANGES_LANE:
 		this->ChangeLane(owner);
-		if (!(this->drive.flags & 0x80000000)) {
-			this->state = 1;
+		if (!(this->drive.flags & CarDrive::CHANGES_LANE)) {
+			this->state = STATE_DRIVES;
 			this->drive.lane = this->drive.lane == 0;
 		}
 		break;
-	case 3:
+	case STATE_BRAKES:
 		this->Brake(owner);
-		if (!(this->drive.flags & 0x40000000)) {
-			this->drive.flags |= 0x10000000;
-			this->state = 4;
+		if (!(this->drive.flags & CarDrive::BRAKES)) {
+			this->drive.flags |= CarDrive::PARKED;
+			this->state = STATE_PARKED;
 			this->parkedFrames = 0;
 		}
 		break;
-	case 4:
+	case STATE_PARKED:
 		if (g_frame && ++this->parkedFrames > 600) {
 			if (this->spec.soundCue != -1) {
 				this->soundHandle = PlayObjectSound(this->fileIndex, 1, this->spec.soundCue, &this->position, this->soundHandle);
@@ -173,13 +172,13 @@ void CTrackCar::Exec0Default() {
 			this->parkedFrames = 0;
 		}
 		break;
-	case 5:
+	case STATE_ACCELERATES:
 		this->Accelerate(owner);
-		if (!(this->drive.flags & 0x8000000)) {
-			this->state = 1;
+		if (!(this->drive.flags & CarDrive::ACCELERATES)) {
+			this->state = STATE_DRIVES;
 		}
 		break;
-	case 6:
+	case STATE_ENDS:
 		owner->DeleteCarByActID(this->m_ActID);
 		break;
 	}
@@ -194,19 +193,19 @@ void CTrackCar::Exec0Default() {
 	}
 	this->regionHandle = g_stageRegions.FindRegion(&this->position, this->regionHandle);
 	g_collisionManager.SphereColliderBounds(&this->collider);
-	this->collider.parts->sphere.x = this->position.x;
-	this->collider.parts->sphere.y = this->position.y;
-	this->collider.parts->sphere.z = this->position.z;
+	this->collider.parts->sphere.centre.x = this->position.x;
+	this->collider.parts->sphere.centre.y = this->position.y;
+	this->collider.parts->sphere.centre.z = this->position.z;
 	this->collider.parts->velocity = this->velocity;
 	g_collisionManager.addColliderSphereQuery(&this->sphereQuery);
 	PushMatrix();
 	IdentityMatrix();
-	TranslateCoord(&this->previous.x);
+	TranslateCoord(&this->previous);
 	RotateCoord(this->prevAngles, 0);
 	g_collisionManager.PoseObject(this->collisionObject);
 	if (this->boxTemplate != NULL && vNormSquared(&this->velocity) >= 2.0f) {
 		for (int i = 0; i < 8; i++) {
-			TransformVertex(&this->box.parts->corners[i].x, &this->boxTemplate->corners[i].x);
+			TransformVertex(&this->box.parts->corners[i], &this->boxTemplate->corners[i]);
 		}
 		this->box.parts->velocity = this->velocity;
 		g_collisionManager.BoxColliderBounds(&this->box);
@@ -228,23 +227,23 @@ UINT CTrackCar::ContactSide(ColliderResult ** results) {
 	back.y = 0.0f;
 	back.z = -1.0f;
 	int side;
-	if (!(this->spec.flags & 0x80000000)) {
+	if (!(this->spec.flags & CarSpec::ONE_LANE)) {
 		side = this->LaneSide();
 	}
 	PushMatrix();
 	IdentityMatrix();
 	RotateY(this->angles[1] - 0xE38);
-	TransformVertex(&left.x, &back.x);
+	TransformVertex(&left, &back);
 	RotateY(0x1C71);
-	TransformVertex(&right.x, &back.x);
+	TransformVertex(&right, &back);
 	PopMatrix();
 	for (ColliderResult * result = *results; result != NULL; result = result->next) {
-		if (result->otherType == 0 || result->otherType == 1) {
+		if (result->otherType == eCOLLIDERTYPE_PLAYER || result->otherType == eCOLLIDERTYPE_ENEMY) {
 			float cross[2];
 			cross[0] = left.z * result->normal.x - left.x * result->normal.z;
 			cross[1] = right.x * result->normal.z - right.z * result->normal.x;
 			if (cross[0] > 0.0f && cross[1] > 0.0f) {
-				if (this->spec.flags & 0x80000000) {
+				if (this->spec.flags & CarSpec::ONE_LANE) {
 					return 2;
 				}
 				if (this->velocity.z * result->normal.x - this->velocity.x * result->normal.z < 0.0f) {
@@ -267,31 +266,31 @@ UINT CTrackCar::ContactSide(ColliderResult ** results) {
 void CTrackCar::Exec1Default() {
 	CCarGroup * owner = (CCarGroup *)this->getParentAction();
 	switch (this->state) {
-	case 5:
+	case STATE_ACCELERATES:
 		if (this->ContactSide(&this->sphereQuery.results) > 0 || owner->IsBlockedByCar(this) == 1) {
-			this->drive.flags = (this->drive.flags & ~0x8000000) | 0x40000000;
+			this->drive.flags = (this->drive.flags & ~CarDrive::ACCELERATES) | CarDrive::BRAKES;
 			this->deceleration = vNorm(&this->velocity) * 0.02f;
-			this->state = 3;
+			this->state = STATE_BRAKES;
 		}
 		break;
-	case 4:
+	case STATE_PARKED:
 		if (this->ContactSide(&this->sphereQuery.results) == 0 && owner->IsBlockedByCar(this) != 1) {
-			this->drive.flags = (this->drive.flags & ~0x10000000) | 0x8000000;
+			this->drive.flags = (this->drive.flags & ~CarDrive::PARKED) | CarDrive::ACCELERATES;
 			this->drive.speed = 0.0f;
-			this->state = 5;
+			this->state = STATE_ACCELERATES;
 		}
 		break;
-	case 1: {
+	case STATE_DRIVES: {
 		UINT contact = this->ContactSide(&this->sphereQuery.results);
 		int touched = owner->IsBlockedByCar(this);
 		if (touched == 1 || contact > 0) {
 			if (touched == 0 && this->spec.soundCue != -1) {
 				this->soundHandle = PlayObjectSound(this->fileIndex, 1, this->spec.soundCue, &this->position, this->soundHandle);
 			}
-			this->drive.flags |= 0x40000000;
+			this->drive.flags |= CarDrive::BRAKES;
 			this->drive.speed = this->spec.speed;
 			this->deceleration = vNorm(&this->velocity) * 0.02f;
-			this->state = 3;
+			this->state = STATE_BRAKES;
 		}
 		break;
 	}
@@ -303,68 +302,62 @@ void CTrackCar::Exec1Default() {
 // alpha blending. Phases 0, 2, 3, 7 and 8 store the matrix and depth for the next frame.
 void CTrackCar::DrawListDefault(unsigned phase) {
 	BOOL blend = g_alphaBlendEnabled;
-	float local[16];
+	D3DMATRIX local;
 	if (this->regionHandle != -1 && g_stageRegions.IsVisible(this->regionHandle) != 0) {
 		switch (phase) {
-		case 0:
-		case 3:
-		case 8:
+		case eDRAWPHASE_OPAQUE1:
+		case eDRAWPHASE_SORTED1:
+		case eDRAWPHASE_SORTED2:
 			if (this->model != NULL) {
-				if (g_alphaBlendEnabled != TRUE) {
-					g_alphaBlendEnabled = TRUE;
-					g_pMGameGLInterface->setAlphaBlendEnabled(TRUE);
-				}
+				SET_ALPHA_BLEND(TRUE);
 				PushMatrix();
-				LoadMatrix(this->matrix);
-				StoreMatrix(this->model->matrices[0].m);
+				LoadMatrix(&this->matrix);
+				StoreMatrix(&this->model->matrices[0]);
 				ModelMesh * node = FindNthMesh(this->model->meshes, 2);
 				PushMatrix();
-				TranslateCoord(node->nodeMatrix.m);
+				TranslateCoord(&node->placement.position);
 				RotateCoord(this->prevPartAngles[0], 0);
-				TranslateNegativeCoord(node->nodeMatrix.m);
-				StoreMatrix(this->model->matrices[2].m);
+				TranslateNegativeCoord(&node->placement.position);
+				StoreMatrix(&this->model->matrices[2]);
 				PopMatrix();
 				node = FindNthMesh(this->model->meshes, 1);
 				PushMatrix();
-				TranslateCoord(node->nodeMatrix.m);
+				TranslateCoord(&node->placement.position);
 				RotateCoord(this->prevPartAngles[0], 0);
-				TranslateNegativeCoord(node->nodeMatrix.m);
-				StoreMatrix(this->model->matrices[1].m);
+				TranslateNegativeCoord(&node->placement.position);
+				StoreMatrix(&this->model->matrices[1]);
 				PopMatrix();
 				node = FindNthMesh(this->model->meshes, 3);
 				PushMatrix();
-				TranslateCoord(node->nodeMatrix.m);
+				TranslateCoord(&node->placement.position);
 				RotateX(this->prevPartAngles[0][0]);
-				TranslateNegativeCoord(node->nodeMatrix.m);
-				StoreMatrix(this->model->matrices[3].m);
+				TranslateNegativeCoord(&node->placement.position);
+				StoreMatrix(&this->model->matrices[3]);
 				PopMatrix();
 				PushMatrix();
 				RotateCoord(this->prevPartAngles[1], 0);
-				StoreMatrix(local);
-				StoreMatrix(this->model->matrices[4].m);
+				StoreMatrix(&local);
+				StoreMatrix(&this->model->matrices[4]);
 				PopMatrix();
 				this->model->SetShaderConstants();
 				this->model->DrawAt(this->model);
 				if (this->tiltedModel != NULL) {
 					PushMatrix();
-					LoadMatrix(local);
+					LoadMatrix(&local);
 					this->tiltedModel->Draw(0, 0);
 					PopMatrix();
 				}
 				PopMatrix();
-				if (g_alphaBlendEnabled != blend) {
-					g_alphaBlendEnabled = blend;
-					g_pMGameGLInterface->setAlphaBlendEnabled(blend);
-				}
+				SET_ALPHA_BLEND(blend);
 			}
 			// fall through
-		case 2:
-		case 7:
+		case eDRAWPHASE_DEPTH1:
+		case eDRAWPHASE_DEPTH2:
 			PushMatrix();
-			TranslateCoord(&this->previous.x);
+			TranslateCoord(&this->previous);
 			RotateCoord(this->prevAngles, 0);
 			ScaleCoord(this->scale);
-			StoreMatrix(this->matrix);
+			StoreMatrix(&this->matrix);
 			this->visibility = GetModelVisibility(this->model, &this->depth);
 			PopMatrix();
 			this->m_fZ = this->depth;
@@ -391,7 +384,7 @@ void CTrackCar::ResetCar() {
 	this->velocity.x = 0.0f;
 	this->velocity.y = 0.0f;
 	this->velocity.z = 0.0f;
-	this->visibility = 0;
+	this->visibility = eMODELVISIBILITY_FULL;
 }
 
 // Address: 0x000AD340
@@ -428,7 +421,7 @@ int CTrackCar::LaneSide() {
 		owner->PointOnTrackAt(1, this->drive.distance + this->drive.lookAhead, &p[1]);
 		owner->PointOnTrackAt(1, this->drive.distance, &p[2]);
 	}
-	float offset[2][2];
+	float offset[2][2];   // p[0] and p[1] from p[2], in x and z
 	offset[1][0] = p[1].x - p[2].x;
 	offset[1][1] = p[1].z - p[2].z;
 	offset[0][0] = p[0].x - p[2].x;

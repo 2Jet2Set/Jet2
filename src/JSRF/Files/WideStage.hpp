@@ -45,7 +45,7 @@ static_assert(offsetof(CollisionTreeSourceDisc, triangles) == 0x08, "CollisionTr
 // Tag record: section 4 of a car .bin. A header of 0xAC bytes, then its marks. The game's TagData has three more
 // members after the header (pointsAndNormal, graffitiStopVolume, matrix) that the files don't have.
 struct TagRecordDisc {
-	float volume[36];   // 0x00, a TagVolume: six points and six normals
+	float volume[36];   // 0x00, a Volume: six points and six normals
 	float position[3];  // 0x90
 	UINT  marks;        // 0x9C, offset of markCount TagMarkSources (0xA8 bytes each), 0: none
 	UINT  markCount;    // 0xA0

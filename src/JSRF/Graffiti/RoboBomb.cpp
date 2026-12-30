@@ -35,18 +35,18 @@ CRoboBomb::CRoboBomb(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTO
 	this->position = *position;
 	this->direction = *direction;
 	this->fall = direction->y * 2.7777777f;
-	this->state = 0;
+	this->state = STATE_FLIES;
 	this->counter = 0;
 	this->timer = 0;
 	memset(this->angles, 0, sizeof(this->angles));
 	memset(&this->query, 0, sizeof(this->query));
 	this->radius = 4.0f;
-	this->query.mask = 0xC3F;
+	this->query.mask = eSURFACEMASK_ENEMYFLOORS | eSURFACEMASK_ENEMYWALLS;
 }
 
 // Address: 0x000EB390
 void CRoboBomb::DrawListDefault(unsigned phase) {
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateCoord(this->angles, 0);
 	this->model->Draw(0, 0);
 }
@@ -54,12 +54,12 @@ void CRoboBomb::DrawListDefault(unsigned phase) {
 // Address: 0x000EB3C0
 void CRoboBomb::PutQueryBox() {
 	PushMatrix();
-	TranslateCoord(&this->target.x);
+	TranslateCoord(&this->target);
 	D3DVECTOR top;
 	top.x = 0.0f;
 	top.y = this->radius;
 	top.z = 0.0f;
-	TransformVertex(&this->corner.x, &top.x);
+	TransformVertex(&this->corner, &top);
 	g_collisionManager.makeAABB(&this->query.bounds, &this->corner, 1, this->radius);
 	g_collisionManager.addQuery(&this->query, -1);
 	PopMatrix();
@@ -70,10 +70,11 @@ void CRoboBomb::PutQueryBox() {
 void CRoboBomb::MoveOutOfContact() {
 	if (this->query.results.stageResultCnt > 0 || this->query.results.objectResultCnt > 0) {
 		SegmentHits hits;
-		if (g_collisionManager.TraceSphere(&this->query.results, &this->corner, this->radius, &hits, 0xFFFF, -1)) {
+		if (g_collisionManager.TraceSphere(&this->query.results, &this->corner, this->radius, &hits, eSURFACEMASK_ALL, -1)) {
 			float nearest = 1000.0f;
 			SegmentStageHit * best = NULL;
 			int kind = 0;
+			// a defect: the contacts with objects are not looked at, so kind is never 2
 			SegmentStageHit * hit = hits.stage;
 			for (UINT n = hits.stageCnt; n > 0; n--, hit++) {
 				if (hit->distance < nearest) {
@@ -84,12 +85,12 @@ void CRoboBomb::MoveOutOfContact() {
 			}
 			if (kind == 1) {
 				vAdd(&this->target, &best->offset);
-				this->state = 1;
+				this->state = STATE_LIES;
 			} else if (kind == 2) {
 				vAdd(&this->target, &((SegmentObjectHit *)best)->offset);
-				this->state = 1;
+				this->state = STATE_LIES;
 			}
-			g_missionPlayer->RequestSound(0x2C, 5, &this->target);
+			g_missionPlayer->RequestSound(eSFXFILE_E_ROBO, 5, &this->target);
 		}
 	}
 	this->position = this->target;
@@ -106,9 +107,9 @@ void __cdecl SpawnRoboBombs(D3DVECTOR * position, int column, int row) {
 		RotateY(g_bombFanTurns[column + row * 3]);
 		RotateY(angle);
 		RotateX(g_bombRises[i]);
-		TransformNormal(&direction.x, &g_bombStartDirection.x);
+		TransformNormal(&direction, &g_bombStartDirection);
 		PopMatrix();
-		piece = new CRoboBomb(mission, (eACTID)-1, (eACTFLAG)4, position, &direction);
+		piece = new CRoboBomb(mission, eACTID_NOTINDEXED, eACTFLAG_OPAQUE1, position, &direction);
 		piece->speed = g_bombSpeeds[column + row * 3];
 		angle += 0x444;
 	}
@@ -118,18 +119,18 @@ void __cdecl SpawnRoboBombs(D3DVECTOR * position, int column, int row) {
 void CRoboBomb::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
-	case 2:
+	case STATE_ENDS:
 		this->SetDelete(this);
 		this->SetDeleteChild(this->m_lpChild);
 		return;
-	case 1:
+	case STATE_LIES:
 		if (g_frame && ++this->counter > 0xB4) {
-			MakeExplosion(NULL, &this->position, 1);
-			g_missionPlayer->RequestSound(0x2C, 6, &this->position);
-			this->state = 2;
+			MakeExplosion(NULL, &this->position, eEXPLOSION_SMALL);
+			g_missionPlayer->RequestSound(eSFXFILE_E_ROBO, 6, &this->position);
+			this->state = STATE_ENDS;
 		}
 		break;
-	case 0:
+	case STATE_FLIES:
 		if (g_frame) {
 			this->timer++;
 		}
@@ -150,7 +151,7 @@ void CRoboBomb::Exec0Default() {
 			this->angles[1] += TickWhole(TickRest(this, 1), 0x4B0);
 			this->angles[2] += TickWhole(TickRest(this, 2), 0x708);
 		} else {
-			this->state = 2;
+			this->state = STATE_ENDS;
 		}
 		break;
 	}
@@ -158,7 +159,7 @@ void CRoboBomb::Exec0Default() {
 
 // Address: 0x000EB740
 void CRoboBomb::Exec1Default() {
-	if (this->state == 0) {
+	if (this->state == STATE_FLIES) {
 		this->MoveOutOfContact();
 	}
 }
@@ -170,15 +171,3 @@ inline void CRoboBomb::DrawListFreezeCam(unsigned phase) {
 inline void CRoboBomb::DrawListUncoveredPause(unsigned phase) {
 	this->DrawListDefault(phase);
 }
-
-// Address: 0x002193A0
-TagMarkSource g_roboTagMarkMiddle = {
-	{
-		{ { -30.0f, -15.94448f, -34.52748f }, { 30.0f, -15.94448f, -34.52748f }, { 30.0f, -15.94448f, 5.47256f },
-		  { -30.0f, -15.94448f, 5.47256f }, { 30.0f, -15.94448f, -34.52748f }, { -30.0f, 24.862598f, -34.52748f } },
-		{ { -1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f },
-		  { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 1.0f, 0.0f } }
-	},
-	{ 0.00138f, 13.4682f, -9.30176f },
-	{ 0.00138f, 11.369801f, -6.23484f }
-};

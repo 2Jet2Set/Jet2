@@ -2,7 +2,7 @@
 /* CRI wxCi: file reads through the Xbox file API. Handles are 0x150-byte slots in a table of 40 at 0x273780. A
 request reads nsct sectors of secsize bytes, overlapped or, with wxci_rdmode set, blocking. */
 #include <xtl.h>
-#include "cri.h"
+#include "cri_cvfs.h"
 
 typedef __int64 Sint64;
 
@@ -26,19 +26,17 @@ typedef struct {
 	Sint32 len;
 	Sint32 started;
 	Sint32 busy;
-} WXCI;
+} WXCI_OBJ;
+typedef WXCI_OBJ *WXCI;
 
-extern WXCI wxci_obj[40];
-extern char wxci_root_dir[256];
-extern char wxci_err_str[256];
-extern Sint64 wxci_ticksPerMs;
 extern void (*wxci_err_func)();
 extern void *wxci_err_obj;
 extern Sint32 wxci_rdmode;
-extern Sint32 (*wxci_get_fsize)(const char *fname);
-extern HANDLE (*wxci_get_finfo)(const char *fname, Sint32 *size);
+extern char wxci_root_dir[256];
+extern Sint32 (*wxci_get_fsize)(char *fname);
+extern HANDLE (*wxci_get_finfo)(char *fname, Sint32 *size);
 extern Sint32 wxci_svrflg;
-extern void *wxci_vtbl[26];
+extern CVFS_DEV_IF wxci_vtbl;
 extern void __stdcall wxci_trans_comp(DWORD status, DWORD nbytes, OVERLAPPED *ov);
 
 extern Sint32 wxCrsForceUnlock(void);
@@ -48,18 +46,32 @@ extern void wxCrsUnlock(void);
 extern void HostLogLine(const char *line);   // host/log.cpp
 
 extern void *memset(void *, int, unsigned int);
+
+// Address: 0x00273620
+Sint64 wxci_ticksPerMs;
+
+// Address: 0x00273640
+char wxci_err_str[300];
+
+// Address: 0x00273780
+WXCI_OBJ wxci_obj[40];
+
 #pragma intrinsic(memset)
 
 static const char *const volatile wxci_build = "\nWXCI/XB Ver.1.15 Build:Dec 10 2001 17:51:36\n";
 
-// Address: 0x00140110
-void wxCiSetRootDir(char *s)
+extern void wxci_close_without_cache(HANDLE hf);
+
+void appendRtDir(char *path, const char *fname)
 {
-	if (s == 0) {
-		wxci_root_dir[0] = 0;
-		return;
-	}
-	lstrcpyA(wxci_root_dir, s);
+	lstrcpyA(path, wxci_root_dir);
+	lstrcatA(path, fname);
+}
+
+// Not in the image: unused, dropped by /OPT:REF.
+void wxCiAppendRtDir(char *path, const char *fname)
+{
+	appendRtDir(path, fname);
 }
 
 // Address: 0x00140130
@@ -79,20 +91,19 @@ void wxci_wait(void)
 }
 
 // Address: 0x00140190
-void wxci_call_errfn(void *code, const char *msg)
+void wxci_call_errfn(void *h, const char *msg)
 {
 	if (wxci_err_func != 0)
-		wxci_err_func(wxci_err_obj, msg, code);
+		wxci_err_func(wxci_err_obj, msg, h);
 }
 
 // Address: 0x001401B0
 // Overlapped read completion routine. The handle is passed in OVERLAPPED.hEvent.
 void __stdcall wxci_trans_comp(DWORD status, DWORD nbytes, OVERLAPPED *ov)
 {
-	WXCI *h = (WXCI *)ov->hEvent;
+	WXCI h = (WXCI)ov->hEvent;
 	if (nbytes == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0109251:read error occurs.", 0);
+		wxci_call_errfn(0, "E0109251:read error occurs.");
 		h->stat = 3;
 	}
 	h->busy = 0;
@@ -102,7 +113,7 @@ void __stdcall wxci_trans_comp(DWORD status, DWORD nbytes, OVERLAPPED *ov)
 // Returns 1 while any open handle has stat 2 or a read in flight
 Sint32 wxci_is_requested(void)
 {
-	WXCI *h;
+	WXCI h;
 	Sint32 i;
 	for (i = 0; i < 40; i++) {
 		h = &wxci_obj[i];
@@ -120,9 +131,9 @@ void wxCiEntryErrFunc(void (*func)(), void *obj)
 }
 
 // Address: 0x00140250
-WXCI *wxci_alloc(void)
+WXCI wxci_alloc(void)
 {
-	WXCI *found = 0;
+	WXCI found = 0;
 	Sint32 i;
 	for (i = 0; i < 40; i++) {
 		if (wxci_obj[i].used == 0) {
@@ -134,7 +145,7 @@ WXCI *wxci_alloc(void)
 }
 
 // Address: 0x00140290
-void wxci_reset_hn(WXCI *h)
+void wxci_reset_hn(WXCI h)
 {
 	h->nsect = (h->size + 0x7ff) / 0x800;
 	h->secsize = 0x800;
@@ -150,13 +161,18 @@ void wxci_reset_hn(WXCI *h)
 	h->ov.hEvent = h;
 }
 
+void wxci_free(WXCI h)
+{
+	memset(h, 0, sizeof(WXCI_OBJ));
+}
+
 // Address: 0x001402F0
 // Clamps the position to [0, nsect]
-Sint32 wxCiSeek(WXCI *h, Sint32 off, Sint32 mode)
+Sint32 wxCiSeek(void *hn, Sint32 off, Sint32 mode)
 {
+	WXCI h = (WXCI)hn;
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092912:handl is null.", h);
+		wxci_call_errfn(h, "E0092912:handl is null.");
 		return 0;
 	}
 	wxCrsLock();
@@ -173,37 +189,35 @@ Sint32 wxCiSeek(WXCI *h, Sint32 off, Sint32 mode)
 }
 
 // Address: 0x00140380
-Sint32 wxCiTell(WXCI *h)
+Sint32 wxCiTell(void *hn)
 {
+	WXCI h = (WXCI)hn;
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092912:handl is null.", 0);
+		wxci_call_errfn(0, "E0092912:handl is null.");
 		return 0;
 	}
 	return h->pos;
 }
 
 // Address: 0x001403B0
-Sint32 wxCiReqRd(WXCI *h, Sint32 nsct, void *buf)
+Sint32 wxCiReqRd(void *hn, Sint32 nsct, void *buf)
 {
+	WXCI h = (WXCI)hn;
 	Sint32 n;
 	Sint32 c;
 	Sint32 pos;
 	Sint32 off;
 	Sint32 bytes;
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092912:handl is null.", h);
+		wxci_call_errfn(h, "E0092912:handl is null.");
 		return 0;
 	}
 	if (nsct < 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092913:nsct < 0.(wxCiReqRd)", h);
+		wxci_call_errfn(h, "E0092913:nsct < 0.(wxCiReqRd)");
 		return 0;
 	}
 	if (buf == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092914:buf is null.(wxCiReqRd)", h);
+		wxci_call_errfn(h, "E0092914:buf is null.(wxCiReqRd)");
 		return 0;
 	}
 	if (nsct == 0) {
@@ -257,7 +271,7 @@ Sint32 wxCiReqRd(WXCI *h, Sint32 nsct, void *buf)
 }
 
 // Address: 0x00140540
-void wxci_wait_trans_comp(WXCI *h)
+void wxci_wait_trans_comp(WXCI h)
 {
 	Sint32 i;
 	for (i = 0; i < 25000; i++) {
@@ -269,45 +283,43 @@ void wxci_wait_trans_comp(WXCI *h)
 			h->busy = 0;
 		wxci_wait();
 	}
-	if (wxci_err_func != 0)
-		wxci_err_func(wxci_err_obj, "E0109232:Timeout. (Waiting for transmission)", 0);
+	wxci_call_errfn(0, "E0109232:Timeout. (Waiting for transmission)");
 }
 
 // Address: 0x001405B0
-Sint32 wxCiGetStat(WXCI *h)
+Sint32 wxCiGetStat(void *hn)
 {
+	WXCI h = (WXCI)hn;
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092912:handl is null.", 0);
+		wxci_call_errfn(0, "E0092912:handl is null.");
 		return 0;
 	}
 	return h->stat;
 }
 
 // Address: 0x001405E0
-Sint32 wxCiGetSctLen(WXCI *h)
+Sint32 wxCiGetSctLen(void *hn)
 {
+	WXCI h = (WXCI)hn;
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0040301:handl is null.", 0);
+		wxci_call_errfn(0, "E0040301:handl is null.");
 		return 0;
 	}
 	return h->secsize;
 }
 
 // Address: 0x00140610
-void wxCiSetSctLen(WXCI *h, Sint32 size)
+void wxCiSetSctLen(void *hn, Sint32 size)
 {
+	WXCI h = (WXCI)hn;
 	Sint32 old;
 	Sint32 bytes;
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0040302:handl is null.", h);
+		wxci_call_errfn(h, "E0040302:handl is null.");
 		return;
 	}
 	if (h->secsize % 32 != 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0040303:invalidate size.", 0);
+		wxci_call_errfn(0, "E0040303:invalidate size.");
 		return;
 	}
 	old = h->secsize;
@@ -319,14 +331,32 @@ void wxCiSetSctLen(WXCI *h, Sint32 size)
 }
 
 // Address: 0x001406A0
-Sint32 wxCiGetNumTr(WXCI *h)
+Sint32 wxCiGetNumTr(void *hn)
 {
+	WXCI h = (WXCI)hn;
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092912:handl is null.", 0);
+		wxci_call_errfn(0, "E0092912:handl is null.");
 		return 0;
 	}
 	return h->lastbytes;
+}
+
+// Not in the image: unused, dropped by /OPT:REF.
+Uint32 wxci_string_to_uint32(const char *str)
+{
+	char hex[] = "0123456789abcdef";
+	Uint32 ret = 0;
+	Uint32 i;
+	Uint32 j;
+	for (i = 0; i < 8; i++) {
+		ret <<= 4;
+		for (j = 0; j < 16; j++) {
+			if (str[i] == hex[j])
+				break;
+		}
+		ret += j;
+	}
+	return ret;
 }
 
 // Address: 0x001406D0
@@ -344,8 +374,7 @@ HANDLE wxci_open_without_cache(const char *fname)
 		wxCrsRestoreLock(level);
 		wsprintf(wxci_err_str, "E0092911:can not open '%s'.(wxCiOpen)", fname);
 		HostLogLine(wxci_err_str);
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, wxci_err_str, 0);
+		wxci_call_errfn(0, wxci_err_str);
 		return 0;
 	}
 	wxCrsRestoreLock(level);
@@ -366,8 +395,7 @@ Uint32 wxci_get_fsize_without_cache(const char *fname)
 		wxCrsRestoreLock(level);
 		wsprintf(wxci_err_str, "E0040201:can not open '%s'.(wxCiGetFileSize)", fname);
 		HostLogLine(wxci_err_str);
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, wxci_err_str, 0);
+		wxci_call_errfn(0, wxci_err_str);
 		return 0;
 	}
 	CloseHandle(hf);
@@ -377,7 +405,7 @@ Uint32 wxci_get_fsize_without_cache(const char *fname)
 }
 
 // Address: 0x001407E0
-Sint32 wxci_start_trans(WXCI *h)
+Sint32 wxci_start_trans(WXCI h)
 {
 	Sint32 r;
 	DWORD nread;
@@ -391,8 +419,8 @@ Sint32 wxci_start_trans(WXCI *h)
 	} else {
 		SetFilePointer(h->hfile, h->off, 0, 0);
 		r = ReadFile(h->hfile, h->buf, h->len, &nread, 0);
-		if (r == 0 && wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0111262:read error occurs.", r);
+		if (r == 0)
+			wxci_call_errfn(0, "E0111262:read error occurs.");
 	}
 	if (r == 0) {
 		wxCrsLock();
@@ -404,7 +432,7 @@ Sint32 wxci_start_trans(WXCI *h)
 }
 
 // Address: 0x001408C0
-Sint32 wxci_get_fsize_from_fpath(const char *fname)
+Sint32 wxci_get_fsize_from_fpath(char *fname)
 {
 	Sint32 r;
 	if (wxci_get_fsize != 0) {
@@ -412,8 +440,7 @@ Sint32 wxci_get_fsize_from_fpath(const char *fname)
 		if (r >= 0)
 			return r;
 		wsprintf(wxci_err_str, "E0109261:'%s' is not in cache.(wxCiGetFileSize)", fname);
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, wxci_err_str, 0);
+		wxci_call_errfn(0, wxci_err_str);
 	}
 	return wxci_get_fsize_without_cache(fname);
 }
@@ -423,58 +450,53 @@ Sint32 wxCiGetFileSize(const char *fname)
 {
 	char path[256];
 	if (fname == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092901:fname is null.(wxCiGetFileSize)", fname);
+		wxci_call_errfn(0, "E0092901:fname is null.(wxCiGetFileSize)");
 		return 0;
 	}
-	lstrcpyA(path, wxci_root_dir);
-	lstrcatA(path, fname);
+	appendRtDir(path, fname);
 	return wxci_get_fsize_from_fpath(path);
 }
 
 // Address: 0x00140990
-WXCI *wxCiOpen(const char *fname, Sint32 unused, Sint32 rw)
+void *wxCiOpen(const char *fname, void *dir, Sint32 rw)
 {
 	char path[256];
 	Sint32 size;
-	WXCI *h;
+	WXCI h;
 	HANDLE hf;
 	if (fname == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092908:fname is null.(wxCiOpen)", fname);
+		wxci_call_errfn(0, "E0092908:fname is null.(wxCiOpen)");
 		return 0;
 	}
 	if (rw != 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092909:rw is illigal.(wxCiOpen)", 0);
+		wxci_call_errfn(0, "E0092909:rw is illigal.(wxCiOpen)");
 		return 0;
 	}
 	h = wxci_alloc();
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092910:not enough handle resource.(wxCiOpen)", h);
+		wxci_call_errfn(h, "E0092910:not enough handle resource.(wxCiOpen)");
 		return 0;
 	}
-	lstrcpyA(path, wxci_root_dir);
-	lstrcatA(path, fname);
+	appendRtDir(path, fname);
 	lstrcpyA(h->name, path);
+	hf = 0;
 	if (wxci_get_finfo != 0) {
 		hf = wxci_get_finfo(path, &size);
 		if (hf == 0) {
 			wsprintf(wxci_err_str, "E0109141:'%s' is not in cache.(wxCiOpen)", path);
-			wxci_call_errfn(hf, wxci_err_str);
-		} else {
-			h->incache = 1;
-			goto opened;
+			wxci_call_errfn(0, wxci_err_str);
 		}
 	}
-	hf = wxci_open_without_cache(path);
-	size = wxci_get_fsize_from_fpath(h->name);
-	if (hf == 0) {
-		memset(h, 0, sizeof(WXCI));
-		return 0;
+	if (hf != 0) {
+		h->incache = 1;
+	} else {
+		hf = wxci_open_without_cache(path);
+		size = wxci_get_fsize_from_fpath(h->name);
+		if (hf == 0) {
+			wxci_free(h);
+			return 0;
+		}
 	}
-opened:
 	h->hfile = hf;
 	h->size = size;
 	wxci_reset_hn(h);
@@ -482,11 +504,11 @@ opened:
 }
 
 // Address: 0x00140AF0
-void wxCiStopTr(WXCI *h)
+void wxCiStopTr(void *hn)
 {
+	WXCI h = (WXCI)hn;
 	if (h == 0) {
-		if (wxci_err_func != 0)
-			wxci_err_func(wxci_err_obj, "E0092912:handl is null.", h);
+		wxci_call_errfn(h, "E0092912:handl is null.");
 		return;
 	}
 	if (h->stat == 0)
@@ -500,18 +522,31 @@ void wxCiStopTr(WXCI *h)
 	wxCrsUnlock();
 }
 
+// Not in the image: unused, dropped by /OPT:REF.
+void wxci_discard_handle(WXCI h)
+{
+	if (h->incache == 0 && h->hfile != 0) {
+		wxci_close_without_cache(h->hfile);
+		h->hfile = 0;
+	}
+	wxCrsLock();
+	h->used = 0;
+	wxci_free(h);
+	wxCrsUnlock();
+}
+
 // Address: 0x00140B50
-void *wxCiGetInterface(void)
+CVFS_DEV_IF *wxCiGetInterface(void)
 {
 	(void)wxci_build;
 	memset(wxci_root_dir, 0, sizeof(wxci_root_dir));
 	QueryPerformanceFrequency((LARGE_INTEGER *)&wxci_ticksPerMs);
 	wxci_ticksPerMs = wxci_ticksPerMs / 1000;
-	return wxci_vtbl;
+	return &wxci_vtbl;
 }
 
 // Address: 0x00140BA0
-void wxCiExecHndl(WXCI *h)
+void wxCiExecHndl(WXCI h)
 {
 	wxCrsLock();
 	if (wxci_svrflg != 0) {
@@ -548,56 +583,46 @@ void wxCiExecServer(void)
 	}
 }
 
-// Address: 0x00140C60
-void wxCiClose(WXCI *h)
+void wxci_close_without_cache(HANDLE hf)
 {
-	HANDLE hf;
-	Sint32 level;
+	Sint32 level = wxCrsForceUnlock();
+	CloseHandle(hf);
+	wxCrsRestoreLock(level);
+}
+
+// Address: 0x00140C60
+void wxCiClose(void *hn)
+{
+	WXCI h = (WXCI)hn;
 	if (h == 0)
 		return;
 	wxCiStopTr(h);
-	if (h->incache == 0) {
-		hf = h->hfile;
-		if (hf != 0) {
-			level = wxCrsForceUnlock();
-			CloseHandle(hf);
-			wxCrsRestoreLock(level);
-		}
-	}
+	if (h->incache == 0 && h->hfile != 0)
+		wxci_close_without_cache(h->hfile);
 	if (h->used == 1) {
 		h->used = 0;
-		memset(h, 0, sizeof(WXCI));
+		wxci_free(h);
 	}
 }
 
-
-
-
-
-
-
-
-
-
-
-extern unsigned char wxci_tmp[0x40];
-
-
-
-
 // Address: 0x0022DB98
-void *wxci_vtbl[26] = {
-	(void *)wxCiExecServer, (void *)wxCiEntryErrFunc, (void *)wxCiGetFileSize, 0,
-	(void *)wxCiOpen, (void *)wxCiClose, (void *)wxCiSeek, (void *)wxCiTell,
-	(void *)wxCiReqRd, 0, (void *)wxCiStopTr, (void *)wxCiGetStat,
-	(void *)wxCiGetSctLen, (void *)wxCiSetSctLen, (void *)wxCiGetNumTr, 0,
-	0, 0, 0, 0,
-	0, 0, 0, 0,
-	0, 0
+CVFS_DEV_IF wxci_vtbl = {
+	wxCiExecServer,
+	wxCiEntryErrFunc,
+	wxCiGetFileSize,
+	0,
+	wxCiOpen,
+	wxCiClose,
+	wxCiSeek,
+	wxCiTell,
+	wxCiReqRd,
+	0,
+	wxCiStopTr,
+	wxCiGetStat,
+	wxCiGetSctLen,
+	wxCiSetSctLen,
+	wxCiGetNumTr,
 };
-
-// Address: 0x002615C0
-Sint32 wxci_rdmode = 0;
 
 // Address: 0x002615C4
 void (*wxci_err_func)() = {0};
@@ -606,13 +631,13 @@ void (*wxci_err_func)() = {0};
 void * wxci_err_obj = 0;
 
 // Address: 0x002615CC
-HANDLE (*wxci_get_hndl)(const char *fname) = {0};
+HANDLE (*wxci_get_hndl)(char *fname) = {0};
 
 // Address: 0x002615D0
-Sint32 (*wxci_get_fsize)(const char *fname) = {0};
+Sint32 (*wxci_get_fsize)(char *fname) = {0};
 
 // Address: 0x002615D4
-HANDLE (*wxci_get_finfo)(const char *fname, Sint32 *size) = {0};
+HANDLE (*wxci_get_finfo)(char *fname, Sint32 *size) = {0};
 
 // Address: 0x002615D8
 Sint32 wxci_svrflg = 0;

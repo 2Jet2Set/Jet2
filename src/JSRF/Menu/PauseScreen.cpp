@@ -34,22 +34,22 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 
 	PauseVoiceLine(1);
 	PauseSettingsReset();
-	this->state = 0;
+	this->state = STATE_NEW;
 	this->closed = 0;
-	this->choice = 0;
-	g_lpActMan->SetGlobal((eGLOBAL)0x1A1, 0);
-	g_lpActMan->SetGlobal((eGLOBAL)0x1AE, 0);
+	this->choice = CChoiceBox::CHOICE_YES;
+	g_lpActMan->SetGlobal(eGLOBAL_PAUSEMENUCLOSED, 0);
+	g_lpActMan->SetGlobal(eGLOBAL_CHANGECHARACTER, 0);
 	g_lpActMan->SetGlobal(eGLOBAL_RESTARTMISSION, 0);
-	g_lpActMan->SetGlobal((eGLOBAL)0x19C, 0);
-	g_lpActMan->SetGlobal((eGLOBAL)0x19D, 0);
+	g_lpActMan->SetGlobal(eGLOBAL_RETURNTOVERSUSMENU, 0);
+	g_lpActMan->SetGlobal(eGLOBAL_RETURNTOTITLE, 0);
 	this->mode = mode;
 	this->missionId = missionId;
-	this->page = 0;
+	this->page = ePAUSEPAGE_MAIN;
 	this->pages = NULL;
 	for (i = 0; i < 7; i++) {
 		this->items[i] = NULL;
 	}
-	this->shownMap = 0;
+	this->shownMap = MAP_STAGE;
 	this->pauseOptions = NULL;
 	// -1 is no character, as after loading a save. The Xbox then read the word before the array, on x64 the DWORD
 	// index would be 4 GB past it.
@@ -61,8 +61,8 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 		this->timers[i].count = 0;
 		this->timers[i].delay = 15;
 	}
-	this->timers[4].count = -1;
-	this->timers[5].count = -1;
+	this->timers[eREPEAT_STICKUP].count = -1;
+	this->timers[eREPEAT_STICKDOWN].count = -1;
 	this->missionIdCopy = missionId;
 	mission = (CMission *)g_lpActMan->GetAction(eACTID_MISSION);
 	if (mission != NULL) {
@@ -96,12 +96,13 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	child1163 = (CMissionOverlay *)g_lpActMan->GetAction(eACTID_MISSIONOVERLAY);
 	this->mapObjectCnt = child1163->mapObjectCnt;
 	if (this->mapObjectCnt != 0) {
-		this->mapObjects = (MapObject *)operator new(this->mapObjectCnt * sizeof(MapObject));
+		this->mapObjects = new MapObject[this->mapObjectCnt];
 		memcpy(this->mapObjects, child1163->mapObjects, this->mapObjectCnt * sizeof(MapObject));
 	} else {
 		this->mapObjects = NULL;
 	}
 	this->soulCount = g_SaveData.GetHeldSoulCount();
+	// a defect: mission is not tested here, as it is above
 	this->heldSouls = g_SaveData.GetHeldSoulsInStage(mission->stageId);
 	this->finishedTags = out.finishedTags;
 	this->totalTags = out.totalTags;
@@ -112,20 +113,33 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 	}
 	this->hasCityMap = FALSE;
 	for (n = 0; n < 23; n++) {
-		if (n == 14 || (n > 15 && n <= 21) || !g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[n].presentFlag)) {
+		switch (n) {
+		case eSTAGE_LASTSTAGE:
+		case eSTAGE_TOWER:
+		case eSTAGE_SHOWAPARK:
+		case eSTAGE_RADENPARK:
+		case eSTAGE_TSUZURAPARK:
+		case eSTAGE_REGULATORYDISTRICT:
+		case eSTAGE_SECONDSTADIUM:
 			this->stageOpen[n] = FALSE;
-		} else {
-			this->stageOpen[n] = TRUE;
-			this->hasCityMap = TRUE;
+			break;
+		default:
+			if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[n].presentFlag)) {
+				this->stageOpen[n] = TRUE;
+				this->hasCityMap = TRUE;
+			} else {
+				this->stageOpen[n] = FALSE;
+			}
+			break;
 		}
 	}
-	this->pages = (RoboyMenuPage *)operator new(7 * sizeof(RoboyMenuPage));
+	this->pages = new RoboyMenuPage[7];
 	memcpy(this->pages, g_pauseMenuPages, 7 * sizeof(RoboyMenuPage));
 	this->FillMainItems();
 	switch (this->mode) {
-	case 1:
+	case MODE_CITY_FULL:
 		this->FillCharacterItems();
-	case 0:
+	case MODE_CITY:
 		this->FillStageItems();
 		break;
 	}
@@ -147,10 +161,10 @@ CPauseScreen::CPauseScreen(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, 
 
 // Address: 0x000776F0
 void CPauseScreen::Exec0Default() {
-	if (this->state == 0 && IsFadeOver()) {
+	if (this->state == STATE_NEW && IsFadeOver()) {
 		g_lpActMan->setCoveredPauseNextFrame(TRUE);
 		SetFadeEndColour(0, 1/12.f);
-		this->state = 1;
+		this->state = STATE_OPENS;
 	}
 }
 
@@ -177,30 +191,30 @@ extern "C" int HostNetState(void);          // host/online.cpp: 3 in the online 
 
 void CPauseScreen::FillMainItems() {
 	switch (this->mode) {
-	case 0:
-		this->pages[0].count = 4;
-		this->items[0] = (PauseItem *)operator new(4 * sizeof(PauseItem));
-		memcpy(this->items[0], g_pauseMainItems, 4 * sizeof(PauseItem));
-		this->items[0][0].enabled = FALSE;
-		this->items[0][1].enabled = FALSE;
-		this->pages[this->page].selection = 3;
+	case MODE_CITY:
+		this->pages[ePAUSEPAGE_MAIN].count = 4;
+		this->items[ePAUSEPAGE_MAIN] = new PauseItem[4];
+		memcpy(this->items[ePAUSEPAGE_MAIN], g_pauseMainItems, 4 * sizeof(PauseItem));
+		this->items[ePAUSEPAGE_MAIN][ePAUSEITEM_CHARACTERS].enabled = FALSE;
+		this->items[ePAUSEPAGE_MAIN][ePAUSEITEM_SAVE].enabled = FALSE;
+		this->pages[this->page].selection = ePAUSEITEM_RETURN;
 		break;
-	case 1:
-		this->pages[0].count = 4;
-		this->items[0] = (PauseItem *)operator new(4 * sizeof(PauseItem));
-		memcpy(this->items[0], g_pauseMainItems, 4 * sizeof(PauseItem));
+	case MODE_CITY_FULL:
+		this->pages[ePAUSEPAGE_MAIN].count = 4;
+		this->items[ePAUSEPAGE_MAIN] = new PauseItem[4];
+		memcpy(this->items[ePAUSEPAGE_MAIN], g_pauseMainItems, 4 * sizeof(PauseItem));
 		// nothing is saved online (Input/PauseScreenInput.cpp), so disable Save
 		if (HostNetState() == 3) this->items[0][1].enabled = FALSE;
-		this->pages[this->page].selection = 3;
+		this->pages[this->page].selection = ePAUSEITEM_RETURN;
 		break;
-	case 2:
-		this->pages[0].count = 2;
-		this->items[0] = (PauseItem *)operator new(2 * sizeof(PauseItem));
-		memcpy(this->items[0], g_pauseMainLastItems, 2 * sizeof(PauseItem));
+	case MODE_MISSION:
+		this->pages[ePAUSEPAGE_MAIN].count = 2;
+		this->items[ePAUSEPAGE_MAIN] = new PauseItem[2];
+		memcpy(this->items[ePAUSEPAGE_MAIN], g_pauseMainLastItems, 2 * sizeof(PauseItem));
 		switch (this->pauseOptions->missionKind) {
-		case 2:
-		case 8:
-			this->items[0][1].enabled = FALSE;
+		case eMISSIONTYPE_SHOWDOWN:
+		case eMISSIONTYPE_URBANBATTLE:
+			this->items[ePAUSEPAGE_MAIN][1].enabled = FALSE;
 			break;
 		}
 		this->pages[this->page].selection = 0;
@@ -214,41 +228,55 @@ void CPauseScreen::FillMainItems() {
 void CPauseScreen::FillStageItems() {
 	BOOL any = FALSE;
 	int i;
-	this->items[3] = (PauseItem *)operator new(23 * sizeof(PauseItem));
-	memset(this->items[3], 0, 23 * sizeof(PauseItem));
+	this->items[ePAUSEPAGE_NOTEBOOK] = new PauseItem[23];
+	memset(this->items[ePAUSEPAGE_NOTEBOOK], 0, 23 * sizeof(PauseItem));
 	for (i = 0; i < 23; i++) {
-		this->items[3][i].id = i;
-		if (i == 11 || (i > 13 && i <= 22)) {
-			this->items[3][i].enabled = FALSE;
-		} else if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].enableFlag)) {
-			this->items[3][i].enabled = TRUE;
-			any = TRUE;
-			this->items[3][i].value = 0;
-			if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit25Flag)) {
-				this->items[3][i].value |= 0x2000000;
+		this->items[ePAUSEPAGE_NOTEBOOK][i].id = i;
+		switch (i) {
+		case eSTAGE_EXPOSTADIUM:
+		case eSTAGE_LASTSTAGE:
+		case eSTAGE_TOKYOLINE:
+		case eSTAGE_TOWER:
+		case eSTAGE_SHOWAPARK:
+		case eSTAGE_RADENPARK:
+		case eSTAGE_TSUZURAPARK:
+		case eSTAGE_REGULATORYDISTRICT:
+		case eSTAGE_SECONDSTADIUM:
+		case eSTAGE_GARAGE:
+			this->items[ePAUSEPAGE_NOTEBOOK][i].enabled = FALSE;
+			break;
+		default:
+			if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].enableFlag)) {
+				this->items[ePAUSEPAGE_NOTEBOOK][i].enabled = TRUE;
+				any = TRUE;
+				this->items[ePAUSEPAGE_NOTEBOOK][i].value = 0;
+				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit25Flag)) {
+					this->items[ePAUSEPAGE_NOTEBOOK][i].value |= eGOALFLAG_MAINDONE;
+				}
+				if (g_stageFlagRecords[i].tapeFlag != -1 && g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].tapeFlag)) {
+					this->items[ePAUSEPAGE_NOTEBOOK][i].value |= eGOALFLAG_SHOWFIVE;
+					if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag)) {
+						this->items[ePAUSEPAGE_NOTEBOOK][i].value |= eGOALFLAG_FIRSTDONE;
+					}
+					if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag + 1)) {
+						this->items[ePAUSEPAGE_NOTEBOOK][i].value |= eGOALFLAG_SECONDDONE;
+					}
+					if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag + 2)) {
+						this->items[ePAUSEPAGE_NOTEBOOK][i].value |= eGOALFLAG_THIRDDONE;
+					}
+					if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag + 3)) {
+						this->items[ePAUSEPAGE_NOTEBOOK][i].value |= eGOALFLAG_FOURTHDONE;
+					}
+					if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag + 4)) {
+						this->items[ePAUSEPAGE_NOTEBOOK][i].value |= eGOALFLAG_FIFTHDONE;
+					}
+				}
 			}
-			if (g_stageFlagRecords[i].tapeFlag != -1 && g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].tapeFlag)) {
-				this->items[3][i].value |= 0x80000000;
-				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag)) {
-					this->items[3][i].value |= 0x40000000;
-				}
-				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag + 1)) {
-					this->items[3][i].value |= 0x20000000;
-				}
-				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag + 2)) {
-					this->items[3][i].value |= 0x10000000;
-				}
-				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag + 3)) {
-					this->items[3][i].value |= 0x8000000;
-				}
-				if (g_SaveData.CheckFlagConditionUnpacked(eFLAGLIST_RIDDLETAPE, g_stageFlagRecords[i].bit30Flag + 4)) {
-					this->items[3][i].value |= 0x4000000;
-				}
-			}
+			break;
 		}
 	}
 	if (!any) {
-		this->items[0][2].enabled = FALSE;
+		this->items[ePAUSEPAGE_MAIN][ePAUSEITEM_NOTEBOOK].enabled = FALSE;
 	}
 }
 
@@ -258,20 +286,20 @@ void CPauseScreen::FillStageItems() {
 void CPauseScreen::FillCharacterItems() {
 	BOOL any = FALSE;
 	int i;
-	this->items[1] = (PauseItem *)operator new(sizeof(g_menuItemTemplate));
-	memcpy(this->items[1], g_menuItemTemplate, sizeof(g_menuItemTemplate));
+	this->items[ePAUSEPAGE_CHARACTERS] = (PauseItem *)operator new(sizeof(g_menuItemTemplate));
+	memcpy(this->items[ePAUSEPAGE_CHARACTERS], g_menuItemTemplate, sizeof(g_menuItemTemplate));
 	for (i = 0; i < 24; i++) {
-		if (g_SaveData.IsCharacterUnlocked(g_portraitCharIds[this->items[1][i].id])) {
-			if (this->items[1][i].id != this->player1Portrait) {
-				this->items[1][i].enabled = TRUE;
+		if (g_SaveData.IsCharacterUnlocked(g_portraitCharIds[this->items[ePAUSEPAGE_CHARACTERS][i].id])) {
+			if (this->items[ePAUSEPAGE_CHARACTERS][i].id != this->player1Portrait) {
+				this->items[ePAUSEPAGE_CHARACTERS][i].enabled = TRUE;
 				any = TRUE;
 			} else {
-				this->items[1][i].value = TRUE;
+				this->items[ePAUSEPAGE_CHARACTERS][i].value = TRUE;
 			}
 		}
 	}
 	if (!any) {
-		this->items[0][0].enabled = any;
+		this->items[ePAUSEPAGE_MAIN][ePAUSEITEM_CHARACTERS].enabled = any;
 	}
 }
 
@@ -285,15 +313,15 @@ int CPauseScreen::GetPageSelection(int page) {
 BOOL CPauseScreen::IsItemEnabled(int kind, int key) {
 	int i;
 	switch (kind) {
-	case 0:
-		for (i = 0; i < this->pages[0].count; i++) {
-			if (this->items[0][i].id == key) {
-				return this->items[0][i].enabled;
+	case ePAUSEPAGE_MAIN:
+		for (i = 0; i < this->pages[ePAUSEPAGE_MAIN].count; i++) {
+			if (this->items[ePAUSEPAGE_MAIN][i].id == key) {
+				return this->items[ePAUSEPAGE_MAIN][i].enabled;
 			}
 		}
 		break;
-	case 1:
-		return this->items[1][key].enabled;
+	case ePAUSEPAGE_CHARACTERS:
+		return this->items[ePAUSEPAGE_CHARACTERS][key].enabled;
 	}
 	return FALSE;
 }
@@ -314,43 +342,43 @@ void CPauseScreen::ShowMap(int kind, BOOL create) {
 	CActBase * child;
 	if (create) {
 		switch (kind) {
-		case 0:
-			if (this->children[1] == 0) {
-				this->children[1] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-				new CPauseMap(g_lpActMan->GetAction(eACTID_MISSION), this->children[1], (eACTFLAG)0x10003);
+		case MAP_STAGE:
+			if (this->children[CHILD_STAGE_MAP] == 0) {
+				this->children[CHILD_STAGE_MAP] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
+				new CPauseMap(g_lpActMan->GetAction(eACTID_MISSION), this->children[CHILD_STAGE_MAP], (eACTFLAG)(eACTFLAG_CAMERA | eACTFLAG_NODRAWLIST | eACTFLAG_DRAWLAST));
 			}
 			break;
-		case 1:
-			if (this->children[2] == 0) {
-				this->children[2] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-				new CCityMap(g_lpActMan->GetAction(eACTID_MISSION), this->children[2], (eACTFLAG)0x10003);
+		case MAP_CITY:
+			if (this->children[CHILD_CITY_MAP] == 0) {
+				this->children[CHILD_CITY_MAP] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
+				new CCityMap(g_lpActMan->GetAction(eACTID_MISSION), this->children[CHILD_CITY_MAP], (eACTFLAG)(eACTFLAG_CAMERA | eACTFLAG_NODRAWLIST | eACTFLAG_DRAWLAST));
 			}
 			break;
 		}
 	} else {
 		switch (kind) {
-		case 0:
-			if (this->children[1] != 0) {
-				if (g_lpActMan->GetAction(this->children[1]) != NULL) {
-					child = g_lpActMan->GetAction(this->children[1]);
+		case MAP_STAGE:
+			if (this->children[CHILD_STAGE_MAP] != 0) {
+				if (g_lpActMan->GetAction(this->children[CHILD_STAGE_MAP]) != NULL) {
+					child = g_lpActMan->GetAction(this->children[CHILD_STAGE_MAP]);
 					if (child != NULL) {
 						child->SetDelete(child);
 						child->SetDeleteChild(child->m_lpChild);
 					}
 				}
-				this->children[1] = (eACTID)0;
+				this->children[CHILD_STAGE_MAP] = (eACTID)0;
 			}
 			break;
-		case 1:
-			if (this->children[2] != 0) {
-				if (g_lpActMan->GetAction(this->children[2]) != NULL) {
-					child = g_lpActMan->GetAction(this->children[2]);
+		case MAP_CITY:
+			if (this->children[CHILD_CITY_MAP] != 0) {
+				if (g_lpActMan->GetAction(this->children[CHILD_CITY_MAP]) != NULL) {
+					child = g_lpActMan->GetAction(this->children[CHILD_CITY_MAP]);
 					if (child != NULL) {
 						child->SetDelete(child);
 						child->SetDeleteChild(child->m_lpChild);
 					}
 				}
-				this->children[2] = (eACTID)0;
+				this->children[CHILD_CITY_MAP] = (eACTID)0;
 			}
 			break;
 		}
@@ -362,137 +390,128 @@ void CPauseScreen::ShowMap(int kind, BOOL create) {
 void CPauseScreen::ShowStageGoals(int stage, DWORD stageFlags, BOOL create) {
 	CActBase * child;
 	if (create) {
-		if (this->children[4] != 0) {
-			if (g_lpActMan->GetAction(this->children[4]) != NULL) {
-				child = g_lpActMan->GetAction(this->children[4]);
+		if (this->children[CHILD_GOALS] != 0) {
+			if (g_lpActMan->GetAction(this->children[CHILD_GOALS]) != NULL) {
+				child = g_lpActMan->GetAction(this->children[CHILD_GOALS]);
 				if (child != NULL) {
 					child->SetDelete(child);
 					child->SetDeleteChild(child->m_lpChild);
 				}
 			}
 		}
-		this->children[4] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-		new CStageGoalsPage(this, this->children[4], (eACTFLAG)0x10003, stage, stageFlags);
+		this->children[CHILD_GOALS] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
+		new CStageGoalsPage(this, this->children[CHILD_GOALS], (eACTFLAG)(eACTFLAG_CAMERA | eACTFLAG_NODRAWLIST | eACTFLAG_DRAWLAST), stage, stageFlags);
 	} else {
-		if (g_lpActMan->GetAction(this->children[4]) != NULL) {
-			child = g_lpActMan->GetAction(this->children[4]);
+		if (g_lpActMan->GetAction(this->children[CHILD_GOALS]) != NULL) {
+			child = g_lpActMan->GetAction(this->children[CHILD_GOALS]);
 			if (child != NULL) {
 				child->SetDelete(child);
 				child->SetDeleteChild(child->m_lpChild);
 			}
 		}
-		this->children[4] = (eACTID)0;
+		this->children[CHILD_GOALS] = (eACTID)0;
 	}
 }
 
 // Address: 0x00077F70
 // Sets or clears a bit of global 0x1B3: kind 0 is bit 31, 1 bit 0, 2 bit 30, 3 bit 29
 void SetPauseMenuFlag(int kind, BOOL set) {
-	DWORD flags = g_lpActMan->GetGlobal((eGLOBAL)0x1B3);
+	DWORD flags = g_lpActMan->GetGlobal(eGLOBAL_PAUSEMENUFLAGS);
 	switch (kind) {
-	case 0:
+	case ePAUSEMENU_CITY:
 		if (set) {
-			flags |= 0x80000000;
+			flags |= ePAUSEMENUFLAG_CITY;
 		} else {
-			flags &= ~0x80000000;
+			flags &= ~ePAUSEMENUFLAG_CITY;
 		}
 		break;
-	case 1:
+	case ePAUSEMENU_CITYFULL:
 		if (set) {
-			flags |= 1;
+			flags |= ePAUSEMENUFLAG_CITYFULL;
 		} else {
-			flags &= ~1;
+			flags &= ~ePAUSEMENUFLAG_CITYFULL;
 		}
 		break;
-	case 2:
+	case ePAUSEMENU_MISSION:
 		if (set) {
-			flags |= 0x40000000;
+			flags |= ePAUSEMENUFLAG_MISSION;
 		} else {
-			flags &= ~0x40000000;
+			flags &= ~ePAUSEMENUFLAG_MISSION;
 		}
 		break;
-	case 3:
+	case ePAUSEMENU_UNCOVERED:
 		if (set) {
-			flags |= 0x20000000;
+			flags |= ePAUSEMENUFLAG_UNCOVERED;
 		} else {
-			flags &= ~0x20000000;
+			flags &= ~ePAUSEMENUFLAG_UNCOVERED;
 		}
 		break;
 	}
-	g_lpActMan->SetGlobal((eGLOBAL)0x1B3, flags);
+	g_lpActMan->SetGlobal(eGLOBAL_PAUSEMENUFLAGS, flags);
 }
 
 // Address: 0x00078080
 void CreateUncoveredPause(CActBase * lpParent) {
-	new CUncoveredPauseMenu(lpParent, eACTID_PAUSESCREEN, (eACTFLAG)0x10003, 1);
+	new CUncoveredPauseMenu(lpParent, eACTID_PAUSESCREEN, (eACTFLAG)(eACTFLAG_CAMERA | eACTFLAG_NODRAWLIST | eACTFLAG_DRAWLAST), 1);
 	g_lpActMan->setUncoveredPauseNextFrame(TRUE);
 }
 
 // Address: 0x000780F0
 CPauseScreen::~CPauseScreen() {
 	int i;
-	if (this->mode == 1) {
-		g_lpActMan->SetGlobal((eGLOBAL)0x1B3, g_lpActMan->GetGlobal((eGLOBAL)0x1B3) & ~1);
+	if (this->mode == MODE_CITY_FULL) {
+		g_lpActMan->SetGlobal(eGLOBAL_PAUSEMENUFLAGS, g_lpActMan->GetGlobal(eGLOBAL_PAUSEMENUFLAGS) & ~ePAUSEMENUFLAG_CITYFULL);
 	}
 	g_lpActMan->setCoveredPauseNextFrame(FALSE);
-	g_lpActMan->SetGlobal((eGLOBAL)0x1A1, 1);
+	g_lpActMan->SetGlobal(eGLOBAL_PAUSEMENUCLOSED, 1);
 	g_lpActMan->SetFallbackBgColor(0x72B1, FALSE);
 	PauseAllSounds(0);
 	PauseVoiceLine(0);
-	if (this->mapObjects != NULL) {
-		operator delete(this->mapObjects);
-		this->mapObjects = NULL;
-	}
-	if (this->pages != NULL) {
-		operator delete(this->pages);
-		this->pages = NULL;
-	}
+	SAFE_DELETE_ARRAY(this->mapObjects);
+	SAFE_DELETE_ARRAY(this->pages);
 	for (i = 0; i < 7; i++) {
-		if (this->items[i] != NULL) {
-			operator delete(this->items[i]);
-			this->items[i] = NULL;
-		}
+		SAFE_DELETE_ARRAY(this->items[i]);
 	}
 }
 
 // Address: 0x000789F0
 void CPauseScreen::Exec0CoveredPause() {
 	switch (this->state) {
-	case 0:
-		this->state = 1;
-	case 1:
-		this->state = 3;
-	case 3:
+	case STATE_NEW:
+		this->state = STATE_OPENS;
+	case STATE_OPENS:
+		this->state = STATE_RUNS;
+	case STATE_RUNS:
 		switch (this->page) {
-		case 2:
+		case ePAUSEPAGE_SAVE:
 			if (g_lpActMan->GetAction(eACTID_SAVEMENU) == NULL) {
-				this->page = 0;
-				this->SetPageChildren(0, TRUE);
+				this->page = ePAUSEPAGE_MAIN;
+				this->SetPageChildren(ePAUSEPAGE_MAIN, TRUE);
 			}
 			break;
 		default:
 			if (!g_inputs[g_activeController].connected) {
 				showReconnectNAndStartMessage(g_activeController);
-				this->state = 5;
+				this->state = STATE_MESSAGE;
 				return;
 			}
 			this->ReadInput();
 			return;
 		}
 		break;
-	case 5:
+	case STATE_MESSAGE:
 		if (IsMessageBoxAbsent()) {
-			this->state = 3;
+			this->state = STATE_RUNS;
 		}
 		break;
-	case 6:
+	case STATE_ASKS:
 		if (this->closed) {
-			if (!this->choice) {
+			if (this->choice == CChoiceBox::CHOICE_YES) {
 				g_lpActMan->SetGlobal(eGLOBAL_RESTARTMISSION, 1);
-				this->state = 7;
+				this->state = STATE_CLOSES;
 			} else {
-				this->page = 0;
-				this->state = 3;
+				this->page = ePAUSEPAGE_MAIN;
+				this->state = STATE_RUNS;
 			}
 		}
 		break;
@@ -512,10 +531,10 @@ void CPauseScreen::Exec0CoveredPause() {
 			this->state = 3;
 		}
 		break;
-	case 7:
+	case STATE_CLOSES:
 		if (IsFadeOver()) {
 			SetFadeEndColour(0, 1/12.f);
-			this->flags |= 0x40000000;
+			this->flags |= FLAG_CLOSES;
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
 		}
@@ -528,61 +547,61 @@ void CPauseScreen::Exec0CoveredPause() {
 void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 	CActBase * child;
 	switch (kind) {
-	case 0:
+	case ePAUSEPAGE_MAIN:
 		if (create) {
 			this->ShowMap(this->shownMap, TRUE);
-			if (this->children[0] == 0) {
-				this->children[0] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-				if (this->mode != 2) {
-					new CCityPausePanel(this, this->children[0], (eACTFLAG)0x100);
+			if (this->children[CHILD_PANEL] == 0) {
+				this->children[CHILD_PANEL] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
+				if (this->mode != MODE_MISSION) {
+					new CCityPausePanel(this, this->children[CHILD_PANEL], eACTFLAG_SORTED2);
 				} else {
-					new CMissionPausePanel(this, this->children[0], (eACTFLAG)0x100);
+					new CMissionPausePanel(this, this->children[CHILD_PANEL], eACTFLAG_SORTED2);
 				}
 			}
-			if (this->children[3] == 0 && this->pauseOptions != NULL && this->pauseOptions->pauseMarquee != NULL) {
-				this->children[3] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-				new CScrollingText(this, this->children[3], (eACTFLAG)0x100, 5.0f, 50.0f, 2.0f, this->pauseOptions->pauseMarquee);
+			if (this->children[CHILD_MARQUEE] == 0 && this->pauseOptions != NULL && this->pauseOptions->pauseMarquee != NULL) {
+				this->children[CHILD_MARQUEE] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
+				new CScrollingText(this, this->children[CHILD_MARQUEE], eACTFLAG_SORTED2, 5.0f, 50.0f, 2.0f, this->pauseOptions->pauseMarquee);
 			}
 		} else {
 			this->ShowMap(this->shownMap, FALSE);
-			if (this->children[0] != 0) {
-				if (g_lpActMan->GetAction(this->children[0]) != NULL) {
-					child = g_lpActMan->GetAction(this->children[0]);
+			if (this->children[CHILD_PANEL] != 0) {
+				if (g_lpActMan->GetAction(this->children[CHILD_PANEL]) != NULL) {
+					child = g_lpActMan->GetAction(this->children[CHILD_PANEL]);
 					if (child != NULL) {
 						child->SetDelete(child);
 						child->SetDeleteChild(child->m_lpChild);
 					}
 				}
-				this->children[0] = (eACTID)0;
+				this->children[CHILD_PANEL] = (eACTID)0;
 			}
-			if (this->children[3] != 0) {
-				if (g_lpActMan->GetAction(this->children[3]) != NULL) {
-					child = g_lpActMan->GetAction(this->children[3]);
+			if (this->children[CHILD_MARQUEE] != 0) {
+				if (g_lpActMan->GetAction(this->children[CHILD_MARQUEE]) != NULL) {
+					child = g_lpActMan->GetAction(this->children[CHILD_MARQUEE]);
 					if (child != NULL) {
 						child->SetDelete(child);
 						child->SetDeleteChild(child->m_lpChild);
 					}
 				}
-				this->children[3] = (eACTID)0;
+				this->children[CHILD_MARQUEE] = (eACTID)0;
 			}
 		}
 		break;
-	case 1:
+	case ePAUSEPAGE_CHARACTERS:
 		if (create) {
-			if (this->children[5] == 0) {
-				this->children[5] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
-				new CCharacterPortraits(this, this->children[5], (eACTFLAG)0x100);
+			if (this->children[CHILD_PORTRAITS] == 0) {
+				this->children[CHILD_PORTRAITS] = (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOVERLAYCHILD_MIN, eACTID_MISSIONOVERLAYCHILD_MAX);
+				new CCharacterPortraits(this, this->children[CHILD_PORTRAITS], eACTFLAG_SORTED2);
 			}
 		} else {
-			if (this->children[5] != 0) {
-				if (g_lpActMan->GetAction(this->children[5]) != NULL) {
-					child = g_lpActMan->GetAction(this->children[5]);
+			if (this->children[CHILD_PORTRAITS] != 0) {
+				if (g_lpActMan->GetAction(this->children[CHILD_PORTRAITS]) != NULL) {
+					child = g_lpActMan->GetAction(this->children[CHILD_PORTRAITS]);
 					if (child != NULL) {
 						child->SetDelete(child);
 						child->SetDeleteChild(child->m_lpChild);
 					}
 				}
-				this->children[5] = (eACTID)0;
+				this->children[CHILD_PORTRAITS] = (eACTID)0;
 			}
 		}
 		break;

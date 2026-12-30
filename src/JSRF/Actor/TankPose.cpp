@@ -9,8 +9,9 @@
 // top
 void CTank::PoseTank() {
 	UINT flags = this->owner->flags;
-	if (!(flags & 0x100)) {
-		if (flags == 0x2000000) {
+	if (!(flags & eOBJECTFLAG_HIDDEN)) {
+		// a defect: eOBJECTFLAG_TAGGABLE is always set too, so this is never true
+		if (flags == FLAG_DRIVER_FIGHTS) {
 			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[5], this->walkFrame);
 			AdvanceMotionFrame(this->animations[5], &this->walkFrame, 0.5f * g_step, TRUE);
 		} else if (this->frames[1] < 0.0f) {
@@ -20,6 +21,7 @@ void CTank::PoseTank() {
 		} else {
 			PoseTreeAtTime(this->models[0]->meshes, this->pose, 0, this->animations[2], this->frames[1]);
 		}
+		// a defect: turretYaw counts from the heading of the tank, so it isn't to be compared with it
 		if (this->turretYaw != this->owner->angles.y) {
 			float yawFrame = (float)this->turretYaw * 3.0517578e-05f + 1.0f;
 			PoseTreeOverlaid(this->models[0]->meshes, this->pose, 0, this->pose, 0, this->animations[3], yawFrame);

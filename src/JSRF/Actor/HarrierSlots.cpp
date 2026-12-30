@@ -42,8 +42,8 @@ TagData g_harrierTag = {
 		{ 0.0f, 1.0f, 0.0f }
 	} },
 	{ 0.0f, 26.0f, 0.0f },
-	{ { &g_harrierTagMark }, 1 },
-	(eTAGTYPE)0, 0, { 0 }, { 0 }, { 0 }
+	&g_harrierTagMark, 1,
+	(eTAGTYPE)0, 0, NULL, NULL, NULL
 };
 
 // Address: 0x00217668
@@ -58,12 +58,12 @@ HarrierRecord g_harrierRecord = {
 
 // Address: 0x002176B8
 static ColliderSpherePart g_harrierColliderParts[3] = {
-	{ { 0.0f, 0.0f, -30.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 7 },
-	{ { 0.0f, 0.0f, 0.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 7 },
-	{ { 0.0f, 0.0f, 30.0f, 20.0f }, { 0.0f, 0.0f, 0.0f }, 1, 7 }
+	{ { { 0.0f, 0.0f, -30.0f }, 20.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_HARRIER },
+	{ { { 0.0f, 0.0f, 0.0f }, 20.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_HARRIER },
+	{ { { 0.0f, 0.0f, 30.0f }, 20.0f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_ENEMY, eENEMY_HARRIER }
 };
 // Address: 0x00217724
-ColliderSphere g_harrierCollider = { g_harrierColliderParts, 3, { 0.0f, 8.0f, 0.0f, 11.0f } };
+ColliderSphere g_harrierCollider = { g_harrierColliderParts, 3, { { 0.0f, 8.0f, 0.0f }, 11.0f } };
 
 // Address: 0x0021773C
 // Where throws and effects start, in model space
@@ -96,15 +96,15 @@ HarrierState g_harrierStates[12] = {
 void CHarrier::UpdatePose() {
 	(this->*g_harrierStates[8 + this->mode])();
 	PushIdentityMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->UpdateCollision();
-	if (g_frame && this->tag != -1 && !(this->owner->flags & 1)) {
+	if (g_frame && this->tag != -1 && !(this->owner->flags & eOBJECTFLAG_WAITS)) {
 		g_missionGeometry->RefreshTagPosition(this->tag);
 	}
-	if (this->state != 2) {
+	if (this->state != STATE_PATROL) {
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			D3DVECTOR normal;
@@ -115,9 +115,9 @@ void CHarrier::UpdatePose() {
 			int * handle = this->effectHandles;
 			for (int count = 2; count != 0; count--, handle++, source++) {
 				D3DVECTOR vertex;
-				TransformVertex(&vertex.x, &source->x);
+				TransformVertex(&vertex, source);
 				if (handle[0] < 0 || effects->IsOver(handle[0]) != 0) {
-					handle[0] = effects->CreateEffect(0x30, &vertex, &normal);
+					handle[0] = effects->CreateEffect(eEFFECT_HARRIERHOVER, &vertex, &normal);
 					effects->SetBlend(handle[0], 1.0f);
 				} else {
 					effects->SetPosition(handle[0], &vertex);
@@ -134,7 +134,7 @@ void CHarrier::UpdatePose() {
 		} else if (this->owner->IsSoundHandlePlaying(this->hoverSound)) {
 			this->owner->MoveSoundHandle(this->hoverSound, &this->owner->position);
 		} else {
-			this->hoverSound = this->owner->RunCallback(0x24, &this->owner->position);
+			this->hoverSound = this->owner->PlayEventSound(eENEMYSOUND_HOVER, &this->owner->position);
 		}
 		PopMatrix();
 		return;
@@ -149,13 +149,13 @@ void CHarrier::UpdatePose() {
 		int * handle = this->effectHandles + 2;
 		for (int count = 2; count != 0; count--, handle++, source++) {
 			D3DVECTOR vertex;
-			TransformVertex(&vertex.x, &source->x);
-			TransformNormal(&normal.x, &normal.x);
+			TransformVertex(&vertex, source);
+			TransformNormal(&normal, &normal);
 			if (handle[0] >= 0) {
 				effects->SetPosition(handle[0], &vertex);
 				effects->SetDirection(handle[0], &normal);
 			} else {
-				handle[0] = effects->CreateEffect(0x31, &vertex, &normal);
+				handle[0] = effects->CreateEffect(eEFFECT_HARRIERFLY, &vertex, &normal);
 				effects->SetBlend(handle[0], 1.0f);
 			}
 			if (handle[-2] >= 0) {
@@ -169,7 +169,7 @@ void CHarrier::UpdatePose() {
 	} else if (this->owner->IsSoundHandlePlaying(this->flySound)) {
 		this->owner->MoveSoundHandle(this->flySound, &this->owner->position);
 	} else {
-		this->flySound = this->owner->RunCallback(0x23, &this->owner->position);
+		this->flySound = this->owner->PlayEventSound(eENEMYSOUND_FLY, &this->owner->position);
 	}
 	PopMatrix();
 }
@@ -179,10 +179,10 @@ void CHarrier::UpdatePose() {
 void CHarrier::UpdateContacts() {
 	this->owner->position = this->position;
 	// the tag and points update once a frame
-	if (g_frame && !(this->owner->flags & 0x4000000)) {
-		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
-			this->owner->flags |= 0x4000000;
-			this->state = 5;
+	if (g_frame && !(this->owner->flags & FLAG_PAINTED)) {
+		if (g_missionGeometry->CheckTagPainted(&this->tag, &this->tagOffset, &this->tagFraction)) {
+			this->owner->flags |= FLAG_PAINTED;
+			this->state = STATE_BLOW_UP;
 			this->owner->CountDefeated(1);
 			this->releasePoint = 1;
 		} else {
@@ -197,21 +197,22 @@ void CHarrier::UpdateContacts() {
 // Address: 0x000DC800
 // Turns toward the player
 void CHarrier::WatchPlayer() {
-	if (!(this->owner->flags & 0x1000000)) {
+	if (!(this->owner->flags & FLAG_RIDDEN)) {
 		Angles angles = this->owner->angles;
 		D3DVECTOR direction;
 		vDiff(&direction, &g_missionPlayer->playerPosition, &this->owner->position);
-		this->TurnTowardPoint(&angles.x, this->owner->playerDistance, &direction.x);
-		if (this->mode == 0 && this->IsPlayerInAttackRange()) {
+		this->TurnTowardPoint(&angles.x, this->owner->playerDistance, &direction);
+		if (this->mode == MODE_HOLD_FIRE && this->IsPlayerInAttackRange()) {
 			int turn = angles.y - this->owner->angles.y;
 			turn = max(turn, -turn);
+			// a defect: turn is an angle, not a cosine; only an exact aim is below 0.7
 			if ((float)turn > 0.7f) {
-				this->mode = 1;
+				this->mode = MODE_START_ATTACK;
 			}
 		}
 		this->owner->angles.y = angles.y;
-	} else if (this->mode == 0 && this->IsPlayerInAttackRange()) {
-		this->mode = 1;
+	} else if (this->mode == MODE_HOLD_FIRE && this->IsPlayerInAttackRange()) {
+		this->mode = MODE_START_ATTACK;
 	}
 }
 
@@ -225,27 +226,27 @@ void CHarrier::LaunchMissile() {
 		if (this->countdown > 0) {
 			return;
 		}
-		this->owner->flags |= 0x2000000;
+		this->owner->flags |= FLAG_SHOOTS;
 		this->countdown = this->record->shotInterval;
 		D3DVECTOR direction;
 		direction.x = 0.0f;
 		direction.y = 0.0f;
 		direction.z = -1.0f;
 		PushMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		RotateY(this->owner->angles.y + 0x8000);
 		D3DVECTOR vertex;
-		TransformVertex(&vertex.x, &g_harrierMissilePlaces[this->nextPlace].x);
-		TransformNormal(&direction.x, &direction.x);
+		TransformVertex(&vertex, &g_harrierMissilePlaces[this->nextPlace]);
+		TransformNormal(&direction, &direction);
 		SpawnMissile(&vertex, &direction, this->owner->m_ActID);
-		this->owner->RunCallback(0x25, &vertex);
+		this->owner->PlayEventSound(eENEMYSOUND_FIRE, &vertex);
 		PopMatrix();
 		this->nextPlace++;
 		if (this->nextPlace >= 4) {
 			this->nextPlace = 0;
 		}
 	} else {
-		this->mode = 3;
+		this->mode = MODE_REARM;
 		this->countdown = this->record->rearmFrames;
 	}
 }

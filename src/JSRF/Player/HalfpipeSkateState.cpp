@@ -41,35 +41,35 @@ void CPlayer::UpdateHalfpipeSkateState() {
 		FollowTagStamina();
 	}
 	FindPriorityContact(&side, &hitSpeed);
-	int angle = 0;
-	switch (MoveStep(&angle, NULL)) {
-	case 2:
-		if (GetButtons() & 0x10) {
+	int push = ePLAYERPUSH_NONE;
+	switch (MoveStep(&push, NULL)) {
+	case ePLAYERMOVE_RAIL:
+		if (GetButtons() & ePLAYERBUTTON_XTRICK) {
 			handplant();
 		} else {
 			grind(0);
 		}
 		break;
-	case 1:
-		if (GetButtons() & 0x10000) {
+	case ePLAYERMOVE_GROUND:
+		if (GetButtons() & ePLAYERBUTTON_JUMPPRESSED) {
 			if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && this->slopeAngle > 0x238E) {
-				goto halfpipe;
+				halfpipeAir();
+				break;
 			}
-			Jump(0);
+			Jump(eJUMP_GROUND);
 		} else if (IsOnHalfpipe()) {
 			ContinueHalfpipeSkate();
 			this->leavingHandplant = 0;
 		} else {
-			EnterSkate(1);
+			EnterSkate(eLANDING_PLAIN);
 		}
 		break;
-	case 0:
+	case ePLAYERMOVE_AIR:
 		if (IsOnHalfpipe() && this->angleFromUp > 0x2AAA && this->slopeAngle > 0x238E) {
-		halfpipe:
 			halfpipeAir();
-		} else {
-			Jump(5);
+			break;
 		}
+		Jump(eJUMP_FALL);
 		break;
 	}
 }

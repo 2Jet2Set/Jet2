@@ -6,6 +6,7 @@
 #include "SaveData.hpp"
 #include "../Event/Action.hpp"
 #include "../Menu/RoboyMenuFull.hpp" // resetHighScores
+#include "../Sound/CTrtADXStreamManagerXbox.hpp" // eSONG
 #include "../../MUSASHI/MMath.hpp" // Random
 
 // The 0x50-byte key before the scrambled save data. The checksum counts the set bits of the scrambled bytes in each
@@ -19,6 +20,9 @@ struct SSaveKey {
 };
 extern unsigned g_stageIdToStageIndex[60];
 extern UINT g_defaultTagIds[4][5];   // FileManager.cpp
+
+// The save data in the scratch pad
+#define SCRATCH_SAVE_DATA ((sdData *)g_scratchPad)
 
 // Address: 0x001EFC88
 // Stage index by (low word % 10) + (high word % 10) * 10 of the stage ID. Unused entries are zero.
@@ -459,17 +463,16 @@ extern "C" int HostSoundSetting(int which);
 extern "C" void HostSoundSettingSet(int which, int value);
 
 void CSaveData::SetVolumeSettings(float fVolMusic, float fVolSfx) {
-	this->m_SaveData.m_Settings.m_fVolumeMusic = fVolMusic;
-	this->m_SaveData.m_Settings.m_fVolumeSfx = fVolSfx;
+	this->m_SaveData.m_Settings.m_dwVolumeMusic = *(DWORD *)&fVolMusic;
+	this->m_SaveData.m_Settings.m_dwVolumeSfx = *(DWORD *)&fVolSfx;
 	HostSoundSettingSet(0, (int)(fVolMusic * 100.0f + 0.5f));
 	HostSoundSettingSet(1, (int)(fVolSfx * 100.0f + 0.5f));
-
 }
 
 // Address: 0x0003A4C0
 void CSaveData::GetVolumeSettings(float * lpfOutMusic, float * lpfOutSfx) {
-	*lpfOutMusic = m_SaveData.m_Settings.m_fVolumeMusic;
-	*lpfOutSfx = m_SaveData.m_Settings.m_fVolumeSfx;
+	*lpfOutMusic = *(float *)&m_SaveData.m_Settings.m_dwVolumeMusic;
+	*lpfOutSfx = *(float *)&m_SaveData.m_Settings.m_dwVolumeSfx;
 	if (HostSoundSetting(0) >= 0) *lpfOutMusic = HostSoundSetting(0) / 100.0f;
 	if (HostSoundSetting(1) >= 0) *lpfOutSfx = HostSoundSetting(1) / 100.0f;
 }
@@ -720,7 +723,7 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 			dwOut = (dwOut << 1) | (dwRotated >> key.m_ucBit[7 - k] & 1);
 		}
 		if (dwDest < sizeof(sdData) + 8) {
-			g_scratchPad.whole[dwDest] = (BYTE)dwOut;
+			g_scratchPad[dwDest] = (BYTE)dwOut;
 		}
 		i++;
 	} while (i < sizeof(sdData) + 8);
@@ -734,7 +737,7 @@ BOOL CSaveData::Decode(void * lpvSaveData) {
 
 	// Values used as table indexes. Saves also come from consoles, emulators and other ports, so only values no real
 	// save has are changed.
-	sdData & data = g_scratchPad.saveData;
+	sdData & data = *SCRATCH_SAVE_DATA;
 	if (data.m_dwReturnChapterNo > 10) return TRUE;
 	for (i = 0; i < 5; i++)
 		if (!data.m_dwCustomTagSelected[i] && data.m_dwSelectedTags[i] >= 150) data.m_dwSelectedTags[i] = g_defaultTagIds[0][i];
@@ -892,7 +895,7 @@ void CSaveData::Reset() {
 	memset(&m_SaveData, 0, sizeof m_SaveData);
 	m_SaveData.m_dwReturnChapterNo = 0;
 	m_SaveData.m_dwPlaytimeFrames = 0;
-	m_SaveData.m_dwUnlockedChars = 0x46;
+	m_SaveData.m_dwUnlockedChars = (1 << ePLAYERCHARID_CORN) | (1 << ePLAYERCHARID_GUM) | (1 << ePLAYERCHARID_YOYO);
 
 	for (int i = 0; i < 16; i++) {
 		m_dwMissionFlags[i] = 0;
@@ -936,11 +939,11 @@ void CSaveData::Reset() {
 
 	// Default settings
 	float fVolume = 0.85f;
-	*(DWORD *)&m_SaveData.m_Settings.m_fVolumeMusic = *(DWORD *)&fVolume;
+	m_SaveData.m_Settings.m_dwVolumeMusic = *(DWORD *)&fVolume;
 	fVolume = 1.0f;
-	*(DWORD *)&m_SaveData.m_Settings.m_fVolumeSfx = *(DWORD *)&fVolume;
+	m_SaveData.m_Settings.m_dwVolumeSfx = *(DWORD *)&fVolume;
 	m_SaveData.m_Settings.m_bRumbleEnabled = TRUE;
-	m_SaveData.m_dwGarageMusic = 0x1e;
+	m_SaveData.m_dwGarageMusic = eSONG_G_PARK;
 
 	for (int i = 0; i < 32; i++) {
 		m_SaveData.m_dwNoiseTanks[i] = 0;
@@ -987,36 +990,38 @@ void CSaveData::ResetSelectedTags() {
 
 // Address: 0x0003B420
 void CSaveData::SaveDataResetTutorial() {
-	g_scratchPad.saveData = m_SaveData;
+	// Copy into scratch
+	*SCRATCH_SAVE_DATA = m_SaveData;
 
 	Reset();
 
 	// Keep Potts' unlock state, which decides if he's in the Garage
-	m_SaveData.m_dwUnlockedChars = g_scratchPad.saveData.m_dwUnlockedChars & 0x20000;
+	m_SaveData.m_dwUnlockedChars = SCRATCH_SAVE_DATA->m_dwUnlockedChars & (1 << ePLAYERCHARID_POTTS);
 
-	sdData * lpSaved = &g_scratchPad.saveData;
+	sdData * lpSaved = SCRATCH_SAVE_DATA;
 	for (UINT i = 0; i < 16; i++) {
 		m_SaveData.m_dwRiddleTapeFlags[i] = lpSaved->m_dwRiddleTapeFlags[i];
 	}
 
 	for (int i = 0; i < 8; i++) {
-		m_SaveData.m_dwSpawnedSouls[i] = g_scratchPad.saveData.m_dwSpawnedSouls[i];
-		m_SaveData.m_dwCollectedSouls[i] = g_scratchPad.saveData.m_dwCollectedSouls[i];
-		m_SaveData.m_dwHeldSouls[i] = g_scratchPad.saveData.m_dwHeldSouls[i];
+		m_SaveData.m_dwSpawnedSouls[i] = SCRATCH_SAVE_DATA->m_dwSpawnedSouls[i];
+		m_SaveData.m_dwCollectedSouls[i] = SCRATCH_SAVE_DATA->m_dwCollectedSouls[i];
+		m_SaveData.m_dwHeldSouls[i] = SCRATCH_SAVE_DATA->m_dwHeldSouls[i];
 	}
-	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
+	m_SaveData.m_dwPlaytimeFrames = SCRATCH_SAVE_DATA->m_dwPlaytimeFrames;
 
-	m_SaveData.m_Settings = g_scratchPad.saveData.m_Settings;
+	m_SaveData.m_Settings = SCRATCH_SAVE_DATA->m_Settings;
 }
 
 // Address: 0x0003B5A0
 void CSaveData::SaveDataResetTestRun() {
-	g_scratchPad.saveData = m_SaveData;
+	// Back up to scratch
+	*SCRATCH_SAVE_DATA = m_SaveData;
 
 	// Reinitialize
 	Reset();
 
-	sdData * lpSaved = &g_scratchPad.saveData;
+	sdData * lpSaved = SCRATCH_SAVE_DATA;
 	for (UINT i = 0; i < 16; i++) {
 		for (UINT j = 0; j < 4; j++) {
 			for (UINT k = 0; k < 5; k++) {
@@ -1024,18 +1029,19 @@ void CSaveData::SaveDataResetTestRun() {
 			}
 		}
 	}
-	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
+	m_SaveData.m_dwPlaytimeFrames = SCRATCH_SAVE_DATA->m_dwPlaytimeFrames;
 
-	m_SaveData.m_Settings = g_scratchPad.saveData.m_Settings;
+	m_SaveData.m_Settings = SCRATCH_SAVE_DATA->m_Settings;
 }
 
 // Address: 0x0003B640
 void CSaveData::SaveDataResetVsMission() {
-	g_scratchPad.saveData = m_SaveData;
+	// Back up to scratch
+	*SCRATCH_SAVE_DATA = m_SaveData;
 
 	Reset();
 
-	m_SaveData.m_Settings = g_scratchPad.saveData.m_Settings;
+	m_SaveData.m_Settings = SCRATCH_SAVE_DATA->m_Settings;
 }
 
 // Address: 0x0003B680
@@ -1045,25 +1051,27 @@ void CSaveData::SaveDataBackup() {
 
 // Address: 0x0003B6A0
 void CSaveData::SaveDataRestoreTutorial() {
-	g_scratchPad.saveData = m_SaveData;
+	// Back up to scratch
+	*SCRATCH_SAVE_DATA = m_SaveData;
 
 	m_SaveData = m_SaveBack;
 
-	sdData * lpSaved = &g_scratchPad.saveData;
+	sdData * lpSaved = SCRATCH_SAVE_DATA;
 	for (UINT i = 0; i < 16; i++) {
 		m_SaveData.m_dwRiddleTapeFlags[i] = lpSaved->m_dwRiddleTapeFlags[i];
 	}
 
-	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
+	m_SaveData.m_dwPlaytimeFrames = SCRATCH_SAVE_DATA->m_dwPlaytimeFrames;
 }
 
 // Address: 0x0003B6F0
 void CSaveData::SaveDataRestoreTestRun() {
-	g_scratchPad.saveData = m_SaveData;
+	// Back up to scratch
+	*SCRATCH_SAVE_DATA = m_SaveData;
 
 	m_SaveData = m_SaveBack;
 
-	sdData * lpSaved = &g_scratchPad.saveData;
+	sdData * lpSaved = SCRATCH_SAVE_DATA;
 	for (UINT i = 0; i < 16; i++) {
 		for (UINT j = 0; j < 4; j++) {
 			for (UINT k = 0; k < 5; k++) {
@@ -1072,12 +1080,13 @@ void CSaveData::SaveDataRestoreTestRun() {
 		}
 	}
 
-	m_SaveData.m_dwPlaytimeFrames = g_scratchPad.saveData.m_dwPlaytimeFrames;
+	m_SaveData.m_dwPlaytimeFrames = SCRATCH_SAVE_DATA->m_dwPlaytimeFrames;
 }
 
 // Address: 0x0003B790
 void CSaveData::SaveDataRestoreVsMission() {
-	g_scratchPad.saveData = m_SaveData;
+	// Back up to scratch
+	*SCRATCH_SAVE_DATA = m_SaveData;
 
 	m_SaveData = m_SaveBack;
 }
@@ -1096,10 +1105,10 @@ CSaveData g_SaveData;
 
 // Address: 0x0003B7E0
 void CSaveData::AddHighScore(DWORD dwStageId, eTESTRUN Type, STestRunScoreUnpacked * lpScore) {
-	DWORD key[2];
-	key[1] = dwStageId >> 0x10;
-	key[0] = (dwStageId & 0xffff) % 10 + (key[1] % 10) * 10;
-	DWORD dwStageIndex = g_stageIdToStageIndex[key[0]];
+	struct { DWORD dwMinor; DWORD dwMajor; } Id;
+	Id.dwMinor = dwStageId;
+	Id.dwMajor = dwStageId >> 0x10;
+	DWORD dwStageIndex = g_stageIdToStageIndex[(Id.dwMinor & 0xffff) % 10 + (Id.dwMajor % 10) * 10];
 
 	// Only the score added by this call is flagged as most recent
 	memset(m_bMostRecentHighScore, 0, sizeof m_bMostRecentHighScore);

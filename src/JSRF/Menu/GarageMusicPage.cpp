@@ -42,32 +42,30 @@ CGarageMusicPage::CGarageMusicPage(CActBase * lpParent, eACTID ActID, eACTFLAG A
 	this->position.x = -32.0f;
 	this->position.y = 24.0f;
 	this->position.z = 1220.0f;
-	this->state = 0;
+	this->state = STATE_NEW;
 	this->unused_0x9C = 0;
 	this->movable = TRUE;
-	this->selected = menu->PageSelection(5);
+	this->selected = menu->PageSelection(eROBOYPAGE_MUSIC);
 	this->previous = this->selected;
 	this->playing = this->selected;
-	this->songSprite = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x40);
+	this->songSprite = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x40);
 	if (this->songSprite != NULL) {
-		this->songSprite->flags &= ~1;
+		SET_MODEL_FLAG(this->songSprite, eMODELFLAG_LIT, FALSE);
 	}
-	this->changeAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 2);
-	this->idleAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 3);
+	this->changeAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MOTION, 2);
+	this->idleAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MOTION, 3);
 	this->anim = this->idleAnim;
 	this->frame = 0.0f;
-	this->background = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x3F);
+	this->background = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x3F);
 	if (this->background != NULL) {
-		this->background->flags &= ~1;
-		this->background->flags |= 1;
+		SET_MODEL_FLAG(this->background, eMODELFLAG_LIT, TRUE);
 	}
-	this->backgroundAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, 3, 0);
+	this->backgroundAnim = (Motion *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MOTION, 0);
 	this->backgroundFrame = 0.0f;
-	this->pageTitle = (CModel *)FileGet(eFILETYPE_GARAGE, 0, 2, 0x41);
+	this->pageTitle = (CModel *)FileGet(eFILETYPE_GARAGE, 0, eGARAGEDATA_MODEL, 0x41);
 	if (this->pageTitle != NULL) {
-		this->pageTitle->flags &= ~1;
-		this->pageTitle->flags |= 1;
-		this->pageTitle->flags &= ~8;
+		SET_MODEL_FLAG(this->pageTitle, eMODELFLAG_LIT, TRUE);
+		SET_MODEL_FLAG(this->pageTitle, eMODELFLAG_CULLED, FALSE);
 	}
 	this->amount = 0;
 	this->step = 1.0f;
@@ -80,8 +78,8 @@ CGarageMusicPage::CGarageMusicPage(CActBase * lpParent, eACTID ActID, eACTFLAG A
 void CGarageMusicPage::DrawListDefault(unsigned phase) {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (phase) {
-	case 0:
-	case 8: {
+	case eDRAWPHASE_OPAQUE1:
+	case eDRAWPHASE_SORTED2: {
 		LightSettings light = *g_lightStack.currentPart;
 		char credit[64];
 		char title[64];
@@ -97,7 +95,7 @@ void CGarageMusicPage::DrawListDefault(unsigned phase) {
 		g_lightStack.ApplyPartLights(FALSE);
 		g_pMGameGLInterface->SetDepthBias(-25.0f);
 		PushIdentityMatrix();
-		TranslateCoord(&this->position.x);
+		TranslateCoord(&this->position);
 		if (this->background) {
 			this->background->Draw(this->backgroundAnim, this->backgroundFrame);
 		}
@@ -111,7 +109,7 @@ void CGarageMusicPage::DrawListDefault(unsigned phase) {
 		g_pMGameGLInterface->SetDepthBias(0.0f);
 		g_lightStack.PopPart();
 		number[0] = 0;
-		if (this->selected != 0) wsprintf(number, "%d", menu->ItemId(5, this->selected) + 1);
+		if (this->selected != 0) wsprintf(number, "%d", menu->ItemId(eROBOYPAGE_MUSIC, this->selected) + 1);
 		float numberWidth = TextStringWidth(1.0f, number);
 		drawText(200.0f - numberWidth, 138.0f, 1.1f, 0xFFFFFFFF, 1.0f, 1.0f, number);
 		drawText(58.0f, 178.0f, 1.1f, 0xFFFFFFFF, 0.6f, 0.6f, SongTitle(menu, this->selected, 0));
@@ -121,7 +119,7 @@ void CGarageMusicPage::DrawListDefault(unsigned phase) {
 		this->StripLineBreaks(SongCredit(menu, this->playing), credit);
 		drawText(90.0f, 93.0f, 1.1f, 0xFFFFFFFF, 0.9f, 0.9f, credit);
 	}
-	case 7:
+	case eDRAWPHASE_DEPTH2:
 		this->m_fZ = 1.0f;
 		break;
 	}
@@ -137,16 +135,16 @@ CGarageMusicPage::~CGarageMusicPage() {
 void CGarageMusicPage::Exec0Default() {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	switch (this->state) {
-	case 0:
-		this->state = 1;
-		this->selected = menu->PageSelection(5);
+	case STATE_NEW:
+		this->state = STATE_FOLLOWS_CURSOR;
+		this->selected = menu->PageSelection(eROBOYPAGE_MUSIC);
 		this->previous = this->selected;
 		this->frame = 0.0f;
 		this->backgroundFrame = 0.0f;
-	case 1:
-		this->selected = menu->PageSelection(5);
+	case STATE_FOLLOWS_CURSOR:
+		this->selected = menu->PageSelection(eROBOYPAGE_MUSIC);
 		if (this->selected != this->previous) {
-			playSound(eSFXFILE_SYS, 3, NULL);
+			playSound(eSFXFILE_SYS, eSYSSOUND_CURSOR, NULL);
 			this->previous = this->selected;
 		}
 		// the radio may be playing another song than the picked one
@@ -159,24 +157,24 @@ void CGarageMusicPage::Exec0Default() {
 			this->frame = 0.0f;
 		}
 		break;
-	case 2:
+	case STATE_IDLE_ENDS:
 		this->frame = this->frame + 1.0f;
 		if (this->frame >= (float)this->idleAnim->frames - 1.0f) {
 			this->frame = 0.0f;
 			this->anim = this->changeAnim;
 			FadeOutMusic(0x1E);
-			this->state = 3;
+			this->state = STATE_CHANGES;
 		}
 		break;
-	case 3:
+	case STATE_CHANGES:
 		this->frame = this->frame + 1.0f;
 		if (this->frame >= (float)this->changeAnim->frames - 1.0f) {
 			this->frame = 0.0f;
 			this->anim = this->idleAnim;
 			this->playing = this->selected;
 			this->movable = TRUE;
-			setMusicPicked(menu->ItemValue(5, this->selected));   // the online world's radio also continues from it
-			this->state = 1;
+			setMusicPicked(menu->ItemValue(eROBOYPAGE_MUSIC, this->selected));   // the online world's radio also continues from it
+			this->state = STATE_FOLLOWS_CURSOR;
 		}
 		break;
 	}
@@ -193,16 +191,14 @@ void CGarageMusicPage::Exec0Default() {
 void CGarageMusicPage::StripLineBreaks(char * source, char * dest) {
 	int out = 0;
 	int in = 0;
-	if (*source != '\0') {
-		do {
-			if (source[in] == '$' && source[in + 1] == 'n') {
-				in += 2;
-			} else {
-				dest[out] = source[in];
-				out++;
-				source++;
-			}
-		} while (*source != '\0');
+	while (*source != '\0') {
+		if (source[in] == '$' && source[in + 1] == 'n') {
+			in += 2;
+		} else {
+			dest[out] = source[in];
+			out++;
+			source++;
+		}
 	}
 	dest[out] = '\0';
 }
@@ -213,14 +209,14 @@ void CGarageMusicPage::StripLineBreaks(char * source, char * dest) {
 void CGarageMusicPage::StartSongChange() {
 	CRoboyMenuFull * menu = (CRoboyMenuFull *)g_lpActMan->GetAction(eACTID_ROBOYMENUFULL);
 	if (this->movable != 0) {
-		this->selected = menu->PageSelection(5);
+		this->selected = menu->PageSelection(eROBOYPAGE_MUSIC);
 		int song = menu->ItemValue(5, this->selected);
 		if (song == CurrentSong()) {
 			setMusicPicked(song);
 		} else {
-			playSound(eSFXFILE_SYS, 0, NULL);
+			playSound(eSFXFILE_SYS, eSYSSOUND_OK, NULL);
 			this->previous = this->selected;
-			this->state = 2;
+			this->state = STATE_IDLE_ENDS;
 			this->movable = FALSE;
 		}
 	}

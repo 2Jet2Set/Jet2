@@ -45,8 +45,8 @@ static TagData g_switchTag = {
 		{ 1.0f, 0.0f, 0.0f }
 	} },
 	{ 0.0f, 23.0f, 0.0f },
-	{ { &g_switchTagMark }, 1 },
-	(eTAGTYPE)1, 0, { 0 }, { 0 }, { 0 }
+	&g_switchTagMark, 1,
+	(eTAGTYPE)1, 0, NULL, NULL, NULL
 };
 
 // Address: 0x000ED7E0
@@ -69,7 +69,7 @@ CSwitch::CSwitch(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, SwitchRecord
 		this->animation = file->animations[0];
 		this->animation2 = file->animations[2];
 		break;
-	case 2:
+	case KIND_NOISETANK:
 		this->model = file->models[4];
 		this->painted = (CLayeredModel *)file->models[5];
 		this->animation = file->animations[2];
@@ -81,15 +81,15 @@ CSwitch::CSwitch(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, SwitchRecord
 	this->effect = -1;
 	this->frame = 0.0f;
 	PushMatrix();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateCoord(&this->angles.x, 0);
 	this->entry.collision = g_collisionManager.MakeObject(file->collisions[record->kind], -1);
-	if (record->kind == 2 && g_SaveData.GetNoiseTankDone(index)) {
+	if (record->kind == KIND_NOISETANK && g_SaveData.GetNoiseTankDone(index)) {
 		this->tag = -1;
 		this->tagFraction = 1.0f;
 		this->tagOffset = 0.0f;
 	} else {
-		this->tag = g_lpTagManager.AddTag(&g_switchTag, -1, -1, TRUE, 0.1f, 1, this->m_ActID, -1);
+		this->tag = g_lpTagManager.AddTag(&g_switchTag, -1, -1, TRUE, 0.1f, eTAGTARGET_ENEMY, this->m_ActID, -1);
 		this->tagFraction = 0.0f;
 		this->tagOffset = 0.0f;
 	}
@@ -145,18 +145,18 @@ void CSwitch::Exec1Default() {
 	if (!g_frame) {
 		return;
 	}
-	if (!(this->flags & 0x2000)) {
-		if (g_missionGeometry->UpdateTag(&this->tag, &this->tagOffset, &this->tagFraction)) {
-			this->flags |= 0x2000;
+	if (!(this->flags & eMEMBERFLAG_BEATEN)) {
+		if (g_missionGeometry->CheckTagPainted(&this->tag, &this->tagOffset, &this->tagFraction)) {
+			this->flags |= eMEMBERFLAG_BEATEN;
 			this->RemoveFromOwner();
 			this->animation = this->animation2;
 			this->frame = 0.0f;
-			if (this->kind == 2) {
+			if (this->kind == KIND_NOISETANK) {
 				D3DVECTOR place = this->position;
 				place.y += 21.0f;
 				CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 				if (effects != NULL) {
-					this->effect = effects->CreateEffect(0x7E, &place, NULL);
+					this->effect = effects->CreateEffect(eEFFECT_NOISETANKDONE, &place, NULL);
 				}
 				g_SaveData.SetNoiseTankDone(this->id);
 			}
@@ -167,10 +167,10 @@ void CSwitch::Exec1Default() {
 
 // Address: 0x000ED670
 void CSwitch::DrawListDefault(unsigned phase) {
-	TranslateCoord(&this->position.x);
-	if (phase == 8) {
+	TranslateCoord(&this->position);
+	if (phase == eDRAWPHASE_SORTED2) {
 		RotateCoord(&this->angles.x, 0);
-		if (this->flags & 0x2000) {
+		if (this->flags & eMEMBERFLAG_BEATEN) {
 			CLayeredModel * lit = this->painted;
 			lit->layerAlpha[0] = this->tagFraction;
 			lit->layerV[0] = this->tagOffset;
@@ -184,16 +184,16 @@ void CSwitch::DrawListDefault(unsigned phase) {
 		return;
 	}
 	D3DVECTOR place;
-	TransformVertex(&place.x, NULL);
+	TransformVertex(&place, NULL);
 	this->m_fZ = place.z;
 }
 
 // Address: 0x000ED730
 void CSwitch::DrawListFreezeCam(unsigned phase) {
-	TranslateCoord(&this->position.x);
-	if (phase == 8) {
+	TranslateCoord(&this->position);
+	if (phase == eDRAWPHASE_SORTED2) {
 		RotateCoord(&this->angles.x, 0);
-		if (this->flags & 0x2000) {
+		if (this->flags & eMEMBERFLAG_BEATEN) {
 			CLayeredModel * lit = this->painted;
 			lit->layerAlpha[0] = this->tagFraction;
 			lit->layerV[0] = this->tagOffset;
@@ -206,7 +206,7 @@ void CSwitch::DrawListFreezeCam(unsigned phase) {
 		return;
 	}
 	D3DVECTOR place;
-	TransformVertex(&place.x, NULL);
+	TransformVertex(&place, NULL);
 	this->m_fZ = place.z;
 }
 
@@ -220,7 +220,7 @@ void __cdecl MakeSwitch(CMissionObject * owner, SwitchRecords * record) {
 	SwitchRecord * entry = record->entries;
 	CMissionMember * prev = NULL;
 	for (UINT i = 0; i < record->count; i++, entry++) {
-		CSwitch * member = new CSwitch(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0x100, entry, i);
+		CSwitch * member = new CSwitch(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), eACTFLAG_SORTED2, entry, i);
 		member->AddToOwner(prev, owner, i);
 		prev = member;
 	}

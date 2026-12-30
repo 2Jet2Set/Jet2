@@ -26,7 +26,7 @@ void CPointWalker::PlaceAtStart() {
 	this->heading = this->points->heading;
 	this->owner->verticalSpeed = 0;
 	this->owner->speed = 0;
-	this->owner->flags |= 0x420000;
+	this->owner->flags |= FLAG_OUT_OF_VIEW | eOBJECTFLAG_INCHASE;
 	this->nextHeading = this->points[this->index].heading;
 	this->position = this->points->position;
 	this->owner->position = this->points->position;
@@ -37,7 +37,7 @@ void CPointWalker::PlaceAtStart() {
 	toNext.z = next.z - this->position.z;
 	g_missionGeometry->TurnTowards(&this->owner->angles.x, &toNext, 0x8000);
 	this->turnSpeed = 0;
-	this->state = 1;
+	this->state = STATE_WAIT_FOR_PLAYER;
 	this->light = g_lightStack.LightValue(&this->owner->position, -1);
 }
 
@@ -49,24 +49,24 @@ void CPointWalker::AdjustSpeed(float limit) {
 		if (this->owner->speed > limit) {
 			this->owner->speed = limit;
 		}
-		this->owner->flags |= 0x40000;
+		this->owner->flags |= FLAG_SPEEDS_UP;
 		return;
 	}
 	this->owner->speed -= this->params->decel * g_step;
 	if (this->owner->speed < limit) {
 		this->owner->speed = limit;
 	}
-	this->owner->flags &= ~0x40000;
+	this->owner->flags &= ~FLAG_SPEEDS_UP;
 }
 
 // Address: 0x000CD390
-// Turns toward the direction by a limited angle. Returns TRUE within reach of the point.
-BOOL CPointWalker::TurnTowardPoint(int * angles, float distance, float * direction) {
+// Turns by turnSpeed, which grows to maxTurn. TRUE, without a turn, within reachDistance.
+BOOL CPointWalker::TurnTowardPoint(int * angles, float distance, D3DVECTOR * direction) {
 	if (distance < this->params->reachDistance) {
 		return TRUE;
 	}
-	if (!(this->owner->flags & 0x80)) {
-		int target = ATan(direction[0], direction[2]);
+	if (!(this->owner->flags & eOBJECTFLAG_INAIR)) {
+		int target = ATan(direction->x, direction->z);
 		int turn = g_missionGeometry->AngleDifference(angles[1], target);
 		turn = max(turn, -turn);
 		if (this->turnSpeed < turn) {
@@ -91,7 +91,7 @@ float CPointWalker::WalkTowardPoint() {
 	D3DVECTOR toPoint;
 	vDiff(&toPoint, &this->points[this->index].position, &this->position);
 	float distance = vNorm(&toPoint);
-	if (this->TurnTowardPoint(&this->owner->angles.x, distance, &toPoint.x)) {
+	if (this->TurnTowardPoint(&this->owner->angles.x, distance, &toPoint)) {
 		this->index = this->index + this->step;
 		if (this->index == -1) {
 			this->index = this->count - 1;
@@ -99,7 +99,7 @@ float CPointWalker::WalkTowardPoint() {
 			this->index = 0;
 		}
 	}
-	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction);
 	vAddProd(&this->position, &this->direction, this->owner->speed * g_step);
 	return distance;
 }
@@ -112,7 +112,7 @@ float CPointWalker::WalkTowardPointXZ() {
 	toPoint.y = 0.0f;
 	toPoint.z = this->points[this->index].position.z - this->position.z;
 	float distance = FSqrt(toPoint.x * toPoint.x + toPoint.z * toPoint.z);
-	if (this->TurnTowardPoint(&this->owner->angles.x, distance, &toPoint.x)) {
+	if (this->TurnTowardPoint(&this->owner->angles.x, distance, &toPoint)) {
 		this->index = this->index + this->step;
 		if (this->index == -1) {
 			this->index = this->count - 1;
@@ -120,7 +120,7 @@ float CPointWalker::WalkTowardPointXZ() {
 			this->index = 0;
 		}
 	}
-	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &this->direction);
 	this->position.x += this->direction.x * this->owner->speed * g_step;
 	this->position.z += this->direction.z * this->owner->speed * g_step;
 	return distance;
@@ -208,9 +208,9 @@ BOOL CPointWalker::FindHitWithFlags(SegmentHits * lists, void ** found, DWORD ma
 	}
 	for (UINT i = 0; i < lists->objectCnt; i++) {
 		SegmentObjectHit * record = &lists->object[i];
-		if ((mask & record->tri.flags) && record->tri.distance < best) {
+		if ((mask & record->flags) && record->distance < best) {
 			second = TRUE;
-			best = record->tri.distance;
+			best = record->distance;
 			*found = record;
 		}
 	}
@@ -224,7 +224,7 @@ CPointWalker::CPointWalker() {
 	this->counter = 0;
 	this->soundHandle = 0;
 	this->secondSoundHandle = 0;
-	this->state = 0;
+	this->state = STATE_PLACE_AT_START;
 	this->releasePoint = 0;
 	memset(&this->direction, 0, sizeof(this->direction));
 }
@@ -237,9 +237,9 @@ CPointWalker::~CPointWalker() {
 void CPointWalker::WaitForPlayer() {
 	if (this->owner->IsPlayerInRegion()) {
 		this->owner->speed = this->points->speed;
-		this->owner->flags &= ~0x100;
-		this->owner->flags &= ~1;
-		this->state = 2;
+		this->owner->flags &= ~eOBJECTFLAG_HIDDEN;
+		this->owner->flags &= ~eOBJECTFLAG_WAITS;
+		this->state = STATE_PATROL;
 		this->counter = 0;
 		this->ChooseWalkDirection();
 	}

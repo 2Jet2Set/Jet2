@@ -6,6 +6,12 @@
 
 
 struct COptionsPage : CActBase {
+	enum {
+		STATE_NEW,
+		STATE_START,
+		STATE_RUNS = 3
+	};
+
 	DWORD            unused_0x44;
 	int              selected;      // PageSelection(13)
 	int              previous;      // the selection currently shown
@@ -13,10 +19,10 @@ struct COptionsPage : CActBase {
 		int   value;         // the others are slider frames, read as floats
 		float fValue;
 	}                values[3];
-	int              shown[3];      // last shown values, a change plays a sound
-	CModel * pageTitle;    // FileGet(eFILETYPE_GARAGE, 0, 2, 0x37)
-	CModel * sprites[3];    // FileGet(eFILETYPE_GARAGE, 0, 2, 0x3A - i)
-	BYTE             pad_0x78[0x84 - 0x78];
+	int              shown[3];      // 0x5C, as last drawn; a change plays a sound
+	CModel * pageTitle;       // 0x68
+	CModel * sprites[3];      // 0x6C
+	DWORD            unused_0x78[3];
 	D3DVECTOR        position;      // 0x84
 	CModel * icons[2];      // FileGet(eFILETYPE_GARAGE, 0, 2, 0x3B / 0x3C)
 	CModel * sliders[2];    // FileGet(eFILETYPE_GARAGE, 0, 2, 0x3D / 0x3E)

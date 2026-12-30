@@ -10,10 +10,10 @@ void CNoiseTank::Exec1Default() {
 	if (!g_frame) {
 		return;
 	}
-	if (this->state == 1) {
+	if (this->state == STATE_LOOP_IDLE) {
 		if (this->body.results != NULL) {
-			this->state = 2;
-			this->owner->RunCallback(0x11, &this->position);
+			this->state = STATE_VANISH;
+			this->owner->PlayEventSound(eENEMYSOUND_BEATEN, &this->position);
 		}
 		AddMapObject(this->owner->kind, &this->position);
 	}
@@ -30,7 +30,7 @@ void CNoiseTank::LoopIdle() {
 	if (!g_frame) {
 		return;
 	}
-	if (this->flags & 0x100) {
+	if (this->flags & eMEMBERFLAG_HIDDEN) {
 		this->body.results = NULL;
 	} else {
 		g_collisionManager.addColliderSphereQuery(&this->body);
@@ -46,18 +46,18 @@ void __cdecl MakeNoiseTank(CMissionObject * owner, NoiseTankRecords * record) {
 	DWORD index = entry->flags / 10;
 	for (UINT i = 0; i < record->count; i++, entry++, index++) {
 		if (!g_SaveData.GetNoiseTankDone(index)) {
-			CNoiseTank * member = new CNoiseTank(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), (eACTFLAG)0, entry, index);
+			CNoiseTank * member = new CNoiseTank(owner, (eACTID)g_lpActMan->GetFreeActionID(eACTID_MISSIONOBJECT_MIN, eACTID_MISSIONOBJECT_MAX), eACTFLAG_NONE, entry, index);
 			member->AddToOwner(prev, owner, i);
 			prev = member;
 		}
 	}
-	owner->callback = PlayNoiseTankSound;
-	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | 0x100);
+	owner->playEventSound = PlayNoiseTankSound;
+	owner->m_ActFlag = (eACTFLAG)(owner->m_ActFlag | eACTFLAG_SORTED2);
 	CNoiseTankDrawer * machine = new CNoiseTankDrawer;
 	owner->walker = machine;
 	machine->owner = owner;
 	if (prev == NULL) {
-		owner->flags |= 0x2020;
+		owner->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 	}
 }
 

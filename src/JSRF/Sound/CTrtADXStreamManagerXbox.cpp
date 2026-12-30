@@ -251,9 +251,9 @@ static const int * AllMusicSongs(int * counted) {
 // Work area sizes follow CRI's formula for 44.1 kHz stereo: 16 streams for the music, 4 for the others
 CTrtADXStreamManagerXbox::CTrtADXStreamManagerXbox(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CActBase(lpParent, ActID, ActFlag) {
 	memset(&this->unused_0x44, 0, sizeof(CTrtADXStreamManagerXbox) - sizeof(CActBase));
-	this->handles[0] = ADXT_Create(2, this->workAreas[0] = (char *)operator new(ADXT_CALC_WORK(2, ADXT_PLY_STM, 16, 44100)), ADXT_CALC_WORK(2, ADXT_PLY_STM, 16, 44100));
+	this->handles[0] = ADXT_Create(2, this->workAreas[0] = new char[ADXT_CALC_WORK(2, ADXT_PLY_STM, 16, 44100)], ADXT_CALC_WORK(2, ADXT_PLY_STM, 16, 44100));
 	for (int i = 1; i < 4; i++) {
-		this->handles[i] = ADXT_Create(2, this->workAreas[i] = (char *)operator new(ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100)), ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100));
+		this->handles[i] = ADXT_Create(2, this->workAreas[i] = new char[ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100)], ADXT_CALC_WORK(2, ADXT_PLY_STM, 4, 44100));
 	}
 	ADXT_SetAutoRcvr(this->handles[0], 2);
 	ADXT_SetAutoRcvr(this->handles[1], 1);
@@ -312,19 +312,19 @@ void CTrtADXStreamManagerXbox::UpdateSongFlag(int number) {
 	if (mgr != NULL) {
 		int song = mgr->currentSongId;
 		if (song != -1 && song != 0 && song != 0x14 && song != 0x15 && (song < 0x1E || (song >= 0x3C && song < CUSTOM_SONG))
-			&& number >= 0x1E && number < 0x3C) {
+			&& number >= eSONG_G_PARK && number < eSONG_S_SET_01A) {
 			mgr->altSongFlag ^= 1;
 		}
-		if (number == 0x1A) {
+		if (number == eSONG_SET_04) {
 			mgr->altSongFlag ^= 1;
 		}
-		if (song == 0x43 && number >= 0x1E && number < 0x3C) {
+		if (song == eSONG_S_SET_06 && number >= eSONG_G_PARK && number < eSONG_S_SET_01A) {
 			mgr->altSongFlag = 1;
 		}
-		if (number >= 0x14 && number <= 0x15) {
+		if (number >= eSONG_DJ_DEMO1 && number <= eSONG_CLR_DJ1) {
 			mgr->altSongFlag = 0;
 		}
-		if (number == 0) {
+		if (number == eSONG_TITLE) {
 			mgr->altSongFlag = 0;
 		}
 	}
@@ -390,12 +390,13 @@ void CTrtADXStreamManagerXbox::SetVolumes() {
 	g_SaveData.GetVolumeSettings(&music, &sfx);
 	this->volumeSfx = sfx;
 	this->volumeMusic = music;
+	// through a pointer: with streamVolumes at each place it compiles differently
 	float * gains = this->streamVolumes;
 	float gain0 = gains[0];
 	ADXT_SetOutVol(this->handles[0], ToOutVol(gain0 * gain0 * this->volumeMusic));
 	float gain = gains[1];
 	float v1;
-	if (this->voiceLine2State == 2) {
+	if (this->voiceLine2State == eSTREAMSTATE_PLAYS) {
 		v1 = this->volumeSfx * (gain * gain);
 	} else {
 		v1 = gain * (gain * this->volumeMusic);
@@ -416,16 +417,16 @@ void CTrtADXStreamManagerXbox::StepMusicFades() {
 					this->streamVolumes[i] = this->fadeTarget[i];
 					this->streamFading[i] = 0;
 					switch (this->fadeEnd) {
-					case 1:
+					case eSTREAMFADEEND_STOPS:
 						this->Stop(i);
-						this->streamState[i] = 0;
+						this->streamState[i] = MUSIC_STOPPED;
 						break;
-					case 2:
+					case eSTREAMFADEEND_PAUSES:
 						this->SetPause((AdxType)i, TRUE);
-						this->streamState[i] = 1;
+						this->streamState[i] = MUSIC_PLAYS;
 						break;
 					default:
-						this->streamState[i] = 1;
+						this->streamState[i] = MUSIC_PLAYS;
 						break;
 					}
 				}
@@ -435,16 +436,16 @@ void CTrtADXStreamManagerXbox::StepMusicFades() {
 					this->streamVolumes[i] = this->fadeTarget[i];
 					this->streamFading[i] = 0;
 					switch (this->fadeEnd) {
-					case 1:
+					case eSTREAMFADEEND_STOPS:
 						this->Stop(i);
-						this->streamState[i] = 0;
+						this->streamState[i] = MUSIC_STOPPED;
 						break;
-					case 2:
+					case eSTREAMFADEEND_PAUSES:
 						this->SetPause((AdxType)i, TRUE);
-						this->streamState[i] = 1;
+						this->streamState[i] = MUSIC_PLAYS;
 						break;
 					default:
-						this->streamState[i] = 1;
+						this->streamState[i] = MUSIC_PLAYS;
 						break;
 					}
 				}
@@ -530,11 +531,11 @@ void FadeOutMusic(UINT frames) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		mgr->currentSongId = -1;
-		mgr->musicState = 0;
+		mgr->musicState = eSTREAMSTATE_STOPPED;
 		s_silentRequest = -1;   // the music was stopped, so a later settings change must not start any
-		if ((float)frames > 0.0f) {
+		if ((float)frames > 0.0f) {   // a defect: the fade takes a second whatever frames says
 			startStreamFade(mgr, 0, 0.0f);
-			mgr->fadeEnd = 1;
+			mgr->fadeEnd = eSTREAMFADEEND_STOPS;
 			startStreamFade(mgr, 1, 0.0f);
 		} else {
 			ADXT_Stop(mgr->handles[0]);
@@ -569,27 +570,27 @@ void SwitchMusic(int prepare) {
 		if (prepare != 0) {
 			int next = mgr->musicAdxType ^ 1;
 			mgr->SetWaitPlayStart((AdxType)next, prepare);
-			mgr->streamState[next] = 2;
+			mgr->streamState[next] = CTrtADXStreamManagerXbox::MUSIC_WAITS;
 			return;
 		}
-		mgr->musicAdxType ^= 1;
+		mgr->musicAdxType ^= 1;   // not from `next` above: it compiles differently
 		int cur = mgr->musicAdxType;
 		int prev = cur ^ 1;
 		if (mgr->streamFades[cur] != 0) {
 			mgr->streamVolumes[cur] = 0.0f;
-			mgr->fadeEnd = 0;
+			mgr->fadeEnd = eSTREAMFADEEND_PLAYSON;
 			startStreamFade(mgr, mgr->musicAdxType, 1.0f);
 		} else {
 			mgr->streamVolumes[cur] = 1.0f;
-			mgr->streamState[mgr->musicAdxType] = 1;
+			mgr->streamState[mgr->musicAdxType] = CTrtADXStreamManagerXbox::MUSIC_PLAYS;
 			mgr->streamFading[mgr->musicAdxType] = 0;
 		}
 		mgr->SetWaitPlayStart((AdxType)mgr->musicAdxType, FALSE);
 		mgr->currentSongId = mgr->nextSongId;
 		if (mgr->streamFades[prev] != 0) {
-			mgr->fadeEnd = 1;
+			mgr->fadeEnd = eSTREAMFADEEND_STOPS;
 			mgr->streamFading[prev] = 1;
-			mgr->fadeTarget[prev] = 1.0f;
+			mgr->fadeTarget[prev] = 1.0f;   // a defect: 1 is the full volume it has, so the song before plays on
 			mgr->fadeStep[prev] = (1.0f / 60.0f);
 		} else {
 			mgr->Stop(prev);
@@ -610,7 +611,7 @@ UINT GetMusicState() {
 void StopVoiceLine() {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
-		mgr->voiceLine1State = 0;
+		mgr->voiceLine1State = eSTREAMSTATE_STOPPED;
 		ADXT_Stop(mgr->handles[2]);
 	}
 }
@@ -619,7 +620,7 @@ void StopVoiceLine() {
 void StopJingle() {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
-		mgr->jingleState = 0;
+		mgr->jingleState = eSTREAMSTATE_STOPPED;
 		ADXT_Stop(mgr->handles[1]);
 	}
 }
@@ -628,8 +629,8 @@ void StopJingle() {
 void StopVoiceLines() {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
-		mgr->voiceLine1State = 0;
-		mgr->voiceLine2State = 0;
+		mgr->voiceLine1State = eSTREAMSTATE_STOPPED;
+		mgr->voiceLine2State = eSTREAMSTATE_STOPPED;
 		ADXT_Stop(mgr->handles[2]);
 		ADXT_Stop(mgr->handles[1]);
 	}
@@ -658,7 +659,7 @@ void StopEffectStream() {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL && (mgr->effectId != -1 || mgr->effectState != 0)) {   // called every frame, and stopping blocks the
 																		   // sound threads
-		mgr->effectState = 0;
+		mgr->effectState = eSTREAMSTATE_STOPPED;
 		mgr->Stop(ADXTYPE_EFFECT);
 		mgr->effectId = -1;
 	}
@@ -675,7 +676,7 @@ void SetEffectVolume(float volume) {
 // Address: 0x00116950
 void ResumeVoiceStream(int slot) {
 	// Address: 0x001D7768
-	static const AdxType resumeStreamTypes[2] = { (AdxType)4, (AdxType)5 };
+	static const AdxType resumeStreamTypes[2] = { ADXTYPE_VOICELINE2, ADXTYPE_VOICELINE3 };
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		mgr->SetPause(resumeStreamTypes[slot], FALSE);
@@ -711,7 +712,7 @@ CTrtADXStreamManagerXbox::~CTrtADXStreamManagerXbox() {
 	}
 	for (int n = 0; n < 4; n++) {
 		ADXT_Destroy(this->handles[n]);
-		delete this->workAreas[n];
+		delete[] this->workAreas[n];
 	}
 }
 
@@ -795,12 +796,12 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 	if (this->otherMusicStarting != 0) {
 		if ((UINT)ADXT_GetNumSmplObuf(this->handles[this->musicAdxType ^ 1], 0) >= 0x2000) {
 			this->otherMusicStarting = 0;
-			this->musicState = 2;
+			this->musicState = eSTREAMSTATE_PLAYS;
 			SwitchMusic(0);
 		}
-	} else if (this->musicState == 1) {
+	} else if (this->musicState == eSTREAMSTATE_LOADS) {
 		if ((UINT)ADXT_GetNumSmplObuf(this->handles[this->musicAdxType], 0) >= 0x2000) {
-			this->musicState = 2;
+			this->musicState = eSTREAMSTATE_PLAYS;
 			CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 			if (mgr != NULL) {
 				mgr->SetWaitPlayStart((AdxType)mgr->musicAdxType, FALSE);
@@ -837,8 +838,8 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 		setMusic(WORLD_RADIO, 0);
 		return;
 	}
-	if (stat == 0 || stat == 5) {
-		this->musicState = 0;
+	if (stat == ADXT_STAT_STOP || stat == ADXT_STAT_PLAYEND) {
+		this->musicState = eSTREAMSTATE_STOPPED;
 		this->currentSongId = -1;
 	}
 	// The online world always has music. The radio starts two seconds after it ends, unless a jingle plays or custom
@@ -854,9 +855,9 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 	} else {
 		s_quietSince = -1.0;
 	}
-	if (this->voiceLine1State == 1) {
+	if (this->voiceLine1State == eSTREAMSTATE_LOADS) {
 		if ((UINT)ADXT_GetNumSmplObuf(this->handles[2], 0) >= 0x2000) {
-			this->voiceLine1State = 2;
+			this->voiceLine1State = eSTREAMSTATE_PLAYS;
 			CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 			if (mgr != NULL) {
 				ADXT_SetWaitPlayStart(mgr->handles[2], 0);
@@ -864,12 +865,12 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 		}
 	}
 	stat = ADXT_GetStat(this->handles[2]);
-	if (stat == 0 || stat == 5) {
-		this->voiceLine1State = 0;
+	if (stat == ADXT_STAT_STOP || stat == ADXT_STAT_PLAYEND) {
+		this->voiceLine1State = eSTREAMSTATE_STOPPED;
 	}
-	if (this->effectState == 1) {
+	if (this->effectState == eSTREAMSTATE_LOADS) {
 		if ((UINT)ADXT_GetNumSmplObuf(this->handles[3], 0) >= 0x2000) {
-			this->effectState = 2;
+			this->effectState = eSTREAMSTATE_PLAYS;
 			CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 			if (mgr != NULL) {
 				ADXT_SetWaitPlayStart(mgr->handles[3], 0);
@@ -877,27 +878,27 @@ void CTrtADXStreamManagerXbox::UpdateStreamStates() {
 		}
 	}
 	stat = ADXT_GetStat(this->handles[3]);
-	if (stat == 0 || stat == 5) {
-		this->effectState = 0;
+	if (stat == ADXT_STAT_STOP || stat == ADXT_STAT_PLAYEND) {
+		this->effectState = eSTREAMSTATE_STOPPED;
 	}
-	if (this->jingleState == 1) {
+	if (this->jingleState == eSTREAMSTATE_LOADS) {
 		if ((UINT)ADXT_GetNumSmplObuf(this->handles[1], 0) >= 0x2000) {
-			this->jingleState = 2;
+			this->jingleState = eSTREAMSTATE_PLAYS;
 			this->SetWaitPlayStart(ADXTYPE_MUSIC, FALSE);
 		}
 	}
 	stat = ADXT_GetStat(this->handles[1]);
-	if (stat == 0 || stat == 5) {
-		this->jingleState = 0;
+	if (stat == ADXT_STAT_STOP || stat == ADXT_STAT_PLAYEND) {
+		this->jingleState = eSTREAMSTATE_STOPPED;
 	}
-	if (this->voiceLine2State == 1) {
+	if (this->voiceLine2State == eSTREAMSTATE_LOADS) {
 		if ((UINT)ADXT_GetNumSmplObuf(this->handles[1], 0) >= 0x2000) {
-			this->voiceLine2State = 2;
+			this->voiceLine2State = eSTREAMSTATE_PLAYS;
 		}
 	}
 	stat = ADXT_GetStat(this->handles[1]);
-	if (stat == 0 || stat == 5) {
-		this->voiceLine2State = 0;
+	if (stat == ADXT_STAT_STOP || stat == ADXT_STAT_PLAYEND) {
+		this->voiceLine2State = eSTREAMSTATE_STOPPED;
 	}
 }
 
@@ -907,8 +908,8 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 	HostScreen("music song=%d custom=%d started=%d", this->currentSongId, this->currentSongId >= CUSTOM_SONG, s_songsStarted);   // for tests
 	this->StepMusicFades();
 	this->SetVolumes();
-	if (this->musicDucked != 0 && this->jingleState == 0) {
-		this->fadeEnd = 0;
+	if (this->musicDucked != 0 && this->jingleState == eSTREAMSTATE_STOPPED) {
+		this->fadeEnd = eSTREAMFADEEND_PLAYSON;
 		this->fadeTarget[0] = 1.0f;
 		this->fadeStep[0] = (1.0f / 30.0f);
 		this->streamFading[0] = 1;
@@ -932,11 +933,11 @@ void CTrtADXStreamManagerXbox::Exec0Default() {
 HRESULT StartADX() {
 	LPDIRECTSOUND b;
 	ISoundDirectSound * a;
-	HRESULT hr = g_soundSystem->QueryInterface(&IID_ISoundDirectSound, (void * *)&a);
+	HRESULT hr = g_soundSystem->QueryInterface(IID_ISoundDirectSound, (void * *)&a);
 	if (hr >= 0) {
-		hr = a->QueryDirectSound(&g_directSound8, (void * *)&b);
+		hr = a->QueryDirectSound(g_directSound8, (void * *)&b);
 		if (hr >= 0) {
-			hr = IDirectSound_SetCooperativeLevel(b, NULL, 2);
+			hr = IDirectSound_SetCooperativeLevel(b, NULL, DSSCL_PRIORITY);
 			if (hr >= 0) {
 				ADXXB_SetupDvdFs(NULL);
 				ADXXB_SetupSound(b);
@@ -962,7 +963,7 @@ HRESULT StartADX() {
 void setMusic(int id, UINT fadeFrames) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
-		if (id >= 10 && id <= 0x13) {
+		if (id >= eSONG_CLEAR && id <= 0x13) {
 			StartJingle(id, fadeFrames);
 			return;
 		}
@@ -1051,15 +1052,15 @@ void setMusic(int id, UINT fadeFrames) {
 				song = g_stageSongs[stage].normal;
 			}
 			if (song < 0 && song != NO_SONG) {
-				song = g_stageSongs[id - 100].normal;
+				song = g_stageSongs[id - eSONG_STAGE].normal;
 			}
 			if (mgr->sameSongAllowed == 0 && song == mgr->currentSongId) {
 				return;
 			}
 			mgr->stageSongPicked = 1;
 			mgr->sameSongAllowed = 0;
-		} else if (id >= 0x50) {
-			int choice = id - 0x50;
+		} else if (id >= eSONG_RANDOM) {
+			int choice = id - eSONG_RANDOM;
 			if (custom != 0 && choice >= 0 && choice < 3) {
 				if (MusicShuffleMode() == 2) {
 					int count;
@@ -1078,7 +1079,7 @@ void setMusic(int id, UINT fadeFrames) {
 			} else {
 				UINT count = g_randomSongChoices[choice].count;
 				int pick = (int)(g_fRng.get() * (float)count);
-				if (pick >= (int)count) {
+				if (pick >= (int)count) {   // never
 					pick = count;
 				}
 				song = g_randomSongChoices[choice].songs[pick];
@@ -1107,7 +1108,7 @@ void setMusic(int id, UINT fadeFrames) {
 		s_shuffleRequest = shuffled ? id : -1;
 		s_songRequest = id;
 		MusicSays("song %d for request %d%s", song, id, shuffled ? ", drawn" : "");
-		mgr->musicState = 1;
+		mgr->musicState = eSTREAMSTATE_LOADS;
 		if (mgr->currentSongId != -1 && fadeFrames > 1) {
 			SwitchMusic(1);
 			PlaySong(song, 0, 1);
@@ -1115,7 +1116,7 @@ void setMusic(int id, UINT fadeFrames) {
 			return;
 		}
 		mgr->currentSongId = song;
-		mgr->streamState[mgr->musicAdxType] = 1;
+		mgr->streamState[mgr->musicAdxType] = CTrtADXStreamManagerXbox::MUSIC_PLAYS;
 		mgr->streamVolumes[mgr->musicAdxType] = 1.0f;
 		mgr->streamFading[mgr->musicAdxType] = 0;
 		mgr->SetWaitPlayStart((AdxType)mgr->musicAdxType, TRUE);
@@ -1144,7 +1145,7 @@ void PlaySong(int id, int fadeIn, int fadeOut) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		int next = mgr->musicAdxType ^ 1;
-		if (mgr->streamState[next] == 2) {
+		if (mgr->streamState[next] == CTrtADXStreamManagerXbox::MUSIC_WAITS) {
 			mgr->Play((AdxType)next, id);
 			mgr->streamFades[next] = fadeIn;
 			mgr->streamFades[mgr->musicAdxType] = fadeOut;
@@ -1155,17 +1156,17 @@ void PlaySong(int id, int fadeIn, int fadeOut) {
 		mgr->musicAdxType = next;
 		if (fadeIn != 0) {
 			mgr->streamVolumes[next] = 0.0f;
-			mgr->fadeEnd = 0;
+			mgr->fadeEnd = eSTREAMFADEEND_PLAYSON;
 			startStreamFade(mgr, mgr->musicAdxType, 1.0f);
 		} else {
 			mgr->streamVolumes[next] = 1.0f;
-			mgr->streamState[mgr->musicAdxType] = 1;
+			mgr->streamState[mgr->musicAdxType] = CTrtADXStreamManagerXbox::MUSIC_PLAYS;
 			mgr->streamFading[mgr->musicAdxType] = 0;
 		}
 		mgr->Play((AdxType)mgr->musicAdxType, id);
 		mgr->currentSongId = id;
 		if (fadeOut != 0) {
-			mgr->fadeEnd = 1;
+			mgr->fadeEnd = eSTREAMFADEEND_STOPS;
 			startStreamFade(mgr, prev, 0.0f);
 		} else {
 			mgr->Stop(prev);
@@ -1181,8 +1182,8 @@ void StartJingle(int id, UINT frames) {
 		if (id == 0xB) {
 			mgr->altSongFlag = 0;
 		}
-		mgr->jingleState = 1;
-		mgr->streamState[1] = 1;
+		mgr->jingleState = eSTREAMSTATE_LOADS;
+		mgr->streamState[1] = CTrtADXStreamManagerXbox::MUSIC_PLAYS;
 		mgr->streamVolumes[1] = 1.0f;
 		mgr->streamFading[1] = 0;
 		mgr->SetPause(ADXTYPE_MUSIC, FALSE);
@@ -1195,11 +1196,11 @@ void StartJingle(int id, UINT frames) {
 		}
 		do {
 			mgr->musicDucked = 1;
-			mgr->fadeEnd = 0;
+			mgr->fadeEnd = eSTREAMFADEEND_PLAYSON;
 			mgr->fadeTarget[0] = 0.0f;
 			mgr->fadeStep[0] = 1.0f / (float)frames;
 			mgr->streamFading[0] = 1;
-		} while (mgr == NULL);
+		} while (mgr->streamFading[0] == 0);
 	}
 }
 
@@ -1213,7 +1214,7 @@ BOOL VoiceLinePlaying() {
 void playVoiceLine(UINT voiceLineId) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
-		mgr->voiceLine1State = 1;
+		mgr->voiceLine1State = eSTREAMSTATE_LOADS;
 		mgr->streamVolumes[2] = 1.0f;
 		mgr->streamFading[2] = 0;
 		CTrtADXStreamManagerXbox * other = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
@@ -1243,7 +1244,7 @@ void playVoiceLine(UINT voiceLineId) {
 void PlayStreamEffect(int id) {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL && mgr->effectId != id) {
-		mgr->effectState = 1;
+		mgr->effectState = eSTREAMSTATE_LOADS;
 		CTrtADXStreamManagerXbox * other = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 		if (other != NULL) {
 			ADXT_SetWaitPlayStart(other->handles[3], 1);
@@ -1262,16 +1263,16 @@ void PlayStreamEffect(int id) {
 // Plays voice line id on one of the two voice line streams
 void PrepareVoiceStream(int slot, int id) {
 	// Address: 0x001D7770
-	static const AdxType prepareStreamTypes[2] = { (AdxType)4, (AdxType)5 };
+	static const AdxType prepareStreamTypes[2] = { ADXTYPE_VOICELINE2, ADXTYPE_VOICELINE3 };
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
 	if (mgr != NULL) {
 		mgr->Stop(prepareStreamTypes[slot]);
 		mgr->SetPause(prepareStreamTypes[slot], TRUE);
 		mgr->Play(prepareStreamTypes[slot], id);
 		if (slot == 0) {
-			mgr->voiceLine2State = 1;
+			mgr->voiceLine2State = eSTREAMSTATE_LOADS;
 		} else {
-			mgr->voiceLine1State = 1;
+			mgr->voiceLine1State = eSTREAMSTATE_LOADS;
 		}
 		mgr->streamVolumes[1] = 1.0f;
 		mgr->streamVolumes[2] = 1.0f;
@@ -1280,90 +1281,96 @@ void PrepareVoiceStream(int slot, int id) {
 	}
 }
 
-extern char g_voiceLinePathBuf[260];
+// Address: 0x00117330
+// CTrtADXStreamManagerXbox::`scalar_deleting_destructor', generated with the vtable.
 
 // Address: 0x001D37B0
+// The two sets of each stage, for the ids from eSONG_STAGE on
 const StageSongs g_stageSongs[8] = {
-	{ 0x3c, 0x3d },
-	{ 0x3e, 0x3f },
-	{ 0x40, 0x4b },
-	{ 0x41, 0x42 },
-	{ 0x43, 0x44 },
-	{ 0x45, 0x46 },
-	{ 0x47, 0x48 },
-	{ 0x49, 0x4a }
+	{ eSONG_S_SET_01A, eSONG_S_SET_01B },
+	{ eSONG_S_SET_02A, eSONG_S_SET_02B },
+	{ eSONG_S_SET_03A, eSONG_S_SET_03B },
+	{ eSONG_S_SET_05A, eSONG_S_SET_05B },
+	{ eSONG_S_SET_06, eSONG_SET_06 },
+	{ eSONG_S_SET_07A, eSONG_S_SET_07B },
+	{ eSONG_S_SET_08A, eSONG_S_SET_08B },
+	{ eSONG_S_SET_09A, eSONG_S_SET_09B }
 };
 
 // Address: 0x001D37F0
+// The lists of songs for the ids from eSONG_RANDOM on
 const RandomSongs g_randomSongChoices[3] = {
-	{ 8, { 0x24, 0x30, 0x38, 0x2c, 0x2d, 0x39, 0x3a, 0x21, 0, 0 } },
-	{ 9, { 0x33, 0x29, 0x2f, 0x22, 0x23, 0x32, 0x36, 0x31, 0x2b, 0 } },
-	{ 5, { 0x25, 0x27, 0x37, 0x34, 0x28, 0, 0, 0, 0, 0 } }
+	{ 8, {
+		eSONG_BOUNCE, eSONG_OLDIES, eSONG_LIKEIT, eSONG_LETMOM, eSONG_LOVELOVE,
+		eSONG_SWEET, eSONG_THATS, eSONG_BABY_T, 0, 0
+	} },
+	{ 9, {
+		eSONG_SCRAPPY, eSONG_INTENT, eSONG_MODEL, eSONG_BIRTHDAY, eSONG_BOKFRESH,
+		eSONG_ROCKITON, eSONG_WHATBOUT, eSONG_POOMPOOM, eSONG_LATCHULA, 0
+	} },
+	{ 5, {
+		eSONG_BUTTRFLY, eSONG_DEALER, eSONG_PATHETIC, eSONG_SNEAKMAN, eSONG_FUTURE,
+		0, 0, 0, 0, 0
+	} }
 };
-
-extern const FileMapping musicMapping[56];
-
-extern const FileMapping voiceLineMapping[623];
-
-extern const FileMapping soundEffectMapping[17];
 
 // Address: 0x001D3878
 const FileMapping musicMapping[56] = {
-	{ 0, "D:\\Media\\Z_ADX\\BGM\\title.adx" },
-	{ 0xa, "D:\\Media\\Z_ADX\\BGM\\clear.adx" },
-	{ 0xb, "D:\\Media\\Z_ADX\\BGM\\g_over.adx" },
-	{ 0x14, "D:\\Media\\Z_ADX\\BGM\\dj_demo1.adx" },
-	{ 0x15, "D:\\Media\\Z_ADX\\BGM\\clr_dj1.adx" },
-	{ 0x19, "D:\\Media\\Z_ADX\\BGM\\grace.adx" },
-	{ 0x1a, "D:\\Media\\Z_ADX\\BGM\\set_04.adx" },
-	{ 0x1b, "D:\\Media\\Z_ADX\\BGM\\ending_s.adx" },
-	{ 0x1c, "D:\\Media\\Z_ADX\\BGM\\ending_l.adx" },
-	{ 0x1e, "D:\\Media\\Z_ADX\\BGM\\g_park.adx" },
-	{ 0x1f, "D:\\Media\\Z_ADX\\BGM\\aisle10.adx" },
-	{ 0x20, "D:\\Media\\Z_ADX\\BGM\\answer.adx" },
-	{ 0x21, "D:\\Media\\Z_ADX\\BGM\\baby_t.adx" },
-	{ 0x22, "D:\\Media\\Z_ADX\\BGM\\birthday.adx" },
-	{ 0x23, "D:\\Media\\Z_ADX\\BGM\\bokfresh.adx" },
-	{ 0x24, "D:\\Media\\Z_ADX\\BGM\\bounce.adx" },
-	{ 0x25, "D:\\Media\\Z_ADX\\BGM\\buttrfly.adx" },
-	{ 0x26, "D:\\Media\\Z_ADX\\BGM\\concept.adx" },
-	{ 0x27, "D:\\Media\\Z_ADX\\BGM\\dealer.adx" },
-	{ 0x28, "D:\\Media\\Z_ADX\\BGM\\future.adx" },
-	{ 0x29, "D:\\Media\\Z_ADX\\BGM\\intent.adx" },
-	{ 0x2a, "D:\\Media\\Z_ADX\\BGM\\koto.adx" },
-	{ 0x2b, "D:\\Media\\Z_ADX\\BGM\\latchula.adx" },
-	{ 0x2c, "D:\\Media\\Z_ADX\\BGM\\letmom.adx" },
-	{ 0x2d, "D:\\Media\\Z_ADX\\BGM\\lovelove.adx" },
-	{ 0x2e, "D:\\Media\\Z_ADX\\BGM\\mic.adx" },
-	{ 0x2f, "D:\\Media\\Z_ADX\\BGM\\model.adx" },
-	{ 0x30, "D:\\Media\\Z_ADX\\BGM\\oldies.adx" },
-	{ 0x31, "D:\\Media\\Z_ADX\\BGM\\poompoom.adx" },
-	{ 0x32, "D:\\Media\\Z_ADX\\BGM\\rockiton.adx" },
-	{ 0x33, "D:\\Media\\Z_ADX\\BGM\\scrappy.adx" },
-	{ 0x34, "D:\\Media\\Z_ADX\\BGM\\sneakman.adx" },
-	{ 0x35, "D:\\Media\\Z_ADX\\BGM\\victory.adx" },
-	{ 0x36, "D:\\Media\\Z_ADX\\BGM\\whatbout.adx" },
-	{ 0x37, "D:\\Media\\Z_ADX\\BGM\\pathetic.adx" },
-	{ 0x38, "D:\\Media\\Z_ADX\\BGM\\likeit.adx" },
-	{ 0x39, "D:\\Media\\Z_ADX\\BGM\\sweet.adx" },
-	{ 0x3a, "D:\\Media\\Z_ADX\\BGM\\thats.adx" },
-	{ 0x3b, "D:\\Media\\Z_ADX\\BGM\\grace.adx" },
-	{ 0x3c, "D:\\Media\\Z_ADX\\BGM\\s_set_01a.adx" },
-	{ 0x3d, "D:\\Media\\Z_ADX\\BGM\\s_set_01b.adx" },
-	{ 0x3e, "D:\\Media\\Z_ADX\\BGM\\s_set_02a.adx" },
-	{ 0x3f, "D:\\Media\\Z_ADX\\BGM\\s_set_02b.adx" },
-	{ 0x40, "D:\\Media\\Z_ADX\\BGM\\s_set_03a.adx" },
-	{ 0x41, "D:\\Media\\Z_ADX\\BGM\\s_set_05a.adx" },
-	{ 0x42, "D:\\Media\\Z_ADX\\BGM\\s_set_05b.adx" },
-	{ 0x43, "D:\\Media\\Z_ADX\\BGM\\s_set_06.adx" },
-	{ 0x44, "D:\\Media\\Z_ADX\\BGM\\set_06.adx" },
-	{ 0x45, "D:\\Media\\Z_ADX\\BGM\\s_set_07a.adx" },
-	{ 0x46, "D:\\Media\\Z_ADX\\BGM\\s_set_07b.adx" },
-	{ 0x47, "D:\\Media\\Z_ADX\\BGM\\s_set_08a.adx" },
-	{ 0x48, "D:\\Media\\Z_ADX\\BGM\\s_set_08b.adx" },
-	{ 0x49, "D:\\Media\\Z_ADX\\BGM\\s_set_09a.adx" },
-	{ 0x4a, "D:\\Media\\Z_ADX\\BGM\\s_set_09b.adx" },
-	{ 0x4b, "D:\\Media\\Z_ADX\\BGM\\s_set_03b.adx" },
+	{ eSONG_TITLE, "D:\\Media\\Z_ADX\\BGM\\title.adx" },
+	{ eSONG_CLEAR, "D:\\Media\\Z_ADX\\BGM\\clear.adx" },
+	{ eSONG_G_OVER, "D:\\Media\\Z_ADX\\BGM\\g_over.adx" },
+	{ eSONG_DJ_DEMO1, "D:\\Media\\Z_ADX\\BGM\\dj_demo1.adx" },
+	{ eSONG_CLR_DJ1, "D:\\Media\\Z_ADX\\BGM\\clr_dj1.adx" },
+	{ eSONG_GRACE, "D:\\Media\\Z_ADX\\BGM\\grace.adx" },
+	{ eSONG_SET_04, "D:\\Media\\Z_ADX\\BGM\\set_04.adx" },
+	{ eSONG_ENDING_S, "D:\\Media\\Z_ADX\\BGM\\ending_s.adx" },
+	{ eSONG_ENDING_L, "D:\\Media\\Z_ADX\\BGM\\ending_l.adx" },
+	{ eSONG_G_PARK, "D:\\Media\\Z_ADX\\BGM\\g_park.adx" },
+	{ eSONG_AISLE10, "D:\\Media\\Z_ADX\\BGM\\aisle10.adx" },
+	{ eSONG_ANSWER, "D:\\Media\\Z_ADX\\BGM\\answer.adx" },
+	{ eSONG_BABY_T, "D:\\Media\\Z_ADX\\BGM\\baby_t.adx" },
+	{ eSONG_BIRTHDAY, "D:\\Media\\Z_ADX\\BGM\\birthday.adx" },
+	{ eSONG_BOKFRESH, "D:\\Media\\Z_ADX\\BGM\\bokfresh.adx" },
+	{ eSONG_BOUNCE, "D:\\Media\\Z_ADX\\BGM\\bounce.adx" },
+	{ eSONG_BUTTRFLY, "D:\\Media\\Z_ADX\\BGM\\buttrfly.adx" },
+	{ eSONG_CONCEPT, "D:\\Media\\Z_ADX\\BGM\\concept.adx" },
+	{ eSONG_DEALER, "D:\\Media\\Z_ADX\\BGM\\dealer.adx" },
+	{ eSONG_FUTURE, "D:\\Media\\Z_ADX\\BGM\\future.adx" },
+	{ eSONG_INTENT, "D:\\Media\\Z_ADX\\BGM\\intent.adx" },
+	{ eSONG_KOTO, "D:\\Media\\Z_ADX\\BGM\\koto.adx" },
+	{ eSONG_LATCHULA, "D:\\Media\\Z_ADX\\BGM\\latchula.adx" },
+	{ eSONG_LETMOM, "D:\\Media\\Z_ADX\\BGM\\letmom.adx" },
+	{ eSONG_LOVELOVE, "D:\\Media\\Z_ADX\\BGM\\lovelove.adx" },
+	{ eSONG_MIC, "D:\\Media\\Z_ADX\\BGM\\mic.adx" },
+	{ eSONG_MODEL, "D:\\Media\\Z_ADX\\BGM\\model.adx" },
+	{ eSONG_OLDIES, "D:\\Media\\Z_ADX\\BGM\\oldies.adx" },
+	{ eSONG_POOMPOOM, "D:\\Media\\Z_ADX\\BGM\\poompoom.adx" },
+	{ eSONG_ROCKITON, "D:\\Media\\Z_ADX\\BGM\\rockiton.adx" },
+	{ eSONG_SCRAPPY, "D:\\Media\\Z_ADX\\BGM\\scrappy.adx" },
+	{ eSONG_SNEAKMAN, "D:\\Media\\Z_ADX\\BGM\\sneakman.adx" },
+	{ eSONG_VICTORY, "D:\\Media\\Z_ADX\\BGM\\victory.adx" },
+	{ eSONG_WHATBOUT, "D:\\Media\\Z_ADX\\BGM\\whatbout.adx" },
+	{ eSONG_PATHETIC, "D:\\Media\\Z_ADX\\BGM\\pathetic.adx" },
+	{ eSONG_LIKEIT, "D:\\Media\\Z_ADX\\BGM\\likeit.adx" },
+	{ eSONG_SWEET, "D:\\Media\\Z_ADX\\BGM\\sweet.adx" },
+	{ eSONG_THATS, "D:\\Media\\Z_ADX\\BGM\\thats.adx" },
+	{ eSONG_GRACE2, "D:\\Media\\Z_ADX\\BGM\\grace.adx" },
+	{ eSONG_S_SET_01A, "D:\\Media\\Z_ADX\\BGM\\s_set_01a.adx" },
+	{ eSONG_S_SET_01B, "D:\\Media\\Z_ADX\\BGM\\s_set_01b.adx" },
+	{ eSONG_S_SET_02A, "D:\\Media\\Z_ADX\\BGM\\s_set_02a.adx" },
+	{ eSONG_S_SET_02B, "D:\\Media\\Z_ADX\\BGM\\s_set_02b.adx" },
+	{ eSONG_S_SET_03A, "D:\\Media\\Z_ADX\\BGM\\s_set_03a.adx" },
+	{ eSONG_S_SET_05A, "D:\\Media\\Z_ADX\\BGM\\s_set_05a.adx" },
+	{ eSONG_S_SET_05B, "D:\\Media\\Z_ADX\\BGM\\s_set_05b.adx" },
+	{ eSONG_S_SET_06, "D:\\Media\\Z_ADX\\BGM\\s_set_06.adx" },
+	{ eSONG_SET_06, "D:\\Media\\Z_ADX\\BGM\\set_06.adx" },
+	{ eSONG_S_SET_07A, "D:\\Media\\Z_ADX\\BGM\\s_set_07a.adx" },
+	{ eSONG_S_SET_07B, "D:\\Media\\Z_ADX\\BGM\\s_set_07b.adx" },
+	{ eSONG_S_SET_08A, "D:\\Media\\Z_ADX\\BGM\\s_set_08a.adx" },
+	{ eSONG_S_SET_08B, "D:\\Media\\Z_ADX\\BGM\\s_set_08b.adx" },
+	{ eSONG_S_SET_09A, "D:\\Media\\Z_ADX\\BGM\\s_set_09a.adx" },
+	{ eSONG_S_SET_09B, "D:\\Media\\Z_ADX\\BGM\\s_set_09b.adx" },
+	{ eSONG_S_SET_03B, "D:\\Media\\Z_ADX\\BGM\\s_set_03b.adx" },
 	{ -1, 0 }
 };
 

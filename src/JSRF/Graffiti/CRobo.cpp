@@ -9,9 +9,9 @@
 
 // Address: 0x0021916C
 // The four bodies' collider sphere
-static ColliderSpherePart g_roboFootPart = { { 0.0f, 0.0f, 0.0f, 1.5f }, { 0.0f, 0.0f, 0.0f }, 4, 0x13 };
+static ColliderSpherePart g_roboFootPart = { { { 0.0f, 0.0f, 0.0f }, 1.5f }, { 0.0f, 0.0f, 0.0f }, eCOLLIDERTYPE_SLAM, 0x13 };
 // Address: 0x00219190
-static ColliderSphere g_roboFootSphere = { &g_roboFootPart, 1, { 0.0f, 0.0f, 0.0f, 1.5f } };
+static ColliderSphere g_roboFootSphere = { &g_roboFootPart, 1, { { 0.0f, 0.0f, 0.0f }, 1.5f } };
 
 // Address: 0x002191A8
 // The four spray marks (0x002191A8) and the model nodes that carry them (0x002191D8)
@@ -47,16 +47,16 @@ static D3DVECTOR g_roboChargePoints[5] = {
 // Address: 0x000E96E0
 // Moves the mission object to the component. When the helper is done, hides it and releases the effects and sounds.
 void CRobo::LateUpdate() {
-	if (!(this->owner->flags & 0x2000000)) {
+	if (!(this->owner->flags & FLAG_PAINTED)) {
 		this->owner->position = this->position;
 		// tags are counted once a frame
 		if (!g_frame) {
 			return;
 		}
 		if (this->CountPaintedTags(&this->owner->flags) >= 4) {
-			this->owner->flags |= 0x2000000;
+			this->owner->flags |= FLAG_PAINTED;
 			this->owner->CountDefeated(1);
-			this->state = 8;
+			this->state = STATE_BECOME_WRECK;
 			this->releasePoint = 1;
 			this->counter = 0;
 			CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -85,18 +85,18 @@ void CRobo::LateUpdate() {
 // Pass 0 draws the model at the mission object, pass 12 takes its distance, passes 13, 17 and 18 draw the other
 // models
 void CRobo::Draw(unsigned phase) {
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	switch (phase) {
-	case 0: {
+	case eDRAWPHASE_OPAQUE1: {
 		CModel * model = this->model;
-		TransformVertex(&this->viewSphere.x, &model->wholeMesh->sphere.x);
-		if (this->viewSphere.z < 600.0f * DrawScale()) {
-			model->flags |= 0x10;
+		TransformVertex(&this->viewSphere.centre, &model->wholeMesh->sphere.centre);
+		if (this->viewSphere.centre.z < 600.0f * DrawScale()) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
 		} else {
-			model->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
 		}
 		this->SetModelPaint(model);
 		model->stage1VOffset = this->light;
@@ -106,7 +106,7 @@ void CRobo::Draw(unsigned phase) {
 			this->releasePoint = 0;
 			this->point = -1;
 		}
-		if (this->owner->flags & 0x2000000) {
+		if (this->owner->flags & FLAG_PAINTED) {
 			this->models[7]->stage1VOffset = this->light;
 			this->models[7]->DrawAt(this->model);
 			return;
@@ -116,23 +116,23 @@ void CRobo::Draw(unsigned phase) {
 		this->DrawTags(this->model);
 		break;
 	}
-	case 0xD:
-		if (!(this->owner->flags & 0x2000000)) {
-			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
+	case eDRAWPHASE_SORTED3:
+		if (!(this->owner->flags & FLAG_PAINTED)) {
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
 			this->model->SetShaderConstants();
 			this->models[2]->DrawAt(this->model);
-			g_pMGameGLInterface->SetCullMode(0);
-			LoadMatrix((float *)this->model->matrices);
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
+			LoadMatrix(this->model->matrices);
 			this->models[4]->Draw(this->animations[0x13], this->glowFrame);
-			g_pMGameGLInterface->SetCullMode(1);
-			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		}
 		break;
-	case 0xC:
-		this->owner->m_fZ = this->viewSphere.z;
+	case eDRAWPHASE_DEPTH3:
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 0x11:
-	case 0x12:
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2:
 		this->models[1]->DrawAt(this->model);
 		break;
 	}
@@ -141,46 +141,46 @@ void CRobo::Draw(unsigned phase) {
 // Address: 0x000E9A40
 // Same as Draw without the helper, the mark and the spray effects
 void CRobo::DrawFreezeCam(unsigned phase) {
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	switch (phase) {
-	case 0: {
+	case eDRAWPHASE_OPAQUE1: {
 		CModel * model = this->model;
-		TransformVertex(&this->viewSphere.x, &model->wholeMesh->sphere.x);
-		if (this->viewSphere.z < 600.0f * DrawScale()) {
-			model->flags |= 0x10;
+		TransformVertex(&this->viewSphere.centre, &model->wholeMesh->sphere.centre);
+		if (this->viewSphere.centre.z < 600.0f * DrawScale()) {
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, TRUE);
 		} else {
-			model->flags &= ~0x10;
+			SET_MODEL_FLAG(model, eMODELFLAG_OUTLINED, FALSE);
 		}
 		this->SetModelPaint(model);
 		model->stage1VOffset = this->light;
 		model->Draw(0, 0);
-		if (this->owner->flags & 0x2000000) {
+		if (this->owner->flags & FLAG_PAINTED) {
 			this->models[7]->stage1VOffset = this->light;
 			this->models[7]->DrawAt(this->model);
 			return;
 		}
 		break;
 	}
-	case 0xD:
-		if (!(this->owner->flags & 0x2000000)) {
-			g_pMGameGLInterface->SetBlendFunc(0x302, 1);
+	case eDRAWPHASE_SORTED3:
+		if (!(this->owner->flags & FLAG_PAINTED)) {
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_ONE);
 			this->model->SetShaderConstants();
 			this->models[2]->DrawAt(this->model);
-			g_pMGameGLInterface->SetCullMode(0);
-			LoadMatrix((float *)this->model->matrices);
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_NONE);
+			LoadMatrix(this->model->matrices);
 			this->models[4]->Draw(this->animations[0x13], this->glowFrame);
-			g_pMGameGLInterface->SetCullMode(1);
-			g_pMGameGLInterface->SetBlendFunc(0x302, 0x303);
+			g_pMGameGLInterface->SetCullMode(eCULLMODE_CCW);
+			g_pMGameGLInterface->SetBlendFunc(D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
 		}
 		break;
-	case 0xC:
-		this->owner->m_fZ = this->viewSphere.z;
+	case eDRAWPHASE_DEPTH3:
+		this->owner->m_fZ = this->viewSphere.centre.z;
 		break;
-	case 0x11:
-	case 0x12:
+	case eDRAWPHASE_SHADOWINCR2:
+	case eDRAWPHASE_SHADOWDECR2:
 		this->models[1]->DrawAt(this->model);
 		break;
 	}
@@ -189,9 +189,9 @@ void CRobo::DrawFreezeCam(unsigned phase) {
 // Address: 0x000E9C30
 // Puts the mission object at rest on the first point of the route and starts the effects
 void CRobo::PlaceAtStart() {
-	this->phase = 0;
+	this->phase = PHASE_WALK;
 	this->counter = 0;
-	this->state = 1;
+	this->state = STATE_WALK;
 	this->motion = this->animations[0x12];
 	this->blendMotion = NULL;
 	this->overlayMotion = NULL;
@@ -209,9 +209,9 @@ void CRobo::PlaceAtStart() {
 	CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 	if (effects != NULL) {
 		for (int i = 0; i < 4; i++) {
-			this->footEffects[i] = effects->CreateEffect(0x3B, NULL, NULL);
+			this->footEffects[i] = effects->CreateEffect(eEFFECT_ROBOFOOT, NULL, NULL);
 		}
-		this->topEffect = effects->CreateEffect(0x3C, NULL, NULL);
+		this->topEffect = effects->CreateEffect(eEFFECT_ROBOTOP, NULL, NULL);
 	} else {
 		memset(this->footEffects, 0, sizeof(this->footEffects));
 		this->topEffect = 0;
@@ -232,9 +232,9 @@ void CRobo::DropRings() {
 		D3DVECTOR place = this->owner->position;
 		place.y += 5.0f;
 		MakeShockRing(this->owner, &place);
-		this->owner->RunCallback(0x36, &place);
+		this->owner->PlayEventSound(eENEMYSOUND_SHOCKRING, &place);
 		if (++this->ringsDropped >= 3) {
-			this->state = 4;
+			this->state = STATE_CHARGE;
 		}
 	}
 }
@@ -243,11 +243,11 @@ void CRobo::DropRings() {
 // After a second hides the mission object and takes the model for the next states
 void CRobo::BecomeWreck() {
 	if (g_frame && ++this->counter > 0x3C) {
-		this->owner->flags |= 0x2020;
+		this->owner->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 		this->owner->position = g_roboWreckPlace;
 		this->model = this->models[6];
-		this->state = 9;
-		this->phase = 6;
+		this->state = STATE_START_WRECK_EFFECTS;
+		this->phase = PHASE_POSE_WRECK;
 		this->counter = 0;
 	}
 }
@@ -259,7 +259,7 @@ void CRobo::StartWreckEffects() {
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
 			PushMatrix();
-			TranslateCoord(&this->owner->position.x);
+			TranslateCoord(&this->owner->position);
 			RotateY(this->owner->angles.y + 0x8000);
 			RotateX(this->owner->angles.x);
 			RotateZ(this->owner->angles.z);
@@ -269,8 +269,8 @@ void CRobo::StartWreckEffects() {
 			int * handle = this->wreckEffects;
 			for (int i = 0; i < 3; i++, handle++, mark++) {
 				D3DVECTOR4 place;
-				TransformVertex(&place.x, &mark->x);
-				*handle = effects->CreateEffect(0x3C, (D3DVECTOR *)&place, NULL);
+				TransformVertex((D3DVECTOR *)&place, mark);
+				*handle = effects->CreateEffect(eEFFECT_ROBOTOP, (D3DVECTOR *)&place, NULL);
 			}
 			PopMatrix();
 		}
@@ -300,7 +300,7 @@ void CRobo::QueueFootColliders() {
 	this->PlaceRails(this->model);
 	for (UINT i = 0; i < 4; i++) {
 		this->model->LoadMeshMatrix(g_roboFootNodes[i]);
-		TranslateCoord(&g_roboFootOffsets[i].x);
+		TranslateCoord(&g_roboFootOffsets[i]);
 		g_collisionManager.TransformSphereCollider(this->bodies[i].collider, &g_roboFootSphere);
 		g_collisionManager.addColliderSphereQuery(&this->bodies[i]);
 	}
@@ -309,30 +309,30 @@ void CRobo::QueueFootColliders() {
 // Address: 0x000EA080
 void CRobo::GetChargeCentre(D3DVECTOR * out) {
 	PushIdentityMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
 	this->model->LoadMeshMatrix(0);
-	TransformVertex(&out->x, &g_roboChargeCentre.x);
+	TransformVertex(out, &g_roboChargeCentre);
 	PopMatrix();
 }
 
 // Address: 0x000EA100
 void CRobo::GetChargePlaces(D3DVECTOR out[5]) {
 	PushIdentityMatrix();
-	TranslateCoord(&this->owner->position.x);
+	TranslateCoord(&this->owner->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
 	this->model->LoadMeshMatrix(0);
-	TransformVertex(&out[0].x, &g_roboChargePoints[0].x);
-	TransformVertex(&out[1].x, &g_roboChargePoints[1].x);
-	TransformVertex(&out[2].x, &g_roboChargePoints[2].x);
-	TransformVertex(&out[3].x, &g_roboChargePoints[3].x);
-	TransformVertex(&out[4].x, &g_roboChargePoints[4].x);
+	TransformVertex(&out[0], &g_roboChargePoints[0]);
+	TransformVertex(&out[1], &g_roboChargePoints[1]);
+	TransformVertex(&out[2], &g_roboChargePoints[2]);
+	TransformVertex(&out[3], &g_roboChargePoints[3]);
+	TransformVertex(&out[4], &g_roboChargePoints[4]);
 	PopMatrix();
 }
 
@@ -349,13 +349,13 @@ void CRobo::FollowFeet() {
 				if (this->footUp[i] == 0) {
 					D3DVECTOR corner;
 					this->model->LoadMeshMatrix(g_roboFootNodes[i]);
-					TransformVertex(&corner.x, &g_roboFootOffsets[i].x);
+					TransformVertex(&corner, &g_roboFootOffsets[i]);
 					effects->SetPosition(this->footEffects[i], &corner);
 				}
 			}
 			D3DVECTOR place = { 0.0f, 44.2253f, 6.3819f };
 			this->model->LoadMeshMatrix(0);
-			TransformVertex(&place.x, &place.x);
+			TransformVertex(&place, &place);
 			effects->SetPosition(this->topEffect, &place);
 			PopMatrix();
 			return;
@@ -364,16 +364,16 @@ void CRobo::FollowFeet() {
 		for (UINT i = 0; i < 4; i++) {
 			D3DVECTOR corner;
 			this->model->LoadMeshMatrix(g_roboFootNodes[i]);
-			TransformVertex(&corner.x, &g_roboFootOffsets[i].x);
+			TransformVertex(&corner, &g_roboFootOffsets[i]);
 			if (corner.y - this->owner->position.y < 3.0f) {
 				if (this->footUp[i] != 0) {
-					effects->CreateEffect(0x3A, &corner, NULL);
+					effects->CreateEffect(eEFFECT_ROBOSTEP, &corner, NULL);
 					effects->SetEmissionStopped(this->footEffects[i], 0);
 					this->footUp[i] = 0;
 					if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 						this->owner->StopSoundHandle(&this->sounds[i]);
 					}
-					this->sounds[i] = this->owner->RunCallback(0x2F, &corner);
+					this->sounds[i] = this->owner->PlayEventSound(eENEMYSOUND_FOOTDOWN, &corner);
 				}
 				effects->SetPosition(this->footEffects[i], &corner);
 			} else {
@@ -383,7 +383,7 @@ void CRobo::FollowFeet() {
 					if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 						this->owner->StopSoundHandle(&this->sounds[i]);
 					}
-					this->sounds[i] = this->owner->RunCallback(0x2E, &corner);
+					this->sounds[i] = this->owner->PlayEventSound(eENEMYSOUND_FOOTUP, &corner);
 				}
 				if (this->owner->IsSoundHandlePlaying(this->sounds[i])) {
 					this->owner->MoveSoundHandle(this->sounds[i], &corner);
@@ -392,12 +392,12 @@ void CRobo::FollowFeet() {
 			if (this->owner->IsSoundHandlePlaying(this->sounds[4 + i])) {
 				this->owner->MoveSoundHandle(this->sounds[4 + i], &corner);
 			} else {
-				this->sounds[4 + i] = this->owner->RunCallback(0x30, &corner);
+				this->sounds[4 + i] = this->owner->PlayEventSound(eENEMYSOUND_FOOT, &corner);
 			}
 		}
 		D3DVECTOR top = { 0.0f, 44.2253f, 6.3819f };
 		this->model->LoadMeshMatrix(0);
-		TransformVertex(&top.x, &top.x);
+		TransformVertex(&top, &top);
 		effects->SetPosition(this->topEffect, &top);
 		PopMatrix();
 	}
@@ -407,12 +407,12 @@ void CRobo::FollowFeet() {
 // Makes the mission object's component, which follows the points of the record
 void __cdecl MakeRobo(CMissionObject * object, MissionRecord * record) {
 	CRobo * machine = new CRobo(object);
-	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | 0x9004);
+	object->m_ActFlag = (eACTFLAG)(object->m_ActFlag | eACTFLAG_OPAQUE1 | eACTFLAG_SORTED3 | eACTFLAG_SHADOW2);
 	machine->owner = object;
 	machine->points = (D3DVECTOR *)record->data;
 	machine->count = record->count;
 	object->walker = machine;
-	object->callback = PlayRoboSound;
+	object->playEventSound = PlayRoboSound;
 }
 
 // Address: 0x000EA3B0
@@ -424,8 +424,8 @@ CRobo::CRobo(CMissionObject * owner) : CRoboBase(0) {
 	CShadowModel * shadow = (CShadowModel *)this->models[1];
 	shadow->shadowLength = 100.0f;
 	shadow->shadowOffset = 3.0f;
-	this->state = 0;
-	this->phase = 0;
+	this->state = STATE_PLACE_AT_START;
+	this->phase = PHASE_WALK;
 	this->counter = 0;
 	this->viewSphere = this->model->wholeMesh->sphere;
 	this->motion = this->animations[0x12];
@@ -437,8 +437,8 @@ CRobo::CRobo(CMissionObject * owner) : CRoboBase(0) {
 	this->pose = NewAnimation(this->animations[0], 1);
 	for (int i = 0; i < 4; i++) {
 		this->bodies[i].collider = g_collisionManager.createColliderSphere(&g_roboFootSphere);
-		this->bodies[i].mask1 = 0x10;
-		this->bodies[i].mask2 = 1;
+		this->bodies[i].mask1 = 1 << eCOLLIDERTYPE_SLAM;
+		this->bodies[i].mask2 = 1 << eCOLLIDERTYPE_PLAYER;
 		this->bodies[i].results = NULL;
 	}
 	this->collision = g_collisionManager.MakeObject(file->collisions[0], owner->m_ActID);
@@ -449,7 +449,7 @@ CRobo::CRobo(CMissionObject * owner) : CRoboBase(0) {
 	this->tagFraction[0] = 0.0f;
 	this->tagOffset[1] = 0.0f;
 	this->tagOffset[0] = 0.0f;
-	this->point = g_pointRegistry.AddPoint(1, FALSE, -1, -1);
+	this->point = g_pointRegistry.AddPoint(ePOINTTYPE_ENEMY, FALSE, -1, -1);
 	this->releasePoint = 0;
 }
 
@@ -457,16 +457,16 @@ CRobo::CRobo(CMissionObject * owner) : CRoboBase(0) {
 // Walks. State 2 follows at the end of the walk.
 void CRobo::Walk() {
 	if (this->WalkToNextPoint()) {
-		this->state = 2;
-		this->phase = 1;
+		this->state = STATE_TURN_TO_POINT;
+		this->phase = PHASE_KEEP_WALKING;
 		this->owner->speed = 0.0f;
 	}
 }
 
 // Address: 0x000EAD00
 void CRobo::StartWalk() {
-	if (this->phase == 0) {
-		this->state = 1;
+	if (this->phase == PHASE_WALK) {
+		this->state = STATE_WALK;
 		this->WalkToNextPoint();
 	}
 }
@@ -523,13 +523,13 @@ CRobo::~CRobo() {
 void CRobo::Update() {
 	(this->*g_roboStates[this->state])();
 	this->RunPhase();
-	TranslateCoord(&this->position.x);
+	TranslateCoord(&this->position);
 	RotateY(this->owner->angles.y + 0x8000);
 	RotateX(this->owner->angles.x);
 	RotateZ(this->owner->angles.z);
 	this->model->Animate(this->pose, 0.0f);
 	this->QueueFootColliders();
-	if (!(this->owner->flags & 0x2000000)) {
+	if (!(this->owner->flags & FLAG_PAINTED)) {
 		this->FollowFeet();
 		// tags and the point are registered on the 60 Hz frame
 		if (g_frame) {
@@ -538,7 +538,7 @@ void CRobo::Update() {
 		if (g_frame && this->point != -1) {
 			this->model->LoadMeshMatrix(0);
 			D3DVECTOR place;
-			TransformVertex(&place.x, NULL);
+			TransformVertex(&place, NULL);
 			place.y -= 20.0f;
 			g_pointRegistry.SetPointPosition(this->point, &place);
 		}
@@ -549,41 +549,41 @@ void CRobo::Update() {
 // Turns toward the next point, then walks
 void CRobo::TurnToPoint() {
 	if (this->TurnToNextPoint()) {
-		this->state = 3;
-		this->phase = 2;
+		this->state = STATE_START_CHARGE;
+		this->phase = PHASE_BLEND_TO_ATTACK;
 	}
 }
 
 // Address: 0x000EA7A0
 // Starts the four walk effects at the marks
 void CRobo::StartCharge() {
-	if (this->phase == 3) {
+	if (this->phase == PHASE_ATTACK) {
 		D3DVECTOR marks[5];
-		this->state = 4;
+		this->state = STATE_CHARGE;
 		this->round = 0;
 		this->counter = 0;
 		this->GetChargePlaces(marks);
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			this->chargeEffects[0] = effects->CreateEffect(0x3F, &marks[0], NULL);
+			this->chargeEffects[0] = effects->CreateEffect(eEFFECT_ROBOCHARGECENTRE, &marks[0], NULL);
 		}
 		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			this->chargeEffects[1] = effects->CreateEffect(0x3E, &marks[1], NULL);
+			this->chargeEffects[1] = effects->CreateEffect(eEFFECT_ROBOCHARGE, &marks[1], NULL);
 		}
 		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			this->chargeEffects[2] = effects->CreateEffect(0x3E, &marks[2], NULL);
+			this->chargeEffects[2] = effects->CreateEffect(eEFFECT_ROBOCHARGE, &marks[2], NULL);
 		}
 		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			this->chargeEffects[3] = effects->CreateEffect(0x3E, &marks[3], NULL);
+			this->chargeEffects[3] = effects->CreateEffect(eEFFECT_ROBOCHARGE, &marks[3], NULL);
 		}
 		effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			this->chargeEffects[4] = effects->CreateEffect(0x3E, &marks[4], NULL);
+			this->chargeEffects[4] = effects->CreateEffect(eEFFECT_ROBOCHARGE, &marks[4], NULL);
 		}
-		this->chargeSound = this->owner->RunCallback(0x35, &marks[0]);
+		this->chargeSound = this->owner->PlayEventSound(eENEMYSOUND_CHARGE, &marks[0]);
 	}
 }
 
@@ -614,19 +614,19 @@ void CRobo::Charge() {
 	}
 	if (g_frame && ++this->counter > 0xF0) {
 		if (this->round < 5) {
-			this->state = 5;
+			this->state = STATE_DROP_FIRST_RING;
 			this->counter = 0;
 			D3DVECTOR down = { 0.0f, -1.0f, 0.0f };
 			D3DVECTOR place;
 			this->GetChargeCentre(&place);
 			effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
-				effects->CreateEffect(0x40, &place, &down);
+				effects->CreateEffect(eEFFECT_ROBOCHARGED, &place, &down);
 				return;
 			}
 		} else {
-			this->state = 7;
-			this->phase = 4;
+			this->state = STATE_START_WALK;
+			this->phase = PHASE_BLEND_TO_WALK;
 		}
 	}
 }
@@ -638,24 +638,24 @@ void CRobo::DropFirstRing() {
 		D3DVECTOR place = this->owner->position;
 		place.y += 5.0f;
 		MakeShockRing(this->owner, &place);
-		this->state = 6;
-		this->phase = 5;
+		this->state = STATE_DROP_RINGS;
+		this->phase = PHASE_RING_DROP;
 		this->counter = 0;
 		this->ringTimer = 0;
 		this->ringsDropped = 1;
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 		if (effects != NULL) {
-			effects->CreateEffect(0x41, &place, NULL);
+			effects->CreateEffect(eEFFECT_ROBORING, &place, NULL);
 		}
 		if (++this->round < 5) {
 			this->GetChargeCentre(&place);
 			effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
 			if (effects != NULL) {
-				this->chargeEffects[0] = effects->CreateEffect(0x3F, &place, NULL);
+				this->chargeEffects[0] = effects->CreateEffect(eEFFECT_ROBOCHARGECENTRE, &place, NULL);
 			}
 		}
 		this->owner->StopSoundHandle(&this->chargeSound);
-		this->owner->RunCallback(0x36, &place);
+		this->owner->PlayEventSound(eENEMYSOUND_SHOCKRING, &place);
 	}
 }
 
@@ -671,7 +671,7 @@ BOOL CRobo::WalkToNextPoint() {
 	}
 	this->TurnToNextPoint();
 	D3DVECTOR direction;
-	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction.x);
+	g_missionGeometry->DirectionFromAngles(&this->owner->angles.x, &direction);
 	vAddProd(&this->position, &direction, this->owner->speed * g_step);
 	if (vDistSquared(&this->position, this->owner->target) > 400.0f) {
 		return FALSE;

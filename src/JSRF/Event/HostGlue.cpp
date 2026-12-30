@@ -120,9 +120,9 @@ extern "C" int HostTalkCharacter(int n, int * index, int * event, float * at) {
 	*event = node->character.event;
 	at[0] = at[1] = at[2] = 0.0f;
 	if (node->entryCount && node->entries) {
-		at[0] = node->entries[0].matrix[12];
-		at[1] = node->entries[0].matrix[13];
-		at[2] = node->entries[0].matrix[14];
+		at[0] = node->entries[0].matrix._41;
+		at[1] = node->entries[0].matrix._42;
+		at[2] = node->entries[0].matrix._43;
 	}
 	return 1;
 }
@@ -131,8 +131,8 @@ extern "C" int HostTalkInside(int n, const float * point) {
 	TalkCharacterNode * node = TalkNode(n);
 	if (!node) return 0;
 	D3DVECTOR p = { point[0], point[1], point[2] };
-	if (!node->character.boundsOnly && IsInVolume(&p, node->character.bounds2)) return 2;
-	return IsInVolume(&p, node->character.bounds) ? 1 : 0;
+	if (!node->character.boundsOnly && IsInVolume(&p, &node->character.bounds2)) return 2;
+	return IsInVolume(&p, &node->character.bounds) ? 1 : 0;
 }
 
 // Mission file number of the character the first player can talk to with the right trigger, -1 if none

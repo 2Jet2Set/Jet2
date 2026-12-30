@@ -247,8 +247,8 @@ int __cdecl InitializeSinCos() {
 
 
 // Address: 0x0014CB60
-float __fastcall DistanceXZ(float * u, float * v) {
-	float x = u[0] - v[0], z = u[2] - v[2];
+float __fastcall DistanceXZ(D3DVECTOR * u, D3DVECTOR * v) {
+	float x = u->x - v->x, z = u->z - v->z;
 	return Result(sqrtf(x * x + z * z));
 }
 
@@ -296,12 +296,12 @@ int __cdecl DegreesToAngle(float degrees) {
 }
 
 // Address: 0x0014CCF0
-void __fastcall RotateVectorY(float * out, float * v, int angle) {
+void __fastcall RotateVectorY(D3DVECTOR * out, D3DVECTOR * v, int angle) {
 	MGLSINCOS * e = (MGLSINCOS *)((BYTE *)s_lpSinCosTable + ((angle >> 1) & 0x7ff8));
-	float x = v[2] * e->sin + v[0] * e->cos;
-	float y = v[1];
-	float z = v[2] * e->cos - v[0] * e->sin;
-	out[0] = x; out[1] = y; out[2] = z;
+	float x = v->z * e->sin + v->x * e->cos;
+	float y = v->y;
+	float z = v->z * e->cos - v->x * e->sin;
+	out->x = x; out->y = y; out->z = z;
 }
 
 // Address: 0x0014CD50

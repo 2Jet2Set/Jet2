@@ -122,12 +122,12 @@ int CCarGroup::AddCar(UINT flags, UINT id, float startDistance, float speed) {
 		return 0;
 	}
 	UINT index = id & 0x3FF;
-	CarSpec * table = (CarSpec *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 7, 1);
+	CarSpec * table = (CarSpec *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, eCAROBJDATA_RECORDS, 1);
 	CarSpec carSpec = table[index];
 	carSpec.flags |= flags;
 	carSpec.speed = speed;
 	int actId = g_lpActMan->GetFreeActionID(eACTID_CARGROUP_MIN, eACTID_CARGROUP_MAX);
-	new CTrackCar(this, (eACTID)actId, (eACTFLAG)0x200100, &carSpec, startDistance);
+	new CTrackCar(this, (eACTID)actId, (eACTFLAG)(eACTFLAG_SORTED2 | eACTFLAG_NOPORTALCOPY), &carSpec, startDistance);
 	this->cars[slot] = (eACTID)actId;
 	this->carCount++;
 	return actId;
@@ -176,18 +176,18 @@ CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroup
 			this->fileIndex = 0;
 		}
 		UINT entry = id - (file << 10);
-		CarGroupRecord * table = (CarGroupRecord *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 7, 0);
+		CarGroupRecord * table = (CarGroupRecord *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, eCAROBJDATA_RECORDS, 0);
 		this->group = table[entry];
 		for (int i = 0; i < 2; i++) {
 			if (this->group.trackKeys[i] != -1) {
-				this->tracks[i] = (CarTrack *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, 0, this->group.trackKeys[i]);
+				this->tracks[i] = (CarTrack *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, eCAROBJDATA_TRACK, this->group.trackKeys[i]);
 				this->points[i] = (CarTrackPoint *)(this->tracks[i] + 1);
 			}
 		}
 		if (this->tracks[0] == NULL) {
 			this->SetDelete(this);
 			this->SetDeleteChild(this->m_lpChild);
-			this->flags |= 0x80000000;
+			this->flags |= FLAG_NO_TRACK;
 		} else {
 			this->MakeTrackCurves();
 			if (makeCars == 1) {
@@ -202,8 +202,6 @@ void CCarGroup::PointOnTrackAt(int lane, float distance, D3DVECTOR * out) {
 	this->PointOnTrack(lane, distance, out);
 }
 
-static inline float readFloat(float & x) { return *(volatile float *)&x; }
-
 // Address: 0x000B46E0
 // Puts the car midway between the track points at its distance and one step ahead, then sets its heading and turn
 // angles. The step changes by up to 0.2 a frame to keep the points a car length apart.
@@ -211,11 +209,13 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 	D3DVECTOR a;
 	D3DVECTOR b;
 	D3DVECTOR d;
+	D3DVECTOR * position = &child->position;
+	int * angles = child->angles;
 	this->PointOnTrack(child->drive.lane, child->drive.distance, &a);
 	if (child->drive.lookAhead == 0.0f) {
 		child->drive.lookAhead = 1.0f;
 	}
-	this->PointOnTrack(child->drive.lane, readFloat(child->drive.distance) + child->drive.lookAhead, &b);
+	this->PointOnTrack(child->drive.lane, child->drive.distance + child->drive.lookAhead, &b);
 	d.x = b.x - a.x;
 	d.y = b.y - a.y;
 	d.z = b.z - a.z;
@@ -232,25 +232,25 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 		if (child->drive.lookAhead < 0.0f) {
 			child->drive.lookAhead = 0.0f;
 		}
-		this->PointOnTrack(child->drive.lane, child->drive.lookAhead + readFloat(child->drive.distance), &b);
+		this->PointOnTrack(child->drive.lane, child->drive.lookAhead + child->drive.distance, &b);
 		d.x = b.x - a.x;
 		d.y = b.y - a.y;
 		d.z = b.z - a.z;
 		vNorm(&d);
 	}
-	int heading = child->angles[1];
-	child->position.x = (a.x + b.x) * 0.5f;
-	child->position.y = (a.y + b.y) * 0.5f;
-	child->position.z = (a.z + b.z) * 0.5f;
-	child->angles[1] = ATan((d.x * -1.0f), (d.z * -1.0f));
+	int heading = angles[1];
+	position->x = (a.x + b.x) * 0.5f;
+	position->y = (a.y + b.y) * 0.5f;
+	position->z = (a.z + b.z) * 0.5f;
+	angles[1] = ATan((d.x * -1.0f), (d.z * -1.0f));
 	if (b.y != a.y) {
-		child->angles[0] = ATan(b.y - a.y, child->drive.length);
+		angles[0] = ATan(b.y - a.y, child->drive.length);
 	}
-	if (child->drive.flags & 0x4000000) {
+	if (child->drive.flags & CarDrive::NEW) {
 		heading = child->angles[1];
 	}
 	if (RollHeading(child, &heading)) {
-		if (heading == child->angles[1]) {
+		if (heading == angles[1]) {
 			if (child->partAngles[1][2] > 0) {
 				child->partAngles[1][2] -= (int)(child->spec.speed * 182.04445f);
 				if (child->partAngles[1][2] <= 0) {
@@ -269,13 +269,13 @@ void CCarGroup::MoveAlongTrack(CTrackCar * child) {
 		}
 	}
 	this->PointOnTrack(child->drive.lane, child->drive.lookAhead * 3.0f + child->drive.distance, &b);
-	d.x = b.x - child->position.x;
-	d.y = b.y - child->position.y;
-	d.z = b.z - child->position.z;
-	child->partAngles[0][1] = ATan(d.x * -1.0f, d.z * -1.0f) - child->angles[1];
-	child->position.x = this->spec.position.x + child->position.x;
-	child->position.y = this->spec.position.y + child->position.y;
-	child->position.z = this->spec.position.z + child->position.z;
+	d.x = b.x - position->x;
+	d.y = b.y - position->y;
+	d.z = b.z - position->z;
+	child->partAngles[0][1] = ATan(d.x * -1.0f, d.z * -1.0f) - angles[1];
+	position->x = this->spec.position.x + position->x;
+	position->y = this->spec.position.y + position->y;
+	position->z = this->spec.position.z + position->z;
 }
 
 // out = from * (1 - t) + to * t
@@ -327,6 +327,7 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 		}
 		this->PointOnTrack(lane, child->drive.lookAhead + child->drive.distance, &p[0]);
 		this->PointOnTrack(other, child->drive.lookAhead + child->drive.distance, &p[1]);
+		// a fourth BlendVector would not be expanded in place
 		b.x = (p[1].x * fade) + (1.0f - fade) * p[0].x;
 		b.y = (p[1].y * fade) + (1.0f - fade) * p[0].y;
 		b.z = (p[1].z * fade) + (1.0f - fade) * p[0].z;
@@ -343,7 +344,7 @@ void CCarGroup::MoveAlongBlendedTrack(CTrackCar * child) {
 	if (b.y != a.y) {
 		child->angles[0] = ATan(b.y - a.y, child->drive.length);
 	}
-	if (child->drive.flags & 0x4000000) {
+	if (child->drive.flags & CarDrive::NEW) {
 		heading = child->angles[1];
 	}
 	if (RollHeading(child, &heading)) {
@@ -391,10 +392,7 @@ CCarGroup::~CCarGroup() {
 		if (this->extraBuffers[i] != NULL) {
 			operator delete(this->extraBuffers[i]);
 		}
-		if (this->curves[i] != NULL) {
-			this->curves[i]->Release();
-			this->curves[i] = NULL;
-		}
+		SAFE_RELEASE(this->curves[i]);
 		if (this->pointCopies[i] != NULL) {
 			FreeAligned16(this->pointCopies[i]);
 			this->pointCopies[i] = NULL;
@@ -417,9 +415,9 @@ void CCarGroup::PointOnTrack(int lane, float distance, D3DVECTOR * out) {
 	} else if (t < 0.0f) {
 		t = 0.0f;
 	}
-	__declspec(align(16)) D3DVECTOR point;
+	__declspec(align(16)) D3DVECTOR4 point;
 	this->curves[lane]->SelectSegment(segment);
-	this->curves[lane]->InterpolateSegment((float *)&point, t);
+	this->curves[lane]->InterpolateSegment(&point, t);
 	out->x = point.x;
 	out->y = point.y;
 	out->z = point.z;

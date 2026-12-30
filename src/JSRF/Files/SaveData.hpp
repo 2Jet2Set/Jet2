@@ -34,6 +34,7 @@ enum ePLAYERCHARID {
     ePLAYERCHARID_ZEROBEAT
 };
 
+// Data structure actually saved to disk
 struct sdData {
 	DWORD m_dwReturnChapterNo;
 	DWORD m_dwReturnMissionNo;
@@ -58,8 +59,8 @@ struct sdData {
 	DWORD m_dwTagState[16][80][2];
 
 	struct sdSettings {
-		float    m_fVolumeMusic;
-		float    m_fVolumeSfx;
+		DWORD    m_dwVolumeMusic; // the bits of a float
+		DWORD    m_dwVolumeSfx;
 		BOOL     m_bRumbleEnabled;
 		unsigned unused_0x0C[29];
 	} m_Settings;
@@ -87,7 +88,20 @@ struct sdData {
 	DWORD m_dwEventsSeen[16];
 };
 
-// Lists of state flags
+// Chapters, the first two digits of a mission, that are not one of the story
+enum eCHAPTER {
+	eCHAPTER_AFTERENDING = 9,
+	eCHAPTER_TUTORIAL    = 0x22
+};
+
+// Missions that every chapter of the story has, by the last two digits
+enum eMISSIONNO {
+	eMISSIONNO_CHARACTERS   = 95, // the character select, from Roboy's menu
+	eMISSIONNO_CHAPTERSTART,
+	eMISSIONNO_CONTINUE           // the character select, from the title menu
+};
+
+// Numeric IDs for selecting different listss of state flags
 enum eFLAGLIST {
 	eFLAGLIST_MISSION,
 	eFLAGLIST_CHAPTER,
@@ -139,14 +153,12 @@ struct SSaveDescription {
 	DWORD m_dwPlaytimeSeconds;
 };
 
-// Shared scratch memory. Saves are decoded here, and a copy of the active save is kept here while a tutorial, test
-// run or unused mode borrows it.
-union ScratchPad {
-	sdData saveData;
-	float  vector[6896];
-	BYTE   whole[0x20000];
-};
-extern __declspec(align(32)) ScratchPad g_scratchPad;
+// Shared scratch memory of 128 KB. Save data is staged here while it is decoded, and a
+// copy of the active save data is kept here while a tutorial, test run or
+// versus mission borrows it.
+// Aligned: a function that uses it and reads a stack parameter keeps a frame pointer for that (Decode, with its
+// large frame, a biased one). It is 32 like the other aligned globals; any value over 4 gives the same code.
+extern __declspec(align(32)) BYTE g_scratchPad[0x20000];
 
 static const int GARAGE_RADIO = 0x6F;   // the garage's music on Shuffle
 
