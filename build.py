@@ -446,6 +446,8 @@ def compile_game(target):
         digest.update(own_headers)
         for f in sorted(files):
             digest.update(str(f.relative_to(SHADOW.resolve())).encode()); digest.update(f.read_bytes())
+        for f in sorted((PORT / 'tests').glob('*.inc')) if VARIANT else ():
+            if f'"{f.name}"' in text: digest.update(f.read_bytes())
         obj = out / (rel.replace('/', '__') + '.o')
         stamp = obj.with_suffix('.key')
         key = digest.hexdigest()
