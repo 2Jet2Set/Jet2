@@ -570,7 +570,7 @@ enum { EVENT_RACE, EVENT_TAG, EVENT_CUP };
 // round, race, event (0: not begun), whether it is over, and its players with their places (0: none).
 enum CupState : uint8_t { CUP_NONE, CUP_WAIT, CUP_RACING, CUP_OVER };
 const int CUP_MOST = 32, CUP_HEAT = 4;
-const uint32_t CUP_PRIZE[] = { 1000, 500, 250 };
+const uint32_t CUP_PRIZE[] = { 10000, 5000, 2500 }, CUP_RACED = 250;   // the final's first three; everyone else who raced
 inline int CupThrough(int racers) { return racers > 2 ? 2 : 1; }   // how many of a heat go on
 const int TAG_MINUTES = 10;
 enum { RACER_THERE = 1, RACER_DONE = 2, RACER_OUT = 4, RACER_BET = 8 };   // BET: in the event's bet
