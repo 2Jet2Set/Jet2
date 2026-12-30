@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.11.0 (2026-12-30)
+
+**New**
+
+- Online: buy other stats for your characters at Roboy in the Garage. Pick a character, then flick through the stats: Speed, Tough, Grind, Cans, Graffiti and more, for $250 to $2000. A character's own stats are always free. Thanks to BSBussell (#65).
+- City Rush on Highway Zero has the story's cans on the track. Thanks to BSBussell (#65).
+
+**Changed**
+
+- The speed number now matches the one the community uses. Thanks to BSBussell (#65).
+- Online: the tower in the Rokkaku Expo Stadium site stands in the middle field, so you can get on all of its poles.
+
+**Fixed**
+
+- City Rush on Highway Zero no longer has an invisible building. Thanks to BSBussell (#65).
+- Rokkaku Expo Stadium: you no longer jump through some of the fences and lane dividers, or hit an invisible wall above others.
+
 ## v0.10.8 (2026-12-30)
 
 **New**
