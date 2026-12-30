@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.10.8 (2026-12-30)
+
+**New**
+
+- Put your own fonts, menus and other pictures in `mods/textures`. The [modding guide](https://github.com/2Jet2Set/Jet2/blob/main/docs/MODDING.md) says how. Thanks to icehan2016 (#47).
+
+**Fixed**
+
+- The title screen no longer crashes with Snow on High (#63).
+
 ## v0.10.7 (2026-12-29)
 
 **New**
