@@ -274,31 +274,31 @@ int CTrtADXStreamManagerXbox::getAdxIndex(AdxType type, int id) {
 	case ADXTYPE_MUSIC:
 		if (id != 0) {
 			do {
-				if (musicMapping[i++].id == -1) {
+				if (g_musicMapping[i++].id == -1) {
 					i = -1;
 					break;
 				}
-			} while (musicMapping[i].id != id);
+			} while (g_musicMapping[i].id != id);
 		}
 		break;
 	case ADXTYPE_VOICELINE1:
 		if (id != 1) {
 			do {
-				if (voiceLineMapping[i++].id == -1) {
+				if (g_voiceLineMapping[i++].id == -1) {
 					i = -1;
 					break;
 				}
-			} while (voiceLineMapping[i].id != id);
+			} while (g_voiceLineMapping[i].id != id);
 		}
 		break;
 	case ADXTYPE_EFFECT:
 		if (id != 0) {
 			do {
-				if (soundEffectMapping[i++].id == -1) {
+				if (g_soundEffectMapping[i++].id == -1) {
 					i = -1;
 					break;
 				}
-			} while (soundEffectMapping[i].id != id);
+			} while (g_soundEffectMapping[i].id != id);
 		}
 		break;
 	}
@@ -487,25 +487,25 @@ char * CTrtADXStreamManagerXbox::getVoiceLinePath(int mappingIndex) {
 	};
 	int i = 0;
 	do {
-		if (voiceLineMapping[i++].id == -1) {
+		if (g_voiceLineMapping[i++].id == -1) {
 			i = -1;
 			break;
 		}
-	} while (voiceLineMapping[i].id != 200);
+	} while (g_voiceLineMapping[i].id != 200);
 	if (mappingIndex < i) {
-		wsprintf(g_voiceLinePathBuf, "%s%s", djVoiceDirectories[g_Language.Get()], voiceLineMapping[mappingIndex].path);
+		wsprintf(g_voiceLinePathBuf, "%s%s", djVoiceDirectories[g_Language.Get()], g_voiceLineMapping[mappingIndex].path);
 	} else {
 		i = 0;
 		do {
-			if (voiceLineMapping[i++].id == -1) {
+			if (g_voiceLineMapping[i++].id == -1) {
 				i = -1;
 				break;
 			}
-		} while (voiceLineMapping[i].id != 400);
+		} while (g_voiceLineMapping[i].id != 400);
 		if (mappingIndex < i) {
-			wsprintf(g_voiceLinePathBuf, "%s%s", musenVoiceDirectories[g_Language.Get()], voiceLineMapping[mappingIndex].path);
+			wsprintf(g_voiceLinePathBuf, "%s%s", musenVoiceDirectories[g_Language.Get()], g_voiceLineMapping[mappingIndex].path);
 		} else {
-			wsprintf(g_voiceLinePathBuf, "%s%s", voiceLineDirectories[g_Language.Get()], voiceLineMapping[mappingIndex].path);
+			wsprintf(g_voiceLinePathBuf, "%s%s", voiceLineDirectories[g_Language.Get()], g_voiceLineMapping[mappingIndex].path);
 		}
 	}
 	return g_voiceLinePathBuf;
@@ -741,7 +741,7 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 			// a shuffled song plays once, then UpdateStreamStates starts the next
 			ADXT_SetLpFlg(this->handles[type], id == s_shuffleSong && Shuffling(s_shuffleRequest) ? 0 : 1);
 			ADXT_Stop(this->handles[type]);
-			ADXT_StartFname(this->handles[type], musicMapping[index].path);
+			ADXT_StartFname(this->handles[type], g_musicMapping[index].path);
 		}
 		break;
 	case ADXTYPE_VOICELINE1:
@@ -749,11 +749,11 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 		index = 0;
 		if (id != 1) {
 			do {
-				if (voiceLineMapping[index++].id == -1) {
+				if (g_voiceLineMapping[index++].id == -1) {
 					index = -1;
 					break;
 				}
-			} while (voiceLineMapping[index].id != id);
+			} while (g_voiceLineMapping[index].id != id);
 			if (index < 0) {
 				return;
 			}
@@ -767,18 +767,18 @@ void CTrtADXStreamManagerXbox::Play(AdxType type, int id) {
 		if (index >= 0) {
 			ADXT_SetLpFlg(this->handles[3], 1);
 			ADXT_Stop(this->handles[3]);
-			ADXT_StartFname(this->handles[3], soundEffectMapping[index].path);
+			ADXT_StartFname(this->handles[3], g_soundEffectMapping[index].path);
 		}
 		break;
 	case ADXTYPE_VOICELINE2:
 		index = 0;
 		if (id != 1) {
 			do {
-				if (voiceLineMapping[index++].id == -1) {
+				if (g_voiceLineMapping[index++].id == -1) {
 					index = -1;
 					break;
 				}
-			} while (voiceLineMapping[index].id != id);
+			} while (g_voiceLineMapping[index].id != id);
 			if (index < 0) {
 				return;
 			}
@@ -1192,7 +1192,7 @@ void StartJingle(int id, UINT frames) {
 		if (index >= 0) {
 			ADXT_SetLpFlg(mgr->handles[1], 1);
 			ADXT_Stop(mgr->handles[1]);
-			ADXT_StartFname(mgr->handles[1], musicMapping[index].path);
+			ADXT_StartFname(mgr->handles[1], g_musicMapping[index].path);
 		}
 		do {
 			mgr->musicDucked = 1;
@@ -1224,11 +1224,11 @@ void playVoiceLine(UINT voiceLineId) {
 		int index = 0;
 		if (voiceLineId != 1) {
 			do {
-				if (voiceLineMapping[index++].id == -1) {
+				if (g_voiceLineMapping[index++].id == -1) {
 					index = -1;
 					break;
 				}
-			} while (voiceLineMapping[index].id != voiceLineId);
+			} while (g_voiceLineMapping[index].id != voiceLineId);
 			if (index < 0) {
 				return;
 			}
@@ -1253,7 +1253,7 @@ void PlayStreamEffect(int id) {
 		if (index >= 0) {
 			ADXT_SetLpFlg(mgr->handles[3], 1);
 			ADXT_Stop(mgr->handles[3]);
-			ADXT_StartFname(mgr->handles[3], soundEffectMapping[index].path);
+			ADXT_StartFname(mgr->handles[3], g_soundEffectMapping[index].path);
 		}
 		mgr->effectId = id;
 	}
@@ -1315,7 +1315,7 @@ const RandomSongs g_randomSongChoices[3] = {
 };
 
 // Address: 0x001D3878
-const FileMapping musicMapping[56] = {
+const FileMapping g_musicMapping[56] = {
 	{ eSONG_TITLE, "D:\\Media\\Z_ADX\\BGM\\title.adx" },
 	{ eSONG_CLEAR, "D:\\Media\\Z_ADX\\BGM\\clear.adx" },
 	{ eSONG_G_OVER, "D:\\Media\\Z_ADX\\BGM\\g_over.adx" },
@@ -1375,7 +1375,7 @@ const FileMapping musicMapping[56] = {
 };
 
 // Address: 0x001D3A38
-const FileMapping voiceLineMapping[623] = {
+const FileMapping g_voiceLineMapping[623] = {
 	{ 1, "djse001.adx" },
 	{ 2, "djse002.adx" },
 	{ 3, "djse003.adx" },
@@ -2002,7 +2002,7 @@ const FileMapping voiceLineMapping[623] = {
 };
 
 // Address: 0x001D4DB0
-const FileMapping soundEffectMapping[17] = {
+const FileMapping g_soundEffectMapping[17] = {
 	{ 0, "D:\\Media\\Z_ADX\\Env\\effect_005.adx" },
 	{ 1, "D:\\Media\\Z_ADX\\Env\\effect_006.adx" },
 	{ 2, "D:\\Media\\Z_ADX\\Env\\effect_007.adx" },

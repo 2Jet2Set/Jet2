@@ -103,8 +103,7 @@ void CProjectile::Exec0Default() {
 		}
 		break;
 	case STATE_ENDS:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }
@@ -209,8 +208,7 @@ void CProjectile::FlyOneFrame() {
 	this->position.y += FallMove(this->verticalSpeed, this->flightParams->gravity);
 	this->verticalSpeed -= this->flightParams->gravity * g_step;
 	if (g_frame && ++this->aliveFrames > 1200) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 

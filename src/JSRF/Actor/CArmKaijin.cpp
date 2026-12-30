@@ -158,8 +158,7 @@ void CArmKaijin::FadeOut() {
 			if (this->blinkCount >= 45) {
 				CActBase * owner = this->owner;
 				if (owner != NULL) {
-					owner->SetDelete(owner);
-					owner->SetDeleteChild(owner->m_lpChild);
+					DELETE_ACTION(owner);
 				}
 				this->owner->flags |= eOBJECTFLAG_OVER;
 			}
@@ -659,7 +658,12 @@ ColliderSphere g_armKaijinFootSphere = { &g_armKaijinFootPart, 1, { { 0.0f, 0.0f
 
 // Address: 0x002169AC
 // 0x002169AC. Unused here.
-D3DVECTOR g_boxCorners[4] = { { -0.9f, -0.58f, -0.58f }, { -0.9f, -0.58f, 0.58f }, { -0.9f, 0.58f, -0.58f }, { -0.9f, 0.58f, 0.58f } };
+D3DVECTOR g_boxCorners[4] = {
+	{ -0.9f, -0.58f, -0.58f },
+	{ -0.9f, -0.58f, 0.58f },
+	{ -0.9f, 0.58f, -0.58f },
+	{ -0.9f, 0.58f, 0.58f }
+};
 
 typedef void (CArmKaijin::*ArmKaijinState)();
 

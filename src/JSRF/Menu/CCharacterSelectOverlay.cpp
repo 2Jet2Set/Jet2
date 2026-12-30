@@ -9,7 +9,7 @@ CCharacterSelectOverlay, the choice of a character in a mission.
 #include "../Files/Language.hpp"
 #include "../Input/PadHost.hpp"
 
-extern char ** charNames[5];
+extern char ** g_charNames[5];
 
 extern "C" int HostNetState(void);
 extern "C" int HostNativeStatClass(int character);
@@ -203,8 +203,7 @@ void CCharacterSelectOverlay::Exec0Default() {
 		}
 		break;
 	case STATE_ENDS:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }
@@ -422,7 +421,7 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 					while (!this->cells[slot].unlocked);
 				}
 				id = this->cells[slot].id;
-				label = charNames[g_Language.Get()][g_portraitCharIds[id]];
+				label = g_charNames[g_Language.Get()][g_portraitCharIds[id]];
 			}
 			CModel * icon = this->portraits[id];
 			if (icon) {
@@ -453,7 +452,7 @@ void CCharacterSelectOverlay::DrawListDefault(unsigned phase) {
 				PopMatrix();
 			}
 			float offset = (float)i * 16.0f;
-			drawText(340.0f, offset + 230.0f, 1.1f, 0xFF000064, 0.53f, 0.53f, statNames[g_Language.Get()][i]);
+			drawText(340.0f, offset + 230.0f, 1.1f, 0xFF000064, 0.53f, 0.53f, g_statNames[g_Language.Get()][i]);
 		}
 		if (browsing >= 0) {
 			drawText(320.0f - TextStringWidth(0.6f, description) * 0.5f, 444.0f, 1.1f, 0xFFFFFFFF, 0.6f, 0.6f, description);
@@ -659,7 +658,7 @@ char * g_statNamesSpanish[7] = {
 };
 
 // Address: 0x0022549C
-char ** statNames[5] = {
+char ** g_statNames[5] = {
 	g_statNamesJapanese,
 	g_statNamesEnglish,
 	g_statNamesFrench,

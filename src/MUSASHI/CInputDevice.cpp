@@ -1031,12 +1031,6 @@ HRESULT __stdcall CInputDevice::AddObject(CDeviceObject * object) {
 	return CO_E_NOTINITIALIZED;
 }
 
-extern DWORD g_mouseAxisOffsets[3];
-
-extern DWORD g_joystickAxisOffsets[6];
-
-extern const DIDATAFORMAT g_joystickDataFormat;
-
 // Address: 0x0022EA74
 DWORD g_mouseAxisOffsets[3] = { DIMOFS_X, DIMOFS_Y, DIMOFS_Z };
 

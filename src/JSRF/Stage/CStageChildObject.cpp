@@ -12,8 +12,7 @@
 CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placement)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placement == NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	} else {
 		this->placement = *placement;
 		UINT file = placement->id >> 10;
@@ -80,8 +79,7 @@ CStageChildObject::CStageChildObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 			this->collider.parts->sphere.radius = this->radius;
 			this->collider.partCnt = 1;
 		} else {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 	}
 }

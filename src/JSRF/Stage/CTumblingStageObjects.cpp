@@ -29,8 +29,7 @@ CTumblingStageObjects::CTumblingStageObjects(CActBase * lpParent, eACTID ActID, 
 	: CActBase(lpParent, ActID, Flags) {
 	BOOL ok = TRUE;
 	if (placements == NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		ok = FALSE;
 	}
 	if (ok) {
@@ -38,8 +37,7 @@ CTumblingStageObjects::CTumblingStageObjects(CActBase * lpParent, eACTID ActID, 
 		this->objects = NULL;
 		this->objects = new TumblingObject[count];
 		if (this->objects == NULL) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 			ok = FALSE;
 		}
 	}
@@ -117,8 +115,7 @@ CTumblingStageObjects::~CTumblingStageObjects() {
 			if (this->objects[i].childActID != 0) {
 				CActBase * child = g_lpActMan->GetAction(this->objects[i].childActID);
 				if (child != NULL) {
-					child->SetDelete(child);
-					child->SetDeleteChild(child->m_lpChild);
+					DELETE_ACTION(child);
 				}
 			}
 			if (this->objects[i].collider.parts != NULL) {
@@ -525,7 +522,9 @@ void CTumblingStageObjects::DrawListDefault(unsigned phase) {
 			this->objects[i].regionVisible = 1;
 			switch (phase) {
 			case eDRAWPHASE_SORTED1:
-				if (this->objects[i].state != STATE_WAIT_HIDDEN && this->objects[i].state != STATE_GONE && this->objects[i].visibility != eMODELVISIBILITY_FAR && this->objects[i].visibility != eMODELVISIBILITY_HIDDEN && this->objects[i].model != NULL) {
+				if (this->objects[i].state != STATE_WAIT_HIDDEN && this->objects[i].state != STATE_GONE &&
+						this->objects[i].visibility != eMODELVISIBILITY_FAR &&
+						this->objects[i].visibility != eMODELVISIBILITY_HIDDEN && this->objects[i].model != NULL) {
 					this->objects[i].model->stage1VOffset = this->objects[i].lightValue;
 					if (this->objects[i].visibility == eMODELVISIBILITY_FADES) {
 						this->objects[i].model->alphaOverride = DepthFade(this->objects[i].depth);

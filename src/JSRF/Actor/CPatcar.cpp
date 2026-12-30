@@ -394,8 +394,7 @@ void CPatcar::BlowUp() {
 void CPatcar::Remove() {
 	CMissionObject * owner = this->owner;
 	if (owner != NULL) {
-		owner->SetDelete(owner);
-		owner->SetDeleteChild(owner->m_lpChild);
+		DELETE_ACTION(owner);
 	}
 }
 

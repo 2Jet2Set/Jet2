@@ -90,8 +90,7 @@ void CTargetMarker::Exec0Default() {
 		}
 		break;
 	case STATE_ENDS:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 	if (!(this->flags & FLAG_STAYS)) {

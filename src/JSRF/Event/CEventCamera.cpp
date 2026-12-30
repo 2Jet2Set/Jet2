@@ -94,10 +94,7 @@ void CEventCamera::SetDrawChildren(int newDrawChildren) {
 // A8R8G8B8, applied at once
 void CEventCamera::SetColour(UINT newColour) {
 	this->done = 1;
-	this->colour[0] = (newColour >> 24) * (1.0f / 255.0f);
-	this->colour[1] = ((newColour >> 16) & 0xFF) * (1.0f / 255.0f);
-	this->colour[2] = ((newColour >> 8) & 0xFF) * (1.0f / 255.0f);
-	this->colour[3] = (newColour & 0xFF) * (1.0f / 255.0f);
+	UNPACK_ARGB(this->colour, newColour);
 	this->packed = newColour;
 }
 
@@ -105,10 +102,7 @@ void CEventCamera::SetColour(UINT newColour) {
 // Fades to targetColour (A8R8G8B8) by step per frame
 void CEventCamera::StartColourFade(UINT targetColour, float step) {
 	this->done = 0;
-	this->target[0] = (targetColour >> 24) * (1.0f / 255.0f);
-	this->target[1] = ((targetColour >> 16) & 0xFF) * (1.0f / 255.0f);
-	this->target[2] = ((targetColour >> 8) & 0xFF) * (1.0f / 255.0f);
-	this->target[3] = (targetColour & 0xFF) * (1.0f / 255.0f);
+	UNPACK_ARGB(this->target, targetColour);
 	this->speed = step;
 }
 

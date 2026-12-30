@@ -268,8 +268,7 @@ void CFireKaijin::FadeOut() {
 			if (this->blinkCount >= 45) {
 				CActBase * owner = this->owner;
 				if (owner != NULL) {
-					owner->SetDelete(owner);
-					owner->SetDeleteChild(owner->m_lpChild);
+					DELETE_ACTION(owner);
 				}
 				this->owner->flags |= eOBJECTFLAG_OVER;
 			}
@@ -696,8 +695,7 @@ void CFireKaijin::AimFlame() {
 		this->LocateNozzle(&a, &b);
 		CActBase * old = g_lpActMan->GetAction((eACTID)this->flameAction);
 		if (old != NULL) {
-			old->SetDelete(old);
-			old->SetDeleteChild(old->m_lpChild);
+			DELETE_ACTION(old);
 		}
 		this->flameAction = MakeFlameJet(&a, &b);
 		CEffectManager * effects = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);

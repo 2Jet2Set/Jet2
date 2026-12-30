@@ -362,8 +362,7 @@ void CPauseScreen::ShowMap(int kind, BOOL create) {
 				if (g_lpActMan->GetAction(this->children[CHILD_STAGE_MAP]) != NULL) {
 					child = g_lpActMan->GetAction(this->children[CHILD_STAGE_MAP]);
 					if (child != NULL) {
-						child->SetDelete(child);
-						child->SetDeleteChild(child->m_lpChild);
+						DELETE_ACTION(child);
 					}
 				}
 				this->children[CHILD_STAGE_MAP] = (eACTID)0;
@@ -374,8 +373,7 @@ void CPauseScreen::ShowMap(int kind, BOOL create) {
 				if (g_lpActMan->GetAction(this->children[CHILD_CITY_MAP]) != NULL) {
 					child = g_lpActMan->GetAction(this->children[CHILD_CITY_MAP]);
 					if (child != NULL) {
-						child->SetDelete(child);
-						child->SetDeleteChild(child->m_lpChild);
+						DELETE_ACTION(child);
 					}
 				}
 				this->children[CHILD_CITY_MAP] = (eACTID)0;
@@ -394,8 +392,7 @@ void CPauseScreen::ShowStageGoals(int stage, DWORD stageFlags, BOOL create) {
 			if (g_lpActMan->GetAction(this->children[CHILD_GOALS]) != NULL) {
 				child = g_lpActMan->GetAction(this->children[CHILD_GOALS]);
 				if (child != NULL) {
-					child->SetDelete(child);
-					child->SetDeleteChild(child->m_lpChild);
+					DELETE_ACTION(child);
 				}
 			}
 		}
@@ -405,8 +402,7 @@ void CPauseScreen::ShowStageGoals(int stage, DWORD stageFlags, BOOL create) {
 		if (g_lpActMan->GetAction(this->children[CHILD_GOALS]) != NULL) {
 			child = g_lpActMan->GetAction(this->children[CHILD_GOALS]);
 			if (child != NULL) {
-				child->SetDelete(child);
-				child->SetDeleteChild(child->m_lpChild);
+				DELETE_ACTION(child);
 			}
 		}
 		this->children[CHILD_GOALS] = (eACTID)0;
@@ -535,8 +531,7 @@ void CPauseScreen::Exec0CoveredPause() {
 		if (IsFadeOver()) {
 			SetFadeEndColour(0, 1/12.f);
 			this->flags |= FLAG_CLOSES;
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 		break;
 	}
@@ -568,8 +563,7 @@ void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 				if (g_lpActMan->GetAction(this->children[CHILD_PANEL]) != NULL) {
 					child = g_lpActMan->GetAction(this->children[CHILD_PANEL]);
 					if (child != NULL) {
-						child->SetDelete(child);
-						child->SetDeleteChild(child->m_lpChild);
+						DELETE_ACTION(child);
 					}
 				}
 				this->children[CHILD_PANEL] = (eACTID)0;
@@ -578,8 +572,7 @@ void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 				if (g_lpActMan->GetAction(this->children[CHILD_MARQUEE]) != NULL) {
 					child = g_lpActMan->GetAction(this->children[CHILD_MARQUEE]);
 					if (child != NULL) {
-						child->SetDelete(child);
-						child->SetDeleteChild(child->m_lpChild);
+						DELETE_ACTION(child);
 					}
 				}
 				this->children[CHILD_MARQUEE] = (eACTID)0;
@@ -597,8 +590,7 @@ void CPauseScreen::SetPageChildren(int kind, BOOL create) {
 				if (g_lpActMan->GetAction(this->children[CHILD_PORTRAITS]) != NULL) {
 					child = g_lpActMan->GetAction(this->children[CHILD_PORTRAITS]);
 					if (child != NULL) {
-						child->SetDelete(child);
-						child->SetDeleteChild(child->m_lpChild);
+						DELETE_ACTION(child);
 					}
 				}
 				this->children[CHILD_PORTRAITS] = (eACTID)0;

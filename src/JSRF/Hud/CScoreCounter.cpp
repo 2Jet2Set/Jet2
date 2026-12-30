@@ -19,8 +19,7 @@ CScoreCounter::CScoreCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 	this->quad = NULL;
 	this->state = STATE_NEW;
 	if (g_drawFactory->CreateQuadBatch(15, 0, &this->quad) < 0) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		this->quad = NULL;
 	} else {
 		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));
@@ -32,20 +31,8 @@ CScoreCounter::CScoreCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag
 		}
 		this->label[0].x = g_hudGlyphPositions[eHUDGLYPH_SCORE][0];
 		this->label[0].y = g_hudGlyphPositions[eHUDGLYPH_SCORE][1];
-		this->label[1].x = g_hudGlyphSizes[eHUDGLYPH_SCORE][0] + this->label[0].x;
-		this->label[1].y = this->label[0].y;
-		this->label[2].x = this->label[0].x;
-		this->label[2].y = g_hudGlyphSizes[eHUDGLYPH_SCORE][1] + this->label[0].y;
-		this->label[3].x = this->label[1].x;
-		this->label[3].y = this->label[2].y;
-		this->label[0].u = g_hudGlyphs[eHUDGLYPH_SCORE].u0;
-		this->label[0].v = g_hudGlyphs[eHUDGLYPH_SCORE].v0;
-		this->label[1].u = g_hudGlyphs[eHUDGLYPH_SCORE].u1;
-		this->label[1].v = g_hudGlyphs[eHUDGLYPH_SCORE].v0;
-		this->label[2].u = g_hudGlyphs[eHUDGLYPH_SCORE].u0;
-		this->label[2].v = g_hudGlyphs[eHUDGLYPH_SCORE].v1;
-		this->label[3].u = g_hudGlyphs[eHUDGLYPH_SCORE].u1;
-		this->label[3].v = g_hudGlyphs[eHUDGLYPH_SCORE].v1;
+		SET_QUAD_SIZE(this->label, g_hudGlyphSizes[eHUDGLYPH_SCORE][0], g_hudGlyphSizes[eHUDGLYPH_SCORE][1]);
+		SET_QUAD_GLYPH(this->label, g_hudGlyphs[eHUDGLYPH_SCORE]);
 	}
 }
 
@@ -133,14 +120,7 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;
-						this->vertices[0].u = g_hudDigitGlyphs[this->digits[i]].u0;
-						this->vertices[0].v = g_hudDigitGlyphs[this->digits[i]].v0;
-						this->vertices[1].u = g_hudDigitGlyphs[this->digits[i]].u1;
-						this->vertices[1].v = g_hudDigitGlyphs[this->digits[i]].v0;
-						this->vertices[2].u = g_hudDigitGlyphs[this->digits[i]].u0;
-						this->vertices[2].v = g_hudDigitGlyphs[this->digits[i]].v1;
-						this->vertices[3].u = g_hudDigitGlyphs[this->digits[i]].u1;
-						this->vertices[3].v = g_hudDigitGlyphs[this->digits[i]].v1;
+						SET_QUAD_GLYPH(this->vertices, g_hudDigitGlyphs[this->digits[i]]);
 						HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(-1), HudUnderTouch());
 					} else {
 						this->vertices[0].x = g_digitPositions[i][0];
@@ -151,14 +131,7 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;
-						this->vertices[0].u = g_hudDigitGlyphs[this->digits[i]].u0;
-						this->vertices[0].v = g_hudDigitGlyphs[this->digits[i]].v0;
-						this->vertices[1].u = g_hudDigitGlyphs[this->digits[i]].u1;
-						this->vertices[1].v = g_hudDigitGlyphs[this->digits[i]].v0;
-						this->vertices[2].u = g_hudDigitGlyphs[this->digits[i]].u0;
-						this->vertices[2].v = g_hudDigitGlyphs[this->digits[i]].v1;
-						this->vertices[3].u = g_hudDigitGlyphs[this->digits[i]].u1;
-						this->vertices[3].v = g_hudDigitGlyphs[this->digits[i]].v1;
+						SET_QUAD_GLYPH(this->vertices, g_hudDigitGlyphs[this->digits[i]]);
 						HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(-1), HudUnderTouch());
 						this->vertices[0].x = g_digitPositions[i][0];
 						this->vertices[0].y = (g_digitPositions[i][1] + 19.0f) - this->slide;
@@ -168,14 +141,7 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;
-						this->vertices[0].u = g_hudDigitGlyphs[this->next[i]].u0;
-						this->vertices[0].v = g_hudDigitGlyphs[this->next[i]].v0;
-						this->vertices[1].u = g_hudDigitGlyphs[this->next[i]].u1;
-						this->vertices[1].v = g_hudDigitGlyphs[this->next[i]].v0;
-						this->vertices[2].u = g_hudDigitGlyphs[this->next[i]].u0;
-						this->vertices[2].v = g_hudDigitGlyphs[this->next[i]].v1;
-						this->vertices[3].u = g_hudDigitGlyphs[this->next[i]].u1;
-						this->vertices[3].v = g_hudDigitGlyphs[this->next[i]].v1;
+						SET_QUAD_GLYPH(this->vertices, g_hudDigitGlyphs[this->next[i]]);
 						HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(-1), HudUnderTouch());
 					}
 				}
@@ -196,7 +162,15 @@ void CScoreCounter::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x00220C80
-float g_digitPositions[7][2] = { { 51.0f, 42.0f }, { 67.0f, 42.0f }, { 83.0f, 42.0f }, { 99.0f, 42.0f }, { 115.0f, 42.0f }, { 131.0f, 42.0f }, { 147.0f, 42.0f } };
+float g_digitPositions[7][2] = {
+	{ 51.0f, 42.0f },
+	{ 67.0f, 42.0f },
+	{ 83.0f, 42.0f },
+	{ 99.0f, 42.0f },
+	{ 115.0f, 42.0f },
+	{ 131.0f, 42.0f },
+	{ 147.0f, 42.0f }
+};
 
 // Address: 0x00220CB8
 D3DRECT g_playerViewports[11] = {

@@ -12,8 +12,7 @@
 CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec * spec, float startDistance)
 	: CActBase(lpParent, ActID, Flags) {
 	if (spec == NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	} else {
 		this->spec = *spec;
 		if (((CCarGroup *)lpParent)->group.flags & CarSpec::ONE_LANE) {
@@ -47,8 +46,7 @@ CTrackCar::CTrackCar(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarSpec 
 			this->drive.length = FAbs(rear->placement.position.z - front->placement.position.z);
 		}
 		if (this->model == NULL) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		} else {
 			if (this->spec.flags & CarSpec::TILTED_MODEL) {
 				this->tiltedModel = (CModel *)FileGet(eFILETYPE_CAROBJ, this->fileIndex, eCAROBJDATA_MODEL2, this->spec.id);

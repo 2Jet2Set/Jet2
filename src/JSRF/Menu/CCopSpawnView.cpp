@@ -53,8 +53,7 @@ void CCopSpawnView::Exec1FreezeCam() {
 			break;
 		case STAGE_STAYS:
 			if (g_frame && this->framesLeft > 0 && --this->framesLeft == 0) {
-				this->SetDelete(this);
-				this->SetDeleteChild(this->m_lpChild);
+				DELETE_ACTION(this);
 			}
 			break;
 	}

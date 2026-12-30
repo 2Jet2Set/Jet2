@@ -44,8 +44,7 @@ CSwingDoors::CSwingDoors(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Stag
 	this->frames[0] = 0.0f;
 	this->frames[1] = 0.0f;
 	if (placement == NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		return;
 	}
 	this->placement = *placement;
@@ -97,8 +96,7 @@ CSwingDoors::CSwingDoors(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, Stag
 		this->collider.partCnt = 1;
 		return;
 	}
-	this->SetDelete(this);
-	this->SetDeleteChild(this->m_lpChild);
+	DELETE_ACTION(this);
 }
 
 // Address: 0x000AE970
@@ -190,8 +188,7 @@ void CSwingDoors::Exec0Default() {
 		break;
 	}
 	case STATE_DELETE:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }

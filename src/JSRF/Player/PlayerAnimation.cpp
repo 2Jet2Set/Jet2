@@ -455,13 +455,13 @@ void CPlayer::PoseSkatingFast() {
 // Address: 0x0009D7E0
 void CPlayer::PoseFirstFrame() {
 	if (this->facingBackwards != 0) {
-		PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(77, 0), 0.0f);
-		this->poseAnimation = 77;
+		PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(ePLAYERMOTION_STILLBACKWARDS, 0), 0.0f);
+		this->poseAnimation = ePLAYERMOTION_STILLBACKWARDS;
 		this->animationFlags = 0;
 		return;
 	}
-	PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(18, 0), 0.0f);
-	this->poseAnimation = 18;
+	PoseTreeAtTime(this->models[0]->meshes, this->currentPose, 0, EntryAnimation(ePLAYERMOTION_STILL, 0), 0.0f);
+	this->poseAnimation = ePLAYERMOTION_STILL;
 	this->animationFlags = 0;
 }
 
@@ -573,11 +573,11 @@ void CPlayer::PoseFirstThenFollow() {
 		__declspec(align(16)) D3DVECTOR4 point;
 		float blend;
 		switch (STATE_ENTRY(this)->followBlendKind) {
-		case PlayerStateEntry::BLEND_LINEAR:
-		case 1:
+		case eBLEND_LINEAR:
+		case eBLEND_LINEAR2:
 			blend = this->blendProgress;
 			break;
-		case PlayerStateEntry::BLEND_CURVE:
+		case eBLEND_CURVE:
 			this->blendCurve->GetPoint(&point, this->blendProgress);
 			blend = point.y;
 			break;
@@ -650,11 +650,11 @@ void CPlayer::PoseFirstThenFollowSlope() {
 		__declspec(align(16)) D3DVECTOR4 point;
 		float blend;
 		switch (STATE_ENTRY(this)->followBlendKind) {
-		case PlayerStateEntry::BLEND_LINEAR:
-		case 1:
+		case eBLEND_LINEAR:
+		case eBLEND_LINEAR2:
 			blend = this->blendProgress;
 			break;
-		case PlayerStateEntry::BLEND_CURVE:
+		case eBLEND_CURVE:
 			this->blendCurve->GetPoint(&point, this->blendProgress);
 			blend = point.y;
 			break;
@@ -800,8 +800,8 @@ void CPlayer::UpdatePose() {
 	this->animationFlags = 0;
 	if (this->requestedAnimation != this->currentAnimation) {
 		PoseTreeAtTime(this->models[0]->meshes, this->previousPose, 0, this->pose, 0.0f);
-		BOOL keepFrame = (STATE_AT(this, this->currentAnimation)->flags & PlayerStateEntry::KEEPS_FRAME) && this->requestedAnimation == ePLAYERANIMATION_TURNROUND;
-		if ((STATE_AT(this, this->currentAnimation)->flags & PlayerStateEntry::TURNS_AFTER) && !keepFrame && STATE_AT(this, this->requestedAnimation)->poseKind != 8) {
+		BOOL keepFrame = (STATE_AT(this, this->currentAnimation)->flags & eSTATEFLAG_KEEPSFRAME) && this->requestedAnimation == ePLAYERANIMATION_TURNROUND;
+		if ((STATE_AT(this, this->currentAnimation)->flags & eSTATEFLAG_TURNSAFTER) && !keepFrame && STATE_AT(this, this->requestedAnimation)->poseKind != 8) {
 			if (this->facingBackwards != 0) {
 				short * bone = (short *)this->previousPose->keys->arrays.rotation;
 				if (bone != 0) {
@@ -820,7 +820,7 @@ void CPlayer::UpdatePose() {
 				}
 			}
 		}
-		if (STATE_AT(this, this->requestedAnimation)->flags & PlayerStateEntry::TURNS_ROUND) {
+		if (STATE_AT(this, this->requestedAnimation)->flags & eSTATEFLAG_TURNSROUND) {
 			short * bone = (short *)this->previousPose->keys->arrays.rotation;
 			if (bone != 0) {
 				UINT angle = bone[1] + this->angles[1];
@@ -857,14 +857,14 @@ void CPlayer::UpdatePose() {
 			}
 		}
 		if (this->requestedAnimation != ePLAYERANIMATION_JUMPTURN) {
-			if (STATE_AT(this, previous)->flags & PlayerStateEntry::BACKWARDS_AFTER) {
+			if (STATE_AT(this, previous)->flags & eSTATEFLAG_BACKWARDSAFTER) {
 				this->facingBackwards = 1;
-			} else if (STATE_AT(this, this->currentAnimation)->flags & PlayerStateEntry::FORWARDS_AFTER) {
+			} else if (STATE_AT(this, this->currentAnimation)->flags & eSTATEFLAG_FORWARDSAFTER) {
 				this->facingBackwards = 0;
 			}
-			if (STATE_AT(this, this->requestedAnimation)->flags & PlayerStateEntry::BACKWARDS) {
+			if (STATE_AT(this, this->requestedAnimation)->flags & eSTATEFLAG_BACKWARDS) {
 				this->facingBackwards = 1;
-			} else if (STATE_AT(this, this->requestedAnimation)->flags & PlayerStateEntry::FORWARDS) {
+			} else if (STATE_AT(this, this->requestedAnimation)->flags & eSTATEFLAG_FORWARDS) {
 				this->facingBackwards = 0;
 			}
 		}
@@ -876,14 +876,14 @@ void CPlayer::UpdatePose() {
 	BYTE keyB;
 	float blend;
 	switch (STATE_AT(this, this->requestedAnimation)->poseKind) {
-	case PlayerStateEntry::POSE_TABLE:
+	case ePOSE_TABLE:
 		this->PoseTableAnimation();
 		break;
-	case PlayerStateEntry::POSE_SLOPE_BLEND:
+	case ePOSE_SLOPEBLEND:
 		this->PoseSlopeBlend();
 		break;
-	case PlayerStateEntry::POSE_SKATE:
-	case PlayerStateEntry::POSE_SKATE_FAST:
+	case ePOSE_SKATE:
+	case ePOSE_SKATEFAST:
 		if (((this->dashTimer > 0 || this->boostTimer > 0) && this->ramTimer == 0 && this->tiredTimer == 0)) {
 			this->boostPoseWeight += 1.0f / 12.0f * g_playerStep;
 			if (this->boostPoseWeight > 1.0f) {
@@ -942,13 +942,13 @@ void CPlayer::UpdatePose() {
 			}
 		}
 		break;
-	case PlayerStateEntry::POSE_FIRST_FRAME:
+	case ePOSE_FIRSTFRAME:
 		this->PoseFirstFrame();
 		break;
-	case PlayerStateEntry::POSE_BY_SLOPE:
+	case ePOSE_BYSLOPE:
 		this->PoseBySlope();
 		break;
-	case PlayerStateEntry::POSE_SLIDE_SLOPE_UP:
+	case ePOSE_SLIDESLOPEUP:
 		keyA = g_slideSlopeUpSoundFramesA[(int)this->animationFrame];
 		keyB = g_slideSlopeUpSoundFramesB[(int)this->animationFrame];
 		this->PoseSlideSlopeUp();
@@ -960,26 +960,26 @@ void CPlayer::UpdatePose() {
 			}
 		}
 		break;
-	case PlayerStateEntry::POSE_SLIDE_SLOPE_DOWN:
+	case ePOSE_SLIDESLOPEDOWN:
 		keyA = g_slideSlopeDownSoundFrames[(int)this->animationFrame];
 		this->PoseSlideSlopeDown();
 		if (keyA == 0 && g_slideSlopeDownSoundFrames[(int)this->animationFrame] == 1) {
 			this->PlaySkateSound(1);
 		}
 		break;
-	case PlayerStateEntry::POSE_EVENT:
+	case ePOSE_EVENT:
 		this->PoseEventMotion();
 		break;
-	case PlayerStateEntry::POSE_FIRST_THEN_FOLLOW:
+	case ePOSE_FIRSTTHENFOLLOW:
 		this->PoseFirstThenFollow();
 		break;
-	case PlayerStateEntry::POSE_FIRST_THEN_FOLLOW_SLOPE:
+	case ePOSE_FIRSTTHENFOLLOWSLOPE:
 		this->PoseFirstThenFollowSlope();
 		break;
-	case PlayerStateEntry::POSE_FIRST_THEN_FOLLOW_LEAN:
+	case ePOSE_FIRSTTHENFOLLOWLEAN:
 		this->PoseFirstThenFollowLean();
 		break;
-	case PlayerStateEntry::POSE_SKATE_THEN_FOLLOW:
+	case ePOSE_SKATETHENFOLLOW:
 		keyA = g_skateSoundFramesA[(int)this->animationFrame];
 		keyB = g_skateSoundFramesB[(int)this->animationFrame];
 		this->PoseFirstThenFollow();
@@ -1005,11 +1005,11 @@ void CPlayer::UpdatePose() {
 			__declspec(align(16)) D3DVECTOR4 point;
 			float weight;
 			switch (STATE_AT(this, this->currentAnimation)->blendKind) {
-			case PlayerStateEntry::BLEND_LINEAR:
-			case 1:
+			case eBLEND_LINEAR:
+			case eBLEND_LINEAR2:
 				weight = this->blendWeight;
 				break;
-			case PlayerStateEntry::BLEND_CURVE:
+			case eBLEND_CURVE:
 				this->blendCurve->GetPoint(&point, this->blendWeight);
 				weight = point.y;
 				break;
@@ -1327,11 +1327,11 @@ void CPlayer::UpdatePose() {
 		this->moveVector.z = 0.0f;
 	}
 	switch (STATE_AT(this, this->currentAnimation)->trailKind) {
-	case PlayerStateEntry::TRAIL_NO:
+	case eTRAIL_NO:
 		giza = 0.0f;
 		shrink = GS(GIZA_NO_T);
 		break;
-	case PlayerStateEntry::TRAIL_SPEED:
+	case eTRAIL_SPEED:
 		if (this->speedForwards < this->stats->trickJumpSpeed) {
 			giza = 0.0f;
 		} else {
@@ -1340,7 +1340,7 @@ void CPlayer::UpdatePose() {
 		shrink = GS(GIZA_SPEED_S);
 		growth = GS(GIZA_SPEED_T);
 		break;
-	case PlayerStateEntry::TRAIL_GRIND:
+	case eTRAIL_GRIND:
 		if (this->speedForwards < this->stats->trickJumpSpeed) {
 			giza = 0.0f;
 		} else {
@@ -1349,12 +1349,12 @@ void CPlayer::UpdatePose() {
 		shrink = GS(GIZA_GRIND_S);
 		growth = GS(GIZA_GRIND_T);
 		break;
-	case PlayerStateEntry::TRAIL_NORMAL:
+	case eTRAIL_NORMAL:
 		giza = GS(GIZA_NORMAL_R) * this->moveLength * this->moveLength;
 		shrink = GS(GIZA_NORMAL_S);
 		growth = GS(GIZA_NORMAL_T);
 		break;
-	case PlayerStateEntry::TRAIL_SDASH:
+	case eTRAIL_SDASH:
 		giza = GS(GIZA_SDASH_R) * this->moveLength * this->moveLength;
 		shrink = GS(GIZA_SDASH_S);
 		growth = GS(GIZA_SDASH_T);
@@ -1419,13 +1419,19 @@ BYTE g_skateSoundFramesA[28] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 BYTE g_skateSoundFramesB[28] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 // Address: 0x0020E778
-BYTE g_slideSlopeUpSoundFramesA[28] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+BYTE g_slideSlopeUpSoundFramesA[28] = {
+	0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
 
 // Address: 0x0020E794
-BYTE g_slideSlopeUpSoundFramesB[28] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+BYTE g_slideSlopeUpSoundFramesB[28] = {
+	1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+};
 
 // Address: 0x0020E7B0
-BYTE g_slideSlopeDownSoundFrames[28] = { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+BYTE g_slideSlopeDownSoundFrames[28] = {
+	0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
 
 // The points of two curves from 0 to 1, one that slows down and one that speeds up; nothing reads them
 // Address: 0x0020E7D0

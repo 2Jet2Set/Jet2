@@ -53,8 +53,7 @@ void CRibbon::Exec0Default() {
 		this->alpha = this->alpha - 1.0f / 120.0f * g_step;
 		if (this->alpha < 0.0f) {
 			this->alpha = 0.0f;
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 	} else if ((flags & FLAG_NO_NEW_POINT) && g_frame) {
 		this->flags = flags | FLAG_FADES;

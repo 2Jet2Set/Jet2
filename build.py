@@ -76,7 +76,7 @@ X64_REWRITES = [
 ]
 # Units with string literals in 32-bit `char *` tables. clang needs a cast (literal_elements in x64rewrite.py).
 X64_LITERAL_TABLES = {
-    'JSRF/data_001CC118.cpp', 'JSRF/data_0021D5D0.cpp', 'JSRF/Files/EventFiles.cpp', 'JSRF/Files/TalkEventFiles.cpp',
+    'JSRF/Core/Settings.cpp', 'JSRF/Hud/DJTransmissions.cpp', 'JSRF/Files/EventFiles.cpp', 'JSRF/Files/TalkEventFiles.cpp',
     'JSRF/Graffiti/GraffitiPicker.cpp', 'JSRF/Menu/CharacterGridMenu.cpp', 'JSRF/Menu/VersusModeSelect.cpp',
     'JSRF/Menu/VersusTagSaves.cpp', 'JSRF/Sound/CTrtADXStreamManagerXbox.cpp',
 }

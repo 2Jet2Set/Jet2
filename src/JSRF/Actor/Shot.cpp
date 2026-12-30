@@ -22,8 +22,7 @@ CShot::CShot(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * posi
 		g_missionGeometry->TurnTowards(this->angles, &this->direction, DEG(180));
 	} else {
 		memset(&this->direction, 0, sizeof(D3DVECTOR));
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 	this->spin = 0;
 	this->hit = 0;
@@ -58,8 +57,7 @@ void CRifleShot::OnHit() {
 		if (effects != NULL) {
 			effects->CreateEffect(eEFFECT_SHOTHIT, &this->position, &this->hitNormal);
 		}
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 
@@ -94,8 +92,7 @@ void CShot::Exec0Default() {
 	TICK_EVERY(this);
 	this->Advance();
 	if (g_frame && --this->framesLeft == 0) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	} else if (this->collisionsOn != 0) {
 		D3DVECTOR points[2];
 		points[0] = this->position;
@@ -203,8 +200,7 @@ inline void CHeliShot::OnHit() {
 		if (effects != NULL) {
 			effects->CreateEffect(eEFFECT_SHOTHIT, &this->position, &this->hitNormal);
 		}
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 
@@ -232,8 +228,7 @@ inline void CTankShell::OnHit() {
 	if (this->hit != 0) {
 		MakeExplosion(NULL, &this->position, eEXPLOSION_SMALL);
 		g_missionPlayer->RequestSound(eSFXFILE_E_TANK, 3, &this->position);
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 
@@ -267,8 +262,7 @@ inline void CHayashiShot::OnHit() {
 			effects->CreateEffect(eEFFECT_SHOTHIT, &this->position, &this->hitNormal);
 		}
 		g_missionPlayer->RequestSound(eSFXFILE_E_HAYA_G, 16, &this->position);
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 

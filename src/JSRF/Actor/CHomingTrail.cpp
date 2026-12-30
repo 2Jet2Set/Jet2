@@ -158,8 +158,7 @@ void CHomingTrail::Exec0Default() {
 	case STATE_ENDS:
 		this->flags |= FLAG_ENDED;
 		if (this->flags & FLAG_STOP) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 		this->state++;
 		break;

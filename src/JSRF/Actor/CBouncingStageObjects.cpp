@@ -24,8 +24,7 @@ CBouncingStageObjects::CBouncingStageObjects(CActBase * lpParent, eACTID ActID, 
 	: CActBase(lpParent, ActID, Flags) {
 	BOOL ok = TRUE;
 	if (placements == NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		ok = FALSE;
 	}
 	if (ok) {
@@ -33,8 +32,7 @@ CBouncingStageObjects::CBouncingStageObjects(CActBase * lpParent, eACTID ActID, 
 		this->objects = NULL;
 		this->objects = new BouncingStageObject[count];
 		if (this->objects == NULL) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 			ok = FALSE;
 		}
 	}

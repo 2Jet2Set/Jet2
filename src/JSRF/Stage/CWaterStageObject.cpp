@@ -162,8 +162,7 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 			}
 		}
 	} else {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 

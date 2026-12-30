@@ -440,8 +440,7 @@ void CTitleScreen::DeleteDemoWhenReady() {
 	if (IsFadeOver()) {
 		CActBase * demo = g_lpActMan->GetAction(eACTID_PLAYDEMO);
 		if (demo != NULL) {
-			demo->SetDelete(demo);
-			demo->SetDeleteChild(demo->m_lpChild);
+			DELETE_ACTION(demo);
 		}
 		this->state = STATE_DONE;
 	}

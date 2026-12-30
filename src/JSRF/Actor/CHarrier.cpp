@@ -4,12 +4,6 @@
 #include "CHarrier.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
-
-extern HarrierState g_harrierStates[12];
-extern ColliderSphere g_harrierCollider;
-extern TagData g_harrierTag;
-extern PointWalkParams g_harrierParams;
-extern HarrierRecord g_harrierRecord;
 // Address: 0x000DB840
 // Sound callback for the owner's events
 int __cdecl PlayHarrierSound(int event, D3DVECTOR * point) {
@@ -286,8 +280,7 @@ void CHarrier::HideAfterBlast() {
 void CHarrier::Remove() {
 	CActBase * owner = this->owner;
 	if (owner != NULL) {
-		owner->SetDelete(owner);
-		owner->SetDeleteChild(owner->m_lpChild);
+		DELETE_ACTION(owner);
 	}
 	this->owner->flags |= eOBJECTFLAG_BEATEN | eOBJECTFLAG_OVER;
 }

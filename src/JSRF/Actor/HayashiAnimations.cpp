@@ -60,8 +60,7 @@ void CPlayerPoint::FadeOut() {
 	this->scale = this->scale - (1.0f / 30.0f) * g_step;
 	if (this->scale <= 0.0f) {
 		this->scale = 0.0f;
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 

@@ -43,8 +43,7 @@ void CShockRing::Exec0Default() {
 	float radius = this->radius + KMH(25) * g_step;
 	this->radius = radius;
 	if (radius > 300.0f) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	} else if (radius > 200.0f) {
 		this->alpha = 1.0f - (radius - 200.0f) * 0.01f;
 	}

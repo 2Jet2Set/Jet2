@@ -46,8 +46,7 @@ CExpandingBlast::~CExpandingBlast() {
 void CExpandingBlast::Exec0Default() {
 	TICK_EVERY(this);
 	if (AdvanceMotionFrame(this->animation, &this->frame, 0.5f * g_step, TRUE)) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 	AnimPose out;
 	SampleBonePose(this->animation, this->frame, 0, &out);

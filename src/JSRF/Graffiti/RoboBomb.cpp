@@ -20,11 +20,15 @@ static D3DVECTOR g_bombStartDirection = { 0.0f, 0.0f, 1.0f };
 
 // Address: 0x00219344
 // Pitch of each of the ten pieces
-static int g_bombRises[10] = { -DEG(45), -DEG(32), -DEG(55), -DEG(70), -DEG(40), -DEG(60), -DEG(20), -DEG(30), -DEG(58), -DEG(65) };
+static int g_bombRises[10] = {
+	-DEG(45), -DEG(32), -DEG(55), -DEG(70), -DEG(40), -DEG(60), -DEG(20), -DEG(30), -DEG(58), -DEG(65)
+};
 
 // Address: 0x0021936C
 // Turn of the whole fan of pieces, by column + row * 3
-static int g_bombFanTurns[12] = { DEG(90), -DEG(170), -DEG(10), DEG(180), -DEG(80), DEG(80), -DEG(90), DEG(10), DEG(170), 0, DEG(100), -DEG(100) };
+static int g_bombFanTurns[12] = {
+	DEG(90), -DEG(170), -DEG(10), DEG(180), -DEG(80), DEG(80), -DEG(90), DEG(10), DEG(170), 0, DEG(100), -DEG(100)
+};
 
 // Address: 0x000EB290
 CRoboBomb::CRoboBomb(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, D3DVECTOR * position, D3DVECTOR * direction)
@@ -120,8 +124,7 @@ void CRoboBomb::Exec0Default() {
 	TICK_EVERY(this);
 	switch (this->state) {
 	case STATE_ENDS:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		return;
 	case STATE_LIES:
 		if (g_frame && ++this->counter > 180) {

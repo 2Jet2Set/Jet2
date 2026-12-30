@@ -1073,8 +1073,7 @@ void CHayashi::Vanish() {
 		if (this->blinkCount >= 45) {
 			CActBase * owner = this->owner;
 			if (owner != NULL) {
-				owner->SetDelete(owner);
-				owner->SetDeleteChild(owner->m_lpChild);
+				DELETE_ACTION(owner);
 			}
 			this->owner->flags |= eOBJECTFLAG_OVER;
 		}

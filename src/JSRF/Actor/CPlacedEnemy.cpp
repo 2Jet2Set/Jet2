@@ -12,11 +12,6 @@ PlacedEnemyAnimations.cpp. */
 
 static void moveAhead(CPlacedEnemy * enemy);
 
-extern TagData g_placedEnemyTagData;
-extern ColliderSphere g_placedEnemyCollider;
-extern D3DVECTOR g_muzzlePlace;
-extern PlacedEnemyConfig g_placedEnemyConfig;
-extern PlacedEnemyDelays g_placedEnemyDelays;
 // Address: 0x000F4C80
 // Sound callback for the owner's events. Events 10 and 16 pick one of a few sounds at random.
 int __cdecl PlayPlacedEnemySound(int event, D3DVECTOR * position) {
@@ -586,8 +581,7 @@ void CPlacedEnemy::Vanish() {
 		}
 		this->blinkCount++;
 		if (this->blinkCount >= 45) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 			this->flags |= eMEMBERFLAG_OVER;
 			g_missionGeometry->ShowDefeatedCount();
 		}

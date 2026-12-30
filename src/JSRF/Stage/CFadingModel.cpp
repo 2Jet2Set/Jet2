@@ -58,8 +58,7 @@ void CFadingModel::Exec0Default() {
 			}
 		}
 	} else {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 	if (this->handles[0] != 0) {
 		CEffectManager * manager = (CEffectManager *)g_lpActMan->GetAction(eACTID_EFFECTMANAGER);
@@ -156,8 +155,7 @@ CKigurumiPiece::CKigurumiPiece(CActBase * lpParent, eACTID ActID, eACTFLAG Flags
 void CKigurumiPiece::Exec0Default() {
 	TICK_EVERY(this);
 	if (this->life <= 0.0f) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	} else if (this->bounced != 0) {
 		this->life -= 1.0f / 120.0f * g_step;
 		if (this->life < 0.0f) {
@@ -261,7 +259,9 @@ void CKigurumiPiece::Exec1Default() {
 }
 
 // Address: 0x0021616C
-int g_fadingModelEffects[6] = { eEFFECT_SMALLWRECK, eEFFECT_WRECK, eEFFECT_WRECK, eEFFECT_WRECK, eEFFECT_SMALLWRECK, eEFFECT_WRECK };
+int g_fadingModelEffects[6] = {
+	eEFFECT_SMALLWRECK, eEFFECT_WRECK, eEFFECT_WRECK, eEFFECT_WRECK, eEFFECT_SMALLWRECK, eEFFECT_WRECK
+};
 
 // Address: 0x00216184
 int g_fadingModelAnimations[6] = { 40, 4, 0, 4, 2, 5 };
@@ -270,4 +270,6 @@ int g_fadingModelAnimations[6] = { 40, 4, 0, 4, 2, 5 };
 int g_fadingModelModels[6] = { 2, 3, 3, 4, 1, 4 };
 
 // Address: 0x002161B4
-int g_fadingModelFiles[6] = { eENEMY_ARMED, eENEMY_BENZ, eENEMY_HARRIER, eENEMY_HELI, eENEMY_NOISETANK, eENEMY_PATCAR };
+int g_fadingModelFiles[6] = {
+	eENEMY_ARMED, eENEMY_BENZ, eENEMY_HARRIER, eENEMY_HELI, eENEMY_NOISETANK, eENEMY_PATCAR
+};

@@ -143,8 +143,7 @@ void CParticleSystem::AgeParticles() {
 					this->particles[i] = NULL;
 					this->aliveCount--;
 					if ((g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_ENDS) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
-						this->SetDelete(this);
-						this->SetDeleteChild(this->m_lpChild);
+						DELETE_ACTION(this);
 						return;
 					}
 				}
@@ -158,8 +157,7 @@ void CParticleSystem::AgeParticles() {
 		this->emitElapsed = this->emitElapsed + 1;
 	}
 	if ((g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_ENDS) && this->emissionStopped == 0 && this->aliveCount <= 0 && made >= 0 && this->emitElapsed >= made) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		return;
 	}
 	this->age++;
@@ -911,8 +909,7 @@ void CEffectManager::DeleteEffect(int handle) {
 		if (linked && findSystem(this, linked)) {
 			DeleteEffect(linked);
 		}
-		system->SetDelete(system);
-		system->SetDeleteChild(system->m_lpChild);
+		DELETE_ACTION(system);
 	}
 }
 
@@ -939,8 +936,7 @@ void CEffectManager::DeleteChildren() {
 			if (linked && findSystem(this, linked)) {
 				DeleteEffect(linked);
 			}
-			found->SetDelete(found);
-			found->SetDeleteChild(found->m_lpChild);
+			DELETE_ACTION(found);
 		}
 	}
 }
@@ -1637,8 +1633,7 @@ void CParticleSystem::Exec0Default() {
 			this->particles[i] = NULL;
 			this->aliveCount--;
 			if ((g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_ENDS) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
-				this->SetDelete(this);
-				this->SetDeleteChild(this->m_lpChild);
+				DELETE_ACTION(this);
 				return;
 			}
 		}
@@ -1675,8 +1670,7 @@ void CParticleSystem::Exec0Default() {
 		}
 	}
 	if ((g_effectKinds[this->effectKind].flags & eEFFECTKINDFLAG_ENDS) && this->aliveCount <= 0 && this->emitDuration >= 0 && this->emitElapsed >= this->emitDuration) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		return;
 	}
 	if (this->emitDuration < 0) {
@@ -2618,4 +2612,9 @@ UnusedEffectPlacement * g_unusedEffectPlacementLists[2] = { g_unusedEffectPlacem
 int g_systemCounter = 1;
 
 // Address: 0x001FB7D4
-D3DVECTOR g_unitQuadOffsets[4] = { { -0.5f, 0.5f, 0.0f }, { 0.5f, 0.5f, 0.0f }, { -0.5f, -0.5f, 0.0f }, { 0.5f, -0.5f, 0.0f } };
+D3DVECTOR g_unitQuadOffsets[4] = {
+	{ -0.5f, 0.5f, 0.0f },
+	{ 0.5f, 0.5f, 0.0f },
+	{ -0.5f, -0.5f, 0.0f },
+	{ 0.5f, -0.5f, 0.0f }
+};

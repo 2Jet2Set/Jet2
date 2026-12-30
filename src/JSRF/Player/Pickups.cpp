@@ -580,8 +580,7 @@ void CMysteryTape::Exec1Default() {
 		AdvanceMotionFrame((Motion *)this->animation, &this->animFrame, 0.5f * g_step, FALSE);
 		return;
 	}
-	this->SetDelete(this);
-	this->SetDeleteChild(this->m_lpChild);
+	DELETE_ACTION(this);
 }
 
 // Address: 0x000445A0
@@ -686,8 +685,7 @@ void CMysteryTapeCollectView::Exec0FreezeCam() {
 	if (file != NULL) {
 		SampleCameraAnim(&in, (CameraAnim *)file, this->animFrame, &out);
 		if (AdvanceFrame((CameraAnim *)file, &this->animFrame, 1.0f * g_step, 1)) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 	} else {
 		out = in;   // only the first eight values are set

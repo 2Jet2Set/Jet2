@@ -15,15 +15,13 @@
 CStageObjectSet::CStageObjectSet(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, StageObjectPlacement * placements, UINT count)
 	: CActBase(lpParent, ActID, Flags) {
 	if (placements == NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	} else {
 		this->items = NULL;
 		this->count = count;
 		this->items = new StageItem[count];
 		if (this->items == NULL) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		} else {
 			memset(this->items, 0, count * sizeof(StageItem));
 			for (UINT i = 0; i < count; i++) {
@@ -266,8 +264,7 @@ CStageObjectSet::~CStageObjectSet() {
 					if (this->items[i].childActions[k] != 0) {
 						CActBase * child = g_lpActMan->GetAction(this->items[i].childActions[k]);
 						if (child != NULL) {
-							child->SetDelete(child);
-							child->SetDeleteChild(child->m_lpChild);
+							DELETE_ACTION(child);
 						}
 					}
 				}

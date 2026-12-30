@@ -29,8 +29,7 @@ CRacePlace::CRacePlace(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACT
 	this->unused_0x124 = 0;
 	this->alpha = 0xFF;
 	if (g_drawFactory->CreateQuadBatch(3, 0, &this->quad) < 0) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		this->quad = NULL;
 	} else {
 		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));
@@ -40,22 +39,12 @@ CRacePlace::CRacePlace(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eACT
 			this->vertices[1][i].colour = -1;
 			this->vertices[1][i].specular = 0xFFFFFF;
 		}
-		this->vertices[0][0].x = g_placeDigitX + g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[0][0].y = g_placeDigitY + g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[0][1].x = this->vertices[0][0].x + 25.0f;
-		this->vertices[0][1].y = this->vertices[0][0].y;
-		this->vertices[0][2].x = this->vertices[0][0].x;
-		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
-		this->vertices[0][3].x = this->vertices[0][1].x;
-		this->vertices[0][3].y = this->vertices[0][2].y;
-		this->vertices[1][0].x = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][0];
-		this->vertices[1][0].y = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][1];
-		this->vertices[1][1].x = g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][0] + this->vertices[1][0].x;
-		this->vertices[1][1].y = this->vertices[1][0].y;
-		this->vertices[1][2].x = this->vertices[1][0].x;
-		this->vertices[1][2].y = g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][1] + this->vertices[1][0].y;
-		this->vertices[1][3].x = this->vertices[1][1].x;
-		this->vertices[1][3].y = this->vertices[1][2].y;
+		this->vertices[0][0].x = g_placeDigitX + g_placeLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[0][0].y = g_placeDigitY + g_placeLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[0], 25.0f, 27.0f);
+		this->vertices[1][0].x = g_placeLayoutOffsets[VIEW_INDEX(this->player)].x + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][0];
+		this->vertices[1][0].y = g_placeLayoutOffsets[VIEW_INDEX(this->player)].y + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][1];
+		SET_QUAD_SIZE(this->vertices[1], g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][0], g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][1]);
 	}
 }
 
@@ -76,16 +65,11 @@ void CRacePlace::Exec0Default() {
 		this->placeMade = this->place;
 		this->phase = PHASE_PLACES;
 	case PHASE_PLACES:
-		this->vertices[0][0].x = g_placeDigitX + g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[0][0].y = g_placeDigitY + g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[0][1].x = this->vertices[0][0].x + 25.0f;
-		this->vertices[0][1].y = this->vertices[0][0].y;
-		this->vertices[0][2].x = this->vertices[0][0].x;
-		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
-		this->vertices[0][3].x = this->vertices[0][1].x;
-		this->vertices[0][3].y = this->vertices[0][2].y;
-		this->vertices[1][0].x = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][0];
-		this->vertices[1][0].y = g_placeLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][1];
+		this->vertices[0][0].x = g_placeDigitX + g_placeLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[0][0].y = g_placeDigitY + g_placeLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[0], 25.0f, 27.0f);
+		this->vertices[1][0].x = g_placeLayoutOffsets[VIEW_INDEX(this->player)].x + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][0];
+		this->vertices[1][0].y = g_placeLayoutOffsets[VIEW_INDEX(this->player)].y + g_hudGlyphPositions[eHUDGLYPH_LAP + Plate(this->place)][1];
 		this->vertices[1][1].x = g_hudGlyphSizes[eHUDGLYPH_LAP + Plate(this->place)][0] + this->vertices[1][0].x;
 		this->vertices[1][1].y = this->vertices[1][0].y;
 		this->vertices[1][2].x = this->vertices[1][0].x;
@@ -95,8 +79,7 @@ void CRacePlace::Exec0Default() {
 		this->vertices[1][3].y = this->vertices[1][2].y;
 		break;
 	case PHASE_ENDS:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }
@@ -177,4 +160,25 @@ float g_placeDigitX = 530.0f;
 float g_placeDigitY = 152.0f;
 
 // Address: 0x00220260
-D3DVECTOR g_placeLayoutOffsets[20] = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 221.0f, 0.0f }, { 0.0f, 221.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 46.0f, 0.0f }, { 0.0f, 46.0f, 0.0f }, { -120.0f, 254.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -280.0f, 46.0f, 0.0f }, { 0.0f, 46.0f, 0.0f }, { -280.0f, 254.0f, 0.0f }, { 0.0f, 254.0f, 0.0f } };
+D3DVECTOR g_placeLayoutOffsets[20] = {
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ -280.0f, 221.0f, 0.0f },
+	{ 0.0f, 221.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ -280.0f, 46.0f, 0.0f },
+	{ 0.0f, 46.0f, 0.0f },
+	{ -120.0f, 254.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ -280.0f, 46.0f, 0.0f },
+	{ 0.0f, 46.0f, 0.0f },
+	{ -280.0f, 254.0f, 0.0f },
+	{ 0.0f, 254.0f, 0.0f }
+};

@@ -134,8 +134,7 @@ void CPauseScreen::SelectItem() {
 		}
 		case ePAUSEPAGE_RETURN:
 			this->flags |= FLAG_CLOSES;
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 			playSound(eSFXFILE_SYS, eSYSSOUND_BACK, NULL);
 			break;
 		case ePAUSEPAGE_RESTART:
@@ -157,8 +156,7 @@ void CPauseScreen::GoBack() {
 	case ePAUSEPAGE_MAIN:
 		this->SetPageChildren(ePAUSEPAGE_MAIN, FALSE);
 		this->flags |= FLAG_CLOSES;
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	case ePAUSEPAGE_CHARACTERS:
 		this->SetPageChildren(ePAUSEPAGE_CHARACTERS, FALSE);

@@ -13,8 +13,7 @@ CShatteringStageObjects::CShatteringStageObjects(CActBase * lpParent, eACTID Act
 	: CActBase(lpParent, ActID, Flags) {
 	BOOL ok = TRUE;
 	if (placements == NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		ok = FALSE;
 	}
 	if (ok) {
@@ -22,8 +21,7 @@ CShatteringStageObjects::CShatteringStageObjects(CActBase * lpParent, eACTID Act
 		this->objects = NULL;
 		this->objects = new ShatteringObject[count];
 		if (this->objects == NULL) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 			ok = FALSE;
 		}
 	}

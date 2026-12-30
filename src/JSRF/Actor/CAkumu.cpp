@@ -967,8 +967,7 @@ void CAkumu::ChargeTrail() {
 		this->animationState = ANIMATION_FIRE_TRAIL;
 		CActBase * action = g_lpActMan->GetAction((eACTID)this->trailId);
 		if (action) {
-			action->SetDelete(action);
-			action->SetDeleteChild(action->m_lpChild);
+			DELETE_ACTION(action);
 		}
 		this->trailId = MakeHomingTrail(this->owner, &place);
 		CHomingTrail * trail = (CHomingTrail *)g_lpActMan->GetAction((eACTID)this->trailId);
@@ -1014,8 +1013,7 @@ void CAkumu::FireTrail() {
 			CPlayer * player = (CPlayer *)g_lpActMan->GetAction(eACTID_PLAYER_MIN);
 			trail->SetEndpoints(&place, g_step != 1.0f && player != NULL ? &player->position : &g_missionPlayer->playerPosition);
 			if (!trail->IsRunning()) {
-				trail->SetDelete(trail);
-				trail->SetDeleteChild(trail->m_lpChild);
+				DELETE_ACTION(trail);
 				this->trailId = -1;
 				this->state = STATE_END_TRAIL;
 				this->animationState = ANIMATION_END_TRAIL;

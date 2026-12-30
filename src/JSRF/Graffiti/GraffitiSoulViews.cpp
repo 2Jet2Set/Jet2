@@ -29,7 +29,7 @@ CGraffitiSoulSpawnView::CGraffitiSoulSpawnView(CActBase * lpParent, eACTID ActID
 	this->rollStart = DEG(13.7);
 	this->rollEnd = -DEG(17.6);
 
-	this->m_Viewport = fullscreenViewport;
+	this->m_Viewport = g_fullscreenViewport;
 
 	this->progress = 0.0f;
 	this->progressStep = 1.0f / 90.0f;
@@ -103,7 +103,7 @@ void CGraffitiSoulSpawnView::DrawListFreezeCam(unsigned phase) {
 // Address: 0x00042970
 CGraffitiSoulCollectView::CGraffitiSoulCollectView(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, DWORD dwSoulID) :
 	CDrawBase(lpParent, ActID, Flags) {
-	this->m_Viewport    = fullscreenViewport;
+	this->m_Viewport    = g_fullscreenViewport;
 	this->m_lpvMiscFile = FileGet(eFILETYPE_MISC, 0, eMISCDATA_CAMERAMOTION, 0);
 	this->animFrame      = 0;
 	this->soundPlayed      = 0;
@@ -152,8 +152,7 @@ inline void CGraffitiSoulCollectView::Exec0FreezeCam() {
 		// the animation advances one key per 60 Hz frame, ticks in between interpolate the camera
 		SampleCameraAnimSmooth(&in, (CameraAnim *)file, this->animFrame, &out);
 		if (AdvanceFrame((CameraAnim *)file, &this->animFrame, 1.0f * g_step, 1)) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 	} else {
 		out = in;
@@ -214,7 +213,7 @@ int g_soulIdToStageIndex[286] = {
 };
 
 // Address: 0x001F90B0
-D3DRECT fullscreenViewport = { 0, 0, 640, 480 };
+D3DRECT g_fullscreenViewport = { 0, 0, 640, 480 };
 
 // Address: 0x00042A30
 CGraffitiSoulCollectView::~CGraffitiSoulCollectView() {
@@ -267,8 +266,7 @@ inline void CGraffitiSoulSpawnView::Exec1FreezeCam() {
 			break;
 		case STAGE_STAYS:
 			if (g_frame && this->framesLeft > 0 && --this->framesLeft == 0) {
-				this->SetDelete(this);
-				this->SetDeleteChild(this->m_lpChild);
+				DELETE_ACTION(this);
 			}
 			break;
 	}

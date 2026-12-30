@@ -793,8 +793,7 @@ void CSquadEnemy::Vanish() {
 		this->blinkCount++;
 		if ((UINT)this->blinkCount >= 45) {
 			this->RemoveFromOwner();
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 			this->flags |= eMEMBERFLAG_OVER;
 		}
 	}

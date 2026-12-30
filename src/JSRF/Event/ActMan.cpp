@@ -37,7 +37,7 @@ struct SDrawFuncArgs {
 	int      arg1;
 	int      arg2;
 };
-extern SDrawFuncArgs drawFuncArgs[14]; // the passes over the draw list, by the flag of the actions drawn in them
+extern SDrawFuncArgs g_drawFuncArgs[14]; // the passes over the draw list, by the flag of the actions drawn in them
 
 #include "../../MUSASHI/CGammaRamp.hpp"
 
@@ -502,7 +502,7 @@ void CActMan::Init() {
 }
 
 // Address: 0x00012C80
-// Runs the 14 draw passes of drawFuncArgs over the draw list for the current camera. Passes with flag bits 0xC000 are
+// Runs the 14 draw passes of g_drawFuncArgs over the draw list for the current camera. Passes with flag bits 0xC000 are
 // stencil passes (probably shadows), drawn unlit with arg1 and then arg2. They need m_bDrawDemoShadows once
 // the demo initializer exists, m_bDrawShadows before that. With bTranslated, each pass is drawn
 // again under the camera's m_vPortalOffset.
@@ -512,7 +512,7 @@ void CActMan::drawAllPasses(eACTFLAG flagFilterAll, BOOL bTranslated) {
 
 	for (UINT i = 0; i < 14; i++) {
 		SET_SPECULAR(FALSE);
-		if (drawFuncArgs[i].flagFilterAny &
+		if (g_drawFuncArgs[i].flagFilterAny &
 		    (eACTFLAG_BLENDED1 | eACTFLAG_SORTED1 | eACTFLAG_AFTERSORTED1 |
 		     eACTFLAG_BLENDED2 | eACTFLAG_SORTED2 | eACTFLAG_AFTERSORTED2 |
 		     eACTFLAG_BLENDED3 | eACTFLAG_SORTED3 | eACTFLAG_AFTERSORTED3)) {
@@ -521,7 +521,7 @@ void CActMan::drawAllPasses(eACTFLAG flagFilterAll, BOOL bTranslated) {
 			SET_ALPHA_BLEND(FALSE);
 		}
 
-		if (drawFuncArgs[i].flagFilterAny & (eACTFLAG_SHADOW1 | eACTFLAG_SHADOW2)) {
+		if (g_drawFuncArgs[i].flagFilterAny & (eACTFLAG_SHADOW1 | eACTFLAG_SHADOW2)) {
 			CActBase * lpPlayDemo = g_lpActMan->m_lpActTbl[eACTID_PLAYDEMO];
 			// with ?: or if and else this compiles differently
 			if (!((lpPlayDemo == NULL && this->m_bDrawShadows) ||
@@ -529,7 +529,7 @@ void CActMan::drawAllPasses(eACTFLAG flagFilterAll, BOOL bTranslated) {
 			SET_LIGHTING(FALSE);
 			if (g_lightBasePtr == NULL) continue;
 
-			if (drawFuncArgs[i].flagFilterAny & eACTFLAG_SHADOW1)
+			if (g_drawFuncArgs[i].flagFilterAny & eACTFLAG_SHADOW1)
 				g_pMGameGLInterface->SetShadowColour(g_lightBasePtr->shadowColour1);
 			else
 				g_pMGameGLInterface->SetShadowColour(g_lightBasePtr->shadowColour2);
@@ -537,37 +537,37 @@ void CActMan::drawAllPasses(eACTFLAG flagFilterAll, BOOL bTranslated) {
 			g_pMGameGLInterface->SetStencilIncrementState();
 
 			if (bTranslated) {
-				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
+				this->drawOnePass(g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg1, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_CAMERA, eACTFLAG_NONE);
 				PushMatrix();
 				TranslateCoord(&this->m_pCurrentDraw->m_vPortalOffset);
-				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
+				this->drawOnePass(g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg1, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_CAMERA, eACTFLAG_CAMERA);
 				PopMatrix();
 			} else {
-				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, -1,
+				this->drawOnePass(g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg1, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NONE, eACTFLAG_NONE);
 			}
 
 			if (g_pMGameGLInterface->SetStencilDecrementState() < 0) continue;
 
 			if (bTranslated) {
-				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
+				this->drawOnePass(g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg2, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_CAMERA, eACTFLAG_NONE);
 				PushMatrix();
 				TranslateCoord(&this->m_pCurrentDraw->m_vPortalOffset);
-				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
+				this->drawOnePass(g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg2, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_CAMERA, eACTFLAG_CAMERA);
 				PopMatrix();
 			} else {
-				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg2, -1,
+				this->drawOnePass(g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg2, -1,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NONE, eACTFLAG_NONE);
 			}
 
 			SET_TEXTURE(0, -1);
 			SET_TEXTURE(1, -1);
 
-			if (drawFuncArgs[i].flagFilterAny & eACTFLAG_SHADOW1) {
+			if (g_drawFuncArgs[i].flagFilterAny & eACTFLAG_SHADOW1) {
 				if (g_lightBasePtr->shadowColour1 == g_lightBasePtr->shadowColour2 &&
 				           g_lightBasePtr->shadowSpecular1 == g_lightBasePtr->shadowSpecular2) {
 					// One colour for both kinds of shadow: nothing is darkened yet (the quad is empty).
@@ -594,15 +594,15 @@ void CActMan::drawAllPasses(eACTFLAG flagFilterAll, BOOL bTranslated) {
 			SET_LIGHTING(TRUE);
 			setAlphaBlendOn();
 			if (bTranslated) {
-				drawManyByMode(this, drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, drawFuncArgs[i].arg2,
+				drawManyByMode(this, g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg1, g_drawFuncArgs[i].arg2,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NONE, eACTFLAG_NONE);
 				PushMatrix();
 				TranslateCoord(&this->m_pCurrentDraw->m_vPortalOffset);
-				drawManyByMode(this, drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, drawFuncArgs[i].arg2,
+				drawManyByMode(this, g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg1, g_drawFuncArgs[i].arg2,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NOPORTALCOPY, eACTFLAG_NONE);
 				PopMatrix();
 			} else {
-				this->drawOnePass(drawFuncArgs[i].flagFilterAny, drawFuncArgs[i].arg1, drawFuncArgs[i].arg2,
+				this->drawOnePass(g_drawFuncArgs[i].flagFilterAny, g_drawFuncArgs[i].arg1, g_drawFuncArgs[i].arg2,
 					flagFilterAll, this->m_pCurrentDraw->m_dwDrawChildMask, eACTFLAG_NONE, eACTFLAG_NONE);
 			}
 		}
@@ -1199,7 +1199,7 @@ int CActMan::RunMainLoop() {
 }
 
 // Address: 0x001EB880
-SDrawFuncArgs drawFuncArgs[14] = {
+SDrawFuncArgs g_drawFuncArgs[14] = {
 	{ eACTFLAG_OPAQUE1, eDRAWPHASE_OPAQUE1, -1 },
 	{ eACTFLAG_BLENDED1, eDRAWPHASE_BLENDED1, -1 },
 	{ eACTFLAG_SORTED1, eDRAWPHASE_DEPTH1, eDRAWPHASE_SORTED1 },

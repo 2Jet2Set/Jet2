@@ -3,9 +3,6 @@
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
 
-
-extern HeliState g_heliStates[13];
-
 // Address: 0x000E1450
 // Runs the mode's state, then the animation, collider, tag and sounds. In mode 0 it starts the attack once the player
 // is in front.

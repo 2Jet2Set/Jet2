@@ -174,7 +174,7 @@ void CItemPicture::DrawListDefault(unsigned phase) {
 			g_lightStack.SetPart(&light);
 			g_lightStack.ApplyPartLights(FALSE);
 			if (this->scale > 1.0f) {
-				TranslateCoord(&g_itemPictureOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4]);
+				TranslateCoord(&g_itemPictureOffsets[VIEW_INDEX(this->player)]);
 			}
 			if (this->current >= 0 || this->state == STATE_ROULETTE) {
 				if (this->models[11] != NULL) {

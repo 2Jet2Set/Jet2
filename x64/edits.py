@@ -141,7 +141,7 @@ EDITS = {
     ],
     # The original reuses the last frame's buffer after the last logo (logoIndex 5). Do it on purpose.
     'JSRF/Menu/CLogoScreen.cpp': [
-        ('	const void * logoBuf;\n	switch (logoIndex) {', '	const void * logoBuf = legalLogoBufs[this->language];\n	switch (logoIndex) {'),
+        ('	const void * logoBuf;\n	switch (logoIndex) {', '	const void * logoBuf = g_legalLogoVertices[this->language];\n	switch (logoIndex) {'),
     ],
     # the first word of a file entry, a 32-bit pointer
     'JSRF/Core/CBatchBuffer.hpp': [
@@ -411,13 +411,21 @@ EDITS = {
     # the map shows R from the menu sheet, not a PlayStation R2 (host/textures.cpp)
     'JSRF/Hud/CityPausePanel.cpp': [
         ('#include "../Files/Files.hpp"\n', '#include "../Files/Files.hpp"\nextern "C" void HostPlainSheet(int plain);\n'),
-        ('                    this->stick->Draw(this->stickAnim, this->stickFrame);',
-         '                    HostPlainSheet(1);\n                    this->stick->Draw(this->stickAnim, this->stickFrame);\n                    HostPlainSheet(0);'),
+        ('''
+					this->stick->Draw(this->stickAnim, this->stickFrame);''',
+         '''
+					HostPlainSheet(1);
+                    this->stick->Draw(this->stickAnim, this->stickFrame);
+                    HostPlainSheet(0);'''),
     ],
     'JSRF/Hud/MissionPausePanel.cpp': [
         ('#include "../Files/Files.hpp"\n', '#include "../Files/Files.hpp"\nextern "C" void HostPlainSheet(int plain);\n'),
-        ('                this->stick->Draw(this->stickAnim, this->stickFrame);',
-         '                HostPlainSheet(1);\n                this->stick->Draw(this->stickAnim, this->stickFrame);\n                HostPlainSheet(0);'),
+        ('''
+				this->stick->Draw(this->stickAnim, this->stickFrame);''',
+         '''
+				HostPlainSheet(1);
+                this->stick->Draw(this->stickAnim, this->stickFrame);
+                HostPlainSheet(0);'''),
     ],
     'JSRF/Player/PlayerItems.cpp': [
         ('void CPlayer::die(int animation) {\n',

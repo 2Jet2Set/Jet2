@@ -411,8 +411,7 @@ void CFadingWallrideRibbon::Exec1Default() {
 	}
 	this->framesLeft = framesLeft - 1;
 	if (this->framesLeft < 0) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 
@@ -646,8 +645,7 @@ inline void CFadingRibbon::Exec1Default() {
 	}
 	this->framesLeft = framesLeft - 1;
 	if (this->framesLeft < 0) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 
@@ -995,8 +993,7 @@ void CAttachedEffect::Exec0Default() {
 	CPlayer * player = (CPlayer *)this->getParentAction();
 	if (player != NULL && effects != NULL) {
 		if (effects->IsOver(this->handle) == 1) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		} else {
 			effects->SetPosition(this->handle, &player->attachPointsWorld[this->point]);
 			if (this->type == eEFFECT_SHOTHITPLAYER) {
@@ -1025,4 +1022,7 @@ inline void CAttachedEffect::Exec0Event() {
 int g_ribbonAttachIndices[2][2] = { { 8, 7 }, { 9, 10 } };
 
 // Address: 0x0020E42C
-BYTE g_ribbonFrameFlags[2][28] = { { 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } };
+BYTE g_ribbonFrameFlags[2][28] = {
+	{ 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+	{ 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }
+};

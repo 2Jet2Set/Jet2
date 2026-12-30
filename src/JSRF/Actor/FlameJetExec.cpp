@@ -24,16 +24,14 @@ void CFlameJet::Exec0Default() {
 	case STATE_DIE_OUT:
 		if (this->flags & FLAG_EFFECTS_OVER) {
 			this->state = STATE_DONE;
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 		break;
 	case STATE_DONE:
 		return;
 	case STATE_STOPPED:
 		if (this->flags & FLAG_EFFECTS_OVER) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 		break;
 	}

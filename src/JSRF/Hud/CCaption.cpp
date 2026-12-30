@@ -413,8 +413,7 @@ void CCaption::UpdateSingle() {
 		}
 		break;
 	case STATE_DELETE:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }
@@ -503,8 +502,7 @@ void CCaption::UpdateStageName() {
 		}
 		break;
 	case STATE_DELETE:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }
@@ -611,8 +609,7 @@ void CCaption::UpdateLayered() {
 		}
 		break;
 	case STATE_DELETE:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }

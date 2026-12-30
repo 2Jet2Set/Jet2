@@ -172,8 +172,7 @@ void CNoiseTank::WaitToDelete() {
 // Address: 0x000E79D0
 void CNoiseTank::DeleteMember() {
 	if (this != NULL) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 	this->flags |= eMEMBERFLAG_OVER;
 }

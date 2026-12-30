@@ -783,8 +783,7 @@ void CPlayer::Exec1Default() {
 			this->talking = 0;
 			CActBase * view = g_lpActMan->GetAction(eACTID_TALKEVENT);
 			if (view != NULL) {
-				view->SetDelete(view);
-				view->SetDeleteChild(view->m_lpChild);
+				DELETE_ACTION(view);
 			}
 		}
 		if (g_lpActMan->GetAction(eACTID_TALKEVENT) == NULL) {
@@ -2780,8 +2779,7 @@ void CSprayTagTimer::Exec0Default() {
 			tag->delayedFrontTagState = this->delayedFrontTagState;
 			tag->delayedBackTagState = this->delayedBackTagState;
 		}
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 
@@ -2821,8 +2819,7 @@ CPlayerStandIn::CPlayerStandIn(UINT charId, D3DVECTOR * position, int * angles, 
 CPlayerStandIn::~CPlayerStandIn() {
 	CPlayerInput * state = (CPlayerInput *)g_lpActMan->GetAction(this->stateID);
 	if (state != NULL) {
-		state->SetDelete(state);
-		state->SetDeleteChild(state->m_lpChild);
+		DELETE_ACTION(state);
 	}
 	delete this->record;
 }

@@ -126,8 +126,7 @@ void CDirectionArrow::Exec0Default() {
 		break;
 	case STATE_WAIT_FOR_CAPTION:
 		if (this->captionDone != 0) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 		}
 		break;
 	}

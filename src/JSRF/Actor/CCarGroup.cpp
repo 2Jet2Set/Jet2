@@ -95,8 +95,7 @@ void CCarGroup::DeleteCarByActID(eACTID ActID) {
 		if (this->cars[i] == ActID) {
 			CActBase * car = g_lpActMan->GetAction(ActID);
 			if (car != NULL) {
-				car->SetDelete(car);
-				car->SetDeleteChild(car->m_lpChild);
+				DELETE_ACTION(car);
 				this->cars[i] = (eACTID)0;
 				this->carCount--;
 			}
@@ -185,8 +184,7 @@ CCarGroup::CCarGroup(CActBase * lpParent, eACTID ActID, eACTFLAG Flags, CarGroup
 			}
 		}
 		if (this->tracks[0] == NULL) {
-			this->SetDelete(this);
-			this->SetDeleteChild(this->m_lpChild);
+			DELETE_ACTION(this);
 			this->flags |= FLAG_NO_TRACK;
 		} else {
 			this->MakeTrackCurves();

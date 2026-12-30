@@ -17,8 +17,7 @@ CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	this->counter = 0;
 	this->alpha = 1.0f;
 	if (g_drawFactory->CreateQuadBatch(5, 0, &this->quad) < 0) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		this->quad = NULL;
 	} else {
 		WriteDigits(this->count, 2, this->countDigits, -1);
@@ -32,20 +31,8 @@ CNumberPair::CNumberPair(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 		}
 		this->slash[0].x = g_numberPairPlaces[4][0];
 		this->slash[0].y = g_numberPairPlaces[4][1];
-		this->slash[1].x = g_hudGlyphSizes[eHUDGLYPH_SLASH][0] + this->slash[0].x;
-		this->slash[1].y = this->slash[0].y;
-		this->slash[2].x = this->slash[0].x;
-		this->slash[2].y = g_hudGlyphSizes[eHUDGLYPH_SLASH][1] + this->slash[0].y;
-		this->slash[3].x = this->slash[1].x;
-		this->slash[3].y = this->slash[2].y;
-		this->slash[0].u = g_hudGlyphs[eHUDGLYPH_SLASH].u0;
-		this->slash[0].v = g_hudGlyphs[eHUDGLYPH_SLASH].v0;
-		this->slash[1].u = g_hudGlyphs[eHUDGLYPH_SLASH].u1;
-		this->slash[1].v = g_hudGlyphs[eHUDGLYPH_SLASH].v0;
-		this->slash[2].u = g_hudGlyphs[eHUDGLYPH_SLASH].u0;
-		this->slash[2].v = g_hudGlyphs[eHUDGLYPH_SLASH].v1;
-		this->slash[3].u = g_hudGlyphs[eHUDGLYPH_SLASH].u1;
-		this->slash[3].v = g_hudGlyphs[eHUDGLYPH_SLASH].v1;
+		SET_QUAD_SIZE(this->slash, g_hudGlyphSizes[eHUDGLYPH_SLASH][0], g_hudGlyphSizes[eHUDGLYPH_SLASH][1]);
+		SET_QUAD_GLYPH(this->slash, g_hudGlyphs[eHUDGLYPH_SLASH]);
 	}
 }
 
@@ -83,8 +70,7 @@ void CNumberPair::Exec0Default() {
 		break;
 	case STATE_ENDS:
 		owner->ForgetPart(CMissionWindow::PART_NUMBERPAIR);
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }
@@ -119,14 +105,7 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						this->vertices[2].y = this->vertices[0].y + 27.0f;
 						this->vertices[3].x = this->vertices[0].x + 25.0f;
 						this->vertices[3].y = this->vertices[0].y + 27.0f;
-						this->vertices[0].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u0;
-						this->vertices[0].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v0;
-						this->vertices[1].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u1;
-						this->vertices[1].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v0;
-						this->vertices[2].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u0;
-						this->vertices[2].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v1;
-						this->vertices[3].u = g_hudLargeDigitGlyphs[this->countDigits[i]].u1;
-						this->vertices[3].v = g_hudLargeDigitGlyphs[this->countDigits[i]].v1;
+						SET_QUAD_GLYPH(this->vertices, g_hudLargeDigitGlyphs[this->countDigits[i]]);
 						HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(1));
 					}
 				}
@@ -144,14 +123,7 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 						this->vertices[2].y = this->vertices[0].y + 19.0f;
 						this->vertices[3].x = this->vertices[0].x + 16.0f;
 						this->vertices[3].y = this->vertices[0].y + 19.0f;
-						this->vertices[0].u = g_hudDigitGlyphs[this->totalDigits[i]].u0;
-						this->vertices[0].v = g_hudDigitGlyphs[this->totalDigits[i]].v0;
-						this->vertices[1].u = g_hudDigitGlyphs[this->totalDigits[i]].u1;
-						this->vertices[1].v = g_hudDigitGlyphs[this->totalDigits[i]].v0;
-						this->vertices[2].u = g_hudDigitGlyphs[this->totalDigits[i]].u0;
-						this->vertices[2].v = g_hudDigitGlyphs[this->totalDigits[i]].v1;
-						this->vertices[3].u = g_hudDigitGlyphs[this->totalDigits[i]].u1;
-						this->vertices[3].v = g_hudDigitGlyphs[this->totalDigits[i]].v1;
+						SET_QUAD_GLYPH(this->vertices, g_hudDigitGlyphs[this->totalDigits[i]]);
 						HudWriteQuad(this->quad, this->vertices, eQUADSOURCE_FOURCORNERS, HudDx(1));
 					}
 				}
@@ -175,7 +147,13 @@ void CNumberPair::DrawListDefault(unsigned phase) {
 }
 
 // Address: 0x00220450
-float g_numberPairPlaces[5][2] = { { 500.0f, 114.0f }, { 525.0f, 114.0f }, { 573.0f, 122.0f }, { 588.0f, 122.0f }, { 550.0f, 118.0f } };
+float g_numberPairPlaces[5][2] = {
+	{ 500.0f, 114.0f },
+	{ 525.0f, 114.0f },
+	{ 573.0f, 122.0f },
+	{ 588.0f, 122.0f },
+	{ 550.0f, 118.0f }
+};
 
 // Address: 0x00220478
 char * g_fullTalkLabel = "\x83t\x83\x8b\x83g\x81[\x83N";

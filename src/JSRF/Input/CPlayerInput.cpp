@@ -682,8 +682,7 @@ void CPlayerInput::Exec0Default() {
 			if (this->record->frames & LAST_RECORD) {
 				UINT sequence = g_lpActMan->GetGlobal(eGLOBAL_MISSIONMODE);
 				if (sequence >= eMISSIONMODE_KEYRECORDER && sequence <= eMISSIONMODE_KEYRECORDERMISSION) {
-					this->SetDelete(this);
-					this->SetDeleteChild(this->m_lpChild);
+					DELETE_ACTION(this);
 				} else {
 					this->state = ePLAYERINPUT_REPLAYOVER;
 				}

@@ -21,8 +21,7 @@ CLapCounter::CLapCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 	this->unused_0x1E8 = 0;
 	this->alpha = 0xFF;
 	if (g_drawFactory->CreateQuadBatch(4, 0, &this->quad) < 0) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		this->quad = NULL;
 	} else {
 		this->texIndex = g_textureSlots.getTexIndex((UINT)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_TEXTURE, 0));
@@ -36,62 +35,21 @@ CLapCounter::CLapCounter(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, eA
 			this->vertices[3][i].colour = -1;
 			this->vertices[3][i].specular = 0xFFFFFF;
 		}
-		this->vertices[0][0].x = g_lapDigitX + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[0][0].y = g_lapDigitY + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[0][1].x = this->vertices[0][0].x + 25.0f;
-		this->vertices[0][1].y = this->vertices[0][0].y;
-		this->vertices[0][2].x = this->vertices[0][0].x;
-		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
-		this->vertices[0][3].x = this->vertices[0][1].x;
-		this->vertices[0][3].y = this->vertices[0][2].y;
-		this->vertices[2][0].x = g_lapsDigitX + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[2][0].y = g_lapsDigitY + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[2][1].x = this->vertices[2][0].x + 16.0f;
-		this->vertices[2][1].y = this->vertices[2][0].y;
-		this->vertices[2][2].x = this->vertices[2][0].x;
-		this->vertices[2][2].y = this->vertices[2][0].y + 19.0f;
-		this->vertices[2][3].x = this->vertices[2][1].x;
-		this->vertices[2][3].y = this->vertices[2][2].y;
-		this->vertices[2][0].u = g_hudDigitGlyphs[this->laps].u0;
-		this->vertices[2][0].v = g_hudDigitGlyphs[this->laps].v0;
-		this->vertices[2][1].u = g_hudDigitGlyphs[this->laps].u1;
-		this->vertices[2][1].v = g_hudDigitGlyphs[this->laps].v0;
-		this->vertices[2][2].u = g_hudDigitGlyphs[this->laps].u0;
-		this->vertices[2][2].v = g_hudDigitGlyphs[this->laps].v1;
-		this->vertices[2][3].u = g_hudDigitGlyphs[this->laps].u1;
-		this->vertices[2][3].v = g_hudDigitGlyphs[this->laps].v1;
-		this->vertices[1][0].x = g_hudGlyphPositions[eHUDGLYPH_SLASH][0] + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[1][0].y = g_hudGlyphPositions[eHUDGLYPH_SLASH][1] + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[1][1].x = g_hudGlyphSizes[eHUDGLYPH_SLASH][0] + this->vertices[1][0].x;
-		this->vertices[1][1].y = this->vertices[1][0].y;
-		this->vertices[1][2].x = this->vertices[1][0].x;
-		this->vertices[1][2].y = g_hudGlyphSizes[eHUDGLYPH_SLASH][1] + this->vertices[1][0].y;
-		this->vertices[1][3].x = this->vertices[1][1].x;
-		this->vertices[1][3].y = this->vertices[1][2].y;
-		this->vertices[1][0].u = g_hudGlyphs[eHUDGLYPH_SLASH].u0;
-		this->vertices[1][0].v = g_hudGlyphs[eHUDGLYPH_SLASH].v0;
-		this->vertices[1][1].u = g_hudGlyphs[eHUDGLYPH_SLASH].u1;
-		this->vertices[1][1].v = g_hudGlyphs[eHUDGLYPH_SLASH].v0;
-		this->vertices[1][2].u = g_hudGlyphs[eHUDGLYPH_SLASH].u0;
-		this->vertices[1][2].v = g_hudGlyphs[eHUDGLYPH_SLASH].v1;
-		this->vertices[1][3].u = g_hudGlyphs[eHUDGLYPH_SLASH].u1;
-		this->vertices[1][3].v = g_hudGlyphs[eHUDGLYPH_SLASH].v1;
-		this->vertices[3][0].x = g_hudGlyphPositions[eHUDGLYPH_LAP][0] + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[3][0].y = g_hudGlyphPositions[eHUDGLYPH_LAP][1] + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[3][1].x = g_hudGlyphSizes[eHUDGLYPH_LAP][0] + this->vertices[3][0].x;
-		this->vertices[3][1].y = this->vertices[3][0].y;
-		this->vertices[3][2].x = this->vertices[3][0].x;
-		this->vertices[3][2].y = g_hudGlyphSizes[eHUDGLYPH_LAP][1] + this->vertices[3][0].y;
-		this->vertices[3][3].x = this->vertices[3][1].x;
-		this->vertices[3][3].y = this->vertices[3][2].y;
-		this->vertices[3][0].u = g_hudGlyphs[eHUDGLYPH_LAP].u0;
-		this->vertices[3][0].v = g_hudGlyphs[eHUDGLYPH_LAP].v0;
-		this->vertices[3][1].u = g_hudGlyphs[eHUDGLYPH_LAP].u1;
-		this->vertices[3][1].v = g_hudGlyphs[eHUDGLYPH_LAP].v0;
-		this->vertices[3][2].u = g_hudGlyphs[eHUDGLYPH_LAP].u0;
-		this->vertices[3][2].v = g_hudGlyphs[eHUDGLYPH_LAP].v1;
-		this->vertices[3][3].u = g_hudGlyphs[eHUDGLYPH_LAP].u1;
-		this->vertices[3][3].v = g_hudGlyphs[eHUDGLYPH_LAP].v1;
+		this->vertices[0][0].x = g_lapDigitX + g_lapLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[0][0].y = g_lapDigitY + g_lapLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[0], 25.0f, 27.0f);
+		this->vertices[2][0].x = g_lapsDigitX + g_lapLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[2][0].y = g_lapsDigitY + g_lapLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[2], 16.0f, 19.0f);
+		SET_QUAD_GLYPH(this->vertices[2], g_hudDigitGlyphs[this->laps]);
+		this->vertices[1][0].x = g_hudGlyphPositions[eHUDGLYPH_SLASH][0] + g_lapLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[1][0].y = g_hudGlyphPositions[eHUDGLYPH_SLASH][1] + g_lapLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[1], g_hudGlyphSizes[eHUDGLYPH_SLASH][0], g_hudGlyphSizes[eHUDGLYPH_SLASH][1]);
+		SET_QUAD_GLYPH(this->vertices[1], g_hudGlyphs[eHUDGLYPH_SLASH]);
+		this->vertices[3][0].x = g_hudGlyphPositions[eHUDGLYPH_LAP][0] + g_lapLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[3][0].y = g_hudGlyphPositions[eHUDGLYPH_LAP][1] + g_lapLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[3], g_hudGlyphSizes[eHUDGLYPH_LAP][0], g_hudGlyphSizes[eHUDGLYPH_LAP][1]);
+		SET_QUAD_GLYPH(this->vertices[3], g_hudGlyphs[eHUDGLYPH_LAP]);
 	}
 }
 
@@ -113,80 +71,31 @@ void CLapCounter::Exec0Default() {
 		MissionStats block;
 		FillPauseSummary(&block);
 		this->laps = block.pauseOptions->lapCount;
-		this->vertices[2][0].u = g_hudDigitGlyphs[this->laps].u0;
-		this->vertices[2][0].v = g_hudDigitGlyphs[this->laps].v0;
-		this->vertices[2][1].u = g_hudDigitGlyphs[this->laps].u1;
-		this->vertices[2][1].v = g_hudDigitGlyphs[this->laps].v0;
-		this->vertices[2][2].u = g_hudDigitGlyphs[this->laps].u0;
-		this->vertices[2][2].v = g_hudDigitGlyphs[this->laps].v1;
-		this->vertices[2][3].u = g_hudDigitGlyphs[this->laps].u1;
-		this->vertices[2][3].v = g_hudDigitGlyphs[this->laps].v1;
+		SET_QUAD_GLYPH(this->vertices[2], g_hudDigitGlyphs[this->laps]);
 		this->unused_0x1E8 = 0;
 		this->alpha = 0xFF;
 		this->lapMade = this->lap;
 		this->phase = PHASE_PLACES;
 	case PHASE_PLACES:
-		this->vertices[0][0].x = g_lapDigitX + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[0][0].y = g_lapDigitY + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[0][1].x = this->vertices[0][0].x + 25.0f;
-		this->vertices[0][1].y = this->vertices[0][0].y;
-		this->vertices[0][2].x = this->vertices[0][0].x;
-		this->vertices[0][2].y = this->vertices[0][0].y + 27.0f;
-		this->vertices[0][3].x = this->vertices[0][1].x;
-		this->vertices[0][3].y = this->vertices[0][2].y;
-		this->vertices[2][0].x = g_lapsDigitX + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[2][0].y = g_lapsDigitY + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[2][1].x = this->vertices[2][0].x + 16.0f;
-		this->vertices[2][1].y = this->vertices[2][0].y;
-		this->vertices[2][2].x = this->vertices[2][0].x;
-		this->vertices[2][2].y = this->vertices[2][0].y + 19.0f;
-		this->vertices[2][3].x = this->vertices[2][1].x;
-		this->vertices[2][3].y = this->vertices[2][2].y;
-		this->vertices[2][0].u = g_hudDigitGlyphs[this->laps].u0;
-		this->vertices[2][0].v = g_hudDigitGlyphs[this->laps].v0;
-		this->vertices[2][1].u = g_hudDigitGlyphs[this->laps].u1;
-		this->vertices[2][1].v = g_hudDigitGlyphs[this->laps].v0;
-		this->vertices[2][2].u = g_hudDigitGlyphs[this->laps].u0;
-		this->vertices[2][2].v = g_hudDigitGlyphs[this->laps].v1;
-		this->vertices[2][3].u = g_hudDigitGlyphs[this->laps].u1;
-		this->vertices[2][3].v = g_hudDigitGlyphs[this->laps].v1;
-		this->vertices[1][0].x = g_hudGlyphPositions[eHUDGLYPH_SLASH][0] + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[1][0].y = g_hudGlyphPositions[eHUDGLYPH_SLASH][1] + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[1][1].x = g_hudGlyphSizes[eHUDGLYPH_SLASH][0] + this->vertices[1][0].x;
-		this->vertices[1][1].y = this->vertices[1][0].y;
-		this->vertices[1][2].x = this->vertices[1][0].x;
-		this->vertices[1][2].y = g_hudGlyphSizes[eHUDGLYPH_SLASH][1] + this->vertices[1][0].y;
-		this->vertices[1][3].x = this->vertices[1][1].x;
-		this->vertices[1][3].y = this->vertices[1][2].y;
-		this->vertices[1][0].u = g_hudGlyphs[eHUDGLYPH_SLASH].u0;
-		this->vertices[1][0].v = g_hudGlyphs[eHUDGLYPH_SLASH].v0;
-		this->vertices[1][1].u = g_hudGlyphs[eHUDGLYPH_SLASH].u1;
-		this->vertices[1][1].v = g_hudGlyphs[eHUDGLYPH_SLASH].v0;
-		this->vertices[1][2].u = g_hudGlyphs[eHUDGLYPH_SLASH].u0;
-		this->vertices[1][2].v = g_hudGlyphs[eHUDGLYPH_SLASH].v1;
-		this->vertices[1][3].u = g_hudGlyphs[eHUDGLYPH_SLASH].u1;
-		this->vertices[1][3].v = g_hudGlyphs[eHUDGLYPH_SLASH].v1;
-		this->vertices[3][0].x = g_hudGlyphPositions[eHUDGLYPH_LAP][0] + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].x;
-		this->vertices[3][0].y = g_hudGlyphPositions[eHUDGLYPH_LAP][1] + g_lapLayoutOffsets[this->player + g_lpActMan->GetGlobal(eGLOBAL_NUMBEROFPLAYERCAMERASALLOCATED) * 4].y;
-		this->vertices[3][1].x = g_hudGlyphSizes[eHUDGLYPH_LAP][0] + this->vertices[3][0].x;
-		this->vertices[3][1].y = this->vertices[3][0].y;
-		this->vertices[3][2].x = this->vertices[3][0].x;
-		this->vertices[3][2].y = g_hudGlyphSizes[eHUDGLYPH_LAP][1] + this->vertices[3][0].y;
-		this->vertices[3][3].x = this->vertices[3][1].x;
-		this->vertices[3][3].y = this->vertices[3][2].y;
-		this->vertices[3][0].u = g_hudGlyphs[eHUDGLYPH_LAP].u0;
-		this->vertices[3][0].v = g_hudGlyphs[eHUDGLYPH_LAP].v0;
-		this->vertices[3][1].u = g_hudGlyphs[eHUDGLYPH_LAP].u1;
-		this->vertices[3][1].v = g_hudGlyphs[eHUDGLYPH_LAP].v0;
-		this->vertices[3][2].u = g_hudGlyphs[eHUDGLYPH_LAP].u0;
-		this->vertices[3][2].v = g_hudGlyphs[eHUDGLYPH_LAP].v1;
-		this->vertices[3][3].u = g_hudGlyphs[eHUDGLYPH_LAP].u1;
-		this->vertices[3][3].v = g_hudGlyphs[eHUDGLYPH_LAP].v1;
+		this->vertices[0][0].x = g_lapDigitX + g_lapLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[0][0].y = g_lapDigitY + g_lapLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[0], 25.0f, 27.0f);
+		this->vertices[2][0].x = g_lapsDigitX + g_lapLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[2][0].y = g_lapsDigitY + g_lapLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[2], 16.0f, 19.0f);
+		SET_QUAD_GLYPH(this->vertices[2], g_hudDigitGlyphs[this->laps]);
+		this->vertices[1][0].x = g_hudGlyphPositions[eHUDGLYPH_SLASH][0] + g_lapLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[1][0].y = g_hudGlyphPositions[eHUDGLYPH_SLASH][1] + g_lapLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[1], g_hudGlyphSizes[eHUDGLYPH_SLASH][0], g_hudGlyphSizes[eHUDGLYPH_SLASH][1]);
+		SET_QUAD_GLYPH(this->vertices[1], g_hudGlyphs[eHUDGLYPH_SLASH]);
+		this->vertices[3][0].x = g_hudGlyphPositions[eHUDGLYPH_LAP][0] + g_lapLayoutOffsets[VIEW_INDEX(this->player)].x;
+		this->vertices[3][0].y = g_hudGlyphPositions[eHUDGLYPH_LAP][1] + g_lapLayoutOffsets[VIEW_INDEX(this->player)].y;
+		SET_QUAD_SIZE(this->vertices[3], g_hudGlyphSizes[eHUDGLYPH_LAP][0], g_hudGlyphSizes[eHUDGLYPH_LAP][1]);
+		SET_QUAD_GLYPH(this->vertices[3], g_hudGlyphs[eHUDGLYPH_LAP]);
 		this->phase = PHASE_SHOWS;
 		break;
 	case PHASE_ENDS:
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 		break;
 	}
 }
@@ -213,14 +122,7 @@ void CLapCounter::DrawListDefault(unsigned phase) {
 					this->vertices[0][1].colour = colour;
 					this->vertices[0][2].colour = colour;
 					this->vertices[0][3].colour = colour;
-					this->vertices[0][0].u = g_hudLargeDigitGlyphs[this->lap].u0;
-					this->vertices[0][0].v = g_hudLargeDigitGlyphs[this->lap].v0;
-					this->vertices[0][1].u = g_hudLargeDigitGlyphs[this->lap].u1;
-					this->vertices[0][1].v = g_hudLargeDigitGlyphs[this->lap].v0;
-					this->vertices[0][2].u = g_hudLargeDigitGlyphs[this->lap].u0;
-					this->vertices[0][2].v = g_hudLargeDigitGlyphs[this->lap].v1;
-					this->vertices[0][3].u = g_hudLargeDigitGlyphs[this->lap].u1;
-					this->vertices[0][3].v = g_hudLargeDigitGlyphs[this->lap].v1;
+					SET_QUAD_GLYPH(this->vertices[0], g_hudLargeDigitGlyphs[this->lap]);
 					HudWriteQuad(this->quad, this->vertices[0], eQUADSOURCE_FOURCORNERS, HudDx(1));
 					this->vertices[1][0].colour = colour;
 					this->vertices[1][1].colour = colour;
@@ -265,4 +167,25 @@ float g_lapsDigitX = 520.0f;
 float g_lapsDigitY = 122.0f;
 
 // Address: 0x00220360
-D3DVECTOR g_lapLayoutOffsets[20] = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -429.0f, 257.0f, 0.0f }, { -149.0f, 257.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -429.0f, 82.0f, 0.0f }, { -149.0f, 82.0f, 0.0f }, { -309.0f, 290.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { -429.0f, 82.0f, 0.0f }, { -149.0f, 82.0f, 0.0f }, { -429.0f, 290.0f, 0.0f }, { -149.0f, 290.0f, 0.0f } };
+D3DVECTOR g_lapLayoutOffsets[20] = {
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ -429.0f, 257.0f, 0.0f },
+	{ -149.0f, 257.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ -429.0f, 82.0f, 0.0f },
+	{ -149.0f, 82.0f, 0.0f },
+	{ -309.0f, 290.0f, 0.0f },
+	{ 0.0f, 0.0f, 0.0f },
+	{ -429.0f, 82.0f, 0.0f },
+	{ -149.0f, 82.0f, 0.0f },
+	{ -429.0f, 290.0f, 0.0f },
+	{ -149.0f, 290.0f, 0.0f }
+};

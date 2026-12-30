@@ -8,7 +8,10 @@
 
 // Address: 0x002162F8
 // What PlayTagged plays instead of each of the file's animations
-static int g_squadEnemyTaggedAnimations[40] = { 0, 1, 32, 32, 32, 32, 32, 32, 32, 32, 0, 0, 1, 1, 32, 32, 32, 32, 32, 32, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 32, 1, 1, 1, 1, 32, 32, 32 };
+static int g_squadEnemyTaggedAnimations[40] = {
+	0, 1, 32, 32, 32, 32, 32, 32, 32, 32, 0, 0, 1, 1, 32, 32, 32, 32, 32, 32, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 32,
+	1, 1, 1, 1, 32, 32, 32
+};
 
 // Address: 0x000C9420
 void CSquadEnemy::UpdateCollisionQueries() {
@@ -265,8 +268,7 @@ void CSquadEnemy::RemoveFromOwner() {
 	// a defect: the null test comes after the use
 	if ((this->owner->flags & eOBJECTFLAG_BEATEN) && this->owner != NULL) {
 		CMissionObject * owner = this->owner;
-		owner->SetDelete(owner);
-		owner->SetDeleteChild(owner->m_lpChild);
+		DELETE_ACTION(owner);
 	}
 	g_missionGeometry->ShowDefeatedCount();
 }

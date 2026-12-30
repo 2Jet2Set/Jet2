@@ -169,8 +169,7 @@ void CRailSlider::WaitForDelete() {
 	}
 	this->counter++;
 	if (this->counter > 5) {
-		this->SetDelete(this);
-		this->SetDeleteChild(this->m_lpChild);
+		DELETE_ACTION(this);
 	}
 }
 

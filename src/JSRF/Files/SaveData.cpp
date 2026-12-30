@@ -34,6 +34,7 @@ unsigned g_stageIdToStageIndex[60] = {
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
+#define STAGE_INDEX(stageId) g_stageIdToStageIndex[((stageId) & 0xFFFF) % 10 + (((stageId) >> 16) % 10) * 10]
 
 // Address: 0x001EFD78
 // Soul IDs marked held, collected and spawned in a new save
@@ -356,11 +357,7 @@ DWORD CSaveData::GetHeldSoulCount() {
 
 // Address: 0x0003A0A0
 DWORD CSaveData::GetTotalSoulsInStage(DWORD dwStageId) {
-	DWORD stageIndex =
-		g_stageIdToStageIndex[
-			(dwStageId & 0xFFFF) % 10 +
-			((dwStageId >> 16) % 10) * 10
-		];
+	DWORD stageIndex = STAGE_INDEX(dwStageId);
 
 	DWORD count = 0;
 	for (DWORD soulId = 0; soulId < 256; soulId++)
@@ -376,9 +373,7 @@ DWORD CSaveData::GetTotalSoulsInStage(DWORD dwStageId) {
 
 // Address: 0x0003A130
 DWORD CSaveData::GetHeldSoulsInStage(DWORD dwStageId) {
-	DWORD dwStageIndex = g_stageIdToStageIndex[
-		(dwStageId & 0xffff) % 10 + ((dwStageId >> 16) % 10) * 10
-	];
+	DWORD dwStageIndex = STAGE_INDEX(dwStageId);
 
 	DWORD count = 0;
 	for (UINT i = 0; i < 8; i++) {
@@ -412,9 +407,7 @@ BOOL CSaveData::GetSoulCollectedByType(eTAGTYPE Type, DWORD dwIndex) {
 
 // Address: 0x0003A2F0
 void CSaveData::SetTrialBit(DWORD dwStageId, DWORD dwIndex) {
-	DWORD dwStageIndex = g_stageIdToStageIndex[
-		(dwStageId & 0xffff) % 10 + ((dwStageId >> 16) % 10) * 10
-	];
+	DWORD dwStageIndex = STAGE_INDEX(dwStageId);
 	DWORD *lpBitmask = &this->m_SaveData.m_dwTrials[dwStageIndex];
 	*lpBitmask = *lpBitmask | 1 << dwIndex;
 }
@@ -422,9 +415,7 @@ void CSaveData::SetTrialBit(DWORD dwStageId, DWORD dwIndex) {
 // Address: 0x0003A340
 int CSaveData::GetTagState(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag) {
 	if (dwTagIndex != 0xffffffff && dwTagIndex < 80) {
-		DWORD dwStageIndex = g_stageIdToStageIndex[
-			(dwStageId & 0xffff) % 10 + ((dwStageId >> 16) % 10) * 10
-		];
+		DWORD dwStageIndex = STAGE_INDEX(dwStageId);
 		return this->m_SaveData.m_dwTagState[dwStageIndex][dwTagIndex][bRivalTag];
 	}
 	return -1;
@@ -433,9 +424,7 @@ int CSaveData::GetTagState(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag) {
 // Address: 0x0003A3A0
 void CSaveData::SetTagState(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag, DWORD dwVal) {
 	if (dwTagIndex != 0xffffffff && dwTagIndex < 80) {
-		DWORD dwStageIndex = g_stageIdToStageIndex[
-			(dwStageId & 0xffff) % 10 + ((dwStageId >> 16) % 10) * 10
-		];
+		DWORD dwStageIndex = STAGE_INDEX(dwStageId);
 		this->m_SaveData.m_dwTagState[dwStageIndex][dwTagIndex][bRivalTag] = dwVal;
 	}
 }
@@ -449,9 +438,7 @@ void CSaveData::SetTagCovered(DWORD dwStageId, DWORD dwTagIndex, BOOL bRivalTag,
 		DWORD dwTagState = 0;
 		for (int i = 0; i < 10; i++) dwTagState = (dwTagState << 3) | dwGangBits;
 
-		DWORD dwStageIndex = g_stageIdToStageIndex[
-			(dwStageId & 0xffff) % 10 + ((dwStageId >> 16) % 10) * 10
-		];
+		DWORD dwStageIndex = STAGE_INDEX(dwStageId);
 		this->m_SaveData.m_dwTagState[dwStageIndex][dwTagIndex][bRivalTag] = dwTagState;
 	}
 }
@@ -565,9 +552,7 @@ DWORD CSaveData::CountNoiseTanksDone() {
 
 // Address: 0x0003A690
 BOOL CSaveData::GetHighScore(DWORD dwStageId, eTESTRUN Type, DWORD dwRank, STestRunScoreUnpacked * lpOut) {
-	DWORD dwStageIndex = g_stageIdToStageIndex[
-		(dwStageId & 0xffff) % 10 + ((dwStageId >> 16) % 10) * 10
-	];
+	DWORD dwStageIndex = STAGE_INDEX(dwStageId);
 
 	sdData::sdTestRunScore *lpScore = &m_SaveData.m_HighScores[dwStageIndex][Type][dwRank];
 

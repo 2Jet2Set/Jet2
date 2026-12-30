@@ -125,8 +125,7 @@ void CSaveMenu::ShowMenu(int which, BOOL create) {
 		} else {
 			child = g_lpActMan->GetAction(this->children[eSAVEMENU_MEDIA]);
 			if (child != NULL) {
-				child->SetDelete(child);
-				child->SetDeleteChild(child->m_lpChild);
+				DELETE_ACTION(child);
 			}
 			this->children[eSAVEMENU_MEDIA] = (eACTID)0;
 		}
@@ -144,8 +143,7 @@ void CSaveMenu::ShowMenu(int which, BOOL create) {
 		} else {
 			child = g_lpActMan->GetAction(this->children[eSAVEMENU_SLOTS]);
 			if (child != NULL) {
-				child->SetDelete(child);
-				child->SetDeleteChild(child->m_lpChild);
+				DELETE_ACTION(child);
 			}
 			this->children[eSAVEMENU_SLOTS] = (eACTID)0;
 		}
@@ -159,8 +157,7 @@ void CSaveMenu::ShowMenu(int which, BOOL create) {
 		} else {
 			child = g_lpActMan->GetAction(this->children[eSAVEMENU_CONFIRM]);
 			if (child != NULL) {
-				child->SetDelete(child);
-				child->SetDeleteChild(child->m_lpChild);
+				DELETE_ACTION(child);
 			}
 			this->children[eSAVEMENU_CONFIRM] = (eACTID)0;
 		}

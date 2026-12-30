@@ -5,12 +5,6 @@
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
 
-extern PointWalkerState g_benzStates[];
-extern ColliderSphere g_benzCollider;
-extern TagData g_benzTag;
-extern D3DVECTOR g_benzBoxTops[4];
-extern D3DVECTOR g_benzFeet[4];
-extern CarWalkParams g_benzParams;
 // Address: 0x000D62C0
 // Plays the sound for ids 0x1B-0x22, returns -1 for any other
 int __cdecl PlayBenzSound(int id, D3DVECTOR * position) {
@@ -305,8 +299,7 @@ void CBenz::BlowUp() {
 void CBenz::Remove() {
 	CMissionObject * owner = this->owner;
 	if (owner != NULL) {
-		owner->SetDelete(owner);
-		owner->SetDeleteChild(owner->m_lpChild);
+		DELETE_ACTION(owner);
 	}
 }
 
@@ -479,8 +472,7 @@ void CBenz::SettleOnFloor() {
 					g_missionGeometry->ShowDefeatedCount();
 					owner = this->owner;
 					if (owner != NULL) {
-						owner->SetDelete(owner);
-						owner->SetDeleteChild(owner->m_lpChild);
+						DELETE_ACTION(owner);
 					}
 				}
 			} else {

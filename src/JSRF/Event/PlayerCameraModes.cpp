@@ -1256,10 +1256,7 @@ void PlayerCamera::SetViewportRect(D3DRECT * viewport) {
 // Fades to the colour (A8R8G8B8) by step per frame
 void PlayerCamera::SetFade(UINT colour, float step) {
 	this->fadeDone = 0;
-	this->fadeTarget[0] = (colour >> 24) * (1.0f / 255.0f);
-	this->fadeTarget[1] = ((colour >> 16) & 0xFF) * (1.0f / 255.0f);
-	this->fadeTarget[2] = ((colour >> 8) & 0xFF) * (1.0f / 255.0f);
-	this->fadeTarget[3] = (colour & 0xFF) * (1.0f / 255.0f);
+	UNPACK_ARGB(this->fadeTarget, colour);
 	this->fadeStep = step;
 }
 

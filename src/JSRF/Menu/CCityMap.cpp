@@ -32,45 +32,44 @@ static DWORD PieceColour(UINT piece) {
 // Address: 0x00113A30
 // Loads the panel and mark sprites that the owner flagged
 CCityMap::CCityMap(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag) : CDrawBase(lpParent, ActID, ActFlag) {
-    CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
-    if (owner == NULL) {
-        this->SetDelete(this);
-        this->SetDeleteChild(this->m_lpChild);
-    } else {
-        for (int i = 0; i < 23; i++) {
-            this->stagePieces[i] = NULL;
-            this->stageNames[i] = NULL;
-        }
-        this->eye.x = g_cityMapEye.x;
-        this->eye.y = g_cityMapEye.y;
-        this->eye.z = g_cityMapEye.z;
-        this->target.x = g_cityMapTarget.x;
-        this->target.y = g_cityMapTarget.y;
-        this->target.z = g_cityMapTarget.z;
-        this->angles[0] = DEG(g_cityMapAngles.x);
-        this->angles[1] = DEG(g_cityMapAngles.y);
-        this->angles[2] = DEG(g_cityMapAngles.z);
-        this->unused_0x208 = 0;
-        this->unused_0x20C = 0;
-        this->progress = 0.0f;
-        this->offset.x = -32.0f;
-        this->offset.y = 24.0f;
-        this->offset.z = 42.0f;
-        this->speed = 1.0f;
-        for (int i = 0; i < 23; i++) {
-            if (owner->stageOpen[i] == 1) {
-                this->stagePieces[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 167);
-                if (this->stagePieces[i] != NULL) {
-                    SET_MODEL_FLAG(this->stagePieces[i], eMODELFLAG_LIT, TRUE);
-                }
-                this->stageNames[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 190);
-                if (this->stageNames[i] != NULL) {
-                    SET_MODEL_FLAG(this->stageNames[i], eMODELFLAG_LIT, TRUE);
-                }
-            }
-        }
-        this->m_dwZSort = 0x15;
-    }
+	CPauseScreen * owner = (CPauseScreen *)g_lpActMan->GetAction(eACTID_PAUSESCREEN);
+	if (owner == NULL) {
+		DELETE_ACTION(this);
+	} else {
+		for (int i = 0; i < 23; i++) {
+			this->stagePieces[i] = NULL;
+			this->stageNames[i] = NULL;
+		}
+		this->eye.x = g_cityMapEye.x;
+		this->eye.y = g_cityMapEye.y;
+		this->eye.z = g_cityMapEye.z;
+		this->target.x = g_cityMapTarget.x;
+		this->target.y = g_cityMapTarget.y;
+		this->target.z = g_cityMapTarget.z;
+		this->angles[0] = DEG(g_cityMapAngles.x);
+		this->angles[1] = DEG(g_cityMapAngles.y);
+		this->angles[2] = DEG(g_cityMapAngles.z);
+		this->unused_0x208 = 0;
+		this->unused_0x20C = 0;
+		this->progress = 0.0f;
+		this->offset.x = -32.0f;
+		this->offset.y = 24.0f;
+		this->offset.z = 42.0f;
+		this->speed = 1.0f;
+		for (int i = 0; i < 23; i++) {
+			if (owner->stageOpen[i] == 1) {
+				this->stagePieces[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 167);
+				if (this->stagePieces[i] != NULL) {
+					SET_MODEL_FLAG(this->stagePieces[i], eMODELFLAG_LIT, TRUE);
+				}
+				this->stageNames[i] = (CModel *)FileGet(eFILETYPE_SPRNORM, 0, eSPRNORMDATA_MODEL, i + 190);
+				if (this->stageNames[i] != NULL) {
+					SET_MODEL_FLAG(this->stageNames[i], eMODELFLAG_LIT, TRUE);
+				}
+			}
+		}
+		this->m_dwZSort = 0x15;
+	}
 }
 
 // Address: 0x00113700
@@ -80,60 +79,59 @@ CCityMap::~CCityMap() {
 // Address: 0x00113710
 // Runs the fade (0 to 1.5 and back) and closes the panel when object 0x1167 is gone
 void CCityMap::Exec0CoveredPause() {
-    if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {
-        this->SetDelete(this);
-        this->SetDeleteChild(this->m_lpChild);
-    }
-    this->progress = this->speed * (1.0f / 30.0f) + this->progress;
-    if (this->speed > 0.0f) {
-        if (this->progress >= 1.5f) {
-            this->progress = 1.5f;
-            this->speed = -1.0f;
-        }
-    } else if (this->progress <= 0.0f) {
-        this->progress = 0.0f;
-        this->speed = 1.0f;
-    }
+	if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {
+		DELETE_ACTION(this);
+	}
+	this->progress = this->speed * (1.0f / 30.0f) + this->progress;
+	if (this->speed > 0.0f) {
+		if (this->progress >= 1.5f) {
+			this->progress = 1.5f;
+			this->speed = -1.0f;
+		}
+	} else if (this->progress <= 0.0f) {
+		this->progress = 0.0f;
+		this->speed = 1.0f;
+	}
 }
 
 // Address: 0x001137B0
 // Draws the flagged pins' panels, each with its mark projected on top
 void CCityMap::DrawListCoveredPause(unsigned pass) {
-    if (PauseSettingsOpen()) return;
+	if (PauseSettingsOpen()) return;
     D3DVECTOR origin;
-    float screen[2];
-    D3DVECTOR projected;
-    D3DRECT rect;
-    origin.x = 0.0f;
-    origin.y = 0.0f;
-    origin.z = 0.0f;
-    float a = this->progress;
-    if (a > 1.0f) a = 1.0f;
-    rint(a * 255.0f);
-    rect.x1 = 0;
-    rect.y1 = 0;
-    rect.x2 = 640;
-    rect.y2 = 480;
-    g_pMGameGLInterface->SetDepthBias(0.0f);
-    g_pMGameGLInterface->setViewport(&rect);
-    g_pMGameGLInterface->SetProjection(DEG(75), 1.0f, 4000.0f);
-    g_lpActMan->DrawChildren();
-    if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) != NULL) {
-        switch (pass) {
-        case eDRAWPHASE_OPAQUE1:
-        case eDRAWPHASE_SORTED2:
-        case eDRAWPHASE_CAMERA: {
-            PushIdentityMatrix();
-            TranslateCoord(&this->eye);
-            RotateCoord(this->angles, 0);
-            LookAt(&this->target, &origin, 0);
-            PUSH_FRONT_LIGHT(0xFFFFFF);
-            // save the fog state: enable, mode, start, end and density (consecutive), and colour
+	float screen[2];
+	D3DVECTOR projected;
+	D3DRECT rect;
+	origin.x = 0.0f;
+	origin.y = 0.0f;
+	origin.z = 0.0f;
+	float a = this->progress;
+	if (a > 1.0f) a = 1.0f;
+	rint(a * 255.0f);
+	rect.x1 = 0;
+	rect.y1 = 0;
+	rect.x2 = 640;
+	rect.y2 = 480;
+	g_pMGameGLInterface->SetDepthBias(0.0f);
+	g_pMGameGLInterface->setViewport(&rect);
+	g_pMGameGLInterface->SetProjection(DEG(75), 1.0f, 4000.0f);
+	g_lpActMan->DrawChildren();
+	if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) != NULL) {
+		switch (pass) {
+		case eDRAWPHASE_OPAQUE1:
+		case eDRAWPHASE_SORTED2:
+		case eDRAWPHASE_CAMERA: {
+			PushIdentityMatrix();
+			TranslateCoord(&this->eye);
+			RotateCoord(this->angles, 0);
+			LookAt(&this->target, &origin, 0);
+			PUSH_FRONT_LIGHT(0xFFFFFF);
+			// save the fog state: enable, mode, start, end and density (consecutive), and colour
             DWORD fog[6];
             memcpy(fog, &D3D__RenderState[D3DRS_FOGENABLE], 5 * sizeof(DWORD));
             fog[5] = D3D__RenderState[D3DRS_FOGCOLOR];
             for (UINT i = 0; i < 23; i++) {
-                if (this->stagePieces[i] != NULL) {
+				if (this->stagePieces[i] != NULL) {
                     DWORD colour = PieceColour(i);
                     if (colour) {
                         g_pMGameGLInterface->SetFogColour(colour);
@@ -147,35 +145,34 @@ void CCityMap::DrawListCoveredPause(unsigned pass) {
                         memcpy(&D3D__RenderState[D3DRS_FOGTABLEMODE], fog + 1, 4 * sizeof(DWORD));
                     }
                 }
-                if (this->stageNames[i] != NULL) {
-                    PushMatrix();
-                    TransformVertex(&projected, &this->stagePieces[i]->meshes->placement.position);
-                    g_pMGameGLInterface->ProjectToScreen(screen, &projected);
-                    PopMatrix();
-                    PushIdentityMatrix();
-                    TranslateCoord(&this->offset);
-                    TranslateX(screen[0] * 0.1f);
-                    TranslateY(screen[1] * -0.1f);
-                    this->stageNames[i]->Draw(NULL, 0.0f);
-                    PopMatrix();
-                }
-            }
-            g_lightStack.PopPart();
-            PopMatrix();
-            NetGhostCityCounts();   // how many players are in each stage
+				if (this->stageNames[i] != NULL) {
+					PushMatrix();
+					TransformVertex(&projected, &this->stagePieces[i]->meshes->placement.position);
+					g_pMGameGLInterface->ProjectToScreen(screen, &projected);
+					PopMatrix();
+					PushIdentityMatrix();
+					TranslateCoord(&this->offset);
+					TranslateX(screen[0] * 0.1f);
+					TranslateY(screen[1] * -0.1f);
+					this->stageNames[i]->Draw(NULL, 0.0f);
+					PopMatrix();
+				}
+			}
+			g_lightStack.PopPart();
+			PopMatrix();
+			NetGhostCityCounts();   // how many players are in each stage
             g_pMGameGLInterface->SetDepthBias(0.0f);
-            break;
-        }
-        case eDRAWPHASE_DEPTH2:
-            this->m_fZ = 5.0f;
-            break;
-        }
-    }
+			break;
+		}
+		case eDRAWPHASE_DEPTH2:
+			this->m_fZ = 5.0f;
+			break;
+		}
+	}
 }
 
 void CCityMap::Exec0Default() {
-    if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {
-        this->SetDelete(this);
-        this->SetDeleteChild(this->m_lpChild);
-    }
+	if (g_lpActMan->GetAction(eACTID_PAUSESCREEN) == NULL && this != NULL) {
+		DELETE_ACTION(this);
+	}
 }
