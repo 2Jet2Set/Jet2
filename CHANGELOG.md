@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.11.1 (2026-12-30)
+
+**Fixed**
+
+- Android: Jet2 no longer crashes when you boost with Boost Effect on Smooth, or when you open the graffiti menu.
+- Linux and Steam Deck: boosting no longer shows the picture of your first boost over the screen (#46).
+
 ## v0.11.0 (2026-12-30)
 
 **New**
