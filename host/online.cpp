@@ -1844,7 +1844,7 @@ int HostStatSource(int profile) { return STAT_SOURCE[profile]; }
 int HostNetStatShop(void) { return Connected() && s_statShopKnown; }
 
 int HostNetStatPrice(int profile) {
-	return HostNetStatShop() && profile >= 0 && profile < STAT_CLASS_COUNT ? s_statShop.prices[profile] : -1;
+	return HostNetStatShop() ? s_statShop.prices[profile] : STAT_PRICE[profile];
 }
 
 int HostNetStatCash(void) { return HostNetStatShop() ? (int)s_statShop.cash : -1; }

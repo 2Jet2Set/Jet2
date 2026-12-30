@@ -397,6 +397,7 @@ enum { BUY_CHARACTER, BUY_TAG, BUY_STAT_CLASS, EQUIP_STAT_CLASS };
 // Class indices are saved as unlock bits and sent over the wire. Append new classes in order.
 constexpr uint8_t STAT_SOURCE[] = { 0, 2, 14, 3, 18, 22, 8, 13, 5, 20, 4, 17 };
 constexpr int STAT_CLASS_COUNT = sizeof STAT_SOURCE / sizeof *STAT_SOURCE;
+constexpr uint16_t STAT_PRICE[STAT_CLASS_COUNT] = { 750, 1000, 1250, 250, 1500, 2000, 500, 250, 250, 500, 500, 1000 };
 constexpr uint8_t NATIVE_STAT_CLASS[CHARACTERS] = { 0, 0, 1, 3, 10, 8, 10, 10, 6, 6, 8, 2, 3, 7, 2, 6, 1, 11, 4, 7, 9, 9, 5, 0 };
 constexpr int STAT_SHOP_EXTENSION = 1;   // JOIN capability and UPDATE identifier
 struct Account { uint32_t cash, characters; uint8_t tags[(BOARD_TAGS + 7) / 8]; };

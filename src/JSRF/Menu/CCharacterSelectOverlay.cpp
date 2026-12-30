@@ -23,7 +23,6 @@ Exec0Default a pass later.
 extern char ** charNames[5];
 
 extern "C" int HostNetState(void);
-extern "C" int HostNetCharacterPrice(int character);
 extern "C" int HostNativeStatClass(int character);
 extern "C" int HostStatSource(int profile);
 extern "C" int HostNetStatShop(void);
@@ -37,21 +36,20 @@ extern "C" char * getenv(const char *);
 
 static const struct {
 	char * name;
-	int priceOverride;
 	const char * skaters;
 } profiles[] = {
-	{ "Balanced", 0, "Beat / Corn / Zero Beat" },
-	{ "Speed", 0, "Gum / Rapid 99" },
-	{ "Speed+", 2500, "Love Shockers / Immortals" },
-	{ "Tough", 250, "Combo / Poison Jam" },
-	{ "Tough+", 0, "Gouji" },
-	{ "Tough++", 0, "A.KU.MU" },
-	{ "Grind", 0, "Garam / Boogie / Doom Riders" },
-	{ "Cans--", 250, "Noise Tank / Roboy" },
-	{ "Cans-", 0, "Soda / Cube" },
-	{ "Cans+", 1000, "Clutch / Jazz" },
-	{ "Graffiti", 0, "Rhyth / Yoyo / NT-3000" },
-	{ "Graffiti+", 0, "Pots" },
+	{ "Balanced", "Beat / Corn / Zero Beat" },
+	{ "Speed", "Gum / Rapid 99" },
+	{ "Speed+", "Love Shockers / Immortals" },
+	{ "Tough", "Combo / Poison Jam" },
+	{ "Tough+", "Gouji" },
+	{ "Tough++", "A.KU.MU" },
+	{ "Grind", "Garam / Boogie / Doom Riders" },
+	{ "Cans--", "Noise Tank / Roboy" },
+	{ "Cans-", "Soda / Cube" },
+	{ "Cans+", "Clutch / Jazz" },
+	{ "Graffiti", "Rhyth / Yoyo / NT-3000" },
+	{ "Graffiti+", "Pots" },
 };
 static const int profileCount = sizeof profiles / sizeof profiles[0];
 enum { STAT_BUY, STAT_EQUIPPED, STAT_OWNED, STAT_TOO_EXPENSIVE, STAT_DEFAULT };
@@ -78,15 +76,6 @@ static void PreviewStats(int chosen, int profile) {
 		else if (HostNetStatCash() < price) status = STAT_TOO_EXPENSIVE;
 	} else if (profile == HostNativeStatClass(chosen)) {
 		status = STAT_DEFAULT;
-	} else {
-		price = profiles[profile].priceOverride;
-		if (!price) {
-			for (int character = 0; character < 24; character++) {
-				if (HostNativeStatClass(character) != profile) continue;
-				int cost = HostNetCharacterPrice(character);
-				if (cost > price) price = cost;
-			}
-		}
 	}
 	if (browsing == profile && shownStatus == status && shownPrice == price) return;
 	if (browsing != profile) pendingEquip = -1;
