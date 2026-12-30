@@ -163,7 +163,7 @@ static std::wstring Translate(const char * name) {
 	return Widen(name);
 }
 
-// Mods. Any file under mods (except music, graffiti, skins) replaces the disc file with the same name, e.g.
+// Mods. Any file under mods (except music, graffiti, skins, textures) replaces the disc file with the same name, e.g.
 // mods\characters\Cool Beat\Beat.dat. Names that are in several disc folders need the path from Media on. Z: caches
 // disc files, so at startup delete the cached copies of modded files and of last run's (cache\mods.txt).
 static std::wstring Lower(std::wstring s) {
@@ -190,7 +190,8 @@ static const std::wstring & ModsFolder() {
 	static std::wstring folder = getenv("JSRF_SAVE") ? SaveFolder() + L"mods\\" : ExecutableFolder() + L"mods\\";
 	return folder;
 }
-std::wstring HostModsFolder() { return ModsFolder(); }   // (host/skins.cpp)
+std::wstring HostModsFolder() { return ModsFolder(); }   // host/skins.cpp, host/textures.cpp
+void HostListFiles(const std::wstring & folder, std::vector<std::wstring> & out) { ListFiles(folder, L"", out); }
 
 // Lower-case disc path (media\...) -> mod file
 static const std::map<std::wstring, std::wstring> & ModFiles() {
@@ -215,7 +216,7 @@ static const std::map<std::wstring, std::wstring> & ModFiles() {
 		std::sort(mods.begin(), mods.end());
 		for (const std::wstring & rel : mods) {
 			std::wstring lower = Lower(rel), top = lower.substr(0, lower.find(L'\\'));
-			if (top == L"music" || top == L"graffiti" || top == L"skins" || lower.find(L"__macosx") != std::wstring::npos) continue;
+			if (top == L"music" || top == L"graffiti" || top == L"skins" || top == L"textures" || lower.find(L"__macosx") != std::wstring::npos) continue;
 			// the longest tail of the mod's path the disc has, so Media\Sounds\pv_rapid.dat still finds Sounds\SE's
 			std::wstring disc;
 			for (size_t at = 0; at != std::wstring::npos; at = lower.find(L'\\', at + 1)) {

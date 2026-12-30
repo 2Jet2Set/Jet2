@@ -10,6 +10,7 @@ Everything goes in the `mods` folder beside the launcher. The launcher's **Mods*
 | `mods/characters` | Character mods | the game's `.dat` / `.bin` | Everyone sees them, if they fit (below) |
 | `mods/graffiti` | Your own graffiti | `.png` | Everyone sees them |
 | `mods/music` | Your own songs | `.mp3`, `.flac`, `.wav` | Only you |
+| `mods/textures` | Fonts, menus, the HUD and any other picture, replaced | `.png` | Only you |
 | any other folder | Any game file, replaced | the game's own | Only you |
 
 Restart the game after changing mods. Skins are the exception: they reload while you play.
@@ -125,6 +126,16 @@ Put any of these `.png` files in `mods/graffiti`. They are used in the story and
 A picture of another size is scaled to fit, whole. Transparent parts stay transparent. Leave a file out to keep the game's graffiti for that size. Files over 8 MB or 4096 pixels a side are left out.
 
 
+## Fonts, menus and other pictures
+
+A `.png` in `mods/textures` replaces the picture whose hash its name begins with: `<hash>.png` or `<hash>_anything.png`. Folders inside don't matter, so a translation can have its own.
+
+- Jet2's own HD fonts and menus are in [hd](https://github.com/2Jet2Set/Jet2/tree/main/hd), named by the same hashes. Start from those.
+- For any other picture, start Jet2 with the environment variable `JSRF_TEXDUMP=1`. Every picture the game draws is saved in `texdump`, beside the game, as `<hash>_<size>_<format>.png`.
+- Any size up to 8192 pixels a side works. Keep the original's proportions and layout, because the game cuts letters and icons out of fixed places.
+- Characters can't be changed this way. Use a skin.
+
+
 ## Music
 
 Put `.mp3`, `.flac` or `.wav` files in `mods/music`. **Game > Custom Music** in the launcher plays them alongside the game's songs, or on their own. **N** or a click of the right stick skips a song.
@@ -143,5 +154,6 @@ Look in `jsrf.log`, beside the game:
 - `mods: X is left out`: another mod has that file already.
 - `skins: ...`: what a skin or a character mod is, and why a model isn't shown online.
 - `graffiti: ...`: which graffiti pictures were used, or why not.
+- `textures: ...`: which pictures in `mods/textures` were used, or why not.
 
 A file that isn't named in a `mods:` line has a name the game doesn't have: check it against `game/Media`.

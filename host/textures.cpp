@@ -1,8 +1,8 @@
 // Xbox texture layouts, and the GPU textures made from them. The game may rewrite a texture's memory at any time, so
 // each one in use is hashed once a frame and uploaded again when it changed.
 //
-// HD textures: the pictures in sheets.h are drawn instead of the textures with their hashes, and so are the PNGs in
-// the hd folder (see ScanHd). JSRF_TEXDUMP=1 saves every texture the game draws in the texdump folder as
+// HD textures: the pictures in sheets.h are drawn instead of the textures with their hashes, and the player's in
+// mods/textures instead of those. JSRF_TEXDUMP=1 saves every texture the game draws in the texdump folder as
 // <hash>_<width>x<height>_<format>.png.
 #include "xd3d.h"
 #include "video.h"
@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
-#include <filesystem>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -453,66 +452,32 @@ static void Dump(const XTextureInfo & info, const uint8_t * data, uint64_t hash)
 	if (!HostPngSave((folder + name).c_str(), pixels.data(), width, height, true)) HostLog("could not save %ls%ls", folder.c_str(), name);
 }
 
-// HD pictures on disk: hd\<hash>.png, or hd\<hash>_<anything>.png, are drawn instead of the ones built in from
-// sheets.h while they're there. A file that changes is read again the next time its texture is asked for, so new
-// glyphs and menus can be tried out without a build. JSRF_HD=0 keeps the built-in pictures only.
-namespace {
-struct DiskSheet {
-	std::filesystem::path path;
-	uintmax_t size = 0;
-	std::filesystem::file_time_type written{};
-	gpu::Texture * texture = nullptr;
-};
-std::unordered_map<uint64_t, DiskSheet> s_diskSheets;
-bool s_hdScanned = false;
-
-void ScanHd() {
-	s_hdScanned = true;
-	if (const char * on = getenv("JSRF_HD")) if (!atoi(on)) return;
-	std::error_code ec;
-#ifdef _WIN32
-	std::filesystem::path folder = ExecutableFolder() + L"hd";
-#else
-	// GetModuleFileNameW answers with a Windows path on these systems too, but the folder has to be scanned by its
-	// native one (native.h)
-	std::filesystem::path folder = HostNativePath((ExecutableFolder() + L"hd").c_str());
-#endif
-	std::filesystem::directory_iterator files(folder, ec), last;
-	for (; !ec && files != last; files.increment(ec)) {
-		const std::filesystem::directory_entry & entry = *files;
-		if (!entry.is_regular_file(ec)) continue;
-		std::wstring name = entry.path().filename().wstring();
-		if (name.size() < 16) continue;   // <hash> then nothing, a dot or an underscore
-		uint64_t hash = 0;
-		bool hex = true;
-		for (int k = 0; k < 16; k++) {
-			wchar_t c = name[k];
-			int digit = c >= L'0' && c <= L'9' ? c - L'0' : c >= L'a' && c <= L'f' ? c - L'a' + 10 : c >= L'A' && c <= L'F' ? c - L'A' + 10 : -1;
-			if (digit < 0) { hex = false; break; }
-			hash = hash << 4 | digit;
+// Pictures in mods/textures, by the hash their names begin with (docs/MODDING.md)
+std::wstring HostModsFolder();   // host/files.cpp
+void HostListFiles(const std::wstring & folder, std::vector<std::wstring> & out);
+static gpu::Texture * ModTexture(uint64_t hash) {
+	static const std::unordered_map<uint64_t, std::wstring> found = [] {
+		std::unordered_map<uint64_t, std::wstring> map;
+		std::wstring folder = HostModsFolder() + L"textures\\";
+		std::vector<std::wstring> files;
+		HostListFiles(folder, files);
+		std::sort(files.begin(), files.end());
+		for (const std::wstring & file : files) {
+			std::wstring name = file.substr(file.find_last_of(L'\\') + 1);
+			wchar_t * end;
+			uint64_t named = wcstoull(name.c_str(), &end, 16);
+			if (end != name.c_str() + 16 || (*end != L'.' && *end != L'_')) continue;
+			if (!map.emplace(named, folder + file).second) HostLog("textures: %ls is left out: another file has that hash", file.c_str());
 		}
-		if (!hex || !hash) continue;
-		if (name.size() > 16 && name[16] != L'.' && name[16] != L'_') continue;
-		DiskSheet & sheet = s_diskSheets[hash];
-		if (sheet.path.empty()) sheet.path = entry.path();   // the first file of a hash in the folder is the one
-	}
-}
-
-gpu::Texture * DiskTexture(uint64_t hash) {
-	if (!s_hdScanned) ScanHd();
-	auto found = s_diskSheets.find(hash);
-	if (found == s_diskSheets.end()) return nullptr;
-	DiskSheet & sheet = found->second;
-	std::error_code ec;
-	uintmax_t size = std::filesystem::file_size(sheet.path, ec);
-	std::filesystem::file_time_type written = std::filesystem::last_write_time(sheet.path, ec);
-	if (sheet.texture && size == sheet.size && written == sheet.written) return sheet.texture;
-	std::wstring path = sheet.path.wstring();
+		if (!map.empty()) HostLog("textures: %zu pictures in mods/textures", map.size());
+		return map;
+	}();
+	auto it = found.find(hash);
+	if (it == found.end()) return nullptr;
 	std::vector<uint32_t> pixels;
 	UINT width = 0, height = 0;
-	if (!HostPngLoad(path.c_str(), pixels, width, height)) {
-		HostLog("hd: cannot read %ls", path.c_str());
-		s_diskSheets.erase(found);
+	if (!HostPngLoad(it->second.c_str(), pixels, width, height) || width > 8192 || height > 8192) {
+		HostLog("textures: %ls is not a supported picture", it->second.c_str());
 		return nullptr;
 	}
 	gpu::TextureDesc desc;
@@ -520,20 +485,13 @@ gpu::Texture * DiskTexture(uint64_t hash) {
 	desc.height = height;
 	desc.generateMips = true;
 	gpu::SubData initial = { pixels.data(), width * 4, width * height * 4 };
-	sheet.texture = g_gpu->CreateTexture(desc, &initial);
-	sheet.size = size;
-	sheet.written = written;
-	if (sheet.texture) HostLog("hd: %016llx from %ls (%ux%u)", (unsigned long long)hash, path.c_str(), width, height);
-	return sheet.texture;
+	gpu::Texture * texture = g_gpu->CreateTexture(desc, &initial);
+	if (texture) HostLog("textures: %016llx from mods/textures (%ux%u)", (unsigned long long)hash, width, height);
+	return texture;
 }
-}  // namespace
 
 static bool CreateReplacement(const XTextureInfo & info, uint64_t hash, gpu::Texture *& texture) {
 	if (info.cube || info.volume) return false;
-	if (gpu::Texture * disk = DiskTexture(hash)) {
-		texture = disk;
-		return true;
-	}
 	Sheet * sheet = SheetOf(hash);
 	if (!sheet) return false;
 	texture = sheet->Texture(hash == TITLE_SHEET);   // OnlineTexture uses it too
@@ -562,7 +520,10 @@ extern "C" void HostOnlineSheet(int on) {
 	g_textureEpoch++;
 }
 static gpu::Texture * OnlineTexture() {
-	static gpu::Texture * texture = SheetOf(TITLE_SHEET)->Texture();
+	static gpu::Texture * texture = [] {
+		gpu::Texture * mod = ModTexture(TITLE_SHEET);
+		return mod ? mod : SheetOf(TITLE_SHEET)->Texture();
+	}();
 	return texture;
 }
 
@@ -789,7 +750,11 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 			entry.texture = nullptr;
 			start = HostSeconds();
 			Dump(info, data, hash);
-			entry.hd = CreateReplacement(info, hash, entry.texture);
+			entry.skin = info.cube || info.volume ? -1 : HostSkinPictureOf(data, bytes, info.width, info.height, info.format);
+			// not a character's, nor the light on all of them (never DXT): other players would change too
+			if (!info.cube && !info.volume && entry.skin < 0 && XIsCompressed(info.format)) entry.texture = ModTexture(hash);
+			bool mod = entry.texture != nullptr;
+			entry.hd = mod || CreateReplacement(info, hash, entry.texture);
 			entry.solid = false;
 			static unsigned last;
 			entry.made = ++last;
@@ -799,10 +764,9 @@ bool HostGetTexture(const XPixelContainer * texture, HostTexture & out) {
 			if (!made) return false;
 			entry.hash = hash;
 			const Sheet * sheet = SheetOf(hash);
-			entry.menu = sheet && sheet->file == s_menu;
+			entry.menu = !mod && sheet && sheet->file == s_menu;
 			entry.glow = GlowOf(hash);
 			MakeGlowMap(entry.glow, info, data);
-			entry.skin = info.cube || info.volume ? -1 : HostSkinPictureOf(data, bytes, info.width, info.height, info.format);
 		}
 	}
 	if (!entry.texture) return false;
