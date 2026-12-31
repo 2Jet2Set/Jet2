@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.11.3 (2026-12-31)
+
+**New**
+
+- Online: the skyscraper district is flooded. You can wade through the park, but you drown in deep water. The graffiti spot under the water is gone for now and doesn't count for the gangs.
+
 ## v0.11.2 (2026-12-31)
 
 **Changed**
