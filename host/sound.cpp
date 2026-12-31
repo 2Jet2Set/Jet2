@@ -1,9 +1,10 @@
 // The Xbox's DirectSound on a model of its sound chip (MCPX), played through SDL.
 //
 // Voices are mixed into 32 bins, 32 samples a frame at 1500 frames a second, with the maths of DirectSound 4134
-// (Jet2Decomp/src/XDK/DSound). An emulated DSP56300 (dsp56300.h) runs the game's effects image, dsstdfx.bin, which
-// turns the bins into six speaker channels. 3D voices skip that, except for their reverb, and are placed by direction
-// (host/spatial.cpp).
+// (Jet2Decomp/src/XDK/DSound). The game's effects image, dsstdfx.bin, turns the bins into six speaker channels. The
+// game uses only its way through for the speakers' own bins and its reverb, and those are written out here (Reverb).
+// With jsrf.ini's xboxdsp=1 an emulated DSP56300 (dsp56300.h) runs the image itself, which costs fifty times more.
+// 3D voices skip the bins, except for their reverb, and are placed by direction (host/spatial.cpp).
 //
 // A buffer's play cursor is the mixer's position. The streaming code (CRI's ADX) writes behind it.
 #include <windows.h>
@@ -249,6 +250,13 @@ struct StateLoad {
 	DWORD word = 0, scratch = 0, words = 0;
 } s_stateLoad;
 ReverbParams s_reverb;
+// Reverb's state: where each of its 14 delay lines starts, in samples at 24 kHz, and where each is written next
+constexpr int LINE[15] = { 0, 6000, 12000, 18000, 24000, 24680, 25292, 25932, 26652, 28044, 29728, 31772, 34248, 58248, 82248 };
+struct Wet {
+	bool on;
+	int glide, at[14], ringAt;
+	int32_t gain[6], filter[10], cross[4], ring[4][11], lines[LINE[14]];
+} s_wet;
 // DSEFFECTIMAGEDESC, as DownloadEffectsImage returns it
 struct EffectImageMap {
 	void * codeSegment;
@@ -617,18 +625,27 @@ DWORD CommitListener() {
 		}
 	}
 	if ((mask & CALC_I3DL2LISTENER) && s_reverbIndex != NOT_USED) {
-		if (GetEffectData(s_reverbIndex, 0, &s_reverb, 0x118)) {
+		ProcessorLocked processor;
+		if (!XboxDsp()) {
+			for (int i = 0; i < 14; i++) s_reverb.delayLines[i].length = (LINE[i + 1] - LINE[i]) * 4 - 1;
+			ReverbCalculate(s_reverb, s_listenerI3dl2);
+			// it has a level only in the sewers
+			DWORD level = s_reverb.shortReverbOutputGain | s_reverb.longReverbOutputGain;
+			for (DWORD gain : s_reverb.reflectionsOutputGain) level |= gain;
+			if (level) s_wet.on = true;
+			s_wet.glide = 0;
+		} else if (GetEffectData(s_reverbIndex, 0, &s_reverb, 0x118)) {
 			// The XDK converts the lengths to words twice, here and in ReverbCalculate, which makes the sewers' 2.81
-			// s reverb ring for about 10 s. Only do that on the console's path.
-			if (XboxDsp()) ReverbInitialize(s_reverb);
+			// s reverb ring for about 10 s. Only the console's path does that.
+			ReverbInitialize(s_reverb);
 			ReverbCalculate(s_reverb, s_listenerI3dl2);
 			s_reverb.flags |= 4;
 			SetEffectData(s_reverbIndex, 0x10, &s_reverb.flags, 4, true);
 			SetEffectData(s_reverbIndex, 0x118, (const BYTE *)&s_reverb + 0x118, 0x220 - 0x118, true);
 			CommitEffectChanges();
-			HostEvent("sound: reverb room %d, decay %.2f s, reflections %d, reverb %d", s_listenerI3dl2.room, s_listenerI3dl2.decayTime,
-					s_listenerI3dl2.reflections, s_listenerI3dl2.reverb);
 		}
+		HostEvent("sound: reverb room %d, decay %.2f s, reflections %d, reverb %d", s_listenerI3dl2.room, s_listenerI3dl2.decayTime,
+				s_listenerI3dl2.reflections, s_listenerI3dl2.reverb);
 	}
 	return mask;
 }
@@ -1247,7 +1264,7 @@ void MixVoice(Buffer & b, float bins[BINS][FRAME], float placed[spatial::MAX_CHA
 }
 
 struct Stats {
-	float peak = 0, peakMix = 0, peakBins[BINS] = {};   // (peakMix: of the mix before the limiter)
+	float peak = 0, peakMix = 0, peakWet = 0, peakBins[BINS] = {};   // (peakMix: of the mix before the limiter)
 	int voices = 0, voices3D = 0, frames = 0, limited = 0;
 	uint64_t instructions = 0;
 	double seconds = 0;
@@ -1262,6 +1279,144 @@ inline int32_t To24(float v) {
 }
 
 inline int32_t From24(uint32_t v) { return (int32_t)(v << 8) >> 8; }
+
+// The chip's arithmetic: 24-bit words, and sums of products with 24 more bits below the word
+inline int32_t Clip24(int64_t v) { return (int32_t)std::clamp<int64_t>(v, -0x800000, 0x7FFFFF); }
+inline int32_t Word(int64_t sum) { return Clip24(sum >> 24); }
+inline int64_t Times(int32_t a, int32_t b) { return (int64_t)a * b * 2; }
+inline int64_t Rounded(int64_t sum) { return (sum + 0x800000) & ((sum & 0xFFFFFF) == 0x800000 ? ~0x1FFFFFFLL : ~0xFFFFFFLL); }
+
+// 16 samples of a delay line from so many bytes of words ago
+void Tap(int line, DWORD bytes, int32_t * to) {
+	const int32_t * from = s_wet.lines + LINE[line];
+	const int size = LINE[line + 1] - LINE[line];
+	int at = ((s_wet.at[line] - (int)((bytes + 15) / 16 * 4)) % size + size) % size;
+	for (int i = 0; i < FRAME / 2; i++) {
+		to[i] = from[at];
+		if (++at == size) at = 0;
+	}
+}
+
+void Put(int line, const int32_t * from) {
+	int32_t * to = s_wet.lines + LINE[line];
+	int & at = s_wet.at[line];
+	for (int i = 0; i < FRAME / 2; i++) {
+		to[at] = from[i];
+		if (++at == LINE[line + 1] - LINE[line]) at = 0;
+	}
+}
+
+void Iir(int index, int32_t * samples, int count = FRAME / 2) {
+	const int32_t a = From24(s_reverb.iir[index].coefficients[0]), b = From24(s_reverb.iir[index].coefficients[1]);
+	int32_t & state = s_wet.filter[index];
+	for (int i = 0; i < count; i++) samples[i] = state = Word(Times(a, state) + Times(b, samples[i]));
+}
+
+// The effects image's I3DL2 reverb, and what the image makes of its four outputs: a crosstalk canceller, then mixers
+// to the six speakers. Operation for operation what the image's programs do, in the chip's arithmetic, so the same
+// numbers come out. It works at 24 kHz on every other sample, and reads all its delay lines before it writes them.
+void Reverb(const float * send, float speakers[6][FRAME]) {
+	constexpr int N = FRAME / 2;
+	Wet & w = s_wet;
+	const ReverbParams & p = s_reverb;
+	int32_t in[FRAME], first[N], early[4][N], mid[4][N], far[8][N], back[4][N], room[4][N], tail[2][N];
+	Tap(0, p.reflectionsInputDelay[0], first);
+	for (int i = 0; i < 4; i++) {
+		static const DWORD apart[4] = { 0, 0xE8, 0x218, 0x3A0 };
+		Tap(0, p.reflectionsInputDelay[1 + i], early[i]);
+		Tap(0, p.shortReverbInputDelay + apart[i], mid[i]);
+		Tap(i, p.longReverbInputDelay[2 * i], far[2 * i]);
+		Tap(i, p.longReverbInputDelay[2 * i + 1], far[2 * i + 1]);
+		Tap(4 + i, p.reflectionsFeedbackDelay[i], back[i]);
+		Tap(8 + i, (LINE[9 + i] - LINE[8 + i]) * 4, room[i]);
+	}
+	Tap(12, p.longReverbFeedbackDelay, tail[0]);
+	Tap(13, p.longReverbFeedbackDelay, tail[1]);
+
+	// the bins reach the chip at half level, and the reverb halves its input again
+	for (int i = 0; i < FRAME; i++) in[i] = To24(send[i] * 0.5f) >> 1;
+	Iir(0, in, FRAME);
+	for (int i = 0; i < N; i++) in[i] = in[2 * i];
+
+	// new output levels come in over 336 frames
+	if (w.glide >= 0) {
+		const DWORD * target = p.reflectionsOutputGain;  // four, then the short reverb's and the long one's
+		const bool there = w.glide++ == 336;
+		int32_t any = 0;
+		for (int i = 0; i < 6; i++) {
+			const int32_t to = From24(target[i]);
+			w.gain[i] = there ? to : Word(((int64_t)to << 24) + Times(0x7C49BA, Clip24(w.gain[i] - to)));
+			any |= w.gain[i];
+		}
+		if (there) w.glide = -1;
+		if (there && !any) {
+			memset(&w, 0, sizeof w);
+			return;
+		}
+	}
+
+	int32_t sum[2][N], cross[N], next[4][N], out[4][N];
+	for (int k = 0; k < 4; k++)
+		for (int i = 0; i < N; i++) {
+			static const int32_t feedback[4] = { -3355443, 3355443, -3355443, -3355443 };
+			early[k][i] = Word(Rounded(((int64_t)Clip24(early[k][i] + first[i]) << 24) + Times(back[k][i], feedback[k])));
+			for (int j = 0; j < 2; j++)
+				room[k][i] = Word(Rounded(((int64_t)room[k][i] << 24) + Times(mid[(2 * k + j) & 3][i], From24(p.shortReverbInputGain[2 * k + j]))));
+		}
+	for (int i = 0; i < N; i++) {
+		const int32_t a = Clip24(Clip24(Clip24(far[1][i] + far[2][i]) + far[4][i]) + far[7][i]);
+		const int32_t b = Clip24(Clip24(Clip24(far[0][i] + far[3][i]) + far[5][i]) + far[6][i]);
+		cross[i] = Word(Times(Clip24(a + b), From24(p.longReverbCrossfeedGain)));
+		tail[0][i] = sum[0][i] = Clip24(Word(Times(a, From24(p.longReverbInputGain))) + tail[0][i]);
+		tail[1][i] = sum[1][i] = Clip24(Word(Times(b, From24(p.longReverbInputGain))) + tail[1][i]);
+	}
+	Iir(8, sum[0]);
+	Iir(9, sum[1]);
+	for (int k = 0; k < 3; k++) Iir(1 + k, far[1 + 2 * k]);
+	for (int k = 0; k < 4; k++) {
+		for (int i = 0; i < N; i++) {
+			int64_t mixed = 0;
+			for (int j = 0; j < 4; j++) mixed = Rounded(mixed + Times(room[j][i], j == k ? 0x400000 : -0x400000));
+			next[k][i] = Clip24(Word(mixed) + cross[i]);
+		}
+		Iir(4 + k, next[k]);
+		for (int i = 0; i < N; i++)
+			out[k][i] = Word(Rounded(Rounded(Times(early[k][i], w.gain[k]) + Times(room[k][i], w.gain[4])) + Times(w.gain[5] >> 1, tail[k >> 1][i])) << 7);
+	}
+	Put(0, in);
+	for (int k = 0; k < 3; k++) Put(1 + k, far[1 + 2 * k]);
+	for (int k = 0; k < 4; k++) Put(4 + k, early[k]), Put(8 + k, next[k]);
+	Put(12, sum[0]);
+	Put(13, sum[1]);
+
+	constexpr int32_t HALF = 0x3FFED0, WHOLE = 0x7FF420;
+	constexpr float LEVEL = 2.0f / 8388608.0f;
+	for (int i = 0; i < FRAME; i++) {
+		int32_t ear[4];
+		for (int pair = 0; pair < 4; pair += 2) {
+			// the canceller's filter has its coefficient only on a frame's first sample: the image's own slip
+			const int32_t pole = i ? 3 : 0x7645A1;
+			int32_t & left = w.ring[pair][w.ringAt], & right = w.ring[pair + 1][w.ringAt];
+			const int64_t toRight = Times(pole, w.cross[pair]) + Times(-3309, left);
+			const int64_t toLeft = Times(pole, w.cross[pair + 1]) + Times(-3309, right);
+			w.cross[pair] = Word(toRight);
+			w.cross[pair + 1] = Word(toLeft);
+			left = Word(toLeft + ((int64_t)out[pair][i / 2] << 24));
+			right = Word(toRight + ((int64_t)out[pair + 1][i / 2] << 24));
+			ear[pair] = Word(Times(left, HALF));
+			ear[pair + 1] = Word(Times(right, HALF));
+		}
+		w.ringAt = (w.ringAt + 1) % 11;
+		const int32_t front = Word(Times(ear[0], WHOLE) + Times(ear[1], WHOLE)), rear = Word(Times(ear[2], WHOLE) + Times(ear[3], WHOLE));
+		speakers[0][i] += (float)ear[0] * LEVEL;
+		speakers[1][i] += (float)ear[1] * LEVEL;
+		speakers[2][i] += (float)front * LEVEL;
+		if (s_statsOn) s_stats.peakWet = std::max(s_stats.peakWet, fabsf((float)front * LEVEL));
+		speakers[3][i] += (float)Word(Times(front, WHOLE) + Times(rear, WHOLE)) * LEVEL;
+		speakers[4][i] += (float)(ear[2] + Word(Times(ear[0], HALF))) * LEVEL;
+		speakers[5][i] += (float)(ear[3] + Word(Times(ear[1], HALF))) * LEVEL;
+	}
+}
 
 // Mixes 32 samples per output channel: voices under s_lock, effects under the processor's lock
 void Frame(float * out) {
@@ -1304,8 +1459,12 @@ void Frame(float * out) {
 		s_stats.instructions += s_gp->executed - before;
 	}
 	if (!ran) {
-		for (int bin = 0; bin < 6; bin++)
-			for (int i = 0; i < FRAME; i++) speakers[bin][i] = bins[bin][i];
+		// What the image makes of the bins the game uses: the six speakers' as they are, the front pair in the back
+		// one too, and the reverb
+		constexpr float BACK = 4194000.0f / 8388608.0f;
+		memcpy(speakers, bins, sizeof speakers);
+		for (int i = 0; i < FRAME; i++) speakers[4][i] += bins[0][i] * BACK, speakers[5][i] += bins[1][i] * BACK;
+		if (s_wet.on) Reverb(bins[BIN_I3DL2], speakers);
 	}
 	// The console clips the sum to 24 bits. Here a limiter that looks 64 samples ahead turns all channels down
 	// instead.
@@ -1405,10 +1564,10 @@ void Mix(float * out) {
 		if (s_stats.frames >= 1500 * 2) {
 			char text[256] = "";
 			for (int bin = 0; bin < 11; bin++) sprintf(text + strlen(text), " %.2f", s_stats.peakBins[bin]);
-			HostLog("sound: peak %.3f (%.3f before the limiter), %.1f + %.1f 3D voices, %.0f instructions a frame, %.1f%% of a processor, limiter on %.1f%%; bins%s", s_stats.peak, s_stats.peakMix,
+			HostLog("sound: peak %.3f (%.3f before the limiter), %.1f + %.1f 3D voices, %.0f instructions a frame, %.1f%% of a processor, limiter on %.1f%%, reverb %.3f; bins%s", s_stats.peak, s_stats.peakMix,
 				(double)s_stats.voices / s_stats.frames, (double)s_stats.voices3D / s_stats.frames,
 				(double)s_stats.instructions / s_stats.frames, s_stats.seconds / (s_stats.frames / 1500.0) * 100.0,
-				s_stats.limited * 100.0 / (s_stats.frames * FRAME), text);
+				s_stats.limited * 100.0 / (s_stats.frames * FRAME), s_stats.peakWet, text);
 			s_stats = {};
 		}
 	}
@@ -1488,6 +1647,7 @@ unsigned __stdcall MixerThread(void *) {
 	looked = last;
 	double owed = 0;
 	int depth = FIRST_DEPTH, starved = 0;
+	LONGLONG busy = 0;     // ticks spent mixing since the last report
 	bool filled = false;   // a device just opened is empty but hasn't run dry
 	LARGE_INTEGER reported = last;
 	for (;;) {
@@ -1528,8 +1688,9 @@ unsigned __stdcall MixerThread(void *) {
 			}
 		}
 		if ((now.QuadPart - reported.QuadPart) / (double)frequency.QuadPart >= 5) {
-			if (starved) HostLog("%d sound underruns in 5 s", starved);
+			if (starved) HostLog("%d sound underruns in 5 s, with the mixer busy %d%% of the time", starved, (int)(busy * 100 / (now.QuadPart - reported.QuadPart)));
 			starved = 0;
+			busy = 0;
 			reported = now;
 		}
 		for (; queued <= (depth - 1) * blockBytes; queued += blockBytes) {
@@ -1537,6 +1698,9 @@ unsigned __stdcall MixerThread(void *) {
 			SDL_PutAudioStreamData(stream, samples, blockBytes);
 		}
 		filled = true;
+		LARGE_INTEGER done;
+		QueryPerformanceCounter(&done);
+		busy += done.QuadPart - now.QuadPart;
 		Sleep(1);
 	}
 }
@@ -1977,14 +2141,12 @@ HRESULT __stdcall IDirectSound_DownloadEffectsImage(void *, const void * image, 
 	Locked lock;
 	s_reverbIndex = locations ? locations[0] : NOT_USED;
 	s_crosstalkIndex = locations ? locations[1] : NOT_USED;
-	if (!image || !DownloadImage((const BYTE *)image, size)) {
-		HostLog("sound: the effects image could not be read (%u bytes)", size);
-		s_gpLoaded = false;
-		static EffectImageDesc empty;
-		if (description) *description = &empty;
-		return S_OK;
-	}
-	if (description) *description = &s_imageDesc;
+	static EffectImageDesc empty;
+	if (description) *description = &empty;
+	s_gpLoaded = false;
+	if (!XboxDsp()) return S_OK;
+	if (!image || !DownloadImage((const BYTE *)image, size)) HostLog("sound: the effects image could not be read (%u bytes)", size);
+	else if (description) *description = &s_imageDesc;
 	return S_OK;
 }
 
