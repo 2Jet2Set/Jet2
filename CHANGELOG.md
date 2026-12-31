@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.11.2 (2026-12-31)
+
+**Changed**
+
+- The launcher warns that Xbox DSP is very heavy: it can make the sound crackle on slow devices.
+
+**Fixed**
+
+- Slow phones and computers: sound and music no longer crackle. Sound now takes a fraction of the processor time it did (#38, #68).
+- A player who has gone through a portal is no longer drawn once too often in another player's view.
+
 ## v0.11.1 (2026-12-30)
 
 **Fixed**
