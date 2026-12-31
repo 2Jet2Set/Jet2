@@ -3,6 +3,7 @@
 #include "../Core/DrawDistance.hpp"
 #include "../Core/TickRate.hpp"
 #include "../Files/SaveData.hpp" // g_scratchPad
+#include "../Stage/Flood.hpp"
 
 // Address: 0x000C3860
 // The list ends at kind 0xFF or one above the models.
@@ -84,7 +85,7 @@ void CPeopleList::Exec1Default() {
 void CPeopleList::DrawListDefault(unsigned phase) {
 	BYTE * pad = g_scratchPad;
 	if (phase == eDRAWPHASE_DEPTH2) {
-		this->m_fZ = 20.0f;
+		this->m_fZ = Flooded() ? FLOOD_DISTANCE + 1 : 20.0f;   // before the water they stand in
 		return;
 	}
 	PeopleElement * element;

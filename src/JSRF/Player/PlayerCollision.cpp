@@ -5,6 +5,7 @@
 #include "../Stage/CPointRegistry.hpp" // RegisteredPoint, PointQuery
 #include "../../MUSASHI/MMath.hpp"
 #include "PlayerTick.hpp"
+#include "../Stage/Flood.hpp"
 
 BOOL NetGraffitiShared();   // Graffiti/NetGraffiti.cpp
 extern "C" int HostFreeLook(void);   // host/window.cpp
@@ -55,6 +56,13 @@ void CPlayer::FindWater(D3DVECTOR * position, int * angles) {
 	D3DVECTOR to;
 	D3DVECTOR from;
 	SegmentHits probe;
+	if (FloodWading(*position)) {
+		this->waterPoint = *position;
+		this->waterPoint.y = FLOOD_SURFACE;
+		this->waterAttribute = 1;
+		this->inWater = 1;
+		return;
+	}
 	PushIdentityMatrix();
 	TranslateCoord(position);
 	RotateX(angles[0]);

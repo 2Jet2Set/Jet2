@@ -11,9 +11,10 @@
 #include "../Core/TickRate.hpp"
 #include "CStageRegions.hpp"
 #include "../Actor/TrackCarGroup.hpp"
+#include "Flood.hpp"
 
 extern "C" int HostSnow(void);   // 0 off, 1 low (no trails), 2 high
-extern "C" int HostSnowStage(uint64_t key);   // returns 1 if it needs the triangles
+extern "C" int HostSnowStage(uint64_t key, float water);   // returns 1 if it needs the triangles. No snow below water.
 extern "C" void HostSnowTriangle(const float * corners);
 extern "C" void HostSnowStageDone(void);
 extern "C" void HostSnowTick(void);
@@ -47,7 +48,8 @@ static void Stage() {
 		key = key * 1099511628211ull + all->groupCnt;
 		for (int i = 0; i < 6; i++) key = key * 1099511628211ull ^ bounds[i];
 	}
-	if (key == 0 || !HostSnowStage(key) || Inside()) return;
+	const bool flooded = Flooded();
+	if (key == 0 || !HostSnowStage(key + flooded, flooded ? FLOOD_SURFACE : -1e9f) || Inside()) return;
 	for (CollisionsEntry * e = g_collisionManager.collisionsEntries; e != NULL; e = e->next) {
 		Collisions * all = e->header;
 		if (all == NULL) continue;
@@ -60,6 +62,7 @@ static void Stage() {
 					const float * v = vertices + (model.triangles[k].vertexIndices >> 10 * c & 1023) * 4;
 					for (int i = 0; i < 3; i++) at[c * 3 + i] = v[0] * t[i] + v[1] * t[4 + i] + v[2] * t[8 + i] + t[12 + i];
 				}
+				if (flooded && (std::max)({ at[1], at[4], at[7] }) < FLOOD_SURFACE) continue;
 				HostSnowTriangle(at);
 			}
 		}

@@ -9,6 +9,7 @@ CPlayerStandIn. */
 #include "../Files/Files.hpp"
 #include "../../MUSASHI/MMath.hpp"
 #include "PlayerTick.hpp"
+#include "../Stage/Flood.hpp"
 #include "../Hud/CStaminaGauge.hpp"
 #include "../Hud/CCanCounter.hpp"
 
@@ -481,6 +482,10 @@ void CPlayer::Exec0Default() {
 			this->deathWarpAngles[1] = this->deathWarpMember->angles[1];
 			this->deathWarpAngles[2] = this->deathWarpMember->angles[2];
 			this->deathWarpSection = this->deathWarpMember->section;
+			if (this->deathWarpHit.y < FLOOD_SURFACE && Flooded()) {
+				this->deathWarpId = eDEATHWARP_WATER;
+				this->deathWarpHit.y = FLOOD_SURFACE;
+			}
 			switch (this->deathWarpId) {
 			case 0:
 				this->Drown();
@@ -493,7 +498,12 @@ void CPlayer::Exec0Default() {
 				break;
 			}
 		}
-		g_DeathWarpManager.SetMemberLine(this->deathWarpMember, &this->lastPosition, &this->position);
+		D3DVECTOR from = this->lastPosition, to = this->position;
+		if (FloodDrowns(to) && this->IsInPlay() && (this->movementState < MOVESTATE_DROWN || this->movementState > MOVESTATE_DROWN + 5)) {   // not while drowning or climbing out
+			from.y = FLOOD_SURFACE;
+			to.y = 50.0f;   // through the plane under the sea, which has the way back
+		}
+		g_DeathWarpManager.SetMemberLine(this->deathWarpMember, &from, &to);
 		g_ChallengeRegionManager.SetMemberState(this->challengeRegionMember, &this->position, 0, 0);
 		g_PlaneRegionManager.SetMemberSegment(this->planeRegionMember, &this->lastPosition, &this->position);
 		g_BoxRegionManager.SetMemberPosition(this->boxRegionMember, &this->position);

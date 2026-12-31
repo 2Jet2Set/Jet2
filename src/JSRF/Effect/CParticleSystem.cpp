@@ -9,6 +9,7 @@ and the free functions reach both from outside */
 #include "../Core/FRNG.hpp"
 #include "../../MUSASHI/MMatrix.hpp"
 #include "../Core/TickRate.hpp"
+#include "../Stage/Flood.hpp"
 #include <math.h>
 
 // Per-tick state (Core/TickRate.hpp), stored in the unused unused_0x1534. Ages, lives and counts are in whole frames and
@@ -610,6 +611,9 @@ int CParticleSystem::UpdateDistanceFade() {
 	return 1;
 }
 
+// The skyscraper district's yellow light is not for its water
+static bool FloodFoam(const CParticleSystem * s) { return s->effectKind >= eEFFECT_SPLASH && s->effectKind <= eEFFECT_WATERTRAIL2 && Flooded(); }
+
 // Address: 0x0005FF50
 void CParticleSystem::SetMeshLight() {
 	if (this->mesh) {
@@ -621,7 +625,7 @@ void CParticleSystem::SetMeshLight() {
 		TransformNormal(&cameraPosition, &cameraPosition);
 		vProd(&cameraPosition, &cameraPosition, -1.0f);
 		PopMatrix();
-		this->mesh->stage1Key = TextureKeyForKind(g_effectKinds[this->effectKind].kind);
+		this->mesh->stage1Key = FloodFoam(this) ? -1 : TextureKeyForKind(g_effectKinds[this->effectKind].kind);
 		this->regionHandle = g_stageRegions.FindRegion(&cameraPosition, this->regionHandle);
 		this->mesh->stage1VOffset = g_stageRegions.GetLightValue(&cameraPosition, this->regionHandle);
 	}
@@ -2053,7 +2057,7 @@ void CParticleSystem::DrawMeshes() {
 	CollectVisible();
 	if (this->sortCount != 0) {
 		SET_MODEL_FLAG(this->mesh, eMODELFLAG_CULLED, FALSE);
-		if (this->params.meshFlags) {
+		if (this->params.meshFlags && !FloodFoam(this)) {
 			SET_LIGHTING(TRUE);
 		} else {
 			SET_LIGHTING(FALSE);

@@ -6,6 +6,7 @@
 #include "../Core/CTextureSlots.hpp"
 #include "../Files/Files.hpp"
 #include "../Core/TickRate.hpp"
+#include "Flood.hpp"
 
 // Address: 0x00257C84
 static float g_bobOffset = 0;
@@ -161,6 +162,7 @@ CWaterStageObject::CWaterStageObject(CActBase * lpParent, eACTID ActID, eACTFLAG
 				} while (index < g_waterRecord.boxCount);
 			}
 		}
+		if (Flooded()) MakeFlood(this);
 	} else {
 		DELETE_ACTION(this);
 	}
@@ -250,6 +252,32 @@ void CWaterStageObject::Exec1Default() {
 	}
 }
 
+void DrawWater(const D3DMATRIX * at, UINT bumpKey, UINT colourKey, const float * bump, float * transform, CBufferEntryList * list, BufferEntry * entry) {
+	BOOL blend = g_alphaBlendEnabled;
+	BOOL lighting = g_lighting;
+	SET_ALPHA_BLEND(TRUE);
+	SET_LIGHTING(FALSE);
+	SET_TEXTURE(0, g_textureSlots.getTexIndex(bumpKey));
+	SET_TEXTURE(1, g_textureSlots.getTexIndex(colourKey));
+	PushMatrix();
+	LoadMatrix((D3DMATRIX *)at);
+	CPixelShader * shader = g_lpMusashi->pixelShaders[10];
+	if (shader->SelectPixelShader() >= 0) {
+		if (list->SetTextureTransformKind(0, eTEXTURETRANSFORM_TEXCOORDS) >= 0) {
+			list->SetTextureTransform(0, transform);
+			g_pMGameGLInterface->SetBumpEnvMatrix(1, (DWORD *)bump);
+			list->DrawBufferEntry(entry);
+			list->ResetTextureTransform(0);
+			g_pMGameGLInterface->setTexCoordIndex(0, 0);
+			g_lpMusashi->buffer->DrawBufferPoints();
+		}
+	}
+	shader->DeselectPixelShader();
+	PopMatrix();
+	SET_ALPHA_BLEND(blend);
+	SET_LIGHTING(lighting);
+}
+
 // Address: 0x000BE4E0
 // Phase 7 stores the matrix and sets the sort depth. Phase 8 draws the model, and the mark if a box was touched.
 void CWaterStageObject::DrawListDefault(unsigned phase) {
@@ -265,38 +293,14 @@ void CWaterStageObject::DrawListDefault(unsigned phase) {
 		break;
 	case eDRAWPHASE_SORTED2:
 		if (this->model != NULL) {
-			BOOL blend = g_alphaBlendEnabled;
-			BOOL lighting = g_lighting;
-			SET_ALPHA_BLEND(TRUE);
-			SET_LIGHTING(FALSE);
-			SET_TEXTURE(0, g_textureSlots.getTexIndex(this->stage0Key));
-			SET_TEXTURE(1, g_textureSlots.getTexIndex(this->stage1Key));
-			PushMatrix();
-			LoadMatrix(&this->matrix);
-			CPixelShader * begin = g_lpMusashi->pixelShaders[10];
-			if (begin->SelectPixelShader() >= 0) {
-				if (this->entryList->SetTextureTransformKind(0, eTEXTURETRANSFORM_TEXCOORDS) >= 0) {
-					this->entryList->SetTextureTransform(0, this->textureTransform);
-					if (!(g_bumpEnvFlags & 1)) {
-						g_bumpEnvFlags |= 1;
-						g_bumpEnvMatrix[0] = this->bumpScaleX;
-						g_bumpEnvMatrix[1] = 0.0f;
-						g_bumpEnvMatrix[2] = 0.0f;
-						g_bumpEnvMatrix[3] = this->bumpScaleY;
-					}
-					g_pMGameGLInterface->SetBumpEnvMatrix(1, (DWORD *)&g_bumpEnvMatrix[0]);
-					this->entryList->DrawBufferEntry(this->mesh->entry);
-					this->entryList->ResetTextureTransform(0);
-					g_pMGameGLInterface->setTexCoordIndex(0, 0);
-					CVertexBuffer * end = g_lpMusashi->buffer;
-					end->DrawBufferPoints();
-				}
+			if (!(g_bumpEnvFlags & 1)) {
+				g_bumpEnvFlags |= 1;
+				g_bumpEnvMatrix[0] = this->bumpScaleX;
+				g_bumpEnvMatrix[1] = 0.0f;
+				g_bumpEnvMatrix[2] = 0.0f;
+				g_bumpEnvMatrix[3] = this->bumpScaleY;
 			}
-			begin = g_lpMusashi->pixelShaders[10];
-			begin->DeselectPixelShader();
-			PopMatrix();
-			SET_ALPHA_BLEND(blend);
-			SET_LIGHTING(lighting);
+			DrawWater(&this->matrix, this->stage0Key, this->stage1Key, g_bumpEnvMatrix, this->textureTransform, this->entryList, this->mesh->entry);
 		}
 		if (this->hasReflection != 0 && this->boxTouched == 1) {
 			g_pMGameGLInterface->SetAddressMode(0, eADDRESSMODE_CLAMP);

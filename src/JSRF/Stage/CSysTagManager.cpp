@@ -9,6 +9,7 @@
 #include "../Files/Files.hpp"
 #include "../Core/KeyframeAnimation.hpp"
 #include "../Core/TickRate.hpp"
+#include "Flood.hpp"
 
 // Graffiti of the online world (Graffiti/NetGraffiti.cpp)
 int  NetGraffitiKey(UINT stageID, UINT tagIndex);
@@ -839,7 +840,7 @@ void TagList::SetMode(UINT val) {
 // Address: 0x0003FE20
 eACTID allocateTag(CActBase * parent, UINT mssnID, UINT stageID, UINT tagIndex, TagData * binData) {
 	eACTID ActID = (eACTID)g_lpActMan->GetFreeActionID(eACTID_TAG_MIN, eACTID_TAG_MAX);
-	new Tag(parent, ActID, eFLAGLIST_MISSION, mssnID, stageID, tagIndex, binData);
+	if (!FloodedTag(tagIndex)) new Tag(parent, ActID, eFLAGLIST_MISSION, mssnID, stageID, tagIndex, binData);
 	return ActID;
 }
 

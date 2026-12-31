@@ -42,6 +42,7 @@ struct Map {
 };
 static std::vector<float> s_corners;     // the stage's triangles, nine floats each
 static uint64_t s_stage, s_mapStage;
+static float s_water;       // no snow lies below this height
 static Map * s_map;
 static std::atomic<Map *> s_made;
 static std::atomic<int> s_making;
@@ -219,9 +220,10 @@ static Map * MakeMap(const std::vector<float> & corners, bool low) {
 static gpu::Shader * s_stampVs, * s_stamp, * s_clear, * s_fall, * s_puff, * s_flake;
 static void MakeShaders(bool low);
 
-extern "C" int HostSnowStage(uint64_t key) {
+extern "C" int HostSnowStage(uint64_t key, float water) {
 	if ((key == s_stage && s_mapMode == HostSnow()) || s_making) return 0;
 	s_stage = key;
+	s_water = water;
 	s_mapMode = HostSnow();
 	s_corners.clear();
 	return 1;
@@ -750,7 +752,7 @@ UINT SnowSort(const float * vertices, UINT width, std::vector<uint32_t> & triang
 static void ToWorld(const float * v, float * out) {
 	for (int k = 0; k < 3; k++) out[k] = v[0] * s_back[0][k] + v[1] * s_back[1][k] + v[2] * s_back[2][k];
 }
-static bool Open(const float * at) { return at[1] > Lowest(at[0], at[2]) - SLACK; }
+static bool Open(const float * at) { return at[1] > s_water && at[1] > Lowest(at[0], at[2]) - SLACK; }
 
 bool SnowOpen(const float * m) {
 	float at[3];
@@ -840,7 +842,7 @@ UINT SnowLies(const float * m, std::vector<float> & vertices, UINT width, std::v
 			continue;
 		}
 		for (int k = 0; k < 3; k++) centre[k] = (a[k] + b[k] + c[k]) / 3;
-		up = up && (moves || Open(centre));
+		up = up && (moves || (Open(centre) && std::min({ a[1], b[1], c[1] }) > s_water - 3));
 		(up ? lies : rest).insert((up ? lies : rest).end(), v, v + 3);
 		if (up) area += y / 2;
 	}
@@ -904,7 +906,7 @@ const float * SnowConstants(const SnowScreen & s) {
 	}
 	v[0][3] = 0;   // the light on level ground
 	for (int i = 0; i < 3; i++) v[0][3] += std::min(s_ambient[i] + s_light[i] * std::max(s_sun[1], 0.0f), 0.93f) * s_level * (i == 0 ? 0.3f : i == 1 ? 0.59f : 0.11f);
-	v[1][3] = (float)fmod(s_time, 3600);
+	v[1][3] = s_water;
 	v[2][3] = (float)exp((s_epoch - s_time) / FILL);
 	v[3][3] = DEPTH;
 	v[4][0] = s_map->scale, v[4][1] = -s_map->x * s_map->scale - 0.5f, v[4][2] = -s_map->z * s_map->scale - 0.5f, v[4][3] = MAP - 2;
@@ -921,7 +923,7 @@ const float * SnowConstants(const SnowScreen & s) {
 // Shaders
 
 const char * const SNOW_CONSTANTS_SOURCE =
-	"\tfloat4 snowX, snowY, snowZ;   // world position per pixel x, y and at 0, all times w. w: the light on level ground, time, how far trails have filled\n"
+	"\tfloat4 snowX, snowY, snowZ;   // world position per pixel x, y and at 0, all times w. w: the light on level ground, the water's height, how far trails have filled\n"
 	"\tfloat4 snowEye, snowMap, snowHeight, snowSun, snowHaze;\n\tuint4 snowTrailed[8];\n";
 
 std::string SnowFunctionsSource(bool more) {
@@ -1018,7 +1020,7 @@ std::string SnowStartSource(uint32_t word) {
 			float heap = saturate(1 - (1 - snowLies.a) * 1.9);
 			snowLies.b = 0.62 + 0.38 * heap * heap;
 		}
-		snowCover = SNOW_LIES * snowOpen;
+		snowCover = snowP.y > snowY.w ? SNOW_LIES * snowOpen : 0;
 		[branch] if (snowCover > 0.004) {
 			min16float snowWhole = (min16float)(snowEye.w * snowLies.b) * snowCover;
 			min16float2 snowFrom = abs(snowP.xz - snowEye.xz);

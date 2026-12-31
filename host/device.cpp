@@ -1356,6 +1356,7 @@ static bool s_snowOver;   // it's done: nothing more this frame is in the snow
 static bool s_snowOverlay;
 static const float * s_drawBox;   // the draw's box as centre and half size, if known
 static bool s_drawSteep;          // all walls, so no snow lies on it
+bool g_snowless;                  // the game draws something snow never lies on (Stage/Flood.cpp)
 static bool s_drawSolid;          // its vertices' alpha is 1
 static unsigned s_drawShows;      // GeometryEntry::shows
 static bool s_drawCovered;        // low snow lies on it
@@ -3139,7 +3140,7 @@ static uint32_t SnowWord(const Bound & b, const VertexHeader & head, bool progra
 	if (!rs[RS_ZWRITEENABLE]) return low ? 0 : word | (s_drawBox && !s_drawSteep && !times ? SNOW_COVER : 0);   // painted on the ground
 	if (!programmed && !blended) s_snowScene = b.colour->texture, s_snowDepth = b.depth, s_snowScreen = s_drawScreen;
 	if (low) return 0;
-	if (s_drawSteep) return word;
+	if (s_drawSteep || g_snowless) return word;
 	if (programmed) return SnowStands(s_constants + 96 + 11) ? word | SNOW_COVER | SNOW_DUST : word;   // c11: the first bone
 	bool near = true;
 	if (s_drawBox) {
