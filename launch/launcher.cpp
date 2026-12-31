@@ -1189,6 +1189,7 @@ static std::wstring ResolutionText(int i) {
 static std::wstring LogicText(int i) { return Number(s_logics[i] == 60 ? L"%d Hz  (original)" : L"%d Hz", s_logics[i]); }
 static std::wstring FpsText(int i) { return i ? Number(L"%d FPS", FPS_LEAST - 1 + i) : L"Off"; }
 static std::wstring BoostText(int i) { return i ? L"Original (Half FPS)" : L"Smooth"; }
+static std::wstring XboxDspText(int i) { return i ? L"On  (VERY HEAVY)" : L"Off"; }
 static std::wstring MsaaText(int i) {
 	return i == 0 ? L"Off" : Number(L"%dx MSAA", s_samples[i]); }
 // jsrf.ini's freelook and camerarecenter in one: the Xbox's camera, turned by the right stick and mouse until left
@@ -1234,7 +1235,7 @@ static void BuildPages() {
 		{ L"Touch Controls", &s_set.touch, 2, TouchText },   // with a gamepad connected
 #endif
 		{ L"Sound Output", &s_set.output, OUTPUTS, OutputText, 0, 12 },
-		{ L"Xbox DSP", &s_set.xboxDsp, 2, OnOff },
+		{ L"Xbox DSP", &s_set.xboxDsp, 2, XboxDspText },
 		{ L"Music Volume", &s_set.musicVolume, 21, VolumeText },   // the game's own sound settings
 		{ L"Effect Volume", &s_set.effectVolume, 21, VolumeText },
 		{ L"Music Shuffle", &s_set.musicShuffle, 3, ShuffleText },
@@ -1766,7 +1767,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Invert Stick Y", L"Swaps up and down on the right stick." },
 	{ L"Touch Controls", L"Off: with a gamepad connected, a touch does not bring them back." },
 	{ L"Sound Output", L"What you listen on. Auto asks the system." },
-	{ L"Xbox DSP", L"3D sound like the Xbox." },
+	{ L"Xbox DSP", L"WARNING: VERY HEAVY. Xbox 3D sound on an emulated chip. Crackles on slow devices." },
 	{ L"Music Volume", L"How loud the music is." },
 	{ L"Effect Volume", L"Volume of everything except music." },
 	{ L"Music Shuffle", L"The order the soundtrack plays in." },
