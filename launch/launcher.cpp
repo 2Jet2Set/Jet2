@@ -1538,7 +1538,7 @@ static void DrawCell(float x, float y, float width, int row, int column, const s
 
 // The Controls page: one row per action, with its controller button and its two keys (or mouse buttons)
 static const wchar_t * const s_actions[pads::CONTROLS] = {
-	L"Jump", L"Boost", L"Trick 1", L"Trick 2", L"Free Camera", L"Hide HUD", L"Center Camera", L"Spray", L"Back", L"Pause",
+	L"Jump", L"Boost", L"Trick 1", L"Trick 2", L"Photo Mode", L"Hide HUD", L"Center Camera", L"Spray", L"Back", L"Pause",
 	L"Shuffle", L"Right Stick Click", L"D-Pad Up", L"D-Pad Down", L"D-Pad Left", L"D-Pad Right",
 	L"Move Forward", L"Move Back", L"Move Left", L"Move Right", L"Camera Up", L"Camera Down", L"Camera Left", L"Camera Right" };
 static const wchar_t * const s_stickNames[pads::CONTROLS - pads::BUTTONS] = {

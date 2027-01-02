@@ -86,8 +86,9 @@ PlayerCamera::PlayerCamera(CActBase * parent, eACTID index, eACTFLAG bitfieldVal
 
 // Address: 0x000A2820
 extern "C" void HostFreeCamEnd(void);   // host/input.cpp
+static PlayerCamera * s_freeCamera;
 PlayerCamera::~PlayerCamera() {
-	if (this->viewportIndex == 0) HostFreeCamEnd();   // port
+	if (this->viewportIndex == 0) HostFreeCamEnd(), s_freeCamera = NULL;   // port
 	this->quadList->FreeEntry(this->quadEntry);
 	this->quadList->Release();
 	this->quadBatch->ClearVertices();
@@ -116,9 +117,12 @@ void PlayerCamera::Exec1Default() {
 }
 
 // Free camera (F9 or left bumper by default, host/input.cpp). The left stick flies, the right stick or mouse looks,
-// the triggers go up and down, and A or B is four times faster. The player gets no input meanwhile
-// (CPlayerInput.cpp).
+// the triggers go up and down, A or B is four times faster, and Y stops the game or lets it run. The player gets no
+// input meanwhile (CPlayerInput.cpp).
 extern "C" int HostFreeCam(void);
+extern "C" int HostPhoto(void);
+extern "C" void HostPhotoStop(int stop);
+extern "C" void HostScreen(const char * format, ...);
 extern "C" void HostFreeCamTake(void);
 extern "C" int HostMouseTurn(int pad, int * yaw, int * pitch);
 
@@ -158,6 +162,7 @@ static void FreeCamera(PlayerCamera * camera) {
 	static D3DVECTOR eye;
 	static int yaw, pitch;
 	if (camera->viewportIndex != 0) return;
+	s_freeCamera = camera;
 	HostFreeCamTake();
 	if (!HostFreeCam()) {
 		on = false;
@@ -171,6 +176,8 @@ static void FreeCamera(PlayerCamera * camera) {
 		pitch = 0;
 	}
 	const Inputs & in = g_inputs[g_activeController < 4 ? g_activeController : 0];
+	if (in.pressedButtonMask & 0x40) HostPhotoStop(!HostPhoto());
+	HostScreen("freecam stopped=%d", HostPhoto());   // for test scripts (host/script.cpp)
 	auto dead = [](float v) { return v > -0.2f && v < 0.2f ? 0.0f : v; };
 	float lx = dead(in.lStickX), ly = dead(in.lStickY), rx = dead(in.rStickX2), ry = dead(in.rStickY1);
 	int mouseYaw = 0, mousePitch = 0;
@@ -187,6 +194,11 @@ static void FreeCamera(PlayerCamera * camera) {
 	camera->cameraPosition.x = eye.x, camera->cameraPosition.y = eye.y, camera->cameraPosition.z = eye.z;
 	camera->cameraTarget.x = eye.x + ahead.x * 100.0f, camera->cameraTarget.y = eye.y + ahead.y * 100.0f, camera->cameraTarget.z = eye.z + ahead.z * 100.0f;
 	camera->cameraRoll = 0;
+}
+
+// A tick of the stopped game (CActMan::RunFrame)
+void PhotoTick() {
+	if (s_freeCamera) FreeCamera(s_freeCamera);
 }
 
 extern PlayerCameraModeFunc g_modeExec1Functions[15];
@@ -313,7 +325,8 @@ void PlayerCamera::DrawListDefault(unsigned phase) {
 			PushIdentityMatrix();
 			SET_LIGHTING(FALSE);
 			SET_SPECULAR(FALSE);
-			if (g_tickRate == 60) {
+			if (g_tickStep == 0.0f) {   // photo mode
+			} else if (g_tickRate == 60) {
 				if (this->boostFrame < 140) {
 					this->boostAlpha = this->boostAlpha - 4;
 				} else {

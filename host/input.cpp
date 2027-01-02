@@ -405,18 +405,20 @@ static void MusicSkipInput(const pads::State & p) {
 // H or the Xbox pad's black button (X or the right bumper by default) hides the HUD (HostHudAway, host/device.cpp),
 // then online players' names too (NetGhostNameplate), then shows everything again
 static int s_hudMode = -1;
+static bool s_photo;
 static void HudInput(const XPad & pad) {
 	static bool held;
 	if (s_hudMode < 0) s_hudMode = getenv("JSRF_HUD") ? atoi(getenv("JSRF_HUD")) % 3 : 0;   // for tests
 	bool down = pad.analog[4] > 30 || (HostWindowFront() && !HostNetTyping() && Key('H'));   // black
-	if (down && !held) s_hudMode = (s_hudMode + 1) % 3;
+	if (down && !held && !s_photo) s_hudMode = (s_hudMode + 1) % 3;
 	held = down;
 }
-extern "C" int HostHudHidden(void) { return s_hudMode >= 1; }
+extern "C" int HostHudHidden(void) { return s_hudMode >= 1 || s_photo; }
 extern "C" int HostNamesHidden(void) { return s_hudMode == 2; }
 
-// Free camera: the Xbox pad's white button (F9 or the left bumper by default) turns it on and off. The sticks and
-// triggers then fly the view (src/JSRF/Event/PlayerCameraModes.cpp) and the player gets no input.
+// Photo mode: the Xbox pad's white button (F9 or the left bumper by default) stops the game (CActMan::RunFrame) and
+// starts the free camera. The sticks and triggers then fly the view (src/JSRF/Event/PlayerCameraModes.cpp), the
+// player gets no input, and Y lets the game run and stops it again. Online it never stops.
 static bool s_freeCam;
 static ULONGLONG s_freeCamAsked, s_freeCamChanged;
 static void FreeCamInput(const XPad & pad) {
@@ -427,6 +429,14 @@ static void FreeCamInput(const XPad & pad) {
 }
 
 extern "C" int HostFreeCam(void) { return s_freeCam; }
+
+extern "C" int HostNetState(void);   // host/online.cpp, 3 in the online world
+extern "C" int HostPhotoOffered(void) { return !net::Session() && HostNetState() != 3; }
+extern "C" int HostPhoto(void) { return s_photo; }
+extern "C" void HostPhotoStop(int stop) {
+	s_photo = stop && HostPhotoOffered();
+	s_freeCamChanged = GetTickCount64();
+}
 
 // Once per left click: a spectator's next player (src/JSRF/Mission/NetRace.cpp)
 extern "C" int HostMouseClicked(void) {
@@ -440,14 +450,14 @@ extern "C" int HostMouseClicked(void) {
 extern "C" void HostFreeCamTake(void) {
 	if (s_freeCamAsked && GetTickCount64() - s_freeCamAsked < 150) {
 		s_freeCam = !s_freeCam;
-		s_freeCamChanged = GetTickCount64();
+		HostPhotoStop(s_freeCam);
 	}
 	s_freeCamAsked = 0;
 }
 
 // The stage was left, so the next free camera starts behind its player
 extern "C" void HostFreeCamEnd(void) {
-	s_freeCam = false;
+	s_freeCam = s_photo = false;
 	s_freeCamAsked = s_freeCamChanged = 0;
 }
 
@@ -530,7 +540,6 @@ static XPad LocalPad(DWORD port) {
 		Keyboard(pad);
 		Mouse(pad);
 		Scripted(pad);
-		FreeCamInput(pad);
 		HudInput(pad);
 		Monkey(pad);
 		PadPlay(pad);
@@ -551,6 +560,7 @@ extern "C" void HostNetTick(void) {
 	if (!net::Session()) return;
 	pads::Start();
 	XPad pad = LocalPad(0);
+	FreeCamInput(pad);
 	net::Tick(*(LogPad *)&pad);
 }
 
@@ -564,6 +574,7 @@ static DWORD PadState(HANDLE device, XPadState * out) {
 	} else {
 		pad = LocalPad(port);
 		InputLogPad((int)port, *(LogPad *)&pad);   // logged, or replaced in a replay
+		if (port == 0) FreeCamInput(pad);
 	}
 	// a mouse turn goes to the cameras, not the stick (see Mouse)
 	s_mouseTurn[port][0] = s_mouseTurn[port][1] = 0;

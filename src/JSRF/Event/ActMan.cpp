@@ -69,15 +69,19 @@ static void SkipPromptText() {
 	drawText(right + SKIP_X - 12.0f, SKIP_Y - 5.0f, 1.1f, colour, 0.35f, 0.35f, "START");
 }
 
-// Notice that the free camera was turned on or off (host/input.cpp)
+// Notice that the free camera or photo mode was turned on or off (host/input.cpp)
 extern "C" int HostFreeCam(void);
+extern "C" int HostPhoto(void);
+extern "C" int HostPhotoOffered(void);
+extern "C" const char * HostButtonHint(int control);
 extern "C" float HostFreeCamNotice(void);
 static void FreeCamText() {
 	float alpha = HostFreeCamNotice();
 	if (alpha <= 0.0f) return;
-	static char on[] = "Free Camera On", off[] = "Free Camera Off";
-	char * separator = HostFreeCam() ? on : off;
-	drawText(320.0f - TextStringWidth(0.6f, separator) * 0.5f, 436.0f, 1.1f, ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF, 0.6f, 0.6f, separator);
+	char text[64];
+	int n = sprintf(text, HostPhoto() ? "Photo Mode" : HostFreeCam() ? "Free Camera On" : "Free Camera Off");
+	if (HostFreeCam() && HostPhotoOffered()) sprintf(text + n, "    %s  %s", HostButtonHint(3), HostPhoto() ? "Unfreeze" : "Freeze");
+	drawText(320.0f - TextStringWidth(0.6f, text) * 0.5f, 436.0f, 1.1f, ((DWORD)(alpha * 255.0f) << 24) | 0xFFFFFF, 0.6f, 0.6f, text);
 }
 
 // Online chat (host/online.cpp) at the bottom left: the line being typed, then past lines, newest lowest. While
@@ -1084,6 +1088,9 @@ extern "C" void HostNetTick(void);   // host/input.cpp: in a network session, wa
 void NetGhostsTick();                // Player/NetGhost.cpp: the other online players
 void NetGraffitiTick();              // Graffiti/NetGraffiti.cpp: their graffiti
 void SnowTick();                     // Stage/Snow.cpp
+void PhotoTick();                    // Event/PlayerCameraModes.cpp
+extern "C" void HostPhotoStop(int stop);
+BOOL PauseAllSounds(int paused);
 
 // Address: 0x00013A80
 void CActMan::RunFrame() {
@@ -1121,11 +1128,21 @@ void CActMan::RunFrame() {
 	BOOL skip = HostSkipDraw() ? TRUE : FALSE;
 	if (g_tick60) s_hidden = FALSE;
 	this->m_bSkipDraw = FALSE;
-	this->ActionExec();
-	SnowTick();
+	// Photo mode stops the game for whole 60 Hz frames, so what the last one registered stays
+	static BOOL s_stopped;
+	if (g_tick60 && HostPhoto() != s_stopped) {
+		if (this->m_bCoveredPause || this->m_bEvent || this->m_bFreezeCam || this->m_bUncoveredPause) HostPhotoStop(FALSE);
+		if (HostPhoto() != s_stopped) PauseAllSounds(s_stopped = HostPhoto());
+	}
+	if (s_stopped) PhotoTick();
+	else {
+		this->ActionExec();
+		SnowTick();
+	}
 	if (this->m_bSkipDraw) s_hidden = TRUE;
 	this->m_bSkipDraw = skip || s_hidden;
 	TickRateDraw(!this->m_bSkipDraw && this->m_DrawMode == eDRAWMODE_YES);
+	if (s_stopped) g_draw60 = FALSE, g_drawStep = g_tickStep = 0.0f;   // nothing advances while drawing either
 	TickRateInputFrameEnd();
 
 	if (this->m_DrawMode == eDRAWMODE_YES) {
@@ -1181,7 +1198,7 @@ void CActMan::RunFrame() {
 		if (!this->m_bSkipDraw) g_pMGameGLInterface->swapDefault();
 	}
 
-	if (g_tick60) {
+	if (g_tick60 && !s_stopped) {
 		this->m_dwFrameCount++;
 		this->m_dwAnimFrame++;
 	}
