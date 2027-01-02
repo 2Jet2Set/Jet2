@@ -954,6 +954,15 @@ HOOKS = {
 			           this->mode == 0 ? "save" : "load", this->menus[this->current].cursor, this->slots[0].used == TRUE, this->slots[1].used == TRUE, this->slots[2].used == TRUE);
 			InputMenu();'''),
     ],
+    # the versus menu's pages, for tests
+    'JSRF/Input/VersusModeSelectInput.cpp': [
+        ('\t\tthis->MergePadButtons();\n\t\tswitch (this->step) {',
+         '\t\tthis->MergePadButtons();\n\t\tHostScreen("versus:game step=%d kind=%d game=%d stage=%d", this->step, this->kind, this->game, this->stage);\n\t\tswitch (this->step) {'),
+    ],
+    'JSRF/Menu/VersusTagSelectSteps.cpp': [
+        ('\t\t\tthis->StepPulse();\n\t\t\tfor (int i = 0; i < 4; i++) {',
+         '\t\t\tthis->StepPulse();\n\t\t\tHostScreen("versus:graffiti state=%d type=%d tag=%d", this->players[0].state, this->players[0].type, this->players[0].tag);\n\t\t\tfor (int i = 0; i < 4; i++) {'),
+    ],
     # the logos (coming in, shown, going out), then the legal screen, which can't be skipped for seven seconds
     'JSRF/Menu/CLogoScreen.cpp': [
         ('''void CLogoScreen::Exec0Default() {
@@ -1001,6 +1010,11 @@ HOOKS = {
         ('\tg_lpActMan = new CActMan(NULL, 0);', '\tEuropeTexts();\n\tg_lpActMan = new CActMan(NULL, 0);'),
     ],
     'JSRF/Menu/CharacterGridMenu.cpp': [
+        ('void CCharacterGrid::Exec0Default() {\n', 'extern "C" void HostScreen(const char * format, ...);   // host/script.cpp\nvoid CCharacterGrid::Exec0Default() {\n'),
+        ('\tcase STATE_PICK:\n\t\tthis->ArePadsConnected();\n\t\tif', '\tcase STATE_PICK:\n\t\tHostScreen("versus:characters");\n\t\tthis->ArePadsConnected();\n\t\tif'),
+        # an empty seat's cell is -1 in a DWORD, which only wraps around in 32 bits
+        ('\t\t\t\t\tthis->cells[this->cursorCell[i]].picked = 0;', '\t\t\t\t\tif (this->cursorCell[i] != -1) this->cells[this->cursorCell[i]].picked = 0;'),
+        ('\tcase STATE_CONFIRM: {\n\t\tthis->ArePadsConnected();', '\tcase STATE_CONFIRM: {\n\t\tHostScreen("versus:confirm choice=%d", this->choice);\n\t\tthis->ArePadsConnected();'),
         ('g_choiceMenuTexts[g_Language.Get() * 3 + this->choice]',
          'EuropeFlat(EUROPE_g_choiceMenuTexts, g_choiceMenuTexts)[g_Language.Get() * 3 + this->choice]'),
         ('\tstatic MenuLabel g_padPromptLabels[23] = {', '\tstatic MenuLabel g_padPromptLabelsUsa[23] = {'),
