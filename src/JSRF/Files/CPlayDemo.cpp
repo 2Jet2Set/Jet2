@@ -112,12 +112,23 @@ CDemoCamera::CDemoCamera(CActBase * lpParent, eACTID ActID, eACTFLAG ActFlag, De
 	this->entryCount = entryCount;
 }
 
+// A stall leaves the picture behind the song, and every cut after it late
+double GetMusicSeconds();
+void HostCatchUp(double late);   // host/device.cpp
+static void KeepWithSong(int frame) {
+	double late = GetMusicSeconds() - frame / 59.94;
+	static bool behind;
+	behind = late > (behind ? 0.02 : 0.1) && late < 10;
+	if (behind) HostCatchUp(late);
+}
+
 // Address: 0x0007B8D0
 // Waits for the mission and the music, then plays the demo file's entries. Each sets globals 0x14D-0x150, sets up the
 // mission and creates a camera for its frames. The first also creates the title overlay (CEndingPicturesParent in the
 // ending, else CTitleScreenHost unless global 9 is set). Fades out near the end of the last entry, then deletes
 // itself.
 void CPlayDemo::Exec0Default() {
+	static int frame;
 	UINT i;
 	CActBase * act;
 	if (this->waiting) {
@@ -132,9 +143,11 @@ void CPlayDemo::Exec0Default() {
 			}
 		} else if (GetMusicState() == eSTREAMSTATE_PLAYS) {
 			this->waiting = FALSE;
+			frame = 0;
 		}
 		return;
 	}
+	KeepWithSong(frame++);
 	if (this->timer > 0) {
 		if (--this->timer == 0) {
 			act = g_lpActMan->GetAction(eACTID_MISSION);

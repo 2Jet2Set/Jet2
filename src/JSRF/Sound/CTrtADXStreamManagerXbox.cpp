@@ -607,6 +607,15 @@ UINT GetMusicState() {
 	return mgr->musicState;
 }
 
+// How much of the music has been heard, in seconds
+extern "C" void ADXT_GetTime(ADXT adxt, Sint32 * samples, Sint32 * rate);
+double GetMusicSeconds() {
+	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);
+	Sint32 samples = 0, rate = 0;
+	if (mgr != NULL) ADXT_GetTime(mgr->handles[0], &samples, &rate);
+	return rate > 0 ? (double)samples / rate : 0;
+}
+
 // Address: 0x00116810
 void StopVoiceLine() {
 	CTrtADXStreamManagerXbox * mgr = (CTrtADXStreamManagerXbox *)g_lpActMan->GetAction(eACTID_ADXSTREAMMANAGER);

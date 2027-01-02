@@ -839,6 +839,12 @@ static unsigned long s_drawings;
 extern "C" unsigned long HostFrameNumber(void) { return s_drawings; }
 
 static double s_next;   // when the next game frame is due on screen, one logic tick after the last
+// The picture is this many seconds behind its song: hurry until the next 60 Hz frame, which asks again if it still is
+static unsigned long s_hurryUntil;
+void HostCatchUp(double late) {
+	s_next = std::min(s_next, Seconds() - late);
+	s_hurryUntil = s_ticks + g_options.logic / 60;
+}
 
 // The update rate changed in play (host/window.cpp). Applied at the end of a 60 Hz frame, scaling the tick count to
 // keep HostGameSeconds continuous.
@@ -1607,7 +1613,7 @@ static void Present() {
 	}
 	double & next = s_next;
 	double now = Seconds();
-	if (next < now - 0.1) next = now;
+	if (next < now - 0.1 && s_ticks > s_hurryUntil) next = now;
 	NextScene();
 	Target * back = BackTarget();
 	static const bool view = getenv("JSRF_HDRVIEW") && atoi(getenv("JSRF_HDRVIEW"));
