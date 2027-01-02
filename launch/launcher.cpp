@@ -1229,6 +1229,7 @@ static void BuildPages() {
 		{ L"Character", &s_set.character, (int)std::size(s_characters), CharacterText, IT_CHARACTER },
 		{ L"Language", &s_set.language, (int)s_languagesHere.size(), LanguageText },
 		{ L"Speed Number", &s_set.speedNumber, 2, OnOff },
+		{ L"Cutscene Bars", &s_set.bars, 2, OnOff },
 		{ L"Stick Dead Zone", &s_set.stickDead, 61, StickDeadText },   // both sticks
 		{ L"Freelook", &s_set.camera, 3, CameraText, 0, 12 },
 		{ L"Mouse Sensitivity", &s_set.mouseSens, SENS_MOST, MouseSensText, IT_SENS },
@@ -1263,7 +1264,6 @@ static void BuildPages() {
 		{ L"Fog", &s_set.fog, 2, OnOff },
 		{ L"Snow", &s_set.snow, 3, SnowText },
 		{ L"Boost Effect", &s_set.boost, 2, BoostText },
-		{ L"Cutscene Bars", &s_set.bars, 2, OnOff },
 	};
 	s_pages[PAGE_CONTROLS] = {
 		{ L"Reset Controls", nullptr, 0, nullptr, IT_RESET },
@@ -1502,6 +1502,7 @@ static void DrawRows(Column c) {
 	float y = c.y, room = BOX_Y + BOX_H - 2 * EDGE - c.y;
 	for (const Item & item : items) room -= item.gap;
 	c.pitch = std::min(c.pitch, room / items.size());   // a long page's rows are closer together
+	c.size = std::min(c.size, c.pitch * 1.1f);
 	int chosen = Chosen();
 	for (int i = 0; i < (int)items.size(); i++) {
 		Item & item = items[i];
