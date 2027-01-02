@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.11.4 (2027-01-02)
+
+**New**
+
+- Photo mode: press F9, or the left bumper, to freeze the game, hide the HUD and fly the camera. Y (E on the keyboard) unfreezes it. Online the game keeps running (#67).
+- Button Icons, in the launcher and the pause settings: show Xbox or PlayStation buttons, whatever your controller (#40).
+- Windows: you can choose DirectX 11 under Renderer, on the launcher's Display page. It's not recommended, as Vulkan is faster on every device.
+
+**Changed**
+
+- Cutscene Bars is on the launcher's Game page.
+
+**Fixed**
+
+- VS mode: choosing Graffiti with fewer than four players no longer crashes (#69).
+- The title demo and the credits no longer stay out of sync with the music after a stutter (#66).
+
 ## v0.11.3 (2026-12-31)
 
 **New**
