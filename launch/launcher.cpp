@@ -264,6 +264,7 @@ struct Options {
 	int xboxDsp = 0;     // 3D sound the way the console did it (host/sound.cpp's XboxDsp)
 	bool speedNumber = true;   // the speed in digits beside the gauge
 	int icons = 0;             // button icons: 0 the pad's own, 1 Xbox, 2 PlayStation
+	bool dx11 = false;         // Windows: DirectX 11 instead of Vulkan
 	bool bars = true;    // the black bars in cutscenes (host/window.cpp's HostCutsceneBars)
 	bool touch = true;   // Android: a touch brings the touch controls back while a gamepad is connected (TouchPad.java)
 	bool cameraRecenter = true;   // freelook gives the camera back to the game once it's left alone (PlayerCameraModes)
@@ -332,6 +333,7 @@ static Options Read(const std::wstring & path = Ini()) {
 		else if (!strcmp(line, "bars")) o.bars = value != 0;
 		else if (!strcmp(line, "speednumber")) o.speedNumber = value != 0;
 		else if (!strcmp(line, "icons")) o.icons = std::clamp(value, 0, 2);
+		else if (!strcmp(line, "dx11")) o.dx11 = value != 0;
 		else if (!strcmp(line, "boost")) o.boost = value != 0;
 		else if (!strcmp(line, "snow")) o.snow = std::clamp(value, 0, 2), snow = true;
 		else if (!strcmp(line, "snowauto")) o.snowAuto = std::clamp(value, 0, 2);
@@ -401,6 +403,7 @@ static bool Write(const Options & o, const std::wstring & path = Ini()) {
 	if (o.snow != o.snowAuto) fprintf(file, "snow=%d\n", o.snow);
 	if (o.snowAuto != Options().snow) fprintf(file, "snowauto=%d\n", o.snowAuto);
 	if (o.specs != Options().specs) fprintf(file, "specs=%d\n", o.specs);
+	if (o.dx11) fprintf(file, "dx11=1\n");
 	if (!o.shaders.empty()) fprintf(file, "shaders=%s\n", o.shaders.c_str());
 	if (o.missionChapter >= 0) fprintf(file, "mission=%d,%d\n", o.missionChapter, o.missionNumber);
 	if (!o.pad.empty()) fprintf(file, "pad=%s\n", o.pad.c_str());
@@ -1106,7 +1109,7 @@ static struct Settings {
 	int resolution, fullscreen, logic, vsync, hdr, msaa, scale, anisotropy, draw, objects, fog,
 	    camera, mouseSens, stickSens, stickInvert, stickDead, start, character, language, output, customMusic,
 	    musicVolume, effectVolume, musicShuffle,   // volumes in steps of 5%
-	    bars, speedNumber, icons, touch, xboxDsp, boost, snow, fps;   // fps: 0 no limit, then FPS_LEAST and up
+	    bars, speedNumber, icons, dx11, touch, xboxDsp, boost, snow, fps;   // fps: 0 no limit, then FPS_LEAST and up
 } s_set;
 // Macs have at most 4x MSAA
 #ifdef __APPLE__
@@ -1202,6 +1205,9 @@ static std::wstring CameraText(int i) {
 }
 static std::wstring MouseSensText(int i) { return Number(L"%d%%", i + 1); }
 static std::wstring StickSensText(int i) { return Number(L"%d%%", 10 + i * 5); }   // 10 to 400 in steps of 5
+#ifdef _WIN32
+static std::wstring RendererText(int i) { return i ? L"DirectX 11 (Not Recommended)" : L"Vulkan"; }
+#endif
 static std::wstring IconsText(int i) { return i == 2 ? L"PlayStation" : i ? L"Xbox" : L"Auto"; }
 static std::wstring StickDeadText(int i) { return Number(L"%d%%", i); }
 static std::wstring ScaleText(int i) { return Number(s_scales[i] == 100 ? L"%d%%  (native)" : L"%d%%", s_scales[i]); }
@@ -1257,6 +1263,9 @@ static void BuildPages() {
 		{ L"Frame Rate Limit", &s_set.fps, FPS_MOST - FPS_LEAST + 2, FpsText, IT_FPS },
 		{ L"VSync", &s_set.vsync, 2, OnOff },
 		{ L"HDR", &s_set.hdr, 2, OnOff },
+#ifdef _WIN32
+		{ L"Renderer", &s_set.dx11, 2, RendererText },
+#endif
 		{ L"Anti-aliasing", &s_set.msaa, SAMPLES, MsaaText, IT_MSAA, 12 },
 		{ L"Anisotropic Filtering", &s_set.anisotropy, ANISOTROPIES, AnisotropyText },
 		{ L"Draw Distance", &s_set.draw, DRAWS, DrawTimes },
@@ -1784,6 +1793,7 @@ static const struct { const wchar_t * name, * help; } s_helps[] = {
 	{ L"Frame Rate Limit", L"Click and type any number from 60 to 480. 0 is off." },
 	{ L"VSync", L"No tearing. Limits the frame rate to the screen's." },
 	{ L"HDR", L"For an HDR screen." },
+	{ L"Renderer", L"Vulkan is faster on every device. DirectX 11 is not recommended." },
 	{ L"Anti-aliasing", L"Smooths edges. More costs more." },
 	{ L"Anisotropic Filtering", L"Sharper ground and walls at a slant." },
 	{ L"Draw Distance", L"How far the stage is drawn." },
@@ -2150,6 +2160,7 @@ static void LoadSettings(const Options & o) {
 	s.bars = o.bars;
 	s.speedNumber = o.speedNumber;
 	s.icons = o.icons;
+	s.dx11 = o.dx11;
 	s.xboxDsp = o.xboxDsp;
 	s.boost = o.boost;
 	s.snow = o.snow;
@@ -2200,6 +2211,7 @@ static bool Save(Options & o, int & start) {
 	o.bars = s.bars != 0;
 	o.speedNumber = s.speedNumber != 0;
 	o.icons = s.icons;
+	if (o.dx11 != (s.dx11 != 0)) o.dx11 = !o.dx11, o.shaders.clear();   // its shaders are compiled at the next start
 	o.xboxDsp = s.xboxDsp;
 	o.boost = s.boost != 0;
 	o.snow = s.snow;

@@ -1760,10 +1760,12 @@ static void InitDevice() {
 	else g_gpu = !g_window ? nullptr : gpu::CreateMetal(g_window, OutputWidth(), OutputHeight());
 	const char * why = "Metal 4 could not be started. Jet2 needs a Mac whose graphics have it. The log says what was missing.";
 #else
-	const char * renderer = getenv("JSRF_RENDERER");   // for tests
-	if (g_window && !(renderer && !strcmp(renderer, "d3d11"))) g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
 #ifdef _WIN32
-	if (g_window && !g_gpu) g_gpu = gpu::CreateD3D11(g_window, OutputWidth(), OutputHeight());
+	if (g_window && g_options.dx11) g_gpu = gpu::CreateD3D11(g_window, OutputWidth(), OutputHeight());
+#endif
+	if (g_window && !g_gpu) g_gpu = gpu::CreateVulkan(g_window, OutputWidth(), OutputHeight());
+#ifdef _WIN32
+	if (g_window && !g_gpu && !g_options.dx11) g_gpu = gpu::CreateD3D11(g_window, OutputWidth(), OutputHeight());
 #endif
 #ifdef __ANDROID__
 	const char * why = "Vulkan could not be started. Jet2 needs a phone or tablet whose graphics driver has Vulkan 1.1.";

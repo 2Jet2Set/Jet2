@@ -101,6 +101,7 @@ static void ReadOptions() {
 		else if (!strcmp(line, "stickdead")) g_options.stickDead = std::clamp(value, 0, 60);
 		else if (!strcmp(line, "speednumber")) g_options.speedNumber = value != 0;
 		else if (!strcmp(line, "icons")) g_options.icons = std::clamp(value, 0, 2);
+		else if (!strcmp(line, "dx11")) g_options.dx11 = value != 0;
 		else if (!strcmp(line, "hudwidth")) g_options.hudWidth = value;
 		else if (!strcmp(line, "hudheight")) g_options.hudHeight = std::clamp(value, HUD_LOW, HUD_HIGH);
 		else if (!strcmp(line, "farplane")) g_options.drawDistance = value;
