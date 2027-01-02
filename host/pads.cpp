@@ -234,10 +234,12 @@ bool Connected(int port) {
 	return s_pads[port] != nullptr;
 }
 
-int PlayStation(int port) {
+int PlayStation(int port, int icons) {
+	if (icons == 1) return 0;
+	const int other = icons == 2 ? 4 : 0;
 #ifdef JET2_TESTS
 	static const char * test = getenv("JSRF_PLAYSTATION");
-	if (test) return atoi(test);
+	if (test) return atoi(test) ? atoi(test) : other;
 #endif
 #ifdef __ANDROID__
 	if (port == 0 && s_touchLast) return 0;   // the touch buttons are the Xbox's
@@ -247,7 +249,7 @@ int PlayStation(int port) {
 	case SDL_GAMEPAD_TYPE_PS3: return 3;
 	case SDL_GAMEPAD_TYPE_PS4: return 4;
 	case SDL_GAMEPAD_TYPE_PS5: return 5;
-	default: return 0;
+	default: return other;
 	}
 }
 

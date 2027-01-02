@@ -263,6 +263,7 @@ struct Options {
 	int fps = 0;         // frame rate limit: 0 none, else FPS_LEAST to FPS_MOST
 	int xboxDsp = 0;     // 3D sound the way the console did it (host/sound.cpp's XboxDsp)
 	bool speedNumber = true;   // the speed in digits beside the gauge
+	int icons = 0;             // button icons: 0 the pad's own, 1 Xbox, 2 PlayStation
 	bool bars = true;    // the black bars in cutscenes (host/window.cpp's HostCutsceneBars)
 	bool touch = true;   // Android: a touch brings the touch controls back while a gamepad is connected (TouchPad.java)
 	bool cameraRecenter = true;   // freelook gives the camera back to the game once it's left alone (PlayerCameraModes)
@@ -330,6 +331,7 @@ static Options Read(const std::wstring & path = Ini()) {
 		else if (!strcmp(line, "camerarecenter")) o.cameraRecenter = value != 0;
 		else if (!strcmp(line, "bars")) o.bars = value != 0;
 		else if (!strcmp(line, "speednumber")) o.speedNumber = value != 0;
+		else if (!strcmp(line, "icons")) o.icons = std::clamp(value, 0, 2);
 		else if (!strcmp(line, "boost")) o.boost = value != 0;
 		else if (!strcmp(line, "snow")) o.snow = std::clamp(value, 0, 2), snow = true;
 		else if (!strcmp(line, "snowauto")) o.snowAuto = std::clamp(value, 0, 2);
@@ -391,10 +393,10 @@ static bool Write(const Options & o, const std::wstring & path = Ini()) {
 	fprintf(file, "width=%d\nheight=%d\nfullscreen=%d\nlogic=%d\nfarplane=%d\nobjectdistance=%d\nstart=%d\nstartlist=%d\n"
 	              "character=%d\nfreelook=%d\nnofog=%d\nanisotropy=%d\n"
 	              "msaa=%d\nrenderscale=%d\nvsync=%d\nhdr=%d\nlanguage=%d\nmouselook=%d\nmousesens=%d\nspeakers=%s\ncustommusic=%d\ncamerarecenter=%d\nsticksens=%d\nstickdead=%d\n"
-	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\nboost=%d\nfpslimit=%d\nspeednumber=%d\n", o.width, o.height, o.fullscreen,
+	              "musicvolume=%d\neffectvolume=%d\nmusicshuffle=%d\nbars=%d\ntouch=%d\nxboxdsp=%d\nstickinvert=%d\nboost=%d\nfpslimit=%d\nspeednumber=%d\nicons=%d\n", o.width, o.height, o.fullscreen,
 	        o.logic, o.draw, o.objects, o.start, STARTLIST, o.character, o.freeLook, o.noFog, o.anisotropy,
 	        o.msaa, o.scale, o.vsync, o.hdr, o.language, o.mouseLook, o.mouseSens, o.speakers.c_str(), o.customMusic, o.cameraRecenter, o.stickSens, o.stickDead,
-	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps, o.speedNumber);
+	        o.musicVolume, o.effectVolume, o.musicShuffle, o.bars, o.touch, o.xboxDsp, o.stickInvert, o.boost, o.fps, o.speedNumber, o.icons);
 	// only a choice is kept, so a new default reaches everyone else
 	if (o.snow != o.snowAuto) fprintf(file, "snow=%d\n", o.snow);
 	if (o.snowAuto != Options().snow) fprintf(file, "snowauto=%d\n", o.snowAuto);
@@ -1104,7 +1106,7 @@ static struct Settings {
 	int resolution, fullscreen, logic, vsync, hdr, msaa, scale, anisotropy, draw, objects, fog,
 	    camera, mouseSens, stickSens, stickInvert, stickDead, start, character, language, output, customMusic,
 	    musicVolume, effectVolume, musicShuffle,   // volumes in steps of 5%
-	    bars, speedNumber, touch, xboxDsp, boost, snow, fps;   // fps: 0 no limit, then FPS_LEAST and up
+	    bars, speedNumber, icons, touch, xboxDsp, boost, snow, fps;   // fps: 0 no limit, then FPS_LEAST and up
 } s_set;
 // Macs have at most 4x MSAA
 #ifdef __APPLE__
@@ -1137,7 +1139,7 @@ static int s_page, s_focus = -1;
 static int s_drop = -1, s_dropPick, s_dropScroll, s_dropRows;   // the open list: row, highlighted entry, first shown, count
 static float s_dropWidth, s_trackY, s_trackH;
 static bool s_dragging;
-static float s_rowY[16];       // where each row was last drawn, for placing its list
+static float s_rowY[24];       // where each row was last drawn, for placing its list
 static bool s_haveGame, s_forceSetup, s_unpacking, s_playWhenUnpacked;
 static bool s_adding;          // mods picked on Android are being copied
 static int s_progress;         // of the unpacking, in tenths of a percent
@@ -1200,6 +1202,7 @@ static std::wstring CameraText(int i) {
 }
 static std::wstring MouseSensText(int i) { return Number(L"%d%%", i + 1); }
 static std::wstring StickSensText(int i) { return Number(L"%d%%", 10 + i * 5); }   // 10 to 400 in steps of 5
+static std::wstring IconsText(int i) { return i == 2 ? L"PlayStation" : i ? L"Xbox" : L"Auto"; }
 static std::wstring StickDeadText(int i) { return Number(L"%d%%", i); }
 static std::wstring ScaleText(int i) { return Number(s_scales[i] == 100 ? L"%d%%  (native)" : L"%d%%", s_scales[i]); }
 static std::wstring AnisotropyText(int i) { return i == 0 ? L"Off" : Number(L"%dx", s_anisotropies[i]); }
@@ -1231,6 +1234,7 @@ static void BuildPages() {
 		{ L"Mouse Sensitivity", &s_set.mouseSens, SENS_MOST, MouseSensText, IT_SENS },
 		{ L"Stick Sensitivity", &s_set.stickSens, 79, StickSensText, IT_LOOK },
 		{ L"Invert Stick Y", &s_set.stickInvert, 2, OnOff },
+		{ L"Button Icons", &s_set.icons, 3, IconsText },
 #ifdef __ANDROID__
 		{ L"Touch Controls", &s_set.touch, 2, TouchText },   // with a gamepad connected
 #endif
@@ -2144,6 +2148,7 @@ static void LoadSettings(const Options & o) {
 	s.camera = !o.freeLook ? 0 : o.cameraRecenter ? 1 : 2;
 	s.bars = o.bars;
 	s.speedNumber = o.speedNumber;
+	s.icons = o.icons;
 	s.xboxDsp = o.xboxDsp;
 	s.boost = o.boost;
 	s.snow = o.snow;
@@ -2193,6 +2198,7 @@ static bool Save(Options & o, int & start) {
 	o.cameraRecenter = s.camera != 2;
 	o.bars = s.bars != 0;
 	o.speedNumber = s.speedNumber != 0;
+	o.icons = s.icons;
 	o.xboxDsp = s.xboxDsp;
 	o.boost = s.boost != 0;
 	o.snow = s.snow;
